@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CONSULTA_CELULAR } from '../../hooks/useConsultaMedios';
+import { CONSULTA_BARRA_ANGOSTA } from '../../hooks/useConsultaMedios';
 import { datosRubrica, prepararEntornoMapa } from '../../test/rubrica/escenario';
 import { renderConDatos } from '../../test/rubrica/montaje';
 import { PanelEstado } from './PanelEstado';
@@ -34,8 +34,8 @@ describe('PanelEstado', () => {
     expect(panel.queryByRole('region', { name: 'Resultados del día' })).toBeNull();
   });
 
-  it('en celular, el resumen del día va dentro del panel', () => {
-    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === CONSULTA_CELULAR, addEventListener() {}, removeEventListener() {} }));
+  it('con la barra superior angosta (bajo 1280 px, celular incluido), el resumen del día va dentro del panel', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === CONSULTA_BARRA_ANGOSTA, addEventListener() {}, removeEventListener() {} }));
     renderConDatos(<PanelEstado abierto onAlternar={() => {}} onSeleccionar={() => {}} onCentrar={() => {}} />);
     const resultados = within(screen.getByRole('complementary', { name: 'Estado de la operación' })).getByRole('region', { name: 'Resultados del día' });
     expect(resultados).toBeTruthy();

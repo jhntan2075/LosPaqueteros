@@ -1,6 +1,6 @@
 import React from 'react';
 import { AlertTriangle, BarChart3, ChevronLeft } from 'lucide-react';
-import { CONSULTA_CELULAR, useConsultaMedios } from '../../hooks/useConsultaMedios';
+import { CONSULTA_BARRA_ANGOSTA, useConsultaMedios } from '../../hooks/useConsultaMedios';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useRegistroAveria } from '../../hooks/useRegistroAveria';
 import { conteoAtencion } from '../../lib/atencion';
@@ -24,11 +24,12 @@ const claseBoton = 'relative size-8 rounded-control flex items-center justify-ce
 
 /**
  * Panel izquierdo "Estado de la operación": recursos (flota, almacenes, red vial) y lo que requiere atención.
- * Cerrado queda una franja con el contador de críticos; en celular el resumen del día entra en el panel.
+ * Cerrado queda una franja con el contador de críticos; con la barra superior angosta el resumen del día entra en el panel.
  */
 export const PanelEstado: React.FC<PanelEstadoProps> = ({ abierto, onAlternar, onSeleccionar, onCentrar, className }) => {
   const datos = useDatosOperacion();
-  const esCelular = useConsultaMedios(CONSULTA_CELULAR);
+  // Con la barra superior angosta el pulso no cabe allí y entra en este panel.
+  const pulsoEnPanel = useConsultaMedios(CONSULTA_BARRA_ANGOSTA);
   const registro = useRegistroAveria((unidad) => onSeleccionar({ tipo: 'vehiculo', codigo: unidad }));
   const criticas = conteoAtencion(datos);
   // Solo cuenta las críticas (averías y pedidos en rojo); la lista de abajo trae además los avisos.
@@ -74,7 +75,7 @@ export const PanelEstado: React.FC<PanelEstadoProps> = ({ abierto, onAlternar, o
         </button>
       </header>
       <div className="flex-1 min-h-0 overflow-y-auto">
-        {esCelular && (
+        {pulsoEnPanel && (
           <div className="px-3 py-2.5 border-b border-neutral-200">
             <PulsoOperacion variante="panel" onSeleccionar={onSeleccionar} />
           </div>

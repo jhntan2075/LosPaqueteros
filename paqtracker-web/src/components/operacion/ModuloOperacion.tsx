@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CircleHelp, Focus } from 'lucide-react';
-import { CONSULTA_CELULAR, CONSULTA_PANELES_FLOTANTES, useConsultaMedios } from '../../hooks/useConsultaMedios';
+import { CONSULTA_BARRA_ANGOSTA, CONSULTA_CELULAR, CONSULTA_PANELES_FLOTANTES, useConsultaMedios } from '../../hooks/useConsultaMedios';
 import { useAtajosOperacion } from '../../hooks/useAtajosOperacion';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useNavegacionPanel } from '../../hooks/useNavegacionPanel';
@@ -60,6 +60,8 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
 }) => {
   const datos = useDatosOperacion();
   const esCelular = useConsultaMedios(CONSULTA_CELULAR);
+  // El pulso va en la barra superior solo si cabe; si no, lo muestra el panel de estado.
+  const barraAngosta = useConsultaMedios(CONSULTA_BARRA_ANGOSTA);
   // Bajo lg los paneles flotan sobre el mapa y se taparían entre sí: solo uno abierto a la vez.
   const panelesFlotantes = useConsultaMedios(CONSULTA_PANELES_FLOTANTES);
   const mapaRef = useRef<GridMapHandle>(null);
@@ -188,7 +190,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 min-w-0 bg-fondo">
-      <EnBarraSuperior visible={visible && !esCelular}>
+      <EnBarraSuperior visible={visible && !barraAngosta}>
         <PulsoOperacion onSeleccionar={nav.seleccionar} />
       </EnBarraSuperior>
       {/* En celular (bajo sm) todo se apila: el mapa toma el ancho completo y la franja del estado y la barra de pestañas van debajo. */}

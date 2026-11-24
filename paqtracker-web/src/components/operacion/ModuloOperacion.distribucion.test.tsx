@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clienteApi } from '../../services/clienteApi';
-import { CONSULTA_CELULAR, CONSULTA_PANELES_FLOTANTES } from '../../hooks/useConsultaMedios';
+import { CONSULTA_BARRA_ANGOSTA, CONSULTA_CELULAR, CONSULTA_PANELES_FLOTANTES } from '../../hooks/useConsultaMedios';
 import { ALTO_MAPA, ANCHO_MAPA, objetoMapa, pedidosColaRubrica, posicionEnPantalla, prepararEntornoMapa } from '../../test/rubrica/escenario';
 import { montarOperacion, renderConDatos } from '../../test/rubrica/montaje';
 import { ModuloOperacion } from './ModuloOperacion';
@@ -181,8 +181,8 @@ describe('Operación · distribución', () => {
   });
 
   describe('con poco ancho', () => {
-    const celular = () => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === CONSULTA_CELULAR || q === CONSULTA_PANELES_FLOTANTES, addEventListener() {}, removeEventListener() {} }));
-    const tableta = () => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === CONSULTA_PANELES_FLOTANTES, addEventListener() {}, removeEventListener() {} }));
+    const celular = () => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === CONSULTA_CELULAR || q === CONSULTA_PANELES_FLOTANTES || q === CONSULTA_BARRA_ANGOSTA, addEventListener() {}, removeEventListener() {} }));
+    const tableta = () => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === CONSULTA_PANELES_FLOTANTES || q === CONSULTA_BARRA_ANGOSTA, addEventListener() {}, removeEventListener() {} }));
 
     it('M-4 · bajo lg los paneles flotantes no se abren a la vez: abrir uno cierra el otro', () => {
       tableta();
@@ -213,6 +213,15 @@ describe('Operación · distribución', () => {
       const barra = screen.getByRole('tablist', { name: 'Paneles del mapa' });
       expect(barra.getAttribute('aria-orientation')).toBe('horizontal');
       expect(barra.className).toContain('max-sm:flex-row');
+    });
+
+    it('con la barra superior angosta el pulso no va arriba: el panel de estado trae el resumen del día', () => {
+      tableta();
+      montarOperacion();
+      expect(screen.queryByRole('region', { name: 'Resultados del día' })).toBeNull();
+      teclear('[');
+      expect(within(estado()!).getByRole('region', { name: 'Resultados del día' })).toBeTruthy();
+      expect(screen.getAllByRole('region', { name: 'Resultados del día' })).toHaveLength(1);
     });
 
     it('V5 · en pantalla grande la barra de pestañas es vertical', () => {
