@@ -12,10 +12,10 @@ describe('TopNavbar', () => {
     expect(document.getElementById(ID_RANURA_BARRA_SUPERIOR)).toBeTruthy();
   });
 
-  it('a 1920 los módulos inactivos van solo con ícono: el nombre aparece desde 2200 px y se conserva como nombre accesible', () => {
+  it('los módulos van solo con ícono hasta 2200 px (el pulso necesita el ancho) y conservan su nombre accesible', () => {
     render(<TopNavbar tabActiva="operacion" onCambiarTab={() => {}} />);
     expect(screen.getByRole('button', { name: 'Pedidos' }).querySelector('span')!.className).toContain('hidden min-[2200px]:inline');
-    expect(screen.getByRole('button', { name: 'Operación' }).querySelector('span')!.className).toContain('hidden 2xl:inline');
+    expect(screen.getByRole('button', { name: 'Operación' }).querySelector('span')!.className).toContain('hidden min-[2200px]:inline');
     expect(screen.getByRole('button', { name: 'Pedidos' }).getAttribute('title')).toBe('Pedidos');
   });
 

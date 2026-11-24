@@ -51,7 +51,7 @@ describe('PulsoOperacion', () => {
     const raiz = container.firstElementChild!;
     expect(raiz.className).toContain('shrink-0');
     expect(raiz.className).toContain('whitespace-nowrap');
-    expect(screen.getByRole('button', { name: 'Generar reporte de cierre' }).querySelector('span')!.className).toContain('hidden 2xl:inline');
+    expect(screen.getByRole('button', { name: 'Generar reporte de cierre' }).querySelector('span')!.className).toContain('hidden min-[1800px]:inline');
   });
 
   it('los botones del pulso muestran un anillo de foco por dentro (la sección recorta lo que sale)', () => {

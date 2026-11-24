@@ -57,7 +57,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         {/* Isotipo y Nombre */}
         <div className="flex items-center gap-2 shrink-0">
           <img src={logo} alt="" aria-hidden="true" className="h-[30px] w-auto" />
-          <span className="font-sans font-semibold text-title-sm text-neutral-900 tracking-tight hidden 2xl:inline">
+          <span className="font-sans font-semibold text-title-sm text-neutral-900 tracking-tight hidden min-[2200px]:inline">
             PaqTracker
           </span>
         </div>
@@ -87,7 +87,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                   className={`size-4 shrink-0 ${esActivo ? 'text-primary-600' : 'text-neutral-600'}`}
                   strokeWidth={esActivo ? 2.2 : 1.8}
                 />
-                <span className={esActivo ? 'hidden 2xl:inline' : 'hidden min-[2200px]:inline'}>{item.label}</span>
+                <span className="hidden min-[2200px]:inline">{item.label}</span>
               </button>
             );
           })}
@@ -98,7 +98,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
       <RanuraBarraSuperior />
 
       {/* 2. Lado Derecho: Reloj, Turno, Estado de Conexión, Tema y Salir */}
-      <div className="flex items-center gap-1 sm:gap-3 shrink-0 ml-2">
+      <div className="flex items-center gap-1 sm:gap-2 min-[2200px]:gap-3 shrink-0 ml-2">
         {/* Relojes de la operación día a día y real (en Simulación van en el encabezado de la corrida) */}
         {relojSimulado && (
           <RelojesBarra operacion={relojSimulado} transcurridoOperacionMs={transcurridoOperacionMs} inicioReal={inicioReal} />
@@ -106,7 +106,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
         {/* Turno */}
         {turno && (
-          <Insignia tono="primary" className="py-1 tabular-nums shrink-0 hidden 2xl:inline-flex">
+          <Insignia tono="primary" className="py-1 tabular-nums shrink-0 hidden min-[2200px]:inline-flex">
             Turno {turno}
           </Insignia>
         )}
@@ -144,7 +144,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
             aria-label="Cerrar sesión"
             className="px-2 sm:px-2.5"
           >
-            <span className="hidden sm:inline">Salir</span>
+            <span className="hidden min-[2200px]:inline">Salir</span>
           </Boton>
         )}
       </div>
