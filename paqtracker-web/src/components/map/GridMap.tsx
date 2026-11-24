@@ -1,5 +1,5 @@
-import React, { useState, useRef, useEffect, useImperativeHandle, forwardRef } from 'react';
-import { Search, ZoomIn, ZoomOut, Maximize2, MapIcon, ListFilter, X } from 'lucide-react';
+import React, { useState, useRef, useEffect, useImperativeHandle, forwardRef, useMemo } from 'react';
+import { ZoomIn, ZoomOut, Maximize2, MapIcon, ListFilter, X } from 'lucide-react';
 import { ALMACENES, MALLA_ALTO_KM, MALLA_ANCHO_KM, TIPOS_UNIDAD, UNIDADES, type IdAlmacen } from '../../config/dominio';
 import { alertaStockBajo, NOMBRE_CARGA, NOMBRE_HOLGURA, SITUACION_UNIDAD, nombreAveria } from '../../config/glosario';
 import { useCerrarConEscape } from '../../hooks/useCerrarConEscape';
@@ -20,6 +20,7 @@ import {
   type Lienzo,
   type Vista,
 } from '../../lib/malla';
+import { opcionesBusqueda, type OpcionBusqueda } from '../../lib/busquedaMapa';
 import { fueraDelAlmacen, ocupacionAlmacenes, ocupacionFlota } from '../../lib/operacion';
 import { almacenPasaFiltros, cantidadFiltros, guardarFiltros, leerFiltros, SIN_FILTROS, unidadPasaFiltros, type FiltrosMapa as Filtros } from '../../lib/filtrosMapa';
 import { COLOR_SEMAFORO, NIVELES_CARGA, nivelDeOcupacion, type NivelCarga } from '../../lib/semaforo';
@@ -27,6 +28,7 @@ import { destinoResaltado, unidadesResaltadas, type SeleccionResaltable } from '
 import { colorDeUnidad, iconoDeUnidad } from './iconosVehiculo';
 import type { Capa } from './capas';
 import { FiltrosMapa, type ConteosFiltros } from './FiltrosMapa';
+import { BuscadorMapa } from './BuscadorMapa';
 import { IndicadoresGlobales } from './IndicadoresGlobales';
 import { LeyendaMapa } from './LeyendaMapa';
 import {
@@ -195,8 +197,8 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   const [isDragging, setIsDragging] = useState(false);
   const arrastreRef = useRef({ x: 0, y: 0, inicioX: 0, inicioY: 0, objeto: null as string | null, activo: false });
 
-  const [terminoBusqueda, setTerminoBusqueda] = useState('');
-  const [sinResultados, setSinResultados] = useState(false);
+  const refBuscador = useRef<HTMLInputElement>(null);
+  const opcionesDeBusqueda = useMemo(() => opcionesBusqueda(destinos, unidades), [destinos, unidades]);
   const [nodoActivo, setNodoActivo] = useState<Coordenada>({ x: 19, y: 9 });
   // Hover: se guarda el objeto, no la posición del cursor, así el mapa no se redibuja con cada movimiento.
   const [hover, setHover] = useState<ObjetoHover | null>(null);
@@ -351,24 +353,10 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     if (tipo !== 'bloqueo') onSeleccionar({ tipo: tipo as 'pedido' | 'vehiculo' | 'almacen', codigo });
   };
 
-  const buscar = (evento: React.FormEvent) => {
-    evento.preventDefault();
-    const termino = terminoBusqueda.trim().toUpperCase().replace(/^#?(\d+)$/, '#$1');
-    const destino = destinos.find((d) => d.pedido === termino);
-    const unidad = unidades.find((u) => u.codigo === termino);
-    const nombre = terminoBusqueda.trim().toLowerCase();
-    const almacen = ALMACENES.find((a) => [a.id, a.nombre, a.nombreCorto].some((n) => n.toLowerCase() === nombre));
-    setSinResultados(!destino && !unidad && !almacen);
-    if (destino) {
-      onSeleccionar({ tipo: 'pedido', codigo: destino.pedido });
-      centrarEn(destino.destino);
-    } else if (unidad) {
-      onSeleccionar({ tipo: 'vehiculo', codigo: unidad.codigo });
-      centrarEn(unidad.posicion);
-    } else if (almacen) {
-      onSeleccionar({ tipo: 'almacen', codigo: almacen.id });
-      centrarEn(almacen.ubicacion);
-    }
+  // Elegir una opción del buscador: se selecciona y el mapa se centra en ella.
+  const elegirOpcion = (opcion: OpcionBusqueda) => {
+    onSeleccionar({ tipo: opcion.tipo, codigo: opcion.codigo } as ObjetoMapa);
+    centrarEn(opcion.punto);
   };
 
   const acercarAlCentro = (factor: number) => {
@@ -454,41 +442,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
         className="absolute left-3 top-3 z-10 flex flex-wrap items-center gap-2 pointer-events-none [&>*]:pointer-events-auto"
         style={{ right: derechaControles }}
       >
-        <form onSubmit={buscar} className={`${ESTILO_PILDORA} relative w-52 px-3 gap-2`} role="search">
-          <Search className="size-3.5 text-neutral-600 shrink-0" />
-          <input
-            type="search"
-            placeholder="Pedido, unidad o almacén"
-            aria-label="Buscar pedido o unidad en el mapa"
-            list="mapa-objetos"
-            value={terminoBusqueda}
-            onChange={(e) => {
-              setTerminoBusqueda(e.target.value);
-              setSinResultados(false);
-            }}
-            className={`w-full text-body-sm font-sans bg-transparent focus:outline-none [&::-webkit-calendar-picker-indicator]:!hidden ${
-              sinResultados ? 'text-critical-600' : 'text-neutral-900'
-            } placeholder-neutral-400`}
-          />
-          <span role="status" className="absolute left-0 top-9 whitespace-nowrap">
-            {sinResultados && (
-              <span className="block bg-superficie border border-critical-600/25 rounded-control px-2 py-1 font-sans text-body-sm text-critical-600 shadow-xs">
-                No hay pedidos, unidades ni almacenes en el mapa con «{terminoBusqueda.trim()}»
-              </span>
-            )}
-          </span>
-          <datalist id="mapa-objetos">
-            {[...new Set(destinos.map((d) => d.pedido))].map((pedido) => (
-              <option key={pedido} value={pedido} />
-            ))}
-            {unidades.map((u) => (
-              <option key={u.codigo} value={u.codigo} />
-            ))}
-            {ALMACENES.map((a) => (
-              <option key={a.id} value={a.nombre} />
-            ))}
-          </datalist>
-        </form>
+        <BuscadorMapa opciones={opcionesDeBusqueda} onElegir={elegirOpcion} refEntrada={refBuscador} />
 
         <button
           type="button"
