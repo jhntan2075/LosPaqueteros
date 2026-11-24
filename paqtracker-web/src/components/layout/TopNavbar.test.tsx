@@ -23,6 +23,13 @@ describe('TopNavbar', () => {
     expect(screen.getByText('Sin datos hace 15 s')).toBeTruthy();
   });
 
+  it('el aviso de sin datos sigue accesible aunque el texto no se vea en pantallas chicas', () => {
+    render(<TopNavbar tabActiva="operacion" onCambiarTab={() => {}} segundosDesdeActualizacion={15} />);
+    const texto = screen.getByText('Sin datos hace 15 s');
+    expect(texto.className).toContain('sr-only');
+    expect(texto.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+  });
+
   it('pasa los tiempos transcurridos a los relojes', () => {
     render(
       <TopNavbar

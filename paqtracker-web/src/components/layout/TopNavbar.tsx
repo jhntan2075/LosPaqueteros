@@ -124,7 +124,8 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           <Radio
             className={`size-3 ${!conectado ? 'text-critical-600' : sinDatos ? 'text-warn-700' : 'text-primary-700 animate-pulse'}`}
           />
-          <span className="hidden sm:inline">{!conectado ? 'Sin conexión' : sinDatos ? `Sin datos hace ${antiguedad}` : 'Conectado'}</span>
+          {/* Bajo sm el texto no se ve pero sigue en el árbol accesible: el estado no depende solo del color */}
+          <span className="sr-only sm:not-sr-only">{!conectado ? 'Sin conexión' : sinDatos ? `Sin datos hace ${antiguedad}` : 'Conectado'}</span>
         </Insignia>
 
         {/* Tema: claro, oscuro o automático */}

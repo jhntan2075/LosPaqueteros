@@ -38,7 +38,6 @@ export default function App() {
   // Cambiar de pestaña queda en el historial (atrás vuelve a la pestaña anterior); los parámetros más
   // finos de abajo (panel, vista) se reemplazan en vez de empujar, para no llenar el historial con cada clic.
   const setTabActiva = useCallback((tab: TabModulo) => fijarTabActiva(tab, { empujar: true }), [fijarTabActiva]);
-  const [nodoHover, setNodoHover] = useState<{ x: number; y: number }>({ x: 19, y: 9 });
 
   // Sub-vista del módulo Pedidos (cola, registro y confirmación)
   const [vistaPedidos, setVistaPedidos] = useParametroUrlCerrado('vista', VISTAS_PEDIDOS_VALIDAS, 'cola');
@@ -51,7 +50,6 @@ export default function App() {
     setSubvistaOperacion(subvista);
     setTabActiva('operacion');
   };
-  const enLienzo = tabActiva === 'operacion';
 
   // Pedido que Pedidos pidió ubicar en el lienzo; Operación lo abre y lo centra, y luego se limpia.
   const [pedidoAEnfocar, setPedidoAEnfocar] = useState<string | null>(null);
@@ -76,7 +74,8 @@ export default function App() {
   const conectado = useConexionStomp();
   const sinDatos = <EstadoConexion titulo="Operación día a día" error={diaADia.error} />;
   // En Simulación manda el reloj de la corrida: el del día a día se oculta para no mostrar dos relojes.
-  const relojDiaADia = datos && tabActiva !== 'simulacion' ? datos.reloj : null;
+  const diaADiaVisible = datos && tabActiva !== 'simulacion' ? datos : null;
+  const relojDiaADia = diaADiaVisible ? diaADiaVisible.reloj : null;
 
   return (
     <ProveedorAvisos>
@@ -88,6 +87,9 @@ export default function App() {
             relojSimulado={relojDiaADia ? formatearFechaLarga(relojDiaADia) : undefined}
             turno={relojDiaADia ? turnoVigente(relojDiaADia).actual : undefined}
             conectado={conectado}
+            transcurridoOperacionMs={diaADiaVisible?.transcurridoSimuladoMs}
+            inicioReal={diaADiaVisible?.relojRealInicio}
+            segundosDesdeActualizacion={datos ? segundosActualizado : undefined}
           />
 
           <ContextoDatosOperacion.Provider value={datos}>
@@ -101,7 +103,6 @@ export default function App() {
                     <ModuloOperacion
                       subvista={subvistaOperacion}
                       onCambiarSubvista={setSubvistaOperacion}
-                      onHoverCoordenada={setNodoHover}
                       pedidoAEnfocar={pedidoAEnfocar}
                       onPedidoEnfocado={limpiarPedidoAEnfocar}
                       visible={tabActiva === 'operacion'}
@@ -127,9 +128,8 @@ export default function App() {
                 {tabActiva === 'configuracion' && <ModuloConfiguracion />}
               </main>
 
-              {datos && !pantallaCompleta && tabActiva !== 'simulacion' && tabActiva !== 'configuracion' && (
+              {datos && !pantallaCompleta && tabActiva !== 'operacion' && tabActiva !== 'simulacion' && tabActiva !== 'configuracion' && (
                 <FooterBar
-                  nodoSeleccionado={enLienzo ? nodoHover : undefined}
                   totalPedidos={datos.resumen.total}
                   entregados={datos.resumen.entregados}
                   enRuta={datos.resumen.enRuta}
