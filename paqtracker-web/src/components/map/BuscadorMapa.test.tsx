@@ -67,4 +67,25 @@ describe('BuscadorMapa', () => {
     const visibles = screen.getAllByRole('option');
     expect(entrada.getAttribute('aria-activedescendant')).toBe(visibles[visibles.length - 1].id);
   });
+  it('la sugerencia activa se desplaza a la vista al recorrerlas con las flechas', () => {
+    const desplazar = vi.fn();
+    HTMLElement.prototype.scrollIntoView = desplazar; // jsdom no lo implementa
+    try {
+      render(<BuscadorMapa opciones={opciones} onElegir={() => {}} />);
+      const entrada = screen.getByRole('combobox');
+      fireEvent.change(entrada, { target: { value: '-' } });
+      const visibles = screen.getAllByRole('option');
+      expect(visibles.length).toBeGreaterThan(2);
+      fireEvent.keyDown(entrada, { key: 'ArrowDown' });
+      expect(desplazar).toHaveBeenCalledTimes(1);
+      expect(desplazar.mock.contexts[0]).toBe(visibles[0]);
+      expect(desplazar).toHaveBeenLastCalledWith({ block: 'nearest' });
+      fireEvent.keyDown(entrada, { key: 'ArrowDown' });
+      fireEvent.keyDown(entrada, { key: 'ArrowDown' });
+      expect(desplazar).toHaveBeenCalledTimes(3);
+      expect(desplazar.mock.contexts[2]).toBe(visibles[2]);
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    }
+  });
 });

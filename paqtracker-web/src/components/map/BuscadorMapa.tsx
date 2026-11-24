@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { Search } from 'lucide-react';
 import { coincidenciaExacta, filtrarOpciones, type OpcionBusqueda } from '../../lib/busquedaMapa';
 
@@ -33,6 +33,11 @@ export const BuscadorMapa: React.FC<BuscadorMapaProps> = ({ opciones, onElegir, 
   const sinResultados = hayTermino && (sugerencias.length === 0 || sinCoincidencia);
   const listaAbierta = abierta && sugerencias.length > 0 && !sinCoincidencia;
   const opcionActiva = listaAbierta && activa >= 0 && activa < sugerencias.length ? activa : -1;
+
+  // aria-activedescendant no desplaza la lista: la opción activa se lleva a la vista al recorrerla con el teclado.
+  useEffect(() => {
+    if (opcionActiva >= 0) document.getElementById(`${idBase}-opcion-${opcionActiva}`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [opcionActiva, idBase]);
 
   const elegir = (opcion: OpcionBusqueda) => {
     onElegir(opcion);
