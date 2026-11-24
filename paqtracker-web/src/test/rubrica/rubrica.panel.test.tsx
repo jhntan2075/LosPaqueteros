@@ -21,8 +21,8 @@ import { montarOperacion, renderConDatos } from './montaje';
 // Rúbrica c.1inf54.26-2 · "MAPA ENLAZADO AL PANEL BIDIRECCIONAL" (48–54) y "PANEL" (59–76). Las brechas
 // van con `it.fails` (ver rubrica.mapa.test.tsx).
 
-/** El panel lateral mide 340 px + 12 de margen: el mapa centra en el área que queda libre. */
-const CENTRO_LIBRE = { x: (ANCHO_MAPA - 352) / 2, y: ALTO_MAPA / 2 };
+/** El panel ya no tapa el mapa: se centra en el lienzo completo. */
+const CENTRO_LIBRE = { x: ANCHO_MAPA / 2, y: ALTO_MAPA / 2 };
 
 beforeEach(() => {
   prepararEntornoMapa();
@@ -38,6 +38,7 @@ afterEach(() => {
 });
 
 const panel = () => within(screen.getByRole('complementary', { name: 'Incidencias, flota y bitácora' }));
+const estado = () => within(screen.getByRole('complementary', { name: 'Estado de la operación' }));
 
 /** Clic sin arrastre sobre un objeto del mapa, como lo interpreta GridMap. */
 function tocar(elemento: Element) {
@@ -94,7 +95,7 @@ describe('Rúbrica · panel → mapa', () => {
 
   it('C54 · desde la lista de averías del panel se abre la unidad y se centra en el mapa', async () => {
     const { container } = montarOperacion({ subvista: 'incidencias' });
-    fireEvent.click(panel().getByRole('button', { name: /Bicicleta B-01/ }));
+    fireEvent.click(estado().getByRole('button', { name: /Bicicleta B-01/ }));
     expect(panel().getByRole('heading', { name: /Bicicleta B-01/ })).toBeTruthy();
     fireEvent.click(panel().getByRole('button', { name: 'Centrar en el mapa' }));
     await esperarCentrado(container, 'vehiculo:B-01');
@@ -136,14 +137,14 @@ describe('Rúbrica · panel · almacenes', () => {
 describe('Rúbrica · panel · incidencias (cancelaciones = averías en este dominio)', () => {
   it('C64 · lista las averías activas con su tipo y la hora en que vuelve la unidad', () => {
     montarOperacion({ subvista: 'incidencias' });
-    const fila = panel().getByRole('button', { name: /Bicicleta B-01/ });
+    const fila = estado().getByRole('button', { name: /Bicicleta B-01/ });
     expect(fila.textContent).toMatch(/Tipo 1/i);
     expect(fila.textContent).toContain('hoy 10:10'); // vuelve INICIO + 130 min = 10:10
   });
 
   it('C64 · la lista de averías indica la ubicación (nodo) de la unidad', () => {
     montarOperacion({ subvista: 'incidencias' });
-    expect(panel().getByRole('button', { name: /Bicicleta B-01/ }).textContent).toContain('(10,10)');
+    expect(estado().getByRole('button', { name: /Bicicleta B-01/ }).textContent).toContain('(10,10)');
   });
 });
 

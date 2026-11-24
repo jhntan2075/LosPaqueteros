@@ -9,6 +9,8 @@ export function useConsultaMedios(consulta: string): boolean {
     (alCambiar: () => void) => {
       if (typeof window.matchMedia !== 'function') return () => {};
       const lista = window.matchMedia(consulta);
+      // Un matchMedia de prueba puede devolver solo `matches`, sin suscripción.
+      if (typeof lista.addEventListener !== 'function') return () => {};
       lista.addEventListener('change', alCambiar);
       return () => lista.removeEventListener('change', alCambiar);
     },

@@ -104,6 +104,7 @@ export default function App() {
                       onHoverCoordenada={setNodoHover}
                       pedidoAEnfocar={pedidoAEnfocar}
                       onPedidoEnfocado={limpiarPedidoAEnfocar}
+                      visible={tabActiva === 'operacion'}
                     />
                   </div>
                 )}

@@ -70,6 +70,7 @@ describe('Rúbrica · MAPA · pantalla principal', () => {
   it('C4 · al inicio el mapa está libre: panel lateral y capas y leyenda cerrados', () => {
     localStorage.clear();
     montarOperacion();
+    expect(screen.queryByRole('complementary', { name: 'Estado de la operación' })).toBeNull();
     expect(screen.queryByRole('complementary', { name: 'Incidencias, flota y bitácora' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Capas y leyenda' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Capas visibles' })).toBeNull();
