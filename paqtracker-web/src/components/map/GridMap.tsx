@@ -238,8 +238,8 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     if (abiertos) alternarLeyenda(false);
   };
   // Esc cierra el panel abierto, como los demás paneles flotantes.
-  useCerrarConEscape(leyendaAbierta, () => alternarLeyenda(false));
-  useCerrarConEscape(filtrosAbiertos, () => setFiltrosAbiertos(false));
+  useCerrarConEscape(leyendaAbierta, () => alternarLeyenda(false), containerRef);
+  useCerrarConEscape(filtrosAbiertos, () => setFiltrosAbiertos(false), containerRef);
   const [filtros, setFiltros] = useState<Filtros>(leerFiltros);
   const cambiarFiltros = (nuevos: Filtros) => {
     setFiltros(nuevos);

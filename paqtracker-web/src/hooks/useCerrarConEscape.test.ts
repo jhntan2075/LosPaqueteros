@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, renderHook } from '@testing-library/react';
+import type { RefObject } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useCerrarConEscape } from './useCerrarConEscape';
 
@@ -109,6 +110,52 @@ describe('useCerrarConEscape', () => {
       escape();
       expect(cerrarA).toHaveBeenCalledTimes(1);
       expect(cerrarB).not.toHaveBeenCalled();
+    });
+  });
+  describe('capas de un módulo oculto (elemento asociado)', () => {
+    // jsdom no calcula el diseño (getClientRects siempre vacío), por eso el hook mira `display` en los ancestros:
+    // un padre con `display: none` en línea equivale al `hidden` de Tailwind con el que App oculta un módulo.
+    const montarCapas = () => {
+      const oculto = document.createElement('div');
+      oculto.style.display = 'none';
+      const dentroDelOculto = document.createElement('div');
+      oculto.appendChild(dentroDelOculto);
+      const visible = document.createElement('div');
+      document.body.append(oculto, visible);
+      return { oculto, visible, refOculto: { current: dentroDelOculto } as RefObject<HTMLElement>, refVisible: { current: visible } as RefObject<HTMLElement> };
+    };
+    afterEach(() => {
+      document.body.innerHTML = '';
+    });
+
+    it('salta la capa más alta si su elemento no se ve (módulo oculto) y cierra la visible de abajo', () => {
+      const { refOculto, refVisible } = montarCapas();
+      const cerrarVisible = vi.fn();
+      const cerrarOculta = vi.fn();
+      renderHook(() => useCerrarConEscape(true, cerrarVisible, refVisible));
+      renderHook(() => useCerrarConEscape(true, cerrarOculta, refOculto)); // se abrió después: está "arriba"
+      const evento = escape();
+      expect(cerrarOculta).not.toHaveBeenCalled();
+      expect(cerrarVisible).toHaveBeenCalledTimes(1);
+      expect(evento.defaultPrevented).toBe(true);
+    });
+
+    it('si solo hay capas ocultas, no consume el Escape', () => {
+      const { refOculto } = montarCapas();
+      const cerrarOculta = vi.fn();
+      renderHook(() => useCerrarConEscape(true, cerrarOculta, refOculto));
+      const evento = escape();
+      expect(cerrarOculta).not.toHaveBeenCalled();
+      expect(evento.defaultPrevented).toBe(false);
+    });
+
+    it('una capa sin elemento asociado cuenta siempre como visible', () => {
+      const { refOculto } = montarCapas();
+      const cerrarSinElemento = vi.fn();
+      renderHook(() => useCerrarConEscape(true, cerrarSinElemento));
+      renderHook(() => useCerrarConEscape(true, vi.fn(), refOculto));
+      escape();
+      expect(cerrarSinElemento).toHaveBeenCalledTimes(1);
     });
   });
 });
