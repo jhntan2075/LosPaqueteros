@@ -123,7 +123,7 @@ const EncabezadoObjeto: React.FC<{ onVolver: () => void; onCerrar: () => void; t
 );
 
 const Acciones: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="h-8 px-3 flex items-center justify-between border-t border-neutral-200 text-body-sm shrink-0">{children}</div>
+  <div className="min-h-8 py-1 px-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-neutral-200 text-body-sm shrink-0">{children}</div>
 );
 
 const formatoSoles = (monto: number) => `S/ ${monto.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}`;
