@@ -26,6 +26,7 @@ import { FONDO_SEMAFORO, NIVELES_CARGA, TEXTO_SEMAFORO, nivelDeOcupacion } from 
 import type { EstadoUnidad, SeleccionPanel } from '../../types/operacion';
 import type { Coordenada } from '../../types/domain';
 import { useDesplazarAResaltado } from '../../hooks/useDesplazarAResaltado';
+import { useListaEstable } from '../../hooks/useListaEstable';
 import type { SeleccionResaltable } from '../../lib/envios';
 import { FilaConBarra, TituloSeccion } from './comunes';
 
@@ -164,7 +165,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({ onSeleccionar, resalta
   // Filtro permanente por rangos de km (E11) y, sobre su resultado, la búsqueda por minutos o km (E06–E09).
   const porRango = porEstado.filter((u) => enRangosKm(u, rangosKm));
   const buscadas = limite === null ? porRango : porRango.filter((u) => dentroDe(u, limite, magnitud, referencia, reloj));
-  const unidadesFiltradas = ordenarUnidades(buscadas, orden, sentido);
+  const { items: unidadesFiltradas, propsContenedor } = useListaEstable(ordenarUnidades(buscadas, orden, sentido), (u) => u.codigo);
   const cambiarOrden = (criterio: CriterioOrden) => {
     setOrden(criterio);
     setSentido(SENTIDO_NATURAL[criterio]);
@@ -389,7 +390,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({ onSeleccionar, resalta
                   : 'Ninguna unidad en este estado.'}
             </p>
           )}
-          <ul ref={listaRef} className="flex flex-col">
+          <ul ref={listaRef} {...propsContenedor} className="flex flex-col">
             {unidadesFiltradas.map((u) => {
               const nivel = nivelDeOcupacion(u.carga, u.capacidad);
               const porcentaje = u.capacidad > 0 ? Math.round((u.carga / u.capacidad) * 100) : null;
