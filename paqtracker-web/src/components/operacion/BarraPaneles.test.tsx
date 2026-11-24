@@ -20,4 +20,12 @@ describe('BarraPaneles', () => {
     render(<BarraPaneles activa={null} onSeleccionar={vi.fn()} className="w-20" />);
     expect(screen.getByRole('tablist').className).toContain('w-20');
   });
+
+  it('la orientación es vertical por defecto y se puede poner horizontal', () => {
+    render(<BarraPaneles activa={null} onSeleccionar={vi.fn()} />);
+    expect(screen.getByRole('tablist').getAttribute('aria-orientation')).toBe('vertical');
+    cleanup();
+    render(<BarraPaneles activa={null} onSeleccionar={vi.fn()} orientacion="horizontal" />);
+    expect(screen.getByRole('tablist').getAttribute('aria-orientation')).toBe('horizontal');
+  });
 });

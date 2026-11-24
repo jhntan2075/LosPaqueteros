@@ -20,6 +20,8 @@ interface BarraPanelesProps {
   conteos?: Partial<Record<PestanaPanel, number>>;
   /** Pestañas que se muestran, en este orden; por defecto las seis. */
   pestanas?: PestanaPanel[];
+  /** Cómo se dispone la barra: vertical a la derecha del mapa; horizontal cuando se apila bajo él (celular). */
+  orientacion?: 'vertical' | 'horizontal';
   className?: string;
 }
 
@@ -27,11 +29,11 @@ interface BarraPanelesProps {
  * Barra vertical fija a la derecha del mapa, siempre visible (reemplaza los accesos flotantes que
  * desaparecían al abrir el panel): abre o cambia la pestaña del panel lateral.
  */
-export const BarraPaneles: React.FC<BarraPanelesProps> = ({ activa, onSeleccionar, conteos = {}, pestanas, className }) => (
+export const BarraPaneles: React.FC<BarraPanelesProps> = ({ activa, onSeleccionar, conteos = {}, pestanas, orientacion = 'vertical', className }) => (
   <nav
     aria-label="Paneles del mapa"
     role="tablist"
-    aria-orientation="vertical"
+    aria-orientation={orientacion}
     className={cn('w-16 shrink-0 bg-superficie border-l border-neutral-200 flex flex-col items-stretch', className)}
   >
     {(pestanas ? pestanas.flatMap((t) => PESTANAS.filter((p) => p.tipo === t)) : PESTANAS).map(({ tipo, etiqueta, Icono }) => {

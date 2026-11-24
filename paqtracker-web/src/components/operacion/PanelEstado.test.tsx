@@ -21,7 +21,7 @@ describe('PanelEstado', () => {
     const onAlternar = vi.fn();
     renderConDatos(<PanelEstado abierto={false} onAlternar={onAlternar} onSeleccionar={() => {}} onCentrar={() => {}} />);
     expect(screen.queryByRole('complementary', { name: 'Estado de la operación' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^Abrir estado de la operación, \d+ requieren atención$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Abrir estado de la operación, \d+ (crítica|críticas)$/ }));
     expect(onAlternar).toHaveBeenCalled();
   });
 
@@ -37,7 +37,45 @@ describe('PanelEstado', () => {
   it('en celular, el resumen del día va dentro del panel', () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === CONSULTA_CELULAR, addEventListener() {}, removeEventListener() {} }));
     renderConDatos(<PanelEstado abierto onAlternar={() => {}} onSeleccionar={() => {}} onCentrar={() => {}} />);
-    expect(within(screen.getByRole('complementary', { name: 'Estado de la operación' })).getByRole('region', { name: 'Resultados del día' })).toBeTruthy();
+    const resultados = within(screen.getByRole('complementary', { name: 'Estado de la operación' })).getByRole('region', { name: 'Resultados del día' });
+    expect(resultados).toBeTruthy();
+    // Variante panel: cuadrícula con los cuatro resultados (ninguno oculto por ancho) y el reporte debajo.
+    expect(resultados.className).toContain('grid-cols-2');
+    expect(within(resultados).getAllByRole('button')).toHaveLength(4);
+    expect(screen.getByRole('button', { name: /reporte de cierre|última planificación/i })).toBeTruthy();
+  });
+
+  it('M-3 · la franja y el encabezado cuentan críticas (no "requieren atención")', () => {
+    renderConDatos(<PanelEstado abierto={false} onAlternar={() => {}} onSeleccionar={() => {}} onCentrar={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Abrir estado de la operación, 3 críticas' })).toBeTruthy();
+    cleanup();
+    renderConDatos(<PanelEstado abierto onAlternar={() => {}} onSeleccionar={() => {}} onCentrar={() => {}} />);
+    const encabezado = screen.getByRole('heading', { name: 'Requiere atención' }).parentElement!;
+    expect(encabezado.querySelector('[title="3 críticas"]')?.textContent).toBe('3');
+  });
+
+  it('I-6 · sin críticas el encabezado "Requiere atención" no deja un texto suelto', () => {
+    renderConDatos(<PanelEstado abierto onAlternar={() => {}} onSeleccionar={() => {}} onCentrar={() => {}} />, { ...datosRubrica(), flota: [], pedidos: {} });
+    const encabezado = screen.getByRole('heading', { name: 'Requiere atención' }).parentElement!;
+    // Todo texto que no sea el título va dentro de un elemento con estilo (el contador), nunca suelto en el contenedor.
+    const sueltos = [...encabezado.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim() !== '');
+    expect(sueltos).toHaveLength(0);
+    expect(encabezado.querySelector('[title="0 críticas"]')?.closest('.tabular-nums')).not.toBeNull();
+  });
+
+  it('M-4 · el diálogo de registrar avería va en el body, no dentro del panel (que es flotante y queda bajo el otro)', () => {
+    renderConDatos(<PanelEstado abierto onAlternar={() => {}} onSeleccionar={() => {}} onCentrar={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: '+ Registrar avería' }));
+    const dialogo = screen.getByRole('dialog');
+    expect(dialogo.closest('aside')).toBeNull();
+    expect(document.body.contains(dialogo)).toBe(true);
+  });
+
+  it('V5 · la franja cerrada se tumba en celular (ancho completo, una fila)', () => {
+    const { container } = renderConDatos(<PanelEstado abierto={false} onAlternar={() => {}} onSeleccionar={() => {}} onCentrar={() => {}} />);
+    const franja = container.firstElementChild!.className;
+    expect(franja).toContain('max-sm:w-full');
+    expect(franja).toContain('max-sm:flex-row');
   });
 
   it('className se combina sobre la raíz en los dos estados', () => {

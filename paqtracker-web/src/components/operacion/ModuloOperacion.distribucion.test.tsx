@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clienteApi } from '../../services/clienteApi';
+import { CONSULTA_CELULAR, CONSULTA_PANELES_FLOTANTES } from '../../hooks/useConsultaMedios';
 import { ALTO_MAPA, ANCHO_MAPA, objetoMapa, pedidosColaRubrica, posicionEnPantalla, prepararEntornoMapa } from '../../test/rubrica/escenario';
 import { montarOperacion, renderConDatos } from '../../test/rubrica/montaje';
 import { ModuloOperacion } from './ModuloOperacion';
@@ -149,5 +150,74 @@ describe('Operación · distribución', () => {
   it('el mapa queda en una columna con la proporción de la malla', () => {
     const { container } = montarOperacion();
     expect(container.querySelector('[data-columna="mapa"]')!.className).toContain('aspect-[74/54]');
+  });
+
+  it('M-1 · la reserva cuenta solo los huecos que hay: 2 con el panel derecho cerrado, 3 con él abierto', () => {
+    const { container } = montarOperacion();
+    const reserva = () => (container.querySelector('[data-columna="mapa"]') as HTMLElement).style.getPropertyValue('--reserva');
+    // franja del estado 44 + barra 64 + 2 separaciones de 8.
+    expect(reserva()).toBe('124px');
+    teclear(']');
+    // + panel 300 + 1 separación más.
+    expect(reserva()).toBe('432px');
+  });
+
+  it('M-2 · abrir el estado desde un enlace viejo o desde el mapa también se recuerda', () => {
+    montarOperacion({ subvista: 'incidencias' });
+    expect(localStorage.getItem('paqtracker.estadoAbierto')).toBe('1');
+  });
+
+  it('M-5 · "Siguiendo" es un estado oculto hermano de un botón, y cerrar el panel con ✕ cancela el seguimiento', () => {
+    const { container } = montarOperacion();
+    tocar(objetoMapa(container, 'vehiculo:A-01')!);
+    fireEvent.click(within(panel()!).getByRole('button', { name: 'Seguir en el mapa' }));
+    const estadoSiguiendo = screen.getByRole('status', { name: 'Siguiendo A-01' });
+    expect(estadoSiguiendo.className).toContain('sr-only');
+    expect(estadoSiguiendo.querySelector('button')).toBeNull();
+    expect(within(container.querySelector('[data-columna="mapa"]') as HTMLElement).getByRole('button', { name: 'Dejar de seguir' })).toBeTruthy();
+    fireEvent.click(within(panel()!).getByRole('button', { name: 'Cerrar panel' }));
+    expect(screen.queryByRole('status', { name: 'Siguiendo A-01' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Dejar de seguir' })).toBeNull();
+  });
+
+  describe('con poco ancho', () => {
+    const celular = () => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === CONSULTA_CELULAR || q === CONSULTA_PANELES_FLOTANTES, addEventListener() {}, removeEventListener() {} }));
+    const tableta = () => vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === CONSULTA_PANELES_FLOTANTES, addEventListener() {}, removeEventListener() {} }));
+
+    it('M-4 · bajo lg los paneles flotantes no se abren a la vez: abrir uno cierra el otro', () => {
+      tableta();
+      montarOperacion();
+      teclear('[');
+      expect(estado()).toBeTruthy();
+      teclear(']');
+      expect(panel()).toBeTruthy();
+      expect(estado()).toBeNull();
+      teclear('[');
+      expect(estado()).toBeTruthy();
+      expect(panel()).toBeNull();
+    });
+
+    it('M-4 · con ancho de sobra los dos paneles conviven', () => {
+      montarOperacion();
+      teclear('[');
+      teclear(']');
+      expect(estado()).toBeTruthy();
+      expect(panel()).toBeTruthy();
+    });
+
+    it('V5 · en celular el contenido se apila (mapa arriba, franja del estado y barra de pestañas debajo)', () => {
+      celular();
+      const { container } = montarOperacion();
+      expect(container.querySelector('[data-columna="mapa"]')!.parentElement!.className).toContain('max-sm:flex-col');
+      expect(container.querySelector('[data-columna="mapa"]')!.className).toContain('max-sm:h-auto');
+      const barra = screen.getByRole('tablist', { name: 'Paneles del mapa' });
+      expect(barra.getAttribute('aria-orientation')).toBe('horizontal');
+      expect(barra.className).toContain('max-sm:flex-row');
+    });
+
+    it('V5 · en pantalla grande la barra de pestañas es vertical', () => {
+      montarOperacion();
+      expect(screen.getByRole('tablist', { name: 'Paneles del mapa' }).getAttribute('aria-orientation')).toBe('vertical');
+    });
   });
 });

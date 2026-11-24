@@ -3,6 +3,9 @@ import { useCallback, useSyncExternalStore } from 'react';
 /** Consulta de medios del celular: por debajo del breakpoint `sm` de Tailwind (640 px). */
 export const CONSULTA_CELULAR = '(max-width: 639px)';
 
+/** Consulta de medios de los paneles flotantes de Operación: por debajo de `lg` (1024 px) se superponen al mapa. */
+export const CONSULTA_PANELES_FLOTANTES = '(max-width: 1023px)';
+
 /** Si una consulta de medios (`matchMedia`) se cumple ahora; se actualiza al cambiar. Sin `matchMedia`, false. */
 export function useConsultaMedios(consulta: string): boolean {
   const suscribir = useCallback(

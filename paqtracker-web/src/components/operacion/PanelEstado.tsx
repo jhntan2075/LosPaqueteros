@@ -31,11 +31,20 @@ export const PanelEstado: React.FC<PanelEstadoProps> = ({ abierto, onAlternar, o
   const esCelular = useConsultaMedios(CONSULTA_CELULAR);
   const registro = useRegistroAveria((unidad) => onSeleccionar({ tipo: 'vehiculo', codigo: unidad }));
   const criticas = conteoAtencion(datos);
+  // Solo cuenta las críticas (averías y pedidos en rojo); la lista de abajo trae además los avisos.
+  const textoCriticas = `${criticas} ${criticas === 1 ? 'crítica' : 'críticas'}`;
 
   if (!abierto) {
     return (
-      <div className={cn('w-11 shrink-0 bg-superficie border border-neutral-200 rounded-card shadow-xs flex flex-col items-center py-2 gap-1.5', className)}>
-        <button type="button" onClick={onAlternar} aria-label={`Abrir estado de la operación, ${criticas} requieren atención`} className={claseBoton}>
+      <div
+        className={cn(
+          'w-11 shrink-0 bg-superficie border border-neutral-200 rounded-card shadow-xs flex flex-col items-center py-2 gap-1.5',
+          // En celular la franja se tumba bajo el mapa: ancho completo y una sola fila.
+          'max-sm:w-full max-sm:h-11 max-sm:flex-row max-sm:justify-start max-sm:px-2 max-sm:py-0',
+          className,
+        )}
+      >
+        <button type="button" onClick={onAlternar} aria-label={`Abrir estado de la operación, ${textoCriticas}`} className={claseBoton}>
           <AlertTriangle aria-hidden="true" className="size-[18px]" />
           {criticas > 0 && (
             <span
@@ -66,12 +75,12 @@ export const PanelEstado: React.FC<PanelEstadoProps> = ({ abierto, onAlternar, o
       </header>
       <div className="flex-1 min-h-0 overflow-y-auto">
         {esCelular && (
-          <div className="px-3 py-2.5 border-b border-neutral-200 flex flex-wrap">
-            <PulsoOperacion onSeleccionar={onSeleccionar} />
+          <div className="px-3 py-2.5 border-b border-neutral-200">
+            <PulsoOperacion variante="panel" onSeleccionar={onSeleccionar} />
           </div>
         )}
         <RecursosOperacion onSeleccionar={onSeleccionar} />
-        <TituloGrupo nivel={3} derecha={criticas} className="px-3 pt-2.5">
+        <TituloGrupo nivel={3} derecha={<span title={textoCriticas}>{criticas}</span>} className="px-3 pt-2.5">
           Requiere atención
         </TituloGrupo>
         <ListaAtencion onSeleccionar={onSeleccionar} onCentrar={onCentrar} onRegistrarAveria={registro.abrir} />

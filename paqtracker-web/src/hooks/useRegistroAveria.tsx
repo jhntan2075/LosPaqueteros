@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { DialogoRegistrarAveria } from '../components/operacion/DialogoRegistrarAveria';
 import { formatearMomento } from '../lib/formato';
 import { useAvisos } from './useAvisos';
@@ -35,20 +36,24 @@ export function useRegistroAveria(onRegistrada: (codigoUnidad: string) => void):
   return {
     abrir: abrirRegistro,
     deshacer: deshacerAveria,
-    dialogo: registro && (
-      <DialogoRegistrarAveria
-        unidadInicial={registro.unidad}
-        onCerrar={() => setRegistro(null)}
-        onRegistrada={(respuesta) => {
-          setRegistro(null);
-          onRegistrada(respuesta.unidad);
-          mostrarAviso({
-            texto: `Avería registrada en ${respuesta.unidad} · vuelve a operar ${formatearMomento(new Date(respuesta.reincorporacionMs), datos.reloj)}`,
-            // Deshacer es la acción más valiosa justo después de registrar; la bitácora está a una pestaña.
-            accion: { etiqueta: 'Deshacer', alHacer: () => deshacerAveria(respuesta.unidad) },
-          });
-        }}
-      />
-    ),
+    // En el body: dentro del panel izquierdo (flotante, con su propio contexto de apilamiento) lo taparía el derecho.
+    dialogo:
+      registro &&
+      createPortal(
+        <DialogoRegistrarAveria
+          unidadInicial={registro.unidad}
+          onCerrar={() => setRegistro(null)}
+          onRegistrada={(respuesta) => {
+            setRegistro(null);
+            onRegistrada(respuesta.unidad);
+            mostrarAviso({
+              texto: `Avería registrada en ${respuesta.unidad} · vuelve a operar ${formatearMomento(new Date(respuesta.reincorporacionMs), datos.reloj)}`,
+              // Deshacer es la acción más valiosa justo después de registrar; la bitácora está a una pestaña.
+              accion: { etiqueta: 'Deshacer', alHacer: () => deshacerAveria(respuesta.unidad) },
+            });
+          }}
+        />,
+        document.body,
+      ),
   };
 }

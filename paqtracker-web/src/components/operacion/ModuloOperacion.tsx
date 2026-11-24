@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CircleHelp, Focus } from 'lucide-react';
-import { CONSULTA_CELULAR, useConsultaMedios } from '../../hooks/useConsultaMedios';
+import { CONSULTA_CELULAR, CONSULTA_PANELES_FLOTANTES, useConsultaMedios } from '../../hooks/useConsultaMedios';
 import { useAtajosOperacion } from '../../hooks/useAtajosOperacion';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useNavegacionPanel } from '../../hooks/useNavegacionPanel';
@@ -60,12 +60,14 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
 }) => {
   const datos = useDatosOperacion();
   const esCelular = useConsultaMedios(CONSULTA_CELULAR);
+  // Bajo lg los paneles flotan sobre el mapa y se taparían entre sí: solo uno abierto a la vez.
+  const panelesFlotantes = useConsultaMedios(CONSULTA_PANELES_FLOTANTES);
   const mapaRef = useRef<GridMapHandle>(null);
   const esSubvistaDeEstado = SUBVISTAS_DE_ESTADO.includes(subvista);
   const [estadoAbierto, setEstadoAbierto] = useState(() => esSubvistaDeEstado || leerPreferencia(CLAVE_ESTADO));
   const [enfoque, setEnfoque] = useState(false);
   const [ayudaAbierta, setAyudaAbierta] = useState(false);
-  // Código de la unidad que la cámara sigue; mover el mapa a mano o quitar la selección lo cancela.
+  // Código de la unidad que la cámara sigue; mover el mapa a mano, Esc/limpiar o cerrar el panel lo cancelan.
   const [siguiendo, setSiguiendo] = useState<string | null>(null);
 
   // La subvista es la pestaña abierta del panel derecho; 'vivo' es sin panel y las de estado no son pestañas.
@@ -95,13 +97,29 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
   const fijarEstadoAbierto = (abierto: boolean) => {
     setEstadoAbierto(abierto);
     guardarPreferencia(CLAVE_ESTADO, abierto);
+    if (abierto && panelesFlotantes && panelAbierto) nav.cerrar();
+  };
+  // Cerrar el panel derecho (✕, ] o Esc) también suelta la unidad que se seguía.
+  const cerrarPanel = () => {
+    setSiguiendo(null);
+    nav.cerrar();
   };
   // Resumen e Incidencias no tienen pestaña: lo que las pide (un enlace viejo, el mapa) abre el estado.
   const seleccionar = (seleccion: SeleccionPanel) => {
-    if (seleccion.tipo === 'resumen' || seleccion.tipo === 'incidencias') setEstadoAbierto(true);
+    if (seleccion.tipo === 'resumen' || seleccion.tipo === 'incidencias') fijarEstadoAbierto(true);
     else nav.seleccionar(seleccion);
   };
-  const alternarPanel = () => (panelAbierto ? nav.cerrar() : nav.seleccionar({ tipo: nav.pestanaActiva }));
+  const alternarPanel = () => (panelAbierto ? cerrarPanel() : nav.seleccionar({ tipo: nav.pestanaActiva }));
+  // Último fijarEstadoAbierto: el efecto del enlace viejo lo llama sin depender de su identidad (cambia en cada render).
+  const fijarEstadoAbiertoRef = useRef(fijarEstadoAbierto);
+  useEffect(() => {
+    fijarEstadoAbiertoRef.current = fijarEstadoAbierto;
+  });
+  // Bajo lg, al abrirse el panel derecho (desde donde sea) el estado se repliega sin tocar la preferencia guardada.
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect
+    if (panelesFlotantes && panelAbierto) setEstadoAbierto(false);
+  }, [panelesFlotantes, panelAbierto]);
   const limpiar = () => {
     setSiguiendo(null);
     nav.limpiar();
@@ -120,8 +138,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
   // Un enlace viejo (?panel=incidencias) abre el estado y deja la URL sin panel.
   useEffect(() => {
     if (!esSubvistaDeEstado) return;
-    // oxlint-disable-next-line react/set-state-in-effect
-    setEstadoAbierto(true);
+    fijarEstadoAbiertoRef.current(true);
     onCambiarSubvista('vivo');
   }, [esSubvistaDeEstado, onCambiarSubvista]);
 
@@ -163,26 +180,31 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
 
   const reserva = enfoque
     ? 0
-    : (estadoAbierto ? RESERVA.estadoAbierto : RESERVA.estadoCerrado) + (panelAbierto ? RESERVA.panel : 0) + RESERVA.barraPaneles + 3 * RESERVA.separacion;
+    : (estadoAbierto ? RESERVA.estadoAbierto : RESERVA.estadoCerrado) +
+      (panelAbierto ? RESERVA.panel : 0) +
+      RESERVA.barraPaneles +
+      // Hay un hueco entre cada columna: estado | mapa | barra, y uno más con el panel derecho abierto.
+      (panelAbierto ? 3 : 2) * RESERVA.separacion;
 
   return (
     <div className="flex-1 flex flex-col min-h-0 min-w-0 bg-fondo">
       <EnBarraSuperior visible={visible && !esCelular}>
         <PulsoOperacion onSeleccionar={nav.seleccionar} />
       </EnBarraSuperior>
-      <div className="relative flex-1 flex justify-center gap-2 p-2 min-h-0 min-w-0">
+      {/* En celular (bajo sm) todo se apila: el mapa toma el ancho completo y la franja del estado y la barra de pestañas van debajo. */}
+      <div className="relative flex-1 flex justify-center gap-2 p-2 min-h-0 min-w-0 max-sm:flex-col">
         {!enfoque && (
           <PanelEstado
             abierto={estadoAbierto}
             onAlternar={() => fijarEstadoAbierto(!estadoAbierto)}
             onSeleccionar={seleccionar}
             onCentrar={(punto) => mapaRef.current?.centrarEn(punto)}
-            className={estadoAbierto ? CLASES_FLOTANTE_IZQ : undefined}
+            className={estadoAbierto ? CLASES_FLOTANTE_IZQ : 'max-sm:order-2'}
           />
         )}
         <div
           data-columna="mapa"
-          className="relative h-full min-w-0 shrink aspect-[74/54] max-w-[calc(100%-var(--reserva))] bg-lienzo-mapa border border-neutral-200 rounded-card shadow-xs overflow-hidden flex max-lg:flex-1 max-lg:aspect-auto max-lg:max-w-none"
+          className="relative h-full min-w-0 shrink aspect-[74/54] max-w-[calc(100%-var(--reserva))] bg-lienzo-mapa border border-neutral-200 rounded-card shadow-xs overflow-hidden flex max-lg:flex-1 max-lg:aspect-auto max-lg:max-w-none max-sm:h-auto max-sm:order-1"
           style={{ '--reserva': `${reserva}px` } as React.CSSProperties}
         >
           <GridMap
@@ -197,7 +219,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
             indicadoresEnMapa={false}
             mostrarCoordenadas
             onSeleccionar={nav.elegirEnMapa}
-            onAbrirIncidencias={() => setEstadoAbierto(true)}
+            onAbrirIncidencias={() => fijarEstadoAbierto(true)}
             onAbrirAverias={() => nav.seleccionar({ tipo: 'flota' })}
             onAbrirFlota={() => nav.seleccionar({ tipo: 'flota' })}
             onAbrirAlmacenes={() => nav.seleccionar({ tipo: 'almacenes' })}
@@ -222,21 +244,21 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
             }
           />
           {siguiendo && (
-            <span
-              role="status"
-              aria-label={`Siguiendo ${siguiendo}`}
-              className="absolute top-14 left-1/2 -translate-x-1/2 z-10 h-7 pl-3 pr-1 rounded-full bg-superficie border border-neutral-200 shadow-xs flex items-center gap-1.5 font-sans text-body-sm text-neutral-900 whitespace-nowrap"
-            >
-              Siguiendo {siguiendo}
-              <button
-                type="button"
-                onClick={() => setSiguiendo(null)}
-                aria-label="Dejar de seguir"
-                className="size-5 rounded-full text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
-              >
-                ✕
-              </button>
-            </span>
+            <>
+              {/* El estado va aparte de la píldora: un role=status con un botón dentro no se lee bien. */}
+              <span role="status" aria-label={`Siguiendo ${siguiendo}`} className="sr-only" />
+              <div className="absolute top-14 left-1/2 -translate-x-1/2 z-10 h-7 pl-3 pr-1 rounded-full bg-superficie border border-neutral-200 shadow-xs flex items-center gap-1.5 font-sans text-body-sm text-neutral-900 whitespace-nowrap">
+                <span aria-hidden="true">Siguiendo {siguiendo}</span>
+                <button
+                  type="button"
+                  onClick={() => setSiguiendo(null)}
+                  aria-label="Dejar de seguir"
+                  className="size-5 rounded-full text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+                >
+                  ✕
+                </button>
+              </div>
+            </>
           )}
         </div>
         {!enfoque && panelAbierto && (
@@ -247,7 +269,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
               onSeguir={setSiguiendo}
               seleccion={nav.seleccionPanel}
               onSeleccionar={nav.seleccionar}
-              onCerrar={nav.cerrar}
+              onCerrar={cerrarPanel}
               onCentrar={(punto) => mapaRef.current?.centrarEn(punto)}
               onVolver={nav.volver}
               etiquetaVolver={nav.etiquetaVolver}
@@ -259,7 +281,8 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
         {!enfoque && (
           <BarraPaneles
             pestanas={PESTANAS_OPERACION}
-            className="h-full rounded-card border border-neutral-200 overflow-hidden"
+            orientacion={esCelular ? 'horizontal' : 'vertical'}
+            className="h-full rounded-card border border-neutral-200 overflow-hidden max-sm:order-3 max-sm:h-auto max-sm:w-full max-sm:flex-row max-sm:border-l-0 max-sm:[&>button]:flex-1 max-sm:[&>button]:border-l-0 max-sm:[&>button]:border-t-2"
             activa={panelAbierto ? nav.pestanaActiva : null}
             onSeleccionar={(tipo) => nav.seleccionar({ tipo })}
             conteos={{ flota: flota.averiadas.length, pedidos: riesgo.rojo, almacenes: almacenesConStockBajo }}
