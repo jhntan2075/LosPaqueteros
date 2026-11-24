@@ -9,7 +9,7 @@ type Paleta = {
   critical: Escala
 }
 
-type Funciones = Record<'fondo' | 'superficie' | 'inverso' | 'sobre-inverso' | 'sobre-color' | 'velo' | 'sombra', string>
+type Funciones = Record<'fondo' | 'superficie' | 'lienzo-mapa' | 'inverso' | 'sobre-inverso' | 'sobre-color' | 'velo' | 'sombra', string>
 
 export declare const paleta: Paleta
 export declare const paletaOscura: Paleta
