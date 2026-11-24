@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { cn } from '../../lib/clases';
 import { ALMACENES, CORTE_OCUPACION, UNIDADES } from '../../config/dominio';
 import { alertaStockBajo, NOMBRE_CARGA, SITUACION_UNIDAD, etiquetaPlazo, nombreAveria } from '../../config/glosario';
 import { admisionDeAverias, useAveriaPendiente } from '../../hooks/useAverias';
@@ -12,6 +13,7 @@ import type { Coordenada } from '../../types/domain';
 import type { PedidoOperacion, SeleccionPanel, UnidadOperacion } from '../../types/operacion';
 import { TITULO_PESTANA } from '../../hooks/useNavegacionPanel';
 import { buscarPedido, type SeleccionResaltable } from '../../lib/envios';
+import { Boton } from '../ui';
 import { FilaFraccion } from './FilaFraccion';
 import { EnviosAlmacen, ListaAlmacenes } from './ListaAlmacenes';
 import { ListaPedidos } from './ListaPedidos';
@@ -50,6 +52,12 @@ interface PanelLateralProps {
   resaltado?: SeleccionResaltable | null;
   /** Marca un objeto desde una fila de lista, sin salir de la lista. */
   onResaltar?: (objeto: SeleccionResaltable) => void;
+  /** 'flotante' (por defecto) se superpone al mapa; 'columna' llena la columna que lo contiene. */
+  variante?: 'flotante' | 'columna';
+  /** Código de la unidad que la cámara está siguiendo, si hay una. */
+  siguiendo?: string | null;
+  /** Sigue (código) o deja de seguir (null) una unidad; sin él no se ofrece seguir. */
+  onSeguir?: (codigo: string | null) => void;
 }
 
 /** Mismo punto de 7 px para los cuatro niveles: la forma del semáforo no cambia de una pantalla a otra. */
@@ -295,7 +303,7 @@ const RecuadroAveria: React.FC<{ unidad: UnidadOperacion; reloj: Date }> = ({ un
 
 const DetalleVehiculo: React.FC<
   { unidad: UnidadOperacion; onRegistrarAveria: AbrirRegistroAveria; onDeshacerAveria: (unidad: string) => void } & Omit<PanelLateralProps, 'seleccion'>
-> = ({ unidad, onSeleccionar, onCentrar, onCerrar, onRegistrarAveria, onDeshacerAveria, onVolver, etiquetaVolver }) => {
+> = ({ unidad, onSeleccionar, onCentrar, onCerrar, onRegistrarAveria, onDeshacerAveria, onVolver, etiquetaVolver, siguiendo, onSeguir }) => {
   const volver = onVolver ?? (() => onSeleccionar({ tipo: 'incidencias' }));
   const [pestana, setPestana] = useState<'resumen' | 'ruta'>('resumen');
   const parametros = UNIDADES[unidad.tipo];
@@ -398,6 +406,11 @@ const DetalleVehiculo: React.FC<
         <button type="button" onClick={() => onCentrar(unidad.posicion)} className="font-sans font-medium text-primary-600 hover:underline">
           Centrar en el mapa
         </button>
+        {onSeguir && fueraDelAlmacen(unidad) && (
+          <Boton variante="secundario" tamano="sm" aria-pressed={siguiendo === unidad.codigo} onClick={() => onSeguir(siguiendo === unidad.codigo ? null : unidad.codigo)}>
+            {siguiendo === unidad.codigo ? 'Dejar de seguir' : 'Seguir en el mapa'}
+          </Boton>
+        )}
         {!averiada &&
           !pendiente &&
           (admision.admite ? (
@@ -524,6 +537,9 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
   etiquetaVolver,
   resaltado = null,
   onResaltar,
+  variante = 'flotante',
+  siguiendo,
+  onSeguir,
 }) => {
   const datos = useDatosOperacion();
   const registro = useRegistroAveria((u) => onSeleccionar({ tipo: 'vehiculo', codigo: u }));
@@ -537,7 +553,10 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
   return (
     <aside
       aria-label="Incidencias, flota y bitácora"
-      className="absolute right-3 top-0 bottom-0 z-20 w-[340px] bg-superficie border border-neutral-200 rounded-card shadow-overlay flex flex-col overflow-hidden"
+      className={cn(
+        'bg-superficie border border-neutral-200 rounded-card shadow-overlay flex flex-col overflow-hidden',
+        variante === 'columna' ? 'relative h-full w-full' : 'absolute right-3 top-0 bottom-0 z-20 w-[340px]',
+      )}
       data-sin-zoom
       onPointerDown={(e) => e.stopPropagation()}
     >
@@ -570,6 +589,8 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
           onCerrar={onCerrar}
           onRegistrarAveria={registro.abrir}
           onDeshacerAveria={registro.deshacer}
+          siguiendo={siguiendo}
+          onSeguir={onSeguir}
           onVolver={onVolver}
           etiquetaVolver={etiquetaVolver}
         />

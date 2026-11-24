@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, BarChart3, Package, ScrollText, Truck, Warehouse } from 'lucide-react';
+import { cn } from '../../lib/clases';
 import type { PestanaPanel } from '../../types/operacion';
 
 const PESTANAS: { tipo: PestanaPanel; etiqueta: string; Icono: React.ComponentType<{ className?: string }> }[] = [
@@ -17,20 +18,23 @@ interface BarraPanelesProps {
   onSeleccionar: (tipo: PestanaPanel) => void;
   /** Contador de alerta por pestaña; 0 o ausente no muestra insignia. */
   conteos?: Partial<Record<PestanaPanel, number>>;
+  /** Pestañas que se muestran, en este orden; por defecto las seis. */
+  pestanas?: PestanaPanel[];
+  className?: string;
 }
 
 /**
  * Barra vertical fija a la derecha del mapa, siempre visible (reemplaza los accesos flotantes que
  * desaparecían al abrir el panel): abre o cambia la pestaña del panel lateral.
  */
-export const BarraPaneles: React.FC<BarraPanelesProps> = ({ activa, onSeleccionar, conteos = {} }) => (
+export const BarraPaneles: React.FC<BarraPanelesProps> = ({ activa, onSeleccionar, conteos = {}, pestanas, className }) => (
   <nav
     aria-label="Paneles del mapa"
     role="tablist"
     aria-orientation="vertical"
-    className="w-16 shrink-0 bg-superficie border-l border-neutral-200 flex flex-col items-stretch"
+    className={cn('w-16 shrink-0 bg-superficie border-l border-neutral-200 flex flex-col items-stretch', className)}
   >
-    {PESTANAS.map(({ tipo, etiqueta, Icono }) => {
+    {(pestanas ? pestanas.flatMap((t) => PESTANAS.filter((p) => p.tipo === t)) : PESTANAS).map(({ tipo, etiqueta, Icono }) => {
       const esActiva = activa === tipo;
       const conteo = conteos[tipo];
       return (

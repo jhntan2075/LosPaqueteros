@@ -5,8 +5,9 @@ import { formatearDiaMesHora } from '../../lib/formato';
 import { clienteApi } from '../../services/clienteApi';
 import { INICIO_MS, pedidoApi } from '../../test/fabricas';
 import { MIN, datosRubrica, mensajeRubrica, objetoMapa, prepararEntornoMapa } from '../../test/rubrica/escenario';
-import { montarOperacion } from '../../test/rubrica/montaje';
+import { montarOperacion, renderConDatos } from '../../test/rubrica/montaje';
 import type { MensajeEstadoApi } from '../../types/api';
+import { PanelLateral } from './PanelLateral';
 
 // Detalle de pedido y de unidad: cliente, vehículos de un pedido fraccionado, llegada estimada con fecha,
 // trazabilidad en orden, qué hace la unidad y el pin del pedido que se está entregando.
@@ -171,5 +172,43 @@ describe('Volver desde un detalle', () => {
     expect(panel().getByRole('heading', { name: /A-01/ })).toBeTruthy();
     fireEvent.click(panel().getByRole('button', { name: 'Volver a Almacén Central' }));
     expect(panel().getByRole('heading', { name: 'Almacén Central' })).toBeTruthy();
+  });
+});
+
+describe('PanelLateral suelto: variante y seguir', () => {
+  const montarPanel = (props: Partial<React.ComponentProps<typeof PanelLateral>> & Pick<React.ComponentProps<typeof PanelLateral>, 'seleccion'>) =>
+    renderConDatos(<PanelLateral onSeleccionar={vi.fn()} onCerrar={vi.fn()} onCentrar={vi.fn()} {...props} />);
+
+  it('en columna ocupa el alto del contenedor y no flota', () => {
+    montarPanel({ seleccion: { tipo: 'pedidos' }, variante: 'columna' });
+    const aside = screen.getByRole('complementary', { name: 'Incidencias, flota y bitácora' });
+    expect(aside.className).not.toContain('absolute');
+    expect(aside.className).toContain('h-full');
+  });
+
+  it('por defecto flota sobre el mapa', () => {
+    montarPanel({ seleccion: { tipo: 'pedidos' } });
+    expect(screen.getByRole('complementary', { name: 'Incidencias, flota y bitácora' }).className).toContain('absolute');
+  });
+
+  it('"Seguir en el mapa" avisa con el código de la unidad', () => {
+    const onSeguir = vi.fn();
+    montarPanel({ seleccion: { tipo: 'vehiculo', codigo: 'A-01' }, onSeguir });
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir en el mapa' }));
+    expect(onSeguir).toHaveBeenCalledWith('A-01');
+  });
+
+  it('si ya se la sigue, ofrece "Dejar de seguir" y avisa con null', () => {
+    const onSeguir = vi.fn();
+    montarPanel({ seleccion: { tipo: 'vehiculo', codigo: 'A-01' }, onSeguir, siguiendo: 'A-01' });
+    const boton = screen.getByRole('button', { name: 'Dejar de seguir' });
+    expect(boton.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(boton);
+    expect(onSeguir).toHaveBeenCalledWith(null);
+  });
+
+  it('sin onSeguir no hay botón de seguir', () => {
+    montarPanel({ seleccion: { tipo: 'vehiculo', codigo: 'A-01' } });
+    expect(screen.queryByRole('button', { name: /seguir/i })).toBeNull();
   });
 });
