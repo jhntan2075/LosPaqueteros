@@ -1,5 +1,6 @@
 import { ALMACENES, UNIDADES, type TipoUnidad } from '../config/dominio';
 import { distanciaManhattan } from './factibilidad';
+import { capitalizar } from './formato';
 import { nivelDeOcupacion, nivelDeStock, type NivelCarga } from './semaforo';
 import type { AlmacenOperacion, DatosOperacion, PedidoOperacion, UnidadOperacion } from '../types/operacion';
 
@@ -7,6 +8,9 @@ import type { AlmacenOperacion, DatosOperacion, PedidoOperacion, UnidadOperacion
 
 /** Unidad fuera del almacén (en ruta, en refrigerio o averiada): se dibuja en el mapa y puede llevar carga. */
 export const fueraDelAlmacen = (u: Pick<UnidadOperacion, 'estado'>) => u.estado !== 'DISPONIBLE' && u.estado !== 'FUERA_DE_TURNO';
+
+/** Nombre de una unidad para las listas y los detalles: "Moto M01". */
+export const nombreUnidad = (u: Pick<UnidadOperacion, 'tipo' | 'codigo'>) => `${capitalizar(UNIDADES[u.tipo].nombre)} ${u.codigo}`;
 
 export const unidadPorCodigo = (datos: DatosOperacion, codigo: string): UnidadOperacion | undefined =>
   datos.flota.find((u) => u.codigo === codigo);
