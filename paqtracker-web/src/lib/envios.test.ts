@@ -34,6 +34,7 @@ const pedido = (codigo: string, fracciones: Fraccion[], extra: Partial<PedidoOpe
   cantidad: 2,
   plazoHoras: 36,
   registrado: '',
+  registroFecha: AHORA,
   horaLimite: '',
   eta: '',
   holgura: '',

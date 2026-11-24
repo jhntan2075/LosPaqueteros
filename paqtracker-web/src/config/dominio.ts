@@ -13,6 +13,9 @@ export const MALLA_ALTO_KM = 50;
 /** Tiempo de acondicionamiento del producto por entrega, en minutos. */
 export const TIEMPO_SERVICIO_MINUTOS = 60;
 
+/** Minutos que un pedido puede esperar unidad antes de que Operación lo marque como aviso. */
+export const UMBRAL_ESPERA_UNIDAD_MIN = 30;
+
 export type TipoUnidad = 'AUTO' | 'MOTO' | 'BICICLETA';
 
 export interface ParametrosUnidad {

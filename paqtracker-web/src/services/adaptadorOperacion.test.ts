@@ -36,6 +36,11 @@ describe('adaptador de pedidos', () => {
     expect(pedido.eta).toBe('03/03 11:00');
   });
 
+  it('trae el registro del pedido como fecha', () => {
+    const pedido = datosOperacion({ pedidos: [pedidoApi({ registroMs: INICIO_MS + 5 * 60_000 })] }).pedidos['#1001'];
+    expect(pedido.registroFecha.getTime()).toBe(INICIO_MS + 5 * 60_000);
+  });
+
   it('sin ETA mide la holgura contra el reloj y muestra "—"', () => {
     const pedido = datosOperacion({ pedidos: [pedidoApi()] }).pedidos['#1001'];
     expect(pedido.eta).toBe('—');

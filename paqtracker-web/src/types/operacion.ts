@@ -146,6 +146,8 @@ export interface PedidoOperacion {
   /** Plazo de entrega en horas; los archivos de ventas pueden traer plazos fuera del catálogo de la UI. */
   plazoHoras: number;
   registrado: string;
+  /** Cuándo se registró, como fecha: mide cuánto espera un pedido sin unidad. */
+  registroFecha: Date;
   horaLimite: string;
   eta: string;
   holgura: string;
