@@ -2,6 +2,17 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Desplazable sin barra visible (grupo izquierdo de la barra superior en el celular). */
+@layer utilities {
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 :root {
   /* Los colores son variables por tema, generadas desde tailwind.config.js (fuente única; ver
      docs/design-system.md). El tema oscuro se activa con la clase `oscuro` en <html>. */

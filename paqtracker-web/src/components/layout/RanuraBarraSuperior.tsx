@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 export const ID_RANURA_BARRA_SUPERIOR = 'ranura-barra-superior';
 
 export const RanuraBarraSuperior: React.FC = () => (
-  <div id={ID_RANURA_BARRA_SUPERIOR} className="flex-1 min-w-0 flex items-center justify-center px-2" />
+  <div id={ID_RANURA_BARRA_SUPERIOR} className="flex-1 min-w-0 overflow-hidden flex items-center px-2 [&>*]:mx-auto" />
 );
 
 interface EnBarraSuperiorProps {

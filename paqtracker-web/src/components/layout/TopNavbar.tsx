@@ -3,6 +3,7 @@ import logo from '../../assets/marca/logo.svg';
 import { LayoutGrid, Package, PlayCircle, BarChart3, Radio, Settings, LogOut } from 'lucide-react';
 import { RelojesBarra } from './RelojesBarra';
 import { RanuraBarraSuperior } from './RanuraBarraSuperior';
+import { formatearAntiguedad } from '../../lib/formato';
 import { SEGUNDOS_SIN_ACTUALIZAR } from './FooterBar';
 import { SelectorTema } from './SelectorTema';
 import { useSesion } from '../sesion/contextoSesion';
@@ -45,13 +46,14 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   ];
 
   const sinDatos = conectado && segundosDesdeActualizacion >= SEGUNDOS_SIN_ACTUALIZAR;
-  const antiguedad =
-    segundosDesdeActualizacion < 60 ? `${segundosDesdeActualizacion} s` : `${Math.floor(segundosDesdeActualizacion / 60)} min`;
+  const antiguedad = formatearAntiguedad(segundosDesdeActualizacion);
 
   return (
     <header className="h-[52px] bg-superficie border-b border-neutral-300 px-3 md:px-4 flex items-center justify-between z-30 select-none shadow-xs shrink-0">
       {/* 1. Lado Izquierdo: Marca + Pestañas de Módulos */}
-      <div className="flex items-center gap-2 sm:gap-3">
+      {/* Desde sm manda el presupuesto de ancho (no se encoge: la ranura del centro cede); en el celular se
+          desplaza en vez de empujar al grupo derecho fuera de la pantalla. */}
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0 max-sm:overflow-x-auto no-scrollbar sm:shrink-0">
         {/* Isotipo y Nombre */}
         <div className="flex items-center gap-2 shrink-0">
           <img src={logo} alt="" aria-hidden="true" className="h-[30px] w-auto" />
@@ -61,7 +63,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         </div>
 
         {/* Separador vertical */}
-        <div className="h-5 w-px bg-neutral-200 shrink-0 mx-1" />
+        <div className="h-5 w-px bg-neutral-200 shrink-0 mx-1 hidden sm:block" />
 
         {/* Pestañas Principales (Segmented Navigation) */}
         <nav className="flex items-center gap-1 shrink-0" aria-label="Navegación principal">
@@ -75,7 +77,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                 aria-current={esActivo ? 'page' : undefined}
                 aria-label={item.label}
                 title={item.label}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-control text-body-sm tabular-nums font-medium transition cursor-pointer ${
+                className={`flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-control text-body-sm tabular-nums font-medium transition cursor-pointer ${
                   esActivo
                     ? 'bg-primary-100 text-primary-600 shadow-xs font-semibold'
                     : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
@@ -85,7 +87,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                   className={`size-4 shrink-0 ${esActivo ? 'text-primary-600' : 'text-neutral-600'}`}
                   strokeWidth={esActivo ? 2.2 : 1.8}
                 />
-                <span className={esActivo ? 'hidden xl:inline' : 'hidden 2xl:inline'}>{item.label}</span>
+                <span className={esActivo ? 'hidden 2xl:inline' : 'hidden min-[2200px]:inline'}>{item.label}</span>
               </button>
             );
           })}

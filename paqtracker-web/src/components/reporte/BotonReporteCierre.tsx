@@ -21,7 +21,7 @@ export const BotonReporteCierre: React.FC<{ compacto?: boolean }> = ({ compacto 
         onClick={() => setGeneradoEn(datos.reloj)}
         {...(compacto ? { tamano: 'sm', variante: 'secundario', 'aria-label': nombre, title: nombre } : { className: 'w-full' })}
       >
-        {compacto ? <span className="hidden xl:inline">Reporte de cierre</span> : nombre}
+        {compacto ? <span className="hidden 2xl:inline">Reporte de cierre</span> : nombre}
       </Boton>
       {generadoEn && <DialogoReporteCierre ejecucionId={datos.ejecucionId} diaADia={diaADia} reloj={generadoEn} onCerrar={() => setGeneradoEn(null)} />}
     </>
