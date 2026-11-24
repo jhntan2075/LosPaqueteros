@@ -70,4 +70,45 @@ describe('useCerrarConEscape', () => {
     expect(onCerrar).toHaveBeenCalledTimes(1);
     boton.remove();
   });
+
+  describe('con varias capas abiertas', () => {
+    it('Escape cierra solo la última que se abrió; al cerrarla, la siguiente cierra la de abajo', () => {
+      const cerrarA = vi.fn();
+      const cerrarB = vi.fn();
+      const { rerender } = renderHook(({ abierto }) => useCerrarConEscape(abierto, cerrarB), { initialProps: { abierto: false } });
+      renderHook(() => useCerrarConEscape(true, cerrarA));
+      rerender({ abierto: true });
+      // A se abrió antes que B, aunque B se haya montado antes.
+      const primero = escape();
+      expect(cerrarB).toHaveBeenCalledTimes(1);
+      expect(cerrarA).not.toHaveBeenCalled();
+      expect(primero.defaultPrevented).toBe(true);
+      rerender({ abierto: false });
+      escape();
+      expect(cerrarA).toHaveBeenCalledTimes(1);
+      expect(cerrarB).toHaveBeenCalledTimes(1);
+    });
+
+    it('un onCerrar nuevo en cada render no cambia la posición de la capa', () => {
+      const cerrarB = vi.fn();
+      const cerrarA = vi.fn();
+      const a = renderHook(({ cerrar }) => useCerrarConEscape(true, cerrar), { initialProps: { cerrar: () => {} } });
+      renderHook(() => useCerrarConEscape(true, cerrarB));
+      a.rerender({ cerrar: cerrarA });
+      escape();
+      expect(cerrarB).toHaveBeenCalledTimes(1);
+      expect(cerrarA).not.toHaveBeenCalled();
+    });
+
+    it('al desmontar la de arriba, Escape vuelve a la de abajo', () => {
+      const cerrarA = vi.fn();
+      const cerrarB = vi.fn();
+      renderHook(() => useCerrarConEscape(true, cerrarA));
+      const b = renderHook(() => useCerrarConEscape(true, cerrarB));
+      b.unmount();
+      escape();
+      expect(cerrarA).toHaveBeenCalledTimes(1);
+      expect(cerrarB).not.toHaveBeenCalled();
+    });
+  });
 });

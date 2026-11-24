@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { createRef } from 'react';
+import { createRef, useState } from 'react';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prepararEntornoMapa } from '../../test/rubrica/escenario';
 import { renderConDatos } from '../../test/rubrica/montaje';
 import { GridMap, type GridMapHandle } from './GridMap';
+import { useCerrarConEscape } from '../../hooks/useCerrarConEscape';
 
 beforeEach(() => {
   prepararEntornoMapa();
@@ -118,6 +119,30 @@ describe('GridMap · Esc sin choques', () => {
     expect(screen.getByRole('region', { name: 'Filtros del mapa' })).toBeTruthy();
     // Un segundo Esc, ya sin sugerencias, sí cierra el panel.
     fireEvent.keyDown(entrada, { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'Filtros del mapa' })).toBeNull();
+  });
+
+  it('con Filtros abierto y una capa que se abre después (un diálogo), Esc cierra solo la de arriba y luego Filtros', () => {
+    function MapaConDialogo() {
+      const [dialogo, setDialogo] = useState(false);
+      useCerrarConEscape(dialogo, () => setDialogo(false));
+      return (
+        <>
+          <GridMap {...base} />
+          <button type="button" onClick={() => setDialogo(true)}>
+            Abrir diálogo
+          </button>
+          {dialogo && <div role="dialog" aria-label="Diálogo de prueba" />}
+        </>
+      );
+    }
+    renderConDatos(<MapaConDialogo />);
+    fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir diálogo' }));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Diálogo de prueba' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Filtros del mapa' })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('region', { name: 'Filtros del mapa' })).toBeNull();
   });
 });
