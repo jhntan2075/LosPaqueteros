@@ -73,6 +73,10 @@ export interface GridMapHandle {
    * mapa aún no midió su contenedor y no pudo centrar.
    */
   centrarEn: (punto: Coordenada) => boolean;
+  /** Lleva el foco al campo de búsqueda del mapa (atajo de teclado). */
+  enfocarBuscador: () => void;
+  /** Abre o cierra el panel de Capas y leyenda (atajo de teclado). */
+  alternarLeyenda: () => void;
 }
 
 interface GridMapProps {
@@ -97,6 +101,14 @@ interface GridMapProps {
   onHoverCoordenada?: (coord: Coordenada) => void;
   /** 'simulacion': barra reducida (búsqueda y riesgo); tocar un objeto abre su detalle igual que en Operación. */
   variante?: 'operacion' | 'simulacion';
+  /** Píldoras de riesgo, bloqueos y averías e indicadores de ocupación sobre el mapa. Con false solo queda el buscador. */
+  indicadoresEnMapa?: boolean;
+  /** Muestra el nodo bajo el cursor (x · y en km) en la esquina inferior derecha. */
+  mostrarCoordenadas?: boolean;
+  /** Controles propios de la pantalla, al final de la pila de zoom. */
+  controlesExtra?: React.ReactNode;
+  /** El usuario movió la vista (arrastre, rueda, teclado o botones de zoom); no se llama al centrar por código. */
+  onVistaMovida?: () => void;
   children?: React.ReactNode;
 }
 
@@ -177,6 +189,10 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     onAbrirAlmacenes,
     onHoverCoordenada,
     variante = 'operacion',
+    indicadoresEnMapa = true,
+    mostrarCoordenadas = false,
+    controlesExtra,
+    onVistaMovida,
     children,
   },
   ref,
@@ -195,7 +211,12 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   const [vistaUsuario, setVistaUsuario] = useState<Vista | null>(null);
   const vista = ancho > 0 && alto > 0 ? (vistaUsuario ? limitarVista(vistaUsuario, lienzo) : vistaCompleta(lienzo)) : null;
   const [isDragging, setIsDragging] = useState(false);
-  const arrastreRef = useRef({ x: 0, y: 0, inicioX: 0, inicioY: 0, objeto: null as string | null, activo: false });
+  const arrastreRef = useRef({ x: 0, y: 0, inicioX: 0, inicioY: 0, objeto: null as string | null, activo: false, avisado: false });
+  // La rueda se registra una vez por ancho de panel: el aviso se lee de una ref para no usar uno viejo.
+  const onVistaMovidaRef = useRef(onVistaMovida);
+  useEffect(() => {
+    onVistaMovidaRef.current = onVistaMovida;
+  });
 
   const refBuscador = useRef<HTMLInputElement>(null);
   const opcionesDeBusqueda = useMemo(() => opcionesBusqueda(destinos, unidades), [destinos, unidades]);
@@ -272,7 +293,11 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     animarA(limitarVista({ escala, x: centroX - punto.x * escala, y: alto / 2 - punto.y * escala }, lienzo));
     return true;
   };
-  useImperativeHandle(ref, () => ({ centrarEn }));
+  useImperativeHandle(ref, () => ({
+    centrarEn,
+    enfocarBuscador: () => refBuscador.current?.focus(),
+    alternarLeyenda: () => alternarLeyenda(!leyendaAbierta),
+  }));
 
   // La rueda se registra como listener no pasivo: React la marca pasiva y preventDefault no detendría el scroll.
   // Sobre paneles flotantes ([data-sin-zoom]) la rueda desplaza el panel en lugar de acercar el mapa.
@@ -291,6 +316,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
       };
       if (animacionRef.current !== null) cancelAnimationFrame(animacionRef.current);
       animacionRef.current = null;
+      onVistaMovidaRef.current?.();
       const factor = factorDeRueda(evento, rect.height);
       setVistaUsuario((actual) =>
         acercarEn(actual ? limitarVista(actual, l) : vistaCompleta(l), factor, evento.clientX - rect.left, evento.clientY - rect.top, l),
@@ -317,12 +343,19 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
       inicioY: e.clientY,
       objeto: destino.closest('[data-objeto]')?.getAttribute('data-objeto') ?? null,
       activo: true,
+      avisado: false,
     };
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!vista || !containerRef.current) return;
     if (isDragging) {
+      const a = arrastreRef.current;
+      // Se avisa una vez por arrastre, cuando deja de ser un toque.
+      if (!a.avisado && Math.hypot(e.clientX - a.inicioX, e.clientY - a.inicioY) > TOLERANCIA_CLIC_PX) {
+        a.avisado = true;
+        onVistaMovida?.();
+      }
       setVistaUsuario(limitarVista({ ...vista, x: e.clientX - arrastreRef.current.x, y: e.clientY - arrastreRef.current.y }, lienzo));
     }
     if (!isDragging) {
@@ -360,9 +393,14 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   };
 
   const acercarAlCentro = (factor: number) => {
-    if (vista) animarA(acercarEn(vista, factor, ancho / 2, alto / 2, lienzo));
+    if (!vista) return;
+    onVistaMovida?.();
+    animarA(acercarEn(vista, factor, ancho / 2, alto / 2, lienzo));
   };
-  const verTodo = () => animarA(vistaCompleta(lienzo), () => setVistaUsuario(null));
+  const verTodo = () => {
+    onVistaMovida?.();
+    animarA(vistaCompleta(lienzo), () => setVistaUsuario(null));
+  };
 
   // Teclado con el mapa enfocado: + y - acercan y alejan, 0 encuadra la malla, las flechas desplazan.
   const alPresionarTecla = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -378,6 +416,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     else if (e.key === '0') verTodo();
     else if (desplazamientos[e.key]) {
       const [dx, dy] = desplazamientos[e.key];
+      onVistaMovida?.();
       animarA(limitarVista({ ...vista, x: vista.x + dx, y: vista.y + dy }, lienzo));
     } else return;
     e.preventDefault();
@@ -444,6 +483,8 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
       >
         <BuscadorMapa opciones={opcionesDeBusqueda} onElegir={elegirOpcion} refEntrada={refBuscador} />
 
+        {indicadoresEnMapa && (
+        <>
         <button
           type="button"
           onClick={onAbrirIncidencias}
@@ -491,6 +532,8 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
             onAbrirAlmacenes={onAbrirAlmacenes}
           />
         </div>
+        </>
+        )}
       </div>
 
       {/* 2. Controles de zoom (a la izquierda del panel derecho si está abierto) */}
@@ -527,6 +570,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
         <span className="text-caption tabular-nums text-center text-neutral-600 font-semibold block">
           {vista ? Math.round((vista.escala / escalaBase) * 100) : 100}%
         </span>
+        {controlesExtra}
       </div>
 
       {/* 3. Capas y leyenda (panel flotante, no modal) y barra de escala */}
@@ -608,6 +652,18 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
       {/* Tooltip del objeto bajo el cursor (identifica; el detalle se abre con clic) */}
       {vista && hover && !isDragging && (
         <TooltipObjeto objeto={hover} vista={vista} lienzo={lienzo} unidades={unidades} destinos={destinos} bloqueos={bloqueos} almacenes={almacenes} />
+      )}
+
+      {/* Nodo bajo el cursor, con el estilo de la barra de escala. aria-live="off": cambia con cada movimiento. */}
+      {mostrarCoordenadas && vista && cursorEnMapa && (
+        <span
+          role="status"
+          aria-live="off"
+          aria-label="Nodo bajo el cursor"
+          className="absolute right-3 bottom-3 z-10 bg-superficie/95 backdrop-blur-xs px-2.5 py-1 rounded-control border border-neutral-200 shadow-xs pointer-events-none tabular-nums text-caption text-neutral-600"
+        >
+          x {nodoActivo.x} · y {nodoActivo.y} km
+        </span>
       )}
 
       {children}
