@@ -77,17 +77,20 @@ mapa.
 
 | Zona | Contenido |
 |---|---|
-| Arriba (barra superior) | El pulso del día: ocupación de la flota y de los almacenes, cumplimiento, pedidos en camino, en espera (desde `xl`) y entregados hoy (desde `2xl`), y el reporte de cierre. Junto a los dos relojes (operación y real) |
+| Arriba (barra superior) | El pulso del día: ocupación de la flota y de los almacenes, cumplimiento, pedidos en camino, en espera (desde `2xl`) y entregados hoy (desde 1800 px), y el reporte de cierre. Junto a los relojes (operación y real, este desde 1366 px) |
 | A la izquierda | Estado de la operación: recursos (flota, almacenes, red vial) y "Requiere atención", ordenado por gravedad y con filtros. Cerrado queda una franja con el contador de críticos |
 | Al centro | El mapa, con buscador con sugerencias, capas y leyenda, y los botones de modo enfoque y de ayuda |
 | A la derecha | Las listas y el detalle (Flota, Pedidos, Almacenes y Bitácora) con su barra vertical de pestañas, siempre visible |
 
-El pulso del día usa la ranura de la barra superior (`layout/RanuraBarraSuperior.tsx`) y se achica por
-ancho: con poco espacio se omiten primero "Entregados hoy" y "En espera", y el reporte de cierre queda
-solo como ícono (el texto aparece desde `xl`). Las
+El pulso del día usa la ranura de la barra superior (`layout/RanuraBarraSuperior.tsx`), que recorta lo que
+no cabe y nunca lo pinta bajo los relojes. Se achica por ancho: con poco espacio se omiten primero
+"Entregados hoy" (desde 1800 px) y "En espera" (desde `2xl`), y el reporte de cierre queda solo como ícono
+(el texto aparece desde 1800 px). Para que el pulso quepa, los módulos de la barra van solo con ícono hasta
+2200 px (conservan su nombre accesible y su `title`), y el reloj real aparece desde 1366 px. Bajo 1280 px
+el pulso no cabe en la barra y va dentro del panel de estado, como en el celular. Las
 listas de Flota y Pedidos no se reordenan mientras el puntero o el foco están sobre ellas, y Esc cierra solo la capa de arriba.
 "Seguir en el mapa" (en el detalle de una unidad) mantiene la cámara sobre ella hasta mover el mapa a
-mano o quitar la selección.
+mano, quitar la selección o cerrar el panel.
 
 **Atajos de teclado.** Valen mientras la pantalla está visible y no se escribe en un campo ni hay un
 diálogo abierto. `?` o el botón de ayuda del mapa muestran esta misma tabla.
@@ -106,11 +109,13 @@ diálogo abierto. `?` o el botón de ayuda del mapa muestran esta misma tabla.
 | `?` | Mostrar la ayuda |
 | `Esc` | Cerrar lo que esté abierto o quitar la selección |
 
-**En celular** (menos de 640 px). El mapa llena el ancho y los paneles flotan sobre él ocupando la
-pantalla. La barra superior no lleva el pulso: el resumen del día aparece dentro del panel de estado,
-arriba. Las acciones de "Requiere atención", incluido registrar una avería, funcionan igual. Entre 640
-y 1024 px los paneles también flotan sobre el mapa en lugar de quitarle ancho; de 1024 px en adelante
-van en columna a sus lados.
+**En celular** (menos de 640 px). El mapa llena el ancho y debajo se apilan la franja del estado y la barra
+de pestañas (horizontal); los paneles flotan sobre él ocupando la pantalla. La barra superior no lleva el
+pulso: el resumen del día aparece dentro del panel de estado, arriba, en una cuadrícula de 2 × 2 con el
+reporte de cierre a ancho completo. El grupo izquierdo de la barra (marca y módulos) se desplaza si no cabe.
+Las acciones de "Requiere atención", incluido registrar una avería, funcionan igual. Entre 640
+y 1024 px los paneles también flotan sobre el mapa en lugar de quitarle ancho (y abrir uno cierra el otro);
+de 1024 px en adelante van en columna a sus lados.
 
 ## Validación de daltonismo (simulación Machado, ΔE76)
 

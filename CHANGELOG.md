@@ -13,13 +13,16 @@ en `docs/design-system.md`.
 **Distribución**
 - Arriba, en la barra superior (ranura `RanuraBarraSuperior`), el pulso del día: ocupación de la flota y de
   los almacenes (G01–G04), cumplimiento, en camino, en espera, entregados hoy y el reporte de cierre (G09),
-  junto a los dos relojes. Se achica por ancho: lo menos urgente (entregados hoy, en espera) se omite primero
-  y el reporte queda como ícono. Operación ya no lleva barra inferior.
+  junto a los relojes. Se achica por ancho: lo menos urgente (entregados hoy, en espera) se omite primero,
+  el reporte queda como ícono, los módulos de la barra van solo con ícono hasta 2200 px y, bajo 1280 px, el
+  pulso pasa al panel de estado. Operación ya no lleva barra inferior.
 - A la izquierda, el panel "Estado de la operación": recursos (flota, almacenes, red vial) y "Requiere
   atención". A la derecha, el panel con Flota, Pedidos, Almacenes y Bitácora y su barra vertical. Resumen e
   Incidencias dejan de ser pestañas: los enlaces viejos (`?panel=resumen`, `?panel=incidencias`) abren el
   panel de estado.
-- En celular los paneles flotan sobre el mapa y el resumen del día entra en el panel de estado.
+- En celular el mapa llena el ancho y la franja del estado y la barra de pestañas se apilan debajo; los
+  paneles flotan sobre el mapa (bajo 1024 px abrir uno cierra el otro) y el resumen del día entra en el panel
+  de estado como cuadrícula de 2 × 2.
 
 **Mapa**
 - Buscador con sugerencias (pedido, unidad o almacén), accesible con teclado y lector de pantalla.
