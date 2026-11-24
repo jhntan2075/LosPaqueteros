@@ -85,7 +85,7 @@ Se implementaron las fases 0–4 de [`docs/plan-rubrica-equipo4.md`](docs/plan-r
 | F01, F05 | 🟡 | ✅ | Selección compartida: `hooks/useNavegacionPanel.ts`, `accionAlElegirEnMapa` |
 | F02 | 🟡 | ✅ | Fracción seleccionable (resalta solo su ruta): `unidadesResaltadas`, `FilaFraccion.tsx` |
 | G08, G10 | 🟡 | ✅ | `GET /api/ejecuciones/{id}/plan-estable` + pestaña "Última planificación estable" del informe (`ReportePlanificacion.tsx`) |
-| G09 | ❌ | ✅ | "Generar reporte de cierre" en Resumen del día a día (`DialogoReporteCierre.tsx`), sin detener la operación |
+| G09 | ❌ | ✅ | "Generar reporte de cierre" en la barra superior de Operación, junto al pulso del día (`BotonReporteCierre.tsx`, `DialogoReporteCierre.tsx`), sin detener la operación |
 
 Quedan en 🟡 **B02, B04, B07, B08, B09** (configuración del dominio, fase 5, pendiente de la respuesta del
 profesor) y en ❓ lo que se verifica en la VM (A20, A21, C03, C04). Del nivel 5 faltan E08, E09, E11, E16 y E17
@@ -186,11 +186,11 @@ También importan los puntos **B02 / B04 / B07–B09** (los valores del dominio 
 | C08 | Sí3 | ✅ | Zoom continuo con la rueda (`GridMap.tsx:274-296`); prueba `C08` | — |
 | C09 | Sí3 | ✅ | Prueba `C2 · el mapa … es la pantalla principal` | — |
 | C10 | Sí3 | ✅ | Prueba `C3 · la malla se encuadra al tamaño disponible` | — |
-| C11 | Sí3 | ✅ | Prueba `C4 · al inicio … panel lateral y capas y leyenda cerrados` | — |
+| C11 | Sí3 | ✅ | Al inicio el panel de estado (izquierda), el panel de flota, pedidos, almacenes y bitácora (derecha) y las capas y la leyenda están cerrados (`ModuloOperacion.tsx`); prueba `C4 · al inicio … panel lateral y capas y leyenda cerrados` | — |
 | C12 | Sí3 | ✅ | `EncabezadoCorrida.tsx`; prueba `C35` | — |
-| C13 | Sí3 | ✅ | Prueba `C37` (incluye segundos) | — |
+| C13 | Sí3 | ✅ | Simulación: prueba `C37` (incluye segundos). Operación: reloj de la operación con su tiempo transcurrido en la barra superior (`RelojesBarra.tsx`); prueba `C13 · el reloj de la operación…` (`rubrica.tiempos-flota.test.tsx`) | — |
 | C14 | Sí3 | ✅ | "Fecha y hora real"; prueba `C36` | — |
-| C15 | Sí3 | ✅ | Prueba `C38` | — |
+| C15 | Sí3 | ✅ | Simulación: prueba `C38`. Operación: reloj real con su tiempo transcurrido en la barra superior; prueba `C15 · el reloj real…` (`rubrica.tiempos-flota.test.tsx`) | — |
 | C16 | Sí3 | ✅ | Prueba `C16 · los tiempos van en dos pares…` | — |
 | C17 | Sí3 | ✅ | Pruebas `C5`, `C12` | — |
 | C18 | Sí3 | ✅ | Símbolos en `components/map/simbolos.tsx` | Confirmar a ojo. |
@@ -233,7 +233,7 @@ Todo cumple. El detalle de contrastes está en `docs/verificacion-evaluacion.md`
 
 | Ítem | Nivel | Estado | Evidencia | Qué falta / Recomendación |
 |---|---|---|---|---|
-| E01 | Sí3 | ✅ | Panel lateral cerrado al inicio; barra de pestañas a la derecha (`BarraPaneles.tsx`) | — |
+| E01 | Sí3 | ✅ | Los dos paneles laterales cerrados al inicio y el mapa a todo el alto; barra de pestañas a la derecha, siempre visible (`BarraPaneles.tsx`, `ModuloOperacion.tsx`); prueba `C4` | — |
 | E02 | Sí3 | ✅ | Pestaña Flota → "Todas las unidades" con `carga/capacidad · %` (`EstadoFlota.tsx:270-290`) | — |
 | E03 | Sí3 | ✅ | `MarcaSemaforo` + `nivelDeOcupacion`; prueba `E02–E03` | — |
 | E04 | Sí3 | ✅ | Detalle de la UT → paradas = pedidos que lleva (`PanelLateral.tsx` `Paradas`); prueba `C73` | — |
@@ -270,15 +270,15 @@ Todo cumple. El detalle de contrastes está en `docs/verificacion-evaluacion.md`
 
 | Ítem | Nivel | Estado | Evidencia | Qué falta / Recomendación |
 |---|---|---|---|---|
-| G01 | Sí3 | ✅ | `components/map/IndicadoresGlobales.tsx`; prueba `G01–G02` | — |
+| G01 | Sí3 | ✅ | Ahora en la barra superior de Operación: `components/operacion/PulsoOperacion.tsx` usa `components/map/IndicadoresGlobales.tsx`; pruebas `G01–G02` (`rubrica.mapa.test.tsx`) y `PulsoOperacion.test.tsx` | — |
 | G02 | Sí3 | ✅ | Ídem | — |
-| G03 | Sí3 | ✅ | Prueba `G03–G04` | El indicador no abre nada (`onAbrirAlmacenes` sin conectar). |
+| G03 | Sí3 | ✅ | Barra superior (`PulsoOperacion.tsx`); pruebas `G03–G04` y `PulsoOperacion.test.tsx` | El indicador abre la pestaña Almacenes del panel derecho. |
 | G04 | Sí3 | ✅ | Ídem | — |
 | G05 | Sí3 | ✅ | `TIEMPO_SERVICIO_MINUTOS = 60` (`ConfiguracionDominio.java:21`) → `Orquestador` (`tiempoServicio`) | — |
 | G06 | Sí3 | ✅ | Un motor por ejecución con su propio hilo; N suscriptores STOMP; enlace por URL | Probarlo en vivo con laptop + celular antes de la exposición. |
 | G07 | Sí3 | 📝 ✅ | `util/Malla.java:22-36`: se conocen de antemano y se rodean según el instante en que la UT pasa por el tramo | Ver la respuesta sugerida abajo. |
 | G08 | Sí3 | 🟡 | `InformeCorrida.tsx`: resultado, Ta, indicadores, parámetros y exportación CSV | Es un resumen, no **la planificación** (rutas por UT, pedidos asignados, horas). Agregar la sección "Última planificación estable" con la tabla UT → secuencia de pedidos → salida/llegada. M. |
-| G09 | Sí3 | ❌ | Operación día a día: solo hay exportación CSV de la bitácora (`BitacoraEventos.tsx:21`) | Agregar "Cerrar operación / Generar reporte" que reutilice el informe de G08. M. |
+| G09 | Sí3 | ✅ | "Generar reporte de cierre" en la barra superior de Operación (`BotonReporteCierre.tsx` → `DialogoReporteCierre.tsx`), sin detener la operación; prueba `G09` (`rubrica.planificacion.test.tsx`) | Además queda la exportación CSV de la bitácora. |
 | G10 | Sí3 | 🟡 | El informe marca el instante del colapso (prueba `C79`); `DiagnosticoColapso.tsx` | Igual que G08. El diagnóstico usa una heurística del front (`PENDIENTES.md`). |
 | G11 | Sí3 | 📝 | — | Ver "Percepción global". |
 | G12 | Sí3 | 📝 | — | Ídem. |

@@ -4,6 +4,50 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Operación con el mapa al máximo (web)
+
+La pantalla de Operación se reparte para que el mapa mande: ocupa el alto completo, conserva la proporción
+74 : 54 de la malla y toma el ancho que dejan los paneles, que arrancan cerrados. Detalle y tabla de atajos
+en `docs/design-system.md`.
+
+**Distribución**
+- Arriba, en la barra superior (ranura `RanuraBarraSuperior`), el pulso del día: ocupación de la flota y de
+  los almacenes (G01–G04), cumplimiento, en camino, en espera, entregados hoy y el reporte de cierre (G09),
+  junto a los dos relojes. Se achica por ancho: lo menos urgente (entregados hoy, en espera) se omite primero
+  y el reporte queda como ícono. Operación ya no lleva barra inferior.
+- A la izquierda, el panel "Estado de la operación": recursos (flota, almacenes, red vial) y "Requiere
+  atención". A la derecha, el panel con Flota, Pedidos, Almacenes y Bitácora y su barra vertical. Resumen e
+  Incidencias dejan de ser pestañas: los enlaces viejos (`?panel=resumen`, `?panel=incidencias`) abren el
+  panel de estado.
+- En celular los paneles flotan sobre el mapa y el resumen del día entra en el panel de estado.
+
+**Mapa**
+- Buscador con sugerencias (pedido, unidad o almacén), accesible con teclado y lector de pantalla.
+- "Seguir en el mapa": la cámara acompaña a una unidad hasta mover el mapa a mano, quitar la selección o
+  que la unidad vuelva al almacén.
+- Modo enfoque (solo el mapa) y ayuda con los atajos `/`, `+`, `−`, `0`, flechas, `[`, `]`, `F`, `L`, `?` y
+  `Esc`.
+- Nuevo token de color `lienzo-mapa`: el lienzo del mapa principal es claro en los dos temas, porque los
+  símbolos tienen colores fijos.
+
+**Comportamiento**
+- Escape cierra solo la capa de arriba (`useCerrarConEscape` lleva una pila de capas abiertas y consume el
+  evento); antes un mismo Escape podía cerrar varias cosas o hacer otra además.
+- Las listas no se mueven bajo el cursor: Flota y Pedidos conservan su orden mientras el puntero o el foco
+  están sobre ellas (`useListaEstable`) y se reordenan al salir.
+- "Requiere atención" se ordena por gravedad (críticas antes que avisos) y se filtra por tipo (pedidos, flota,
+  almacenes y vías). Los pedidos en espera de unidad más de `UMBRAL_ESPERA_UNIDAD_MIN` (30 min, en
+  `config/dominio.ts`) pasan a aviso.
+- El registro de avería y la lista de incidencias son reutilizables (`useRegistroAveria`): se registra una
+  avería desde "Requiere atención".
+
+**Código**
+- `nombreUnidad` se mudó a `lib/operacion.ts`.
+- `PedidoOperacion` tiene el campo nuevo `registroFecha` (instante de registro), que arma
+  `adaptadorOperacion.ts` a partir de `registroMs`.
+- Pruebas de rúbrica ajustadas: C4 (el estado también arranca cerrado), C54 y C64 (las averías se leen en el
+  panel de estado) y el centro libre del mapa (ya no hay panel que lo tape).
+
 ### Rendimiento de la malla, despacho ante estrés y correcciones (núcleo y API)
 
 Sale del análisis de rendimiento y de las pruebas de estrés del 12-11-2026 (meses reales hasta el colapso y

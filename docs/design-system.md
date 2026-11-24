@@ -66,6 +66,52 @@ de la interfaz, para no confundirlo con una alerta.
 | Entrega completada | `ok-600` |
 | Almacenes, red vial, cuadrícula | neutros |
 
+## Pantalla de Operación
+
+**El mapa manda.** El mapa ocupa el alto completo de la pantalla y conserva la proporción de la malla
+(74 : 54, los 70 × 50 km más sus márgenes). Los paneles laterales se reparten el ancho que sobra y están
+cerrados al iniciar. Con los dos paneles cerrados el mapa tiene su proporción exacta; si al abrirlos no
+cabe a todo el alto (1920 × 1080 con los dos abiertos), el mapa se angosta y la malla se encuadra dentro
+de lo que queda, sin deformarse. No hay barra inferior: las coordenadas bajo el cursor van en el propio
+mapa.
+
+| Zona | Contenido |
+|---|---|
+| Arriba (barra superior) | El pulso del día: ocupación de la flota y de los almacenes, cumplimiento, pedidos en camino, en espera (desde `xl`) y entregados hoy (desde `2xl`), y el reporte de cierre. Junto a los dos relojes (operación y real) |
+| A la izquierda | Estado de la operación: recursos (flota, almacenes, red vial) y "Requiere atención", ordenado por gravedad y con filtros. Cerrado queda una franja con el contador de críticos |
+| Al centro | El mapa, con buscador con sugerencias, capas y leyenda, y los botones de modo enfoque y de ayuda |
+| A la derecha | Las listas y el detalle (Flota, Pedidos, Almacenes y Bitácora) con su barra vertical de pestañas, siempre visible |
+
+El pulso del día usa la ranura de la barra superior (`layout/RanuraBarraSuperior.tsx`) y se achica por
+ancho: con poco espacio se omiten primero "Entregados hoy" y "En espera", y el reporte de cierre queda
+solo como ícono (el texto aparece desde `xl`). Las
+listas de Flota y Pedidos no se reordenan mientras el puntero o el foco están sobre ellas, y Esc cierra solo la capa de arriba.
+"Seguir en el mapa" (en el detalle de una unidad) mantiene la cámara sobre ella hasta mover el mapa a
+mano o quitar la selección.
+
+**Atajos de teclado.** Valen mientras la pantalla está visible y no se escribe en un campo ni hay un
+diálogo abierto. `?` o el botón de ayuda del mapa muestran esta misma tabla.
+
+| Tecla | Acción |
+|---|---|
+| `/` | Buscar un pedido, unidad o almacén en el mapa |
+| `+` | Acercar el mapa |
+| `−` | Alejar el mapa |
+| `0` | Ver la malla completa |
+| Flechas | Mover el mapa |
+| `[` | Abrir o cerrar el estado de la operación |
+| `]` | Abrir o cerrar el panel de flota, pedidos, almacenes y bitácora |
+| `F` | Modo enfoque: solo el mapa |
+| `L` | Abrir o cerrar las capas y la leyenda |
+| `?` | Mostrar la ayuda |
+| `Esc` | Cerrar lo que esté abierto o quitar la selección |
+
+**En celular** (menos de 640 px). El mapa llena el ancho y los paneles flotan sobre él ocupando la
+pantalla. La barra superior no lleva el pulso: el resumen del día aparece dentro del panel de estado,
+arriba. Las acciones de "Requiere atención", incluido registrar una avería, funcionan igual. Entre 640
+y 1024 px los paneles también flotan sobre el mapa en lugar de quitarle ancho; de 1024 px en adelante
+van en columna a sus lados.
+
 ## Validación de daltonismo (simulación Machado, ΔE76)
 
 Un ΔE menor a 20 indica colores que se confunden.
@@ -160,6 +206,7 @@ rige siempre el claro.
 | --- | --- | --- | --- |
 | `fondo` | Lienzo de la aplicación | `#FFFFFF` | `#0B1120` |
 | `superficie` | Tarjetas, paneles, diálogos | `#FFFFFF` | `#111A2C` |
+| `lienzo-mapa` | Fondo del mapa de Operación; claro en los dos temas, porque los símbolos del mapa tienen colores fijos | `#FFFFFF` | `#EEF1F5` |
 | `inverso` / `sobre-inverso` | Avisos y descripciones emergentes, y su texto | `#0D152E` / blanco | `#E8ECF3` / `#0D152E` |
 | `sobre-color` | Texto sobre un relleno de color (botón primario, contador) | blanco | `#0B1120` |
 | `velo` | Capa detrás de un diálogo (`bg-velo/40`) | `#0D152E` | negro |
@@ -168,7 +215,7 @@ rige siempre el claro.
 **Valores fijados por la rúbrica.** Algunas clases y atributos llevan el color escrito porque las
 pruebas de la rúbrica los buscan tal cual (`text-[#15803D]` del semáforo, `path[stroke="#1E40AF"]` de la
 ruta destacada). Esos se quedan; en oscuro, `src/index.css` los reemplaza con CSS (una regla CSS manda
-sobre un atributo SVG). En el mapa y los minimapas (clase `lienzo-mapa`) se reemplazan el lienzo, la
+sobre un atributo SVG). En los minimapas (clase `lienzo-mapa`) se reemplazan el lienzo, la
 cuadrícula, los rótulos con su halo y las rutas; los símbolos con significado (semáforo, averías,
 almacenes, bloqueos, vehículos) conservan su color y su contorno blanco.
 
