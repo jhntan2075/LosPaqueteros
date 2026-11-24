@@ -173,6 +173,8 @@ describe('Operación · distribución', () => {
     fireEvent.click(within(panel()!).getByRole('button', { name: 'Seguir en el mapa' }));
     const estadoSiguiendo = screen.getByRole('status', { name: 'Siguiendo A-01' });
     expect(estadoSiguiendo.className).toContain('sr-only');
+    // Lleva el texto (los lectores anuncian el contenido de un role=status, no solo su etiqueta).
+    expect(estadoSiguiendo.textContent).toBe('Siguiendo A-01');
     expect(estadoSiguiendo.querySelector('button')).toBeNull();
     expect(within(container.querySelector('[data-columna="mapa"]') as HTMLElement).getByRole('button', { name: 'Dejar de seguir' })).toBeTruthy();
     fireEvent.click(within(panel()!).getByRole('button', { name: 'Cerrar panel' }));

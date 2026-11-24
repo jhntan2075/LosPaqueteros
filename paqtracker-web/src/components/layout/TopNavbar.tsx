@@ -53,7 +53,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
       {/* 1. Lado Izquierdo: Marca + Pestañas de Módulos */}
       {/* Desde sm manda el presupuesto de ancho (no se encoge: la ranura del centro cede); en el celular se
           desplaza en vez de empujar al grupo derecho fuera de la pantalla. */}
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0 max-sm:overflow-x-auto no-scrollbar sm:shrink-0">
+      <div className="flex items-center gap-2 min-w-0 max-sm:overflow-x-auto no-scrollbar sm:shrink-0">
         {/* Isotipo y Nombre */}
         <div className="flex items-center gap-2 shrink-0">
           <img src={logo} alt="" aria-hidden="true" className="h-[30px] w-auto" />
@@ -98,7 +98,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
       <RanuraBarraSuperior />
 
       {/* 2. Lado Derecho: Reloj, Turno, Estado de Conexión, Tema y Salir */}
-      <div className="flex items-center gap-1 sm:gap-2 min-[2200px]:gap-3 shrink-0 ml-2">
+      <div className="flex items-center gap-1 sm:gap-1.5 min-[1800px]:gap-2 min-[2200px]:gap-3 shrink-0 ml-1">
         {/* Relojes de la operación día a día y real (en Simulación van en el encabezado de la corrida) */}
         {relojSimulado && (
           <RelojesBarra operacion={relojSimulado} transcurridoOperacionMs={transcurridoOperacionMs} inicioReal={inicioReal} />
@@ -126,8 +126,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           <Radio
             className={`size-3 ${!conectado ? 'text-critical-600' : sinDatos ? 'text-warn-700' : 'text-primary-700 animate-pulse'}`}
           />
-          {/* Bajo sm el texto no se ve pero sigue en el árbol accesible: el estado no depende solo del color */}
-          <span className="sr-only sm:not-sr-only">{!conectado ? 'Sin conexión' : sinDatos ? `Sin datos hace ${antiguedad}` : 'Conectado'}</span>
+          {/* Bajo 1800 px el texto no se ve (el ancho es del pulso y de los relojes) pero sigue en el árbol accesible
+              y en el title: el estado no depende solo del color */}
+          <span className="sr-only min-[1800px]:not-sr-only">{!conectado ? 'Sin conexión' : sinDatos ? `Sin datos hace ${antiguedad}` : 'Conectado'}</span>
         </Insignia>
 
         {/* Tema: claro, oscuro o automático */}

@@ -36,7 +36,7 @@ const Resultado: React.FC<ResultadoProps> = ({ etiqueta, etiquetaAccesible, onCl
     type="button"
     onClick={onClick}
     aria-label={etiquetaAccesible}
-    className={`${enPanel ? 'flex py-2 justify-between bg-superficie' : clase} h-full px-3 items-center gap-2 cursor-pointer hover:bg-neutral-50 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600`}
+    className={`${enPanel ? 'flex py-2 justify-between bg-superficie' : clase} h-full px-2 items-center gap-2 cursor-pointer hover:bg-neutral-50 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600`}
   >
     <span className="text-caption text-neutral-600 font-sans">{etiqueta}</span>
     <span className="flex items-center gap-1 tabular-nums font-semibold text-body text-neutral-900">{children}</span>
@@ -60,7 +60,7 @@ export const PulsoOperacion: React.FC<PulsoOperacionProps> = ({ onSeleccionar, v
   const abrirPedidos = () => onSeleccionar({ tipo: 'pedidos' });
 
   return (
-    <div className={enPanel ? 'flex flex-col items-stretch gap-2' : 'flex items-center gap-2 shrink-0 whitespace-nowrap'}>
+    <div className={enPanel ? 'flex flex-col items-stretch gap-2' : 'flex items-center gap-1.5 shrink-0 whitespace-nowrap'}>
       <IndicadoresGlobales
         flota={ocupacionFlota(datos.flota)}
         almacenes={ocupacionAlmacenes(datos.almacenes)}

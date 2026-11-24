@@ -6,7 +6,7 @@ import { formatearCronometro, formatearDiasHoras, formatearFechaLarga } from '..
 // Relojes de la barra superior: el de la operación día a día y el real del equipo, en una sola pieza.
 // Misma lectura que el encabezado de la corrida en Simulación (etiqueta arriba, valor abajo): la hora
 // destaca y la fecha la acompaña en la línea de la etiqueta. El reloj de la operación manda; el real es
-// referencia: se oculta bajo 1366 px (para que quepa el pulso de la operación) y su fecha y tiempo transcurrido, bajo 1800.
+// referencia: se oculta bajo 1280 px para que quepa el pulso de la operación. Desde ahí muestra siempre fecha, hora y tiempo transcurrido (C14, C15).
 
 /** Etiqueta + fecha arriba, hora (y tiempo transcurrido) abajo. El " · " oculto deja la lectura "28 oct 2026 · 15:04:05". */
 const Reloj: React.FC<{ etiqueta: string; fecha: string; hora: string; transcurrido?: string; claseFecha?: string; claseTranscurrido?: string; principal?: boolean }> = ({
@@ -54,7 +54,7 @@ export const RelojesBarra: React.FC<RelojesBarraProps> = ({ operacion, transcurr
   const [fechaReal, horaReal] = formatearFechaLarga(ahora).split(' · ');
   return (
     <div className="flex h-10 shrink-0 items-stretch rounded-control border border-neutral-200 bg-superficie shadow-xs">
-      <div role="group" aria-label="Reloj de la operación día a día" title="Reloj de la operación día a día" className="flex items-center gap-2 pl-2.5 pr-3">
+      <div role="group" aria-label="Reloj de la operación día a día" title="Reloj de la operación día a día" className="flex items-center gap-2 pl-2.5 pr-2">
         <Clock className="size-4 shrink-0 text-primary-600" aria-hidden="true" />
         <Reloj
           etiqueta="Operación"
@@ -64,15 +64,15 @@ export const RelojesBarra: React.FC<RelojesBarraProps> = ({ operacion, transcurr
           principal
         />
       </div>
-      <span className="my-2 hidden w-px bg-neutral-200 min-[1366px]:block" aria-hidden="true" />
-      <div role="group" aria-label="Fecha y hora real" title="Fecha y hora real del equipo" className="hidden items-center px-3 min-[1366px]:flex">
+      <span className="my-2 hidden w-px bg-neutral-200 min-[1280px]:block" aria-hidden="true" />
+      <div role="group" aria-label="Fecha y hora real" title="Fecha y hora real del equipo" className="hidden items-center px-2 min-[1280px]:flex">
         <Reloj
           etiqueta="Real"
           fecha={fechaReal}
           hora={horaReal}
           transcurrido={inicioReal ? '+' + formatearCronometro(ahora.getTime() - inicioReal.getTime()) : undefined}
-          claseFecha="hidden min-[1800px]:inline"
-          claseTranscurrido="hidden min-[1800px]:inline"
+          claseFecha="inline"
+          claseTranscurrido="inline"
         />
       </div>
     </div>

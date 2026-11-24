@@ -247,8 +247,11 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
           />
           {siguiendo && (
             <>
-              {/* El estado va aparte de la píldora: un role=status con un botón dentro no se lee bien. */}
-              <span role="status" aria-label={`Siguiendo ${siguiendo}`} className="sr-only" />
+              {/* El estado va aparte de la píldora (un role=status con un botón dentro no se lee bien): lleva el texto
+                  para que el lector lo anuncie y el aria-label para su nombre; la píldora visible lo oculta al lector. */}
+              <span role="status" aria-label={`Siguiendo ${siguiendo}`} className="sr-only">
+                Siguiendo {siguiendo}
+              </span>
               <div className="absolute top-14 left-1/2 -translate-x-1/2 z-10 h-7 pl-3 pr-1 rounded-full bg-superficie border border-neutral-200 shadow-xs flex items-center gap-1.5 font-sans text-body-sm text-neutral-900 whitespace-nowrap">
                 <span aria-hidden="true">Siguiendo {siguiendo}</span>
                 <button

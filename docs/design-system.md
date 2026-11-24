@@ -77,7 +77,7 @@ mapa.
 
 | Zona | Contenido |
 |---|---|
-| Arriba (barra superior) | El pulso del día: ocupación de la flota y de los almacenes, cumplimiento, pedidos en camino, en espera (desde `2xl`) y entregados hoy (desde 1800 px), y el reporte de cierre. Junto a los relojes (operación y real, este desde 1366 px) |
+| Arriba (barra superior) | El pulso del día: ocupación de la flota y de los almacenes, cumplimiento, pedidos en camino, en espera (desde `2xl`) y entregados hoy (desde 1800 px), y el reporte de cierre. Junto a los relojes (operación y real, este desde 1280 px, siempre con fecha, hora y tiempo transcurrido) |
 | A la izquierda | Estado de la operación: recursos (flota, almacenes, red vial) y "Requiere atención", ordenado por gravedad y con filtros. Cerrado queda una franja con el contador de críticos |
 | Al centro | El mapa, con buscador con sugerencias, capas y leyenda, y los botones de modo enfoque y de ayuda |
 | A la derecha | Las listas y el detalle (Flota, Pedidos, Almacenes y Bitácora) con su barra vertical de pestañas, siempre visible |
@@ -86,7 +86,7 @@ El pulso del día usa la ranura de la barra superior (`layout/RanuraBarraSuperio
 no cabe y nunca lo pinta bajo los relojes. Se achica por ancho: con poco espacio se omiten primero
 "Entregados hoy" (desde 1800 px) y "En espera" (desde `2xl`), y el reporte de cierre queda solo como ícono
 (el texto aparece desde 1800 px). Para que el pulso quepa, los módulos de la barra van solo con ícono hasta
-2200 px (conservan su nombre accesible y su `title`), y el reloj real aparece desde 1366 px. Bajo 1280 px
+2200 px (conservan su nombre accesible y su `title`) y el texto de la insignia de conexión se ve desde 1800 px (antes queda el ícono, con su `title` y su texto para lectores de pantalla). Bajo 1280 px
 el pulso no cabe en la barra y va dentro del panel de estado, como en el celular. Las
 listas de Flota y Pedidos no se reordenan mientras el puntero o el foco están sobre ellas, y Esc cierra solo la capa de arriba.
 "Seguir en el mapa" (en el detalle de una unidad) mantiene la cámara sobre ella hasta mover el mapa a

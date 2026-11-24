@@ -13,11 +13,6 @@ const capas: CapaAbierta[] = [];
 /** Un campo con su lista desplegable abierta (combobox): el primer Escape es de la lista, no del panel. */
 const esListaAbierta = (objetivo: EventTarget | null) => objetivo instanceof Element && objetivo.matches('[role="combobox"][aria-expanded="true"]');
 
-/**
- * Un solo oyente en captura para todas las capas: cierra únicamente la de arriba (entre las que se ven) y consume
- * el evento, de modo que un mismo Escape no cierre también la de abajo ni haga otra cosa. Cede el Escape a quien ya lo consumió
- * (defaultPrevented) y al campo con una lista desplegable abierta, que la cierra primero.
- */
 /** ¿El elemento o alguno de sus ancestros está en `display: none`? (no se renderiza: su módulo está oculto). */
 const estaOculto = (el: Element | null): boolean => el !== null && (getComputedStyle(el).display === 'none' || estaOculto(el.parentElement));
 
@@ -28,6 +23,11 @@ const estaOculto = (el: Element | null): boolean => el !== null && (getComputedS
  */
 const esVisible = (capa: CapaAbierta) => !capa.elemento?.current || !estaOculto(capa.elemento.current);
 
+/**
+ * Un solo oyente en captura para todas las capas: cierra únicamente la de arriba (entre las que se ven) y consume
+ * el evento, de modo que un mismo Escape no cierre también la de abajo ni haga otra cosa. Cede el Escape a quien ya lo consumió
+ * (defaultPrevented) y al campo con una lista desplegable abierta, que la cierra primero.
+ */
 const alPresionarTecla = (evento: KeyboardEvent) => {
   if (evento.key !== 'Escape' || evento.defaultPrevented || esListaAbierta(evento.target)) return;
   const arriba = [...capas].reverse().find(esVisible);
