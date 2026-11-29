@@ -38,8 +38,6 @@ export default function App() {
   // Cambiar de pestaña queda en el historial (atrás vuelve a la pestaña anterior); los parámetros más
   // finos de abajo (panel, vista) se reemplazan en vez de empujar, para no llenar el historial con cada clic.
   const setTabActiva = useCallback((tab: TabModulo) => fijarTabActiva(tab, { empujar: true }), [fijarTabActiva]);
-  const [nodoHover, setNodoHover] = useState<{ x: number; y: number }>({ x: 19, y: 9 });
-
   // Sub-vista del módulo Pedidos (cola, registro y confirmación)
   const [vistaPedidos, setVistaPedidos] = useParametroUrlCerrado('vista', VISTAS_PEDIDOS_VALIDAS, 'cola');
   // Registro y confirmación traen su propio encabezado y no llevan barra inferior
@@ -51,8 +49,6 @@ export default function App() {
     setSubvistaOperacion(subvista);
     setTabActiva('operacion');
   };
-  const enLienzo = tabActiva === 'operacion';
-
   // Pedido que Pedidos pidió ubicar en el lienzo; Operación lo abre y lo centra, y luego se limpia.
   const [pedidoAEnfocar, setPedidoAEnfocar] = useState<string | null>(null);
   const verPedidoEnLienzo = (codigo: string) => {
@@ -70,7 +66,7 @@ export default function App() {
   const diaADia = useEjecucionEnVivo(ID_DIA_A_DIA);
   const datos = diaADia.datos;
 
-  // Segundos desde la última instantánea recibida, para la barra inferior.
+  // Segundos desde la última instantánea recibida, para Operación y la barra inferior.
   const segundosActualizado = useSegundosDesde(diaADia.recibidoEnMs);
 
   const conectado = useConexionStomp();
@@ -101,7 +97,9 @@ export default function App() {
                     <ModuloOperacion
                       subvista={subvistaOperacion}
                       onCambiarSubvista={setSubvistaOperacion}
-                      onHoverCoordenada={setNodoHover}
+                      visible={tabActiva === 'operacion'}
+                      conectado={conectado}
+                      segundosDesdeActualizacion={segundosActualizado}
                       pedidoAEnfocar={pedidoAEnfocar}
                       onPedidoEnfocado={limpiarPedidoAEnfocar}
                     />
@@ -126,9 +124,9 @@ export default function App() {
                 {tabActiva === 'configuracion' && <ModuloConfiguracion />}
               </main>
 
-              {datos && !pantallaCompleta && tabActiva !== 'simulacion' && tabActiva !== 'configuracion' && (
+              {/* Operación no lleva barra inferior: repetiría sus totales. */}
+              {datos && !pantallaCompleta && tabActiva !== 'operacion' && tabActiva !== 'simulacion' && tabActiva !== 'configuracion' && (
                 <FooterBar
-                  nodoSeleccionado={enLienzo ? nodoHover : undefined}
                   totalPedidos={datos.resumen.total}
                   entregados={datos.resumen.entregados}
                   enRuta={datos.resumen.enRuta}

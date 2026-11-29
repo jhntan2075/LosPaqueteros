@@ -9,17 +9,7 @@ import { InsigniaAveria } from '../../components/map/simbolos';
 import { clienteApi } from '../../services/clienteApi';
 import { construirDatosOperacion } from '../../services/adaptadorOperacion';
 import { INICIO_MS, mensajeEstado } from '../fabricas';
-import {
-  ALTO_MAPA,
-  ANCHO_MAPA,
-  MIN,
-  contrasteSobreBlanco,
-  datosRubrica,
-  mensajeRubrica,
-  objetoMapa,
-  posicionEnPantalla,
-  prepararEntornoMapa,
-} from './escenario';
+import { ALTO_MAPA, ANCHO_MAPA, MIN, contrasteSobreBlanco, datosRubrica, mensajeRubrica, objetoMapa, posicionEnPantalla, prepararEntornoMapa } from './escenario';
 import { montarOperacion, renderConDatos } from './montaje';
 
 // Rúbrica c.1inf54.26-2 · "Criterios generales antes de los escenarios" · bloque MAPA (criterios 2–36
@@ -45,12 +35,17 @@ const tooltip = () => screen.getByRole('tooltip').textContent ?? '';
 describe('Rúbrica · MAPA · pantalla principal', () => {
   it('C2 · el mapa (malla completa 70 × 50 km) es la pantalla principal de Operación', () => {
     const { container } = montarOperacion();
-    const svg = container.querySelector('svg.absolute');
-    expect(svg).toBeTruthy();
-    // Los rótulos de los ejes llegan a los bordes de la malla: 0k–70k en x y 0k–50k en y.
-    const rotulos = Array.from(svg!.querySelectorAll('text')).map((t) => t.textContent);
-    expect(rotulos).toContain('70k');
-    expect(rotulos).toContain('50k');
+    expect(container.querySelector('svg.absolute')).toBeTruthy();
+    // La malla completa cabe en el lienzo con un margen mínimo para que ningún símbolo del borde se corte: sus
+    // cuatro bordes quedan a 28 px o más, y a 28 px exactos en al menos un eje. No hay rótulos de ejes.
+    const central = posicionEnPantalla(objetoMapa(container, 'almacen:CENTRAL')!); // (27, 14) km
+    const intermedio2 = posicionEnPantalla(objetoMapa(container, 'almacen:INTERMEDIO_2')!); // (57, 27) km
+    const escala = (intermedio2.x - central.x) / 30;
+    const origen = { x: central.x - 27 * escala, y: central.y - 14 * escala };
+    const margenes = [origen.x, origen.y, ANCHO_MAPA - (origen.x + 70 * escala), ALTO_MAPA - (origen.y + 50 * escala)];
+    margenes.forEach((m) => expect(m).toBeGreaterThanOrEqual(27.5));
+    expect(margenes.some((m) => Math.abs(m - 28) <= 0.5)).toBe(true);
+    expect(container.querySelector('svg.absolute')!.textContent).not.toMatch(/\d+k/);
     // Los tres almacenes se ven en la vista inicial.
     ['CENTRAL', 'INTERMEDIO_1', 'INTERMEDIO_2'].forEach((id) => expect(objetoMapa(container, `almacen:${id}`)).toBeTruthy());
   });
@@ -70,6 +65,7 @@ describe('Rúbrica · MAPA · pantalla principal', () => {
   it('C4 · al inicio el mapa está libre: panel lateral y capas y leyenda cerrados', () => {
     localStorage.clear();
     montarOperacion();
+    expect(screen.queryByRole('complementary', { name: 'Estado de la operación' })).toBeNull();
     expect(screen.queryByRole('complementary', { name: 'Incidencias, flota y bitácora' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Capas y leyenda' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Capas visibles' })).toBeNull();

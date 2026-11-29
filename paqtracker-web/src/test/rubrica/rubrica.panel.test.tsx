@@ -21,8 +21,8 @@ import { montarOperacion, renderConDatos } from './montaje';
 // Rúbrica c.1inf54.26-2 · "MAPA ENLAZADO AL PANEL BIDIRECCIONAL" (48–54) y "PANEL" (59–76). Las brechas
 // van con `it.fails` (ver rubrica.mapa.test.tsx).
 
-/** El panel lateral mide 340 px + 12 de margen: el mapa centra en el área que queda libre. */
-const CENTRO_LIBRE = { x: (ANCHO_MAPA - 352) / 2, y: ALTO_MAPA / 2 };
+/** El panel ya no tapa el mapa: se centra en el lienzo completo. */
+const CENTRO_LIBRE = { x: ANCHO_MAPA / 2, y: ALTO_MAPA / 2 };
 
 beforeEach(() => {
   prepararEntornoMapa();
@@ -46,11 +46,21 @@ function tocar(elemento: Element) {
 }
 
 // El centrado se anima (~200 ms): se espera a que la vista llegue a destino.
-async function esperarCentrado(contenedor: HTMLElement, id: string) {
+// El mapa solo se mueve dentro de la malla de 70 × 50 km (nunca muestra espacio vacío fuera de ella), así que
+// un objeto pegado a un borde no puede quedar en el centro exacto: con `alBorde` basta con que quede visible y en
+// el 60 % central del lienzo, lo más cerca del centro que permite la malla.
+async function esperarCentrado(contenedor: HTMLElement, id: string, { alBorde = false } = {}) {
   await waitFor(() => {
     const p = posicionEnPantalla(objetoMapa(contenedor, id)!);
-    expect(p.x).toBeCloseTo(CENTRO_LIBRE.x, 0);
-    expect(p.y).toBeCloseTo(CENTRO_LIBRE.y, 0);
+    if (alBorde) {
+      expect(p.x).toBeGreaterThan(ANCHO_MAPA * 0.2);
+      expect(p.x).toBeLessThan(ANCHO_MAPA * 0.8);
+      expect(p.y).toBeGreaterThan(ALTO_MAPA * 0.2);
+      expect(p.y).toBeLessThan(ALTO_MAPA * 0.8);
+    } else {
+      expect(p.x).toBeCloseTo(CENTRO_LIBRE.x, 0);
+      expect(p.y).toBeCloseTo(CENTRO_LIBRE.y, 0);
+    }
   });
 }
 
@@ -89,7 +99,7 @@ describe('Rúbrica · panel → mapa', () => {
     const { container } = montarOperacion();
     tocar(objetoMapa(container, 'almacen:INTERMEDIO_2')!);
     fireEvent.click(panel().getByRole('button', { name: 'Centrar en el mapa' }));
-    await esperarCentrado(container, 'almacen:INTERMEDIO_2');
+    await esperarCentrado(container, 'almacen:INTERMEDIO_2', { alBorde: true });
   });
 
   it('C54 · desde la lista de averías del panel se abre la unidad y se centra en el mapa', async () => {
@@ -97,7 +107,7 @@ describe('Rúbrica · panel → mapa', () => {
     fireEvent.click(panel().getByRole('button', { name: /Bicicleta B-01/ }));
     expect(panel().getByRole('heading', { name: /Bicicleta B-01/ })).toBeTruthy();
     fireEvent.click(panel().getByRole('button', { name: 'Centrar en el mapa' }));
-    await esperarCentrado(container, 'vehiculo:B-01');
+    await esperarCentrado(container, 'vehiculo:B-01', { alBorde: true });
   });
 
   it('C54 · un pedido pedido desde otra pantalla ("Ubicar en el mapa") se abre en el panel', () => {

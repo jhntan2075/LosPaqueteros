@@ -26,14 +26,20 @@ export const renderConDatos = (ui: React.ReactElement, datos: DatosOperacion = d
  */
 export function montarOperacion(opciones: { datos?: DatosOperacion; subvista?: SubvistaOperacion; pedidoAEnfocar?: string } = {}) {
   const datos = opciones.datos ?? datosRubrica();
+  // Operación puede pedir un cambio de subvista al montarse (enlaces viejos): se aplica al terminar el montaje.
+  let resultado: ReturnType<typeof render> | undefined;
+  let pendiente: SubvistaOperacion | null = null;
   const operacion = (subvista: SubvistaOperacion): React.ReactElement => (
     <ModuloOperacion
       subvista={subvista}
-      onCambiarSubvista={(nueva) => resultado.rerender(conContextos(operacion(nueva), datos))}
-      onHoverCoordenada={() => {}}
+      onCambiarSubvista={(nueva) => {
+        if (resultado) resultado.rerender(conContextos(operacion(nueva), datos));
+        else pendiente = nueva;
+      }}
       pedidoAEnfocar={opciones.pedidoAEnfocar}
     />
   );
-  const resultado = render(conContextos(operacion(opciones.subvista ?? 'vivo'), datos));
+  resultado = render(conContextos(operacion(opciones.subvista ?? 'vivo'), datos));
+  if (pendiente) resultado.rerender(conContextos(operacion(pendiente), datos));
   return resultado;
 }

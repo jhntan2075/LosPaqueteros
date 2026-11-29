@@ -13,14 +13,21 @@ const ATAJOS: { tecla: string; accion: string }[] = [
   { tecla: '0', accion: 'Ver la malla completa' },
   { tecla: 'Flechas', accion: 'Mover el mapa' },
   { tecla: '[', accion: 'Abrir o cerrar el estado de la operación' },
-  { tecla: ']', accion: 'Abrir o cerrar el panel de flota, pedidos, almacenes y bitácora' },
-  { tecla: 'F', accion: 'Modo enfoque: solo el mapa' },
+  { tecla: ']', accion: 'Abrir o cerrar el panel de trabajo' },
+  { tecla: '1 … 5', accion: 'Ir a Incidencias, Flota, Almacenes, Pedidos o Eventos' },
+  { tecla: 'F', accion: 'Solo mapa (oculta los dos paneles)' },
   { tecla: 'L', accion: 'Abrir o cerrar las capas y la leyenda' },
   { tecla: '?', accion: 'Mostrar esta ayuda' },
-  { tecla: 'Esc', accion: 'Cerrar lo que esté abierto o quitar la selección' },
+  { tecla: 'Esc', accion: 'Cerrar lo de arriba: diálogo, detalle, resaltado' },
 ];
 
-export const DialogoAyudaOperacion: React.FC<{ onCerrar: () => void }> = ({ onCerrar }) => {
+interface DialogoAyudaProps {
+  onCerrar: () => void;
+  atajosActivos: boolean;
+  onCambiarAtajos: (activos: boolean) => void;
+}
+
+export const DialogoAyudaOperacion: React.FC<DialogoAyudaProps> = ({ onCerrar, atajosActivos, onCambiarAtajos }) => {
   const dialogo = useRef<HTMLDivElement>(null);
   const cerrarRef = useRef<HTMLButtonElement>(null);
   useCerrarConEscape(true, onCerrar);
@@ -41,10 +48,22 @@ export const DialogoAyudaOperacion: React.FC<{ onCerrar: () => void }> = ({ onCe
         <h2 id="dialogo-ayuda-operacion-titulo" className="text-title text-neutral-900">
           Ayuda · Operación
         </h2>
-        <p className="text-body text-neutral-700">
-          Arriba, el pulso del día: ocupación, resultados y reporte de cierre. A la izquierda, el estado de la operación con sus recursos y lo que
-          requiere atención. En el centro, el mapa. A la derecha, el panel con flota, pedidos, almacenes y bitácora.
-        </p>
+        <dl className="flex flex-col gap-1 text-body text-neutral-700">
+          {[
+            ['Izquierda · cuánto.', 'Totales: pedidos por holgura y por estado, ocupación y cumplimiento. Al pulsar uno se abre su lista y se resalta en el mapa.'],
+            ['Centro · dónde.', 'El mapa de 70 × 50 km; llena el espacio libre sin deformarse.'],
+            ['Derecha · cuál.', 'Incidencias, Flota, Almacenes, Pedidos y Eventos. Al elegir uno se abre su detalle y se ubica en el mapa.'],
+          ].map(([zona, texto]) => (
+            <div key={zona}>
+              <dt className="inline font-semibold">{zona}</dt> <dd className="inline">{texto}</dd>
+            </div>
+          ))}
+        </dl>
+        <label className="flex min-h-6 items-center gap-2 text-body-sm text-neutral-900">
+          <input type="checkbox" checked={atajosActivos} onChange={(e) => onCambiarAtajos(e.target.checked)} />
+          Atajos de teclado
+        </label>
+        <p className="-mt-2 text-caption text-neutral-600">Al desactivarlos, Esc sigue funcionando.</p>
         <table className="w-full text-body-sm">
           <caption className="sr-only">Atajos de teclado</caption>
           <thead>
