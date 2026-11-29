@@ -95,7 +95,16 @@ export const paquetes = (fracciones: Fraccion[]) => fracciones.reduce((total, f)
  * Filtros de la lista de pedidos. Los dos últimos son ventanas del reloj simulado (rúbrica E32 y E33): los
  * entregados en las últimas 4 h y los que se entregan en las próximas 4 h según su llegada estimada.
  */
-export type FiltroPedidos = 'TODOS' | 'EN_CAMINO' | 'EN_ESPERA' | 'POR_ENTREGAR_4H' | 'ENTREGADOS_4H';
+export type FiltroPedidos =
+  | 'TODOS'
+  | 'EN_CAMINO'
+  | 'EN_ESPERA'
+  | 'POR_ENTREGAR_4H'
+  | 'ENTREGADOS_4H'
+  // Por nivel de holgura, solo pedidos aún sin entregar.
+  | 'CRITICOS'
+  | 'AJUSTADOS'
+  | 'HOLGADOS';
 export type OrdenPedidos = 'HORA_LIMITE' | 'LLEGADA' | 'SALIDA';
 
 /** Fracciones que siguen contando para el pedido: las liberadas por una avería quedan solo en su historia. */
@@ -124,6 +133,9 @@ const PASA_FILTRO: Record<FiltroPedidos, (p: PedidoOperacion, ahoraMs: number) =
   },
   ENTREGADOS_4H: (p, ahoraMs) =>
     p.entrega !== null && p.entrega.getTime() <= ahoraMs && p.entrega.getTime() >= ahoraMs - VENTANA_PANEL_MS,
+  CRITICOS: (p) => p.estado !== 'Entregado' && p.nivel === 'ROJO',
+  AJUSTADOS: (p) => p.estado !== 'Entregado' && p.nivel === 'AMBAR',
+  HOLGADOS: (p) => p.estado !== 'Entregado' && p.nivel === 'VERDE',
 };
 
 /** Texto de búsqueda que coincide con el pedido, el cliente o cualquiera de sus unidades. */

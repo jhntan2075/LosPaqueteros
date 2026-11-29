@@ -112,6 +112,8 @@ interface GridMapProps {
   acotada?: boolean;
   /** Contenido fijo de la esquina inferior derecha, junto al nodo bajo el cursor. */
   pie?: React.ReactNode;
+  /** Resalta un total: lo que no cuenta se atenúa (el objeto seleccionado nunca). null o sin valor, nada. */
+  foco?: { unidades: Set<string>; pedidos: Set<string> } | null;
   /** Controles propios de la pantalla, al final de la pila de zoom. */
   controlesExtra?: React.ReactNode;
   /** El usuario movió la vista (arrastre, rueda, teclado o botones de zoom); no se llama al centrar por código. */
@@ -209,6 +211,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     mostrarCoordenadas = false,
     acotada = false,
     pie,
+    foco = null,
     controlesExtra,
     onVistaMovida,
     children,
@@ -658,6 +661,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           almacenes={almacenes}
           almacenesOcultos={almacenesOcultos}
           seleccion={seleccion}
+          foco={foco}
           nodoActivo={nodoActivo}
           mostrarReticula={cursorEnMapa}
         />
@@ -701,6 +705,7 @@ interface CapasMapaProps {
   /** Almacenes ocultos por el filtro de stock. */
   almacenesOcultos: Set<IdAlmacen>;
   seleccion: ObjetoMapa | null;
+  foco: GridMapProps['foco'];
   nodoActivo: Coordenada;
   mostrarReticula: boolean;
 }
@@ -868,7 +873,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   bloqueos,
   almacenes,
   almacenesOcultos,
-  seleccion,
+  seleccion, foco,
   nodoActivo,
   mostrarReticula,
 }) => {
@@ -910,6 +915,10 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   const ordenRutas = [...enRuta].sort((a, b) => Number(unidadesDestacadas.has(a.codigo)) - Number(unidadesDestacadas.has(b.codigo)));
 
   const activo = proyectar(vista, nodoActivo);
+  // Con un total resaltado, se atenúa todo objeto que no cuenta y no está seleccionado.
+  const atenuar = (cuenta: boolean, seleccionado = false) => (foco && !cuenta && !seleccionado ? 0.2 : undefined);
+  const unidadSeleccionada = (codigo: string) =>
+    (seleccion?.tipo === 'vehiculo' && seleccion.codigo === codigo) || (seleccion?.tipo === 'fraccion' && seleccion.unidad === codigo);
 
   // Una averiada tipo 2 o 3 pasa al central a las 4 h y sigue averiada ahí. Sobre el nodo del almacén la
   // taparían su símbolo y su rótulo, así que se dibuja aparte, encima de los almacenes y bajo su símbolo.
@@ -933,8 +942,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
     const capacidad = u.capacidad;
     const averiada = u.estado === 'AVERIADA';
     const color = colorDeUnidad(u);
-    const seleccionada =
-      (seleccion?.tipo === 'vehiculo' && seleccion.codigo === u.codigo) || (seleccion?.tipo === 'fraccion' && seleccion.unidad === u.codigo);
+    const seleccionada = unidadSeleccionada(u.codigo);
     const icono = iconoDeUnidad(u);
     const rotuloX = icono.medioAnchoVisible + (seleccionada ? 6 : 4);
     return (
@@ -945,6 +953,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
         transform={`translate(${x}, ${y})`}
         className="cursor-pointer"
         data-objeto={`vehiculo:${u.codigo}`}
+        opacity={atenuar(foco?.unidades.has(u.codigo) ?? false, seleccionada)}
         data-mover={u.codigo}
         data-kx={u.posicion.x}
         data-ky={u.posicion.y}
@@ -1055,7 +1064,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           const destacada = unidadesDestacadas.has(unidad.codigo);
           const atenuada = unidadesDestacadas.size > 0 && !destacada;
           return (
-            <g key={`ruta-${unidad.codigo}`} opacity={atenuada ? 0.35 : 1}>
+            <g key={`ruta-${unidad.codigo}`} opacity={foco && !foco.unidades.has(unidad.codigo) && !destacada ? 0.15 : atenuada ? 0.35 : 1}>
               {recorrido.length > 1 && <path d={trazado(vista, recorrido)} fill="none" stroke="#9EABBA" strokeWidth="2" />}
               <path
                 d={trazado(vista, pendiente)}
@@ -1077,7 +1086,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           return (
             <g key={b.id}>
               <line x1={a.x} y1={a.y} x2={z.x} y2={z.y} stroke={COLOR_BLOQUEO} strokeWidth="4" strokeLinecap="round" opacity={OPACIDAD_LINEA_BLOQUEO} />
-              <g transform={`translate(${m.x}, ${m.y})`} data-objeto={`bloqueo:${b.id}`}>
+              <g transform={`translate(${m.x}, ${m.y})`} data-objeto={`bloqueo:${b.id}`} opacity={atenuar(false)}>
                 <MarcaBloqueo />
               </g>
             </g>
@@ -1092,7 +1101,13 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           // Mientras su unidad lo entrega, el pin cambia de color para distinguirlo de los que esperan.
           const entregando = unidades.some((u) => u.codigo === d.unidad && u.pedidoEnEntrega === d.pedido);
           return (
-            <g key={`${d.pedido}-${d.unidad}`} transform={`translate(${x}, ${y})`} className="cursor-pointer" data-objeto={`pedido:${d.pedido}`}>
+            <g
+              key={`${d.pedido}-${d.unidad}`}
+              transform={`translate(${x}, ${y})`}
+              className="cursor-pointer"
+              data-objeto={`pedido:${d.pedido}`}
+              opacity={atenuar(foco?.pedidos.has(d.pedido) ?? false, seleccionado)}
+            >
               {seleccionado && <circle cx="0" cy={CENTRO_CABEZA_PIN} r="13" fill="none" stroke="#1E40AF" strokeWidth="2" />}
               <PinDestino color={entregando ? COLOR_EN_ENTREGA : COLOR_NIVEL[d.nivel]} critico={!entregando && d.nivel === 'ROJO'} />
             </g>
@@ -1106,7 +1121,13 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           .map((u) => {
             const { x, y } = proyectar(vista, u.posicion);
             return (
-              <g key={`entrega-${u.codigo}`} transform={`translate(${x}, ${y})`} className="cursor-pointer" data-objeto={`vehiculo:${u.codigo}`}>
+              <g
+                key={`entrega-${u.codigo}`}
+                transform={`translate(${x}, ${y})`}
+                className="cursor-pointer"
+                data-objeto={`vehiculo:${u.codigo}`}
+                opacity={atenuar((foco?.unidades.has(u.codigo) || foco?.pedidos.has(u.pedidoEnEntrega!)) ?? false, unidadSeleccionada(u.codigo))}
+              >
                 <PinDestino color={COLOR_EN_ENTREGA} />
               </g>
             );
@@ -1128,7 +1149,13 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           const color = stock === undefined || !nivel ? '#64748B' : COLOR_SEMAFORO[nivel];
           const central = almacen.id === 'CENTRAL';
           return (
-            <g key={almacen.id} transform={`translate(${x}, ${y})`} className="cursor-pointer" data-objeto={`almacen:${almacen.id}`}>
+            <g
+              key={almacen.id}
+              transform={`translate(${x}, ${y})`}
+              className="cursor-pointer"
+              data-objeto={`almacen:${almacen.id}`}
+              opacity={atenuar(false, seleccion?.tipo === 'almacen' && seleccion.codigo === almacen.id)}
+            >
               {seleccion?.tipo === 'almacen' && seleccion.codigo === almacen.id && (
                 <circle r="21" fill="none" stroke="#1E40AF" strokeWidth="2" />
               )}

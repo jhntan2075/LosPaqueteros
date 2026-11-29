@@ -2,7 +2,7 @@
 import { createRef, useState } from 'react';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ALTO_MAPA, ANCHO_MAPA, objetoMapa, posicionEnPantalla, prepararEntornoMapa } from '../../test/rubrica/escenario';
+import { ALTO_MAPA, ANCHO_MAPA, datosRubrica, objetoMapa, posicionEnPantalla, prepararEntornoMapa } from '../../test/rubrica/escenario';
 import { renderConDatos } from '../../test/rubrica/montaje';
 import { GridMap, type GridMapHandle } from './GridMap';
 import { useCerrarConEscape } from '../../hooks/useCerrarConEscape';
@@ -131,6 +131,37 @@ describe('GridMap · encuadre acotado', () => {
     renderConDatos(<GridMap {...base} mostrarCoordenadas pie={<span>v1.2.3</span>} />);
     expect(screen.getByText('v1.2.3')).toBeTruthy();
     expect(screen.queryByRole('status', { name: 'Nodo bajo el cursor' })).toBeNull();
+  });
+});
+
+describe('GridMap · resaltado de un total', () => {
+  const datos = datosRubrica();
+  const mapa = {
+    ...base,
+    unidades: datos.flota,
+    destinos: datos.flota.flatMap((u) =>
+      u.paradas.map((p) => ({ pedido: p.pedido, destino: p.destino, nivel: p.nivel, holgura: p.holgura, unidad: u.codigo })),
+    ),
+  };
+  const opacidad = (contenedor: HTMLElement, id: string) => objetoMapa(contenedor, id)!.getAttribute('opacity');
+  const foco = { unidades: new Set(['M-01']), pedidos: new Set(['#1002']) };
+
+  it('atenúa lo que no cuenta el total y deja lo que sí', () => {
+    const { container } = renderConDatos(<GridMap {...mapa} foco={foco} />);
+    expect(opacidad(container, 'vehiculo:M-01')).toBeNull();
+    expect(opacidad(container, 'pedido:#1002')).toBeNull();
+    expect(opacidad(container, 'vehiculo:A-01')).toBe('0.2');
+    expect(opacidad(container, 'pedido:#1001')).toBe('0.2');
+    expect(opacidad(container, 'almacen:CENTRAL')).toBe('0.2');
+  });
+  it('el objeto seleccionado nunca se atenúa', () => {
+    const { container } = renderConDatos(<GridMap {...mapa} foco={foco} seleccion={{ tipo: 'vehiculo', codigo: 'A-01' }} />);
+    expect(opacidad(container, 'vehiculo:A-01')).toBeNull();
+    expect(opacidad(container, 'pedido:#1001')).toBe('0.2');
+  });
+  it('sin foco no atenúa nada', () => {
+    const { container } = renderConDatos(<GridMap {...mapa} />);
+    expect(container.querySelectorAll('[data-objeto][opacity]')).toHaveLength(0);
   });
 });
 

@@ -125,3 +125,20 @@ describe('selección compartida', () => {
     expect(pedidoDeFraccion('P-00042·2')).toBe('P-00042');
   });
 });
+
+describe('filtros por holgura', () => {
+  const lista = [
+    pedido('P-R', [], { nivel: 'ROJO' }),
+    pedido('P-A', [], { nivel: 'AMBAR' }),
+    pedido('P-V', [], { nivel: 'VERDE' }),
+    pedido('P-E', [], { nivel: 'ROJO', estado: 'Entregado', entrega: AHORA }),
+  ];
+  const codigos = (filtro: 'CRITICOS' | 'AJUSTADOS' | 'HOLGADOS') =>
+    listarPedidos(lista, filtro, '', 'HORA_LIMITE', AHORA).map((p) => p.codigo);
+
+  it('cada nivel excluye los entregados y entre los tres suman los activos', () => {
+    expect(codigos('CRITICOS')).toEqual(['P-R']);
+    expect(codigos('AJUSTADOS')).toEqual(['P-A']);
+    expect(codigos('HOLGADOS')).toEqual(['P-V']);
+  });
+});

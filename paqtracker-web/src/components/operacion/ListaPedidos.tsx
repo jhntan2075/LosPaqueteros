@@ -32,6 +32,9 @@ const FILTROS: { valor: FiltroPedidos; etiqueta: string }[] = [
   { valor: 'EN_ESPERA', etiqueta: 'En espera' },
   { valor: 'POR_ENTREGAR_4H', etiqueta: `Por entregar · ${VENTANA_PANEL_HORAS} h` },
   { valor: 'ENTREGADOS_4H', etiqueta: `Entregados · ${VENTANA_PANEL_HORAS} h` },
+  { valor: 'CRITICOS', etiqueta: 'Críticos' },
+  { valor: 'AJUSTADOS', etiqueta: 'Ajustados' },
+  { valor: 'HOLGADOS', etiqueta: 'Holgados' },
 ];
 
 const ORDENES: { valor: OrdenPedidos; etiqueta: string }[] = [
@@ -46,6 +49,9 @@ const VACIO: Record<FiltroPedidos, string> = {
   EN_ESPERA: 'Ningún pedido espera unidad.',
   POR_ENTREGAR_4H: `Ningún pedido llega a su destino en las próximas ${VENTANA_PANEL_HORAS} h.`,
   ENTREGADOS_4H: `Ningún pedido se entregó en las últimas ${VENTANA_PANEL_HORAS} h.`,
+  CRITICOS: 'Ningún pedido activo está en estado crítico.',
+  AJUSTADOS: 'Ningún pedido activo está ajustado.',
+  HOLGADOS: 'Ningún pedido activo está holgado.',
 };
 
 const nombreAlmacen = (id: Fraccion['origen']) => ALMACENES.find((a) => a.id === id)?.nombre ?? id;
