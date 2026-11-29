@@ -134,6 +134,37 @@ describe('GridMap · encuadre acotado', () => {
   });
 });
 
+describe('GridMap · rótulos en un mapa angosto', () => {
+  const rotulo = (contenedor: HTMLElement) => objetoMapa(contenedor, 'almacen:INTERMEDIO_2')!.querySelector('text')!;
+  const mapaDe = (ancho: number, alto: number) =>
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly alCambiar: ResizeObserverCallback;
+        constructor(alCambiar: ResizeObserverCallback) {
+          this.alCambiar = alCambiar;
+        }
+        observe(elemento: Element) {
+          this.alCambiar([{ target: elemento, contentRect: { width: ancho, height: alto } } as unknown as ResizeObserverEntry], this as never);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+
+  it('si el nombre de un almacén no cabe a la derecha, se escribe a la izquierda', () => {
+    mapaDe(390, 279);
+    const { container } = renderConDatos(<GridMap {...base} acotada />);
+    expect(rotulo(container).getAttribute('text-anchor')).toBe('end');
+    expect(rotulo(container).getAttribute('x')).toBe('-24');
+  });
+  it('con espacio queda a la derecha', () => {
+    const { container } = renderConDatos(<GridMap {...base} acotada />);
+    expect(rotulo(container).getAttribute('x')).toBe('24');
+    expect(rotulo(container).getAttribute('text-anchor')).toBeNull();
+  });
+});
+
 describe('GridMap · resaltado de un total', () => {
   const datos = datosRubrica();
   const mapa = {

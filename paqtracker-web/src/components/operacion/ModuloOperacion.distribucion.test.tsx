@@ -278,6 +278,12 @@ describe('Operación · celular', () => {
     expect(sigue(mapa, franja)).toBe(true);
     expect(sigue(franja, barra)).toBe(true);
   });
+  it('la versión va fuera del recuadro del mapa, donde sus controles no la tapan (A01)', () => {
+    celular();
+    const { container } = montar();
+    expect(container.querySelector('[data-columna="mapa"]')!.textContent).not.toContain(__APP_VERSION__);
+    expect(screen.getByText(`v${__APP_VERSION__} · ${__APP_COMMIT__}`)).toBeTruthy();
+  });
   it('un panel abierto ocupa toda el área', () => {
     celular();
     montar();

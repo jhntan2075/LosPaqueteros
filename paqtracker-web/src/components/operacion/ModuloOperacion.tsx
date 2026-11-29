@@ -233,7 +233,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
           className={
             !estadoAbierto
               ? celular
-                ? 'h-auto flex-row justify-center border-r-0 border-t [&_section]:flex-row [&_section]:border-t-0 [&_section]:pt-0'
+                ? 'h-auto flex-row items-center justify-center border-r-0 border-t [&>button]:flex-row [&_section]:flex-row [&_section]:items-center [&_section]:border-t-0 [&_section]:pt-0'
                 : 'w-[68px] shrink-0'
               : celular
                 ? 'absolute inset-0 z-30'
@@ -264,7 +264,8 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
           mostrarCoordenadas
           // Sin nada que dibujar, el mapa no se atenúa.
           foco={objetos && objetos.dibujados > 0 ? objetos : null}
-          pie={<VersionApp />}
+          // En celular el recuadro es bajo y sus controles taparían la versión: va debajo del mapa.
+          pie={celular ? undefined : <VersionApp />}
           onSeleccionar={nav.elegirEnMapa}
           onAbrirIncidencias={() => abrirPestana('incidencias')}
           onHoverCoordenada={onHoverCoordenada}
@@ -332,6 +333,11 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
           )}
         </div>
       </div>
+      {celular && (
+        <div className="absolute bottom-1 right-1">
+          <VersionApp />
+        </div>
+      )}
     </div>
   );
   const zonaTrabajo = (

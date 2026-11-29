@@ -135,6 +135,8 @@ const lienzoDe = (ancho: number, alto: number, acotada: boolean, anchoPanelDerec
   const base = acotada ? LIENZO_ACOTADO : LIENZO_BASE;
   return { ancho, alto, ...base, margenDerecho: anchoPanelDerecho > 0 ? anchoPanelDerecho + 24 : base.margen };
 };
+/** Ancho medio estimado (px) de una letra del rótulo de un almacén (13 px). */
+const ANCHO_LETRA_ROTULO_PX = 7;
 /** Franja superior ocupada por los controles flotantes: los rótulos del eje x se dibujan debajo. */
 const FRANJA_CONTROLES_PX = 52;
 /** Desplazamiento máximo (px) para considerar un toque como clic y no como arrastre. */
@@ -1148,6 +1150,8 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           // Semáforo + vacío de ocupación (rojo = lleno); vacío deja el depósito hueco y gris.
           const color = stock === undefined || !nivel ? '#64748B' : COLOR_SEMAFORO[nivel];
           const central = almacen.id === 'CENTRAL';
+          // En la malla acotada nada se corta: si el nombre no cabe a la derecha (mapa angosto), va a la izquierda.
+          const aLaIzquierda = lienzo.acotada === true && x + 24 + etiqueta.length * ANCHO_LETRA_ROTULO_PX > lienzo.ancho;
           return (
             <g
               key={almacen.id}
@@ -1165,7 +1169,15 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
                   <InsigniaStockBajo />
                 </g>
               )}
-              <text x="24" y="5" fill="#64748B" fontSize="13" fontWeight="500" {...halo}>
+              <text
+                x={aLaIzquierda ? -24 : 24}
+                y="5"
+                textAnchor={aLaIzquierda ? 'end' : undefined}
+                fill="#64748B"
+                fontSize="13"
+                fontWeight="500"
+                {...halo}
+              >
                 {etiqueta}
               </text>
             </g>

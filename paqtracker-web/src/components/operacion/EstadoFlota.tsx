@@ -220,7 +220,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
             const nivel = cargaABordo === null ? null : nivelDeOcupacion(carga, capacidad);
             return (
               <div key={tipo} className="flex flex-col gap-1.5">
-                <div className="flex items-center gap-2 text-body-sm">
+                <div className="flex flex-wrap items-center gap-x-2 text-body-sm">
                   <img src={iconoDeCarga(tipo, carga, capacidad).href} alt="" className="block -my-1" />
                   <span className="font-sans font-semibold text-neutral-900">{ETIQUETA[tipo]}</span>
                   <span className="tabular-nums text-neutral-600">
@@ -267,7 +267,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
             origen (E06–E09). */}
         <section ref={refUnidades} className="px-3 pt-3 pb-3.5 flex flex-col gap-2" aria-label="Todas las unidades">
           <TituloSeccion derecha={`${unidadesFiltradas.length} de ${flota.total}`}>Todas las unidades</TituloSeccion>
-          <div className="flex items-center gap-1.5 text-body-sm">
+          <div className="flex flex-wrap items-center gap-1.5 text-body-sm">
             <label htmlFor="orden-unidades" className="font-sans text-neutral-600 whitespace-nowrap">
               Ordenar por
             </label>
