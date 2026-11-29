@@ -156,6 +156,16 @@ describe('Rúbrica · carga de datos por GUI', () => {
     expect(botonEjecutar().disabled).toBe(true);
     expect(screen.getByText(/una flota de al menos 1 unidad/)).toBeTruthy();
   });
+
+  it('la velocidad se elige antes de iniciar entre opciones fijas y se envía al crear la simulación', async () => {
+    render(<ConfiguracionEscenario onAbrir={() => {}} />);
+    fireEvent.change(screen.getByLabelText(/Fecha de inicio/), { target: { value: '2026-03-03' } });
+    expect(screen.getByText(/tardan unos 40 min reales/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '×1440' }));
+    expect(screen.getByText(/tardan unos 5 min reales/)).toBeTruthy();
+    fireEvent.click(botonEjecutar());
+    await waitFor(() => expect(clienteApi.crearEjecucion).toHaveBeenCalledWith(expect.objectContaining({ factorAceleracion: 1440 })));
+  });
 });
 
 describe('Rúbrica · reporte final de la corrida', () => {

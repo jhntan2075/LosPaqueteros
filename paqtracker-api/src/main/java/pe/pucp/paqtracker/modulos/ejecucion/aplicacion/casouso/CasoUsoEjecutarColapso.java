@@ -59,7 +59,7 @@ public class CasoUsoEjecutarColapso {
         MotorEjecucion motor = creador.crear(id, "Simulación hasta el colapso desde " + solicitud.descripcionInicio(),
                 TipoEscenario.COLAPSO_LOGISTICO, algoritmo, solicitud.fechaInicio(),
                 solicitud.horaInicioOMedianoche(), dias,
-                propiedades.ejecucion().factorColapso(), cargadorDatos.cargarRango(solicitud.fechaInicio(),
+                solicitud.factorOPorDefecto(propiedades.ejecucion().factorColapso()), cargadorDatos.cargarRango(solicitud.fechaInicio(),
                         solicitud.horaInicioOMedianoche(), dias, solicitud.lotePedidos()),
                 solicitud.flotaOPorDefecto(),
                 (lineaTiempo, desde, hasta, primerDia, ultimoDia) -> cargadorDatos.cargarTramo(lineaTiempo, desde,

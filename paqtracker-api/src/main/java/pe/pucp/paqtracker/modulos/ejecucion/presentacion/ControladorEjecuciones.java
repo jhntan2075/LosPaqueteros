@@ -18,6 +18,7 @@ import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso.CasoUsoEjecutarSi
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.PlanEstable;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.RespuestaEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudCreacionEjecucion;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.VelocidadSimulacion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.ServicioEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.TipoEscenario;
 import java.util.List;
@@ -147,6 +148,18 @@ public class ControladorEjecuciones {
     @PostMapping("/{id}/detener")
     public RespuestaEjecucion detener(@PathVariable String id) {
         return casoUsoControlar.ejecutar(id, CasoUsoControlarEjecucion.Accion.DETENER);
+    }
+
+    /**
+     * Cambia la velocidad del reloj simulado de una simulacion en curso o pausada.
+     *
+     * @param id        identificador de la ejecucion
+     * @param velocidad factor k nuevo, uno de {@link VelocidadSimulacion#PERMITIDAS}
+     * @return ejecucion con su velocidad nueva
+     */
+    @PostMapping("/{id}/velocidad")
+    public RespuestaEjecucion cambiarVelocidad(@PathVariable String id, @RequestBody VelocidadSimulacion velocidad) {
+        return casoUsoControlar.cambiarVelocidad(id, velocidad.factorAceleracion());
     }
 
     private static TipoEscenario interpretarTipo(String tipo) {

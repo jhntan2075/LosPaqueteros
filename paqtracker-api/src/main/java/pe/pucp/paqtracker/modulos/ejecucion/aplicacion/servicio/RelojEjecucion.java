@@ -13,8 +13,9 @@ public final class RelojEjecucion {
     private static final double MILISEGUNDOS_POR_MINUTO = 60_000.0;
 
     private final Clock relojPared;
-    private final double minutoInicial;
-    private final double factorAceleracion;
+    /** Minuto simulado desde el que corre el factor vigente: el inicial, o donde se cambio la velocidad. */
+    private double minutoInicial;
+    private volatile double factorAceleracion;
     private long milisegundosAcumulados;
     private long marcaReal;
     private boolean corriendo;
@@ -71,6 +72,24 @@ public final class RelojEjecucion {
     public double minutoActual() {
         long transcurrido = milisegundosAcumulados + (corriendo ? relojPared.millis() - marcaReal : 0);
         return minutoInicial + transcurrido * factorAceleracion / MILISEGUNDOS_POR_MINUTO;
+    }
+
+    /**
+     * Cambia la velocidad sin saltos: el minuto simulado actual se conserva y desde ahi el reloj avanza con
+     * el factor nuevo. El tiempo real transcurrido (inicio real) no cambia.
+     *
+     * @param nuevoFactor factor k nuevo
+     * @param desdeMinuto minuto simulado desde el que corre el factor nuevo
+     * @throws IllegalArgumentException si el factor no es positivo
+     */
+    public void cambiarFactor(double nuevoFactor, double desdeMinuto) {
+        if (nuevoFactor <= 0) {
+            throw new IllegalArgumentException("El factor de aceleracion debe ser positivo: " + nuevoFactor);
+        }
+        minutoInicial = desdeMinuto;
+        milisegundosAcumulados = 0;
+        marcaReal = relojPared.millis();
+        factorAceleracion = nuevoFactor;
     }
 
     public boolean estaCorriendo() {

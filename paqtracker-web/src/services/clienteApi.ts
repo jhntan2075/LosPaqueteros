@@ -95,6 +95,9 @@ export const clienteApi = {
   iniciar: (id: string) => enviarJson<EjecucionApi>(`/ejecuciones/${encodeURIComponent(id)}/iniciar`),
   pausar: (id: string) => enviarJson<EjecucionApi>(`/ejecuciones/${encodeURIComponent(id)}/pausar`),
   detener: (id: string) => enviarJson<EjecucionApi>(`/ejecuciones/${encodeURIComponent(id)}/detener`),
+  /** Cambia la velocidad k de una simulación en curso, para todos los que la observan. */
+  cambiarVelocidad: (id: string, factorAceleracion: number) =>
+    enviarJson<EjecucionApi>(`/ejecuciones/${encodeURIComponent(id)}/velocidad`, { factorAceleracion }),
   /** Última instantánea: la pide quien se conecta tarde, antes de suscribirse al tópico. */
   estado: (id: string) => solicitar<MensajeEstadoApi>(`/ejecuciones/${encodeURIComponent(id)}/estado`),
   /** Última planificación estable (G08–G10); 404 si la ejecución aún no planificó. */

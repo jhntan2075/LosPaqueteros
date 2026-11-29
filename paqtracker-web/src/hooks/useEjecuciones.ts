@@ -56,7 +56,7 @@ export function useEjecuciones(): Ejecuciones {
 
 export { mensajeDe as mensajeDeError };
 
-/** Acciones sobre el reloj de una ejecución. Solo se exponen las del alcance: no hay control de velocidad. */
+/** Acciones sobre el reloj de una ejecución: detenerla y cambiar su velocidad. */
 export function useControlEjecucion(ejecucionId: string) {
   const [error, setError] = useState<string | null>(null);
   /** Devuelve si el servidor aceptó detenerla; si no, deja el motivo en `error`. */
@@ -70,5 +70,17 @@ export function useControlEjecucion(ejecucionId: string) {
       return false;
     }
   }, [ejecucionId]);
-  return { detener, error };
+  /** La velocidad nueva llega a todos con la siguiente instantánea; si el servidor la rechaza, deja el motivo. */
+  const cambiarVelocidad = useCallback(
+    async (factorAceleracion: number) => {
+      setError(null);
+      try {
+        await clienteApi.cambiarVelocidad(ejecucionId, factorAceleracion);
+      } catch (e) {
+        setError(mensajeDe(e, 'No se pudo cambiar la velocidad. Inténtalo de nuevo.'));
+      }
+    },
+    [ejecucionId],
+  );
+  return { detener, cambiarVelocidad, error };
 }

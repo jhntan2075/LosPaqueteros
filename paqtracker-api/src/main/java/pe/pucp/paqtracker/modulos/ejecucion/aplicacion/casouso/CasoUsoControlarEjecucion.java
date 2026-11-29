@@ -2,6 +2,7 @@ package pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso;
 
 import org.springframework.stereotype.Service;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.RespuestaEjecucion;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.VelocidadSimulacion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.mapeador.MapeadorEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.MotorEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.RegistroEjecuciones;
@@ -47,6 +48,19 @@ public class CasoUsoControlarEjecucion {
             case PAUSAR -> motor.pausar();
             case DETENER -> motor.detener();
         }
+        return mapeador.aRespuesta(motor);
+    }
+
+    /**
+     * Cambia la velocidad del reloj simulado de una simulacion, para todos los que la observan.
+     *
+     * @param id     identificador de la ejecucion
+     * @param factor velocidad k nueva; una de {@link VelocidadSimulacion#PERMITIDAS}
+     * @return ejecucion con su velocidad nueva
+     */
+    public RespuestaEjecucion cambiarVelocidad(String id, Double factor) {
+        MotorEjecucion motor = registro.obtener(id);
+        motor.cambiarVelocidad(VelocidadSimulacion.validar(factor));
         return mapeador.aRespuesta(motor);
     }
 }
