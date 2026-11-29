@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CircleHelp, Focus } from 'lucide-react';
 import { useAtajosOperacion } from '../../hooks/useAtajosOperacion';
-import { CONSULTA_PANELES_FLOTANTES, useConsultaMedios } from '../../hooks/useConsultaMedios';
+import { CONSULTA_CELULAR, CONSULTA_PANELES_FLOTANTES, useConsultaMedios } from '../../hooks/useConsultaMedios';
 import { useCriticosNuevos } from '../../hooks/useCriticosNuevos';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useNavegacionPanel } from '../../hooks/useNavegacionPanel';
@@ -64,6 +64,8 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
   const datos = useDatosOperacion();
   // Con poco ancho los paneles se superponen al mapa y se taparían entre sí: uno abierto a la vez.
   const flotantes = useConsultaMedios(CONSULTA_PANELES_FLOTANTES);
+  // En celular todo se apila: mapa, franja del estado y pestañas; un panel abierto ocupa toda el área.
+  const celular = useConsultaMedios(CONSULTA_CELULAR);
   const mapaRef = useRef<GridMapHandle>(null);
   // `?panel=resumen` (enlaces viejos) es el estado de la operación; el resto son pestañas del panel derecho.
   const esEnlaceDeEstado = subvista === 'resumen';
@@ -217,154 +219,178 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
     ? `${enfoque ? 0 : ANCHO.franjaEstado}px minmax(0,1fr) ${enfoque ? 0 : ANCHO.barraTrabajo}px`
     : `minmax(${anchoEstado}px,.8fr) minmax(0,calc(100cqh*70/50)) minmax(${anchoTrabajo}px,1fr)`;
 
-  return (
-    <div data-area className="relative flex-1 min-h-0 min-w-0 bg-fondo [container-type:size]">
-      {/* 100cqh es el alto del área, que ya descuenta la barra superior. */}
-      <div className="grid h-full" style={{ gridTemplateRows: 'minmax(0,1fr)', gridTemplateColumns: columnas }}>
-        <div className={`flex min-h-0 min-w-0 justify-start ${flotantes ? '' : 'relative'}`}>
-          {!enfoque && (
-            <PanelEstado
-              abierto={estadoAbierto}
-              onAlternar={alternarEstado}
-              foco={foco}
-              onElegir={elegirTotal}
-              onAbrirFlota={() => abrirPestana('flota')}
-              onAbrirAlmacenes={() => abrirPestana('almacenes')}
-              segundosDesdeActualizacion={segundosDesdeActualizacion}
-              className={
-                !estadoAbierto
-                  ? 'w-[68px] shrink-0'
-                  : flotantes
-                    ? 'absolute inset-y-0 left-0 z-30 w-[min(320px,calc(100%-72px))] shadow-overlay'
-                    : 'max-w-[440px]'
-              }
-            />
+  const zonaEstado = (
+    <div key="estado" className={`flex min-h-0 min-w-0 ${celular ? 'shrink-0' : 'justify-start'} ${flotantes ? '' : 'relative'}`}>
+      {!enfoque && (
+        <PanelEstado
+          abierto={estadoAbierto}
+          onAlternar={alternarEstado}
+          foco={foco}
+          onElegir={elegirTotal}
+          onAbrirFlota={() => abrirPestana('flota')}
+          onAbrirAlmacenes={() => abrirPestana('almacenes')}
+          segundosDesdeActualizacion={segundosDesdeActualizacion}
+          className={
+            !estadoAbierto
+              ? celular
+                ? 'h-auto flex-row justify-center border-r-0 border-t [&_section]:flex-row [&_section]:border-t-0 [&_section]:pt-0'
+                : 'w-[68px] shrink-0'
+              : celular
+                ? 'absolute inset-0 z-30'
+                : flotantes
+                  ? 'absolute inset-y-0 left-0 z-30 w-[min(320px,calc(100%-72px))] shadow-overlay'
+                  : 'max-w-[440px]'
+          }
+        />
+      )}
+    </div>
+  );
+  const zonaMapa = (
+    <div key="mapa" className={`relative grid min-h-0 min-w-0 place-items-center overflow-hidden [container-type:size] ${celular ? 'flex-1' : ''}`}>
+      <div
+        data-columna="mapa"
+        className="relative flex h-[min(100cqh,calc(100cqw*50/70))] w-[min(100cqw,calc(100cqh*70/50))] overflow-hidden bg-lienzo-mapa outline outline-1 -outline-offset-1 outline-neutral-200"
+      >
+        <GridMap
+          ref={mapaRef}
+          unidades={unidadesEnMapa}
+          destinos={destinos}
+          bloqueos={datos.bloqueos}
+          almacenes={datos.almacenes}
+          seleccion={nav.seleccionMapa}
+          riesgo={riesgo}
+          acotada
+          indicadoresEnMapa={false}
+          mostrarCoordenadas
+          // Sin nada que dibujar, el mapa no se atenúa.
+          foco={objetos && objetos.dibujados > 0 ? objetos : null}
+          pie={<VersionApp />}
+          onSeleccionar={nav.elegirEnMapa}
+          onAbrirIncidencias={() => abrirPestana('incidencias')}
+          onHoverCoordenada={onHoverCoordenada}
+          onVistaMovida={() => setSiguiendo(null)}
+          controlesExtra={
+            <>
+              <button
+                type="button"
+                onClick={() => setEnfoque((activo) => !activo)}
+                aria-pressed={enfoque}
+                aria-label="Solo mapa"
+                title="Solo mapa (F)"
+                className={`${claseBotonMapa} ${enfoque ? 'bg-primary-50 text-primary-600' : 'text-neutral-600'}`}
+              >
+                <Focus aria-hidden="true" className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setAyudaAbierta(true)}
+                aria-label="Ayuda y atajos"
+                title="Ayuda (?)"
+                className={`${claseBotonMapa} text-neutral-600`}
+              >
+                <CircleHelp aria-hidden="true" className="size-4" />
+              </button>
+            </>
+          }
+        />
+        {/* Una sola columna, por prioridad: dato atrasado, críticos, resaltado, seguimiento. Nunca se superponen. */}
+        <div className="pointer-events-none absolute left-1/2 top-14 z-10 flex max-w-[calc(100%-96px)] -translate-x-1/2 flex-col items-center gap-1.5">
+          <AvisoDatoAtrasado conectado={conectado} segundos={segundosDesdeActualizacion} />
+          <AvisoCriticos
+            alertas={nuevos.nuevas}
+            onVer={() => {
+              abrirPestana('incidencias');
+              nuevos.descartar();
+            }}
+            onDescartar={nuevos.descartar}
+          />
+          {objetos && (
+            <div className={clasePildora}>
+              <span role="status">Resaltado: {objetos.etiqueta}</span>
+              <button type="button" onClick={() => setFoco(null)} aria-label="Quitar resaltado" title="Quitar (Esc)" className={claseCerrarPildora}>
+                ✕
+              </button>
+            </div>
+          )}
+          {siguiendo && (
+            <div className={clasePildora}>
+              <span role="status" aria-label={`Siguiendo ${siguiendo}`}>
+                Siguiendo {siguiendo}
+              </span>
+              <button type="button" onClick={() => setSiguiendo(null)} aria-label="Dejar de seguir" className={claseCerrarPildora}>
+                ✕
+              </button>
+            </div>
+          )}
+          {enfoque && (
+            <div className={clasePildora}>
+              <span>Solo mapa</span>
+              <button type="button" onClick={() => setEnfoque(false)} className="min-h-6 rounded-full px-2 font-medium text-primary-700 hover:bg-primary-50">
+                Mostrar paneles
+              </button>
+            </div>
           )}
         </div>
-
-        <div className="relative grid min-h-0 min-w-0 place-items-center overflow-hidden [container-type:size]">
+      </div>
+    </div>
+  );
+  const zonaTrabajo = (
+    <div key="trabajo" className={`flex min-h-0 min-w-0 ${celular ? 'shrink-0' : 'justify-end'} ${flotantes ? '' : 'relative'}`}>
+      {!enfoque &&
+        (panelAbierto ? (
           <div
-            data-columna="mapa"
-            className="relative flex h-[min(100cqh,calc(100cqw*50/70))] w-[min(100cqw,calc(100cqh*70/50))] overflow-hidden bg-lienzo-mapa outline outline-1 -outline-offset-1 outline-neutral-200"
+            className={`flex h-full min-h-0 flex-col border-l border-neutral-200 bg-superficie ${
+              celular
+                ? 'absolute inset-0 z-40'
+                : flotantes
+                  ? 'absolute inset-y-0 right-0 z-30 w-[min(360px,calc(100%-72px))] shadow-overlay'
+                  : 'w-full max-w-[440px]'
+            }`}
           >
-            <GridMap
-              ref={mapaRef}
-              unidades={unidadesEnMapa}
-              destinos={destinos}
-              bloqueos={datos.bloqueos}
-              almacenes={datos.almacenes}
-              seleccion={nav.seleccionMapa}
-              riesgo={riesgo}
-              acotada
-              indicadoresEnMapa={false}
-              mostrarCoordenadas
-              // Sin nada que dibujar, el mapa no se atenúa.
-              foco={objetos && objetos.dibujados > 0 ? objetos : null}
-              pie={<VersionApp />}
-              onSeleccionar={nav.elegirEnMapa}
-              onAbrirIncidencias={() => abrirPestana('incidencias')}
-              onHoverCoordenada={onHoverCoordenada}
-              onVistaMovida={() => setSiguiendo(null)}
-              controlesExtra={
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setEnfoque((activo) => !activo)}
-                    aria-pressed={enfoque}
-                    aria-label="Solo mapa"
-                    title="Solo mapa (F)"
-                    className={`${claseBotonMapa} ${enfoque ? 'bg-primary-50 text-primary-600' : 'text-neutral-600'}`}
-                  >
-                    <Focus aria-hidden="true" className="size-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAyudaAbierta(true)}
-                    aria-label="Ayuda y atajos"
-                    title="Ayuda (?)"
-                    className={`${claseBotonMapa} text-neutral-600`}
-                  >
-                    <CircleHelp aria-hidden="true" className="size-4" />
-                  </button>
-                </>
-              }
+            <BarraPaneles
+              integrada
+              pestanas={PESTANAS_OPERACION}
+              activa={nav.pestanaActiva}
+              onSeleccionar={abrirPestana}
+              conteos={conteos}
+              onOcultar={cerrarPanel}
             />
-            {/* Una sola columna, por prioridad: dato atrasado, críticos, resaltado, seguimiento. Nunca se superponen. */}
-            <div className="pointer-events-none absolute left-1/2 top-14 z-10 flex max-w-[calc(100%-96px)] -translate-x-1/2 flex-col items-center gap-1.5">
-              <AvisoDatoAtrasado conectado={conectado} segundos={segundosDesdeActualizacion} />
-              <AvisoCriticos
-                alertas={nuevos.nuevas}
-                onVer={() => {
-                  abrirPestana('incidencias');
-                  nuevos.descartar();
-                }}
-                onDescartar={nuevos.descartar}
-              />
-              {objetos && (
-                <div className={clasePildora}>
-                  <span role="status">Resaltado: {objetos.etiqueta}</span>
-                  <button type="button" onClick={() => setFoco(null)} aria-label="Quitar resaltado" title="Quitar (Esc)" className={claseCerrarPildora}>
-                    ✕
-                  </button>
-                </div>
-              )}
-              {siguiendo && (
-                <div className={clasePildora}>
-                  <span role="status" aria-label={`Siguiendo ${siguiendo}`}>
-                    Siguiendo {siguiendo}
-                  </span>
-                  <button type="button" onClick={() => setSiguiendo(null)} aria-label="Dejar de seguir" className={claseCerrarPildora}>
-                    ✕
-                  </button>
-                </div>
-              )}
-              {enfoque && (
-                <div className={clasePildora}>
-                  <span>Solo mapa</span>
-                  <button type="button" onClick={() => setEnfoque(false)} className="min-h-6 rounded-full px-2 font-medium text-primary-700 hover:bg-primary-50">
-                    Mostrar paneles
-                  </button>
-                </div>
-              )}
-            </div>
+            <PanelLateral
+              variante="columna"
+              filtros={filtros}
+              siguiendo={siguiendo}
+              onSeguir={setSiguiendo}
+              seleccion={nav.seleccionPanel}
+              onSeleccionar={nav.seleccionar}
+              onCerrar={cerrarPanel}
+              onCentrar={(punto) => mapaRef.current?.centrarEn(punto)}
+              onVolver={nav.volver}
+              etiquetaVolver={nav.etiquetaVolver}
+              resaltado={nav.resaltado}
+              onResaltar={nav.resaltar}
+            />
           </div>
-        </div>
+        ) : (
+          <BarraPaneles
+            pestanas={PESTANAS_OPERACION}
+            orientacion={celular ? 'horizontal' : 'vertical'}
+            activa={null}
+            onSeleccionar={abrirPestana}
+            conteos={conteos}
+            className={celular ? 'w-full flex-row border-l-0 border-t [&>button]:flex-1 [&>button]:border-l-0 [&>button]:border-t-2' : 'h-full'}
+          />
+        ))}
+    </div>
+  );
 
-        <div className={`flex min-h-0 min-w-0 justify-end ${flotantes ? '' : 'relative'}`}>
-          {!enfoque &&
-            (panelAbierto ? (
-              <div
-                className={`flex h-full min-h-0 flex-col border-l border-neutral-200 bg-superficie ${
-                  flotantes ? 'absolute inset-y-0 right-0 z-30 w-[min(360px,calc(100%-72px))] shadow-overlay' : 'w-full max-w-[440px]'
-                }`}
-              >
-                <BarraPaneles
-                  integrada
-                  pestanas={PESTANAS_OPERACION}
-                  activa={nav.pestanaActiva}
-                  onSeleccionar={abrirPestana}
-                  conteos={conteos}
-                  onOcultar={cerrarPanel}
-                />
-                <PanelLateral
-                  variante="columna"
-                  filtros={filtros}
-                  siguiendo={siguiendo}
-                  onSeguir={setSiguiendo}
-                  seleccion={nav.seleccionPanel}
-                  onSeleccionar={nav.seleccionar}
-                  onCerrar={cerrarPanel}
-                  onCentrar={(punto) => mapaRef.current?.centrarEn(punto)}
-                  onVolver={nav.volver}
-                  etiquetaVolver={nav.etiquetaVolver}
-                  resaltado={nav.resaltado}
-                  onResaltar={nav.resaltar}
-                />
-              </div>
-            ) : (
-              <BarraPaneles pestanas={PESTANAS_OPERACION} activa={null} onSeleccionar={abrirPestana} conteos={conteos} className="h-full" />
-            ))}
-        </div>
+  return (
+    <div data-area className="relative flex-1 min-h-0 min-w-0 bg-fondo [container-type:size]">
+      {/* 100cqh es el alto del área, que ya descuenta la barra superior. Las claves conservan el mapa al reordenar. */}
+      <div
+        className={celular ? 'flex h-full flex-col' : 'grid h-full'}
+        style={celular ? undefined : { gridTemplateRows: 'minmax(0,1fr)', gridTemplateColumns: columnas }}
+      >
+        {celular ? [zonaMapa, zonaEstado, zonaTrabajo] : [zonaEstado, zonaMapa, zonaTrabajo]}
       </div>
       {ayudaAbierta && (
         <DialogoAyudaOperacion

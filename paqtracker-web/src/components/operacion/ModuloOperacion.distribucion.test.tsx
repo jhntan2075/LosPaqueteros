@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContextoAverias } from '../../hooks/useAverias';
 import { ContextoAvisos } from '../../hooks/useAvisos';
-import { CONSULTA_PANELES_FLOTANTES } from '../../hooks/useConsultaMedios';
+import { CONSULTA_CELULAR, CONSULTA_PANELES_FLOTANTES } from '../../hooks/useConsultaMedios';
 import { ContextoDatosOperacion } from '../../hooks/useDatosOperacion';
 import { averiasFalsas, datosRubrica, objetoMapa, prepararEntornoMapa } from '../../test/rubrica/escenario';
 import type { DatosOperacion, SubvistaOperacion } from '../../types/operacion';
@@ -255,5 +255,35 @@ describe('Operación · atajos desactivables (WCAG 2.1.4)', () => {
     tecla('Escape');
     tecla('Escape');
     expect(resaltado()).toBeNull();
+  });
+});
+
+describe('Operación · celular', () => {
+  const celular = () =>
+    vi.stubGlobal('matchMedia', (consulta: string) => ({
+      matches: consulta === CONSULTA_CELULAR || consulta === CONSULTA_PANELES_FLOTANTES,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+  const sigue = (antes: Element, despues: Element) =>
+    Boolean(antes.compareDocumentPosition(despues) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it('la franja del estado y la barra de pestañas van bajo el mapa', () => {
+    celular();
+    const { container } = montar();
+    const mapa = container.querySelector('[data-columna="mapa"]')!;
+    const franja = screen.getByRole('button', { name: /Abrir estado de la operación/ });
+    const barra = screen.getByRole('tablist');
+    expect(barra.getAttribute('aria-orientation')).toBe('horizontal');
+    expect(sigue(mapa, franja)).toBe(true);
+    expect(sigue(franja, barra)).toBe(true);
+  });
+  it('un panel abierto ocupa toda el área', () => {
+    celular();
+    montar();
+    tecla('[');
+    expect(estado()!.className).toContain('inset-0');
+    tecla(']');
+    expect(trabajo()!.parentElement!.className).toContain('inset-0');
   });
 });
