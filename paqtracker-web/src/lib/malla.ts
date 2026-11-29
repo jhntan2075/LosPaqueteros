@@ -25,10 +25,17 @@ export interface Lienzo {
    * 'cubrir': la escala mínima llena todo el lienzo; la malla sobresale en un eje y se recorre arrastrando.
    */
   ajuste?: 'contener' | 'cubrir';
+  /**
+   * true: no se aleja más que la vista completa y la malla siempre cubre el área útil; con zoom se puede arrastrar
+   * HOLGURA_ARRASTRE_PX más allá, para sacar un objeto de debajo de un control. Sin valor, desplazamiento libre.
+   */
+  acotada?: boolean;
 }
 
 /** Acercamiento máximo, en px por km. */
 export const ESCALA_MAXIMA = 80;
+/** Arrastre extra, en px, por cada lado de una malla acotada con zoom. */
+export const HOLGURA_ARRASTRE_PX = 72;
 
 const superior = (lienzo: Lienzo) => lienzo.margenSuperior ?? lienzo.margen;
 const derecho = (lienzo: Lienzo) => lienzo.margenDerecho ?? lienzo.margen;
@@ -43,7 +50,7 @@ export const escalaDeEncuadre = (lienzo: Lienzo) => {
 
 /** Escala mínima permitida para zoom out: permite alejarse hasta un 40% más para una vista panorámica amplia del plano extendido. */
 export const escalaMinimaPermitida = (lienzo: Lienzo) => {
-  return Math.max(0.01, escalaDeEncuadre(lienzo) * 0.6);
+  return Math.max(0.01, escalaDeEncuadre(lienzo) * (lienzo.acotada ? 1 : 0.6));
 };
 
 const limitarEje = (inicio: number, extension: number, disponible: number, margenInicio: number, margenFin: number) => {
@@ -53,14 +60,24 @@ const limitarEje = (inicio: number, extension: number, disponible: number, marge
   return Math.min(maxInicio, Math.max(minInicio, inicio));
 };
 
+/** Si la malla cabe en el área útil queda centrada; si es más grande, solo se mueve cubriéndola (con la holgura). */
+const limitarEjeAcotado = (inicio: number, extension: number, disponible: number, margenInicio: number, margenFin: number) => {
+  const util = disponible - margenInicio - margenFin;
+  // La tolerancia evita que un redondeo de la escala de encuadre cuente como zoom.
+  if (extension <= util + 0.5) return margenInicio + (util - extension) / 2;
+  const minimo = disponible - margenFin - extension - HOLGURA_ARRASTRE_PX;
+  return Math.min(margenInicio + HOLGURA_ARRASTRE_PX, Math.max(minimo, inicio));
+};
+
 /** Ajusta una vista para que respete la escala mínima, máxima y los bordes de la malla. */
 export function limitarVista(vista: Vista, lienzo: Lienzo): Vista {
   const minima = escalaMinimaPermitida(lienzo);
   const escala = Math.min(Math.max(vista.escala, minima), Math.max(minima, ESCALA_MAXIMA));
+  const limitar = lienzo.acotada ? limitarEjeAcotado : limitarEje;
   return {
     escala,
-    x: limitarEje(vista.x, MALLA_ANCHO_KM * escala, lienzo.ancho, lienzo.margen, derecho(lienzo)),
-    y: limitarEje(vista.y, MALLA_ALTO_KM * escala, lienzo.alto, superior(lienzo), lienzo.margen),
+    x: limitar(vista.x, MALLA_ANCHO_KM * escala, lienzo.ancho, lienzo.margen, derecho(lienzo)),
+    y: limitar(vista.y, MALLA_ALTO_KM * escala, lienzo.alto, superior(lienzo), lienzo.margen),
   };
 }
 
