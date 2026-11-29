@@ -10,9 +10,9 @@ import { distanciaDesdeOrigen, fueraDelAlmacen, nombreUnidad, unidadPorCodigo } 
 import { BORDE_SEMAFORO, FONDO_SEMAFORO, TEXTO_SEMAFORO, nivelDeOcupacion } from '../../lib/semaforo';
 import { turnoVigente } from '../../lib/turnos';
 import type { Coordenada } from '../../types/domain';
-import type { PedidoOperacion, SeleccionPanel, UnidadOperacion } from '../../types/operacion';
+import type { EstadoUnidad, PedidoOperacion, SeleccionPanel, UnidadOperacion } from '../../types/operacion';
 import { TITULO_PESTANA } from '../../hooks/useNavegacionPanel';
-import { buscarPedido, type SeleccionResaltable } from '../../lib/envios';
+import { buscarPedido, type FiltroPedidos, type SeleccionResaltable } from '../../lib/envios';
 import { Boton } from '../ui';
 import { FilaFraccion } from './FilaFraccion';
 import { EnviosAlmacen, ListaAlmacenes } from './ListaAlmacenes';
@@ -28,6 +28,7 @@ import { RecuadroHolgura } from '../pedidos/RecuadroHolgura';
 import { TituloSeccion } from './comunes';
 import { useRegistroAveria, type AbrirRegistroAveria } from '../../hooks/useRegistroAveria';
 import { ListaIncidencias } from './ListaIncidencias';
+import { ListaAtencion } from './ListaAtencion';
 import { EstadoFlota } from './EstadoFlota';
 import { ResumenOperacion } from './ResumenOperacion';
 
@@ -58,6 +59,8 @@ interface PanelLateralProps {
   siguiendo?: string | null;
   /** Sigue (código) o deja de seguir (null) una unidad; sin él no se ofrece seguir. */
   onSeguir?: (codigo: string | null) => void;
+  /** Filtro con el que abrir Pedidos o Flota; una `version` nueva reabre la lista con él. */
+  filtros?: { version: number; pedidos?: FiltroPedidos; flota?: EstadoUnidad };
 }
 
 /** Mismo punto de 7 px para los cuatro niveles: la forma del semáforo no cambia de una pantalla a otra. */
@@ -540,8 +543,11 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
   variante = 'flotante',
   siguiendo,
   onSeguir,
+  filtros,
 }) => {
   const datos = useDatosOperacion();
+  // La columna de Operación ya muestra los totales a la izquierda: alertas por gravedad y flota sin resumen.
+  const enColumna = variante === 'columna';
   const registro = useRegistroAveria((u) => onSeleccionar({ tipo: 'vehiculo', codigo: u }));
   const esDetalle = seleccion.tipo === 'pedido' || seleccion.tipo === 'fraccion' || seleccion.tipo === 'vehiculo' || seleccion.tipo === 'almacen';
   // Un pedido recién entregado ya no está entre los activos: se busca también entre los entregados recientes.
@@ -610,9 +616,33 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
         />
       )}
       {seleccion.tipo === 'resumen' && <ResumenOperacion onSeleccionar={onSeleccionar} />}
-      {seleccion.tipo === 'incidencias' && <ListaIncidencias onSeleccionar={onSeleccionar} onCentrar={onCentrar} onRegistrarAveria={registro.abrir} />}
-      {seleccion.tipo === 'pedidos' && <ListaPedidos resaltado={resaltado} onResaltar={resaltar} onSeleccionar={onSeleccionar} onCentrar={onCentrar} />}
-      {seleccion.tipo === 'flota' && <EstadoFlota onSeleccionar={onSeleccionar} resaltado={resaltado} onResaltar={resaltar} onCentrar={onCentrar} />}
+      {seleccion.tipo === 'incidencias' &&
+        (enColumna ? (
+          <ListaAtencion onSeleccionar={onSeleccionar} onCentrar={onCentrar} onRegistrarAveria={registro.abrir} />
+        ) : (
+          <ListaIncidencias onSeleccionar={onSeleccionar} onCentrar={onCentrar} onRegistrarAveria={registro.abrir} />
+        ))}
+      {seleccion.tipo === 'pedidos' && (
+        <ListaPedidos
+          key={filtros?.version ?? 0}
+          filtroInicial={filtros?.pedidos}
+          resaltado={resaltado}
+          onResaltar={resaltar}
+          onSeleccionar={onSeleccionar}
+          onCentrar={onCentrar}
+        />
+      )}
+      {seleccion.tipo === 'flota' && (
+        <EstadoFlota
+          key={filtros?.version ?? 0}
+          filtroInicial={filtros?.flota}
+          conResumen={!enColumna}
+          onSeleccionar={onSeleccionar}
+          resaltado={resaltado}
+          onResaltar={resaltar}
+          onCentrar={onCentrar}
+        />
+      )}
       {seleccion.tipo === 'almacenes' && <ListaAlmacenes resaltado={resaltado} onResaltar={resaltar} onSeleccionar={onSeleccionar} onCentrar={onCentrar} />}
       {seleccion.tipo === 'bitacora' && <BitacoraEventos onSeleccionar={onSeleccionar} />}
       {registro.dialogo}

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide } from 'lucide-react';
 import { UNIDADES, type TipoUnidad } from '../../config/dominio';
 import { ESTADO_UNIDAD, NOMBRE_CARGA, RANGO_OCUPACION } from '../../config/glosario';
@@ -103,9 +103,20 @@ interface EstadoFlotaProps {
   /** Clic en una fila: la marca en la lista y en el mapa. Sin valor, la fila abre el detalle (como antes). */
   onResaltar?: (objeto: SeleccionResaltable) => void;
   onCentrar?: (punto: Coordenada) => void;
+  /** false: sin el bloque "Estado de la flota" (Operación ya muestra esos totales en el panel de estado). */
+  conResumen?: boolean;
+  /** Estado con el que se abre la lista (desde un total del panel de estado). */
+  filtroInicial?: EstadoUnidad;
 }
 
-export const EstadoFlota: React.FC<EstadoFlotaProps> = ({ onSeleccionar, resaltado = null, onResaltar, onCentrar }) => {
+export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
+  onSeleccionar,
+  resaltado = null,
+  onResaltar,
+  onCentrar,
+  conResumen = true,
+  filtroInicial,
+}) => {
   const datos = useDatosOperacion();
   const listaRef = useRef<HTMLUListElement>(null);
   const unidadResaltada = resaltado?.tipo === 'vehiculo' ? resaltado.codigo : null;
@@ -143,7 +154,12 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({ onSeleccionar, resalta
     },
   ].filter(Boolean) as { color: 'rojo' | 'ambar'; titulo: string; detalle: string }[];
 
-  const [filtro, setFiltro] = useState<FiltroUnidad>('TODAS');
+  const [filtro, setFiltro] = useState<FiltroUnidad>(filtroInicial ?? 'TODAS');
+  // Abierta desde un total, la lista filtrada queda a la vista aunque haya bloques antes.
+  const refUnidades = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (filtroInicial) refUnidades.current?.scrollIntoView?.({ block: 'start' });
+  }, [filtroInicial]);
   const [orden, setOrden] = useState<CriterioOrden>('CODIGO');
   const [sentido, setSentido] = useState<Sentido>('ASC');
   const [minutos, setMinutos] = useState('');
@@ -174,25 +190,27 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({ onSeleccionar, resalta
   return (
       <div className="flex-1 min-h-0 overflow-y-auto">
         {/* Resumen */}
-        <section className="px-3 pt-3.5 pb-3 border-b border-neutral-200 flex flex-col gap-2.5">
-          <TituloSeccion derecha={`${utilizacion} % en ruta`}>
-            Estado de la flota · {flota.total} unidades
-          </TituloSeccion>
-          <div
-            className="flex gap-0.5 h-3 w-full"
-            role="img"
-            aria-label={visibles.map((s) => `${s.valor} ${s.etiqueta}`).join(', ')}
-          >
-            {visibles.map((s) => (
-              <span key={s.clave} className={`${s.color} rounded-sm`} style={{ flexGrow: s.valor, flexBasis: 0 }} />
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {visibles.map((s) => (
-              <Leyenda key={s.clave} color={s.color} etiqueta={s.etiqueta} valor={s.valor} />
-            ))}
-          </div>
-        </section>
+        {conResumen && (
+          <section className="px-3 pt-3.5 pb-3 border-b border-neutral-200 flex flex-col gap-2.5">
+            <TituloSeccion derecha={`${utilizacion} % en ruta`}>
+              Estado de la flota · {flota.total} unidades
+            </TituloSeccion>
+            <div
+              className="flex gap-0.5 h-3 w-full"
+              role="img"
+              aria-label={visibles.map((s) => `${s.valor} ${s.etiqueta}`).join(', ')}
+            >
+              {visibles.map((s) => (
+                <span key={s.clave} className={`${s.color} rounded-sm`} style={{ flexGrow: s.valor, flexBasis: 0 }} />
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {visibles.map((s) => (
+                <Leyenda key={s.clave} color={s.color} etiqueta={s.etiqueta} valor={s.valor} />
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Por tipo de unidad */}
         <section className="px-3 pt-3 pb-3.5 border-b border-neutral-200 flex flex-col gap-2.5">
@@ -247,7 +265,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({ onSeleccionar, resalta
         {/* Todas las unidades: lista completa, clicable (abre su detalle), filtrable por estado y por rangos de
             km al destino (E11), ordenable (E13–E17) y con búsqueda por minutos o km al destino o desde el
             origen (E06–E09). */}
-        <section className="px-3 pt-3 pb-3.5 flex flex-col gap-2" aria-label="Todas las unidades">
+        <section ref={refUnidades} className="px-3 pt-3 pb-3.5 flex flex-col gap-2" aria-label="Todas las unidades">
           <TituloSeccion derecha={`${unidadesFiltradas.length} de ${flota.total}`}>Todas las unidades</TituloSeccion>
           <div className="flex items-center gap-1.5 text-body-sm">
             <label htmlFor="orden-unidades" className="font-sans text-neutral-600 whitespace-nowrap">

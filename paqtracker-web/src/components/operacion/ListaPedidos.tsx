@@ -78,11 +78,13 @@ interface ListaPedidosProps {
   onResaltar: (objeto: SeleccionResaltable) => void;
   onSeleccionar: (seleccion: SeleccionPanel) => void;
   onCentrar: (punto: Coordenada) => void;
+  /** Filtro con el que se abre la lista (desde un total del panel de estado). */
+  filtroInicial?: FiltroPedidos;
 }
 
-export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResaltar, onSeleccionar, onCentrar }) => {
+export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResaltar, onSeleccionar, onCentrar, filtroInicial = 'TODOS' }) => {
   const datos = useDatosOperacion();
-  const [filtro, setFiltro] = useState<FiltroPedidos>('TODOS');
+  const [filtro, setFiltro] = useState<FiltroPedidos>(filtroInicial);
   const [orden, setOrden] = useState<OrdenPedidos>('HORA_LIMITE');
   const [termino, setTermino] = useState('');
   const listaRef = useRef<HTMLUListElement>(null);

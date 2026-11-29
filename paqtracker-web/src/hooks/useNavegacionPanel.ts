@@ -13,7 +13,7 @@ export const TITULO_PESTANA: Record<PestanaPanel, string> = {
   pedidos: 'Pedidos',
   flota: 'Flota',
   almacenes: 'Almacenes',
-  bitacora: 'Bitácora',
+  bitacora: 'Eventos',
 };
 
 /** Nombre corto del objeto de un detalle, para el botón "‹ Volver" del detalle siguiente. */
