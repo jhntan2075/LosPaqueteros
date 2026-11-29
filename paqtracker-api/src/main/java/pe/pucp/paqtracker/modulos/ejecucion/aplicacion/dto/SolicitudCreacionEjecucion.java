@@ -18,10 +18,28 @@ import java.time.LocalTime;
  * @param horaInicio    hora del primer dia en la que arranca el reloj (por defecto 00:00)
  * @param lotePedidos   lote del archivo de pedidos subido para esta corrida (POST /api/archivos/pedidos), o null
  *                      para usar solo los pedidos del sistema
+ * @param factorAceleracion velocidad k elegida, una de {@link VelocidadSimulacion#PERMITIDAS}; null para la
+ *                          configurada del escenario
  */
 public record SolicitudCreacionEjecucion(@NotNull String tipoEscenario, @NotNull LocalDate fechaInicio,
                                          @Positive Integer dias, String algoritmo, @Valid ComposicionFlota flota,
-                                         LocalTime horaInicio, String lotePedidos) {
+                                         LocalTime horaInicio, String lotePedidos, Double factorAceleracion) {
+
+    /**
+     * Solicitud sin velocidad elegida: se usa la configurada del escenario.
+     */
+    public SolicitudCreacionEjecucion(String tipoEscenario, LocalDate fechaInicio, Integer dias, String algoritmo,
+                                      ComposicionFlota flota, LocalTime horaInicio, String lotePedidos) {
+        this(tipoEscenario, fechaInicio, dias, algoritmo, flota, horaInicio, lotePedidos, null);
+    }
+
+    /**
+     * @param porDefecto factor configurado del escenario
+     * @return la velocidad elegida, validada, o la configurada si no se eligio
+     */
+    public double factorOPorDefecto(double porDefecto) {
+        return factorAceleracion == null ? porDefecto : VelocidadSimulacion.validar(factorAceleracion);
+    }
 
     /**
      * @return la flota pedida, o la del dominio si no se indico

@@ -214,6 +214,38 @@ public final class MotorEjecucion {
     }
 
     /**
+     * Cambia la velocidad del reloj simulado de una simulacion en curso o pausada, para todos los que la
+     * observan. El reloj sigue desde el minuto en que esta, sin saltos.
+     *
+     * @param factor velocidad k nueva, una de las permitidas
+     * @throws OperacionNoPermitidaException si es la operacion dia a dia (tiempo real) o la ejecucion termino
+     */
+    public void cambiarVelocidad(double factor) {
+        enHiloMotor(() -> {
+            if (configuracion.tipoEscenario() == TipoEscenario.DIA_A_DIA) {
+                throw new OperacionNoPermitidaException("La operación día a día corre en tiempo real: su"
+                        + " velocidad no se cambia");
+            }
+            if (estado.esTerminal()) {
+                throw new OperacionNoPermitidaException("La ejecución " + configuracion.id() + " ya terminó");
+            }
+            reloj.cambiarFactor(factor, minutoVisible());
+            evento("VELOCIDAD_CAMBIADA", "Velocidad ×" + Math.round(factor),
+                    lineaTiempo.aMilisegundos(minutoVisible()), Map.of("factorAceleracion", factor));
+            guardar(null);
+            difundirEstado();
+            return null;
+        });
+    }
+
+    /**
+     * @return velocidad k vigente del reloj simulado
+     */
+    public double getFactorAceleracion() {
+        return reloj.getFactorAceleracion();
+    }
+
+    /**
      * Registra un pedido en el instante actual del reloj (CU-01) y, si la ejecucion corre, replanifica
      * de inmediato en lugar de esperar al siguiente salto Sa (CU-12).
      *
@@ -742,7 +774,7 @@ public final class MotorEjecucion {
         ComposicionFlota flota = configuracion.flota();
         persistencia.repositorio().guardar(new RegistroEjecucion(configuracion.idRegistro(), configuracion.nombre(),
                 configuracion.tipoEscenario(), estado, configuracion.algoritmo().name(), configuracion.fechaInicio(),
-                configuracion.horaInicio(), configuracion.dias(), configuracion.factorAceleracion(),
+                configuracion.horaInicio(), configuracion.dias(), reloj.getFactorAceleracion(),
                 configuracion.creadaEn(), finalizadaEn, flota.autos(), flota.motos(), flota.bicicletas(),
                 persistencia.resultadoPrevio().sumar(MetricasEjecucion.de(resultado)),
                 MetricasEjecucion.colapso(resultado, lineaTiempo, codigosFlota), persistencia.origenDatos(),

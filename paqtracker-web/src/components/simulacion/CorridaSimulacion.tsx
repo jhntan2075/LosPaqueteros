@@ -46,7 +46,7 @@ export const CorridaSimulacion: React.FC<CorridaSimulacionProps> = (props) => {
 
 const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }> = ({ ejecucion, onSalir, recibidoEnMs }) => {
   const datos = useDatosOperacion();
-  const { detener, error: errorDetener } = useControlEjecucion(ejecucion.id);
+  const { detener, cambiarVelocidad, error: errorDetener } = useControlEjecucion(ejecucion.id);
   const conectado = useConexionStomp();
   const segundosActualizado = useSegundosDesde(recibidoEnMs);
   const mapaRef = useRef<GridMapHandle>(null);
@@ -110,6 +110,7 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
         onSalir={onSalir}
         onVerInforme={() => setVerInforme(true)}
         conectado={conectado}
+        onCambiarVelocidad={cambiarVelocidad}
       />
       <main className="relative flex min-h-0 flex-1 bg-superficie">
         <GridMap

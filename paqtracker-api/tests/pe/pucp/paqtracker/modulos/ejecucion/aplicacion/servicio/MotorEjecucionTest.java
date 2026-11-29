@@ -183,6 +183,36 @@ class MotorEjecucionTest {
         assertEquals(pedidos().size() + 1, guardados.get("prueba").resultado().entregas());
     }
 
+    /** La velocidad cambia durante la corrida sin saltos: el reloj sigue desde donde estaba con el factor nuevo. */
+    @Test
+    void cambiarVelocidad_enCurso_elRelojSigueDesdeDondeEstabaConElFactorNuevo() {
+        MotorEjecucion motor = crearMotor(pedidos(), false);
+        motor.preparar();
+        motor.iniciar();
+        pared.avanzar(Duration.ofMinutes(10));
+        motor.procesarTickAhora();
+
+        motor.cambiarVelocidad(3 * FACTOR);
+        pared.avanzar(Duration.ofMinutes(1));
+        motor.procesarTickAhora();
+
+        long minutoSimulado = (motor.getUltimaInstantanea().relojSimuladoMs() - INICIO.toInstant().toEpochMilli())
+                / 60_000;
+        assertEquals(10 * FACTOR + 3 * FACTOR, minutoSimulado, 1.0);
+        assertEquals(3 * FACTOR, motor.getUltimaInstantanea().factorAceleracion());
+        assertEquals(3 * FACTOR, guardados.get("prueba").factorAceleracion());
+        assertTrue(hayEvento("VELOCIDAD_CAMBIADA"));
+    }
+
+    @Test
+    void cambiarVelocidad_diaADia_seRechaza() {
+        MotorEjecucion motor = crearMotor(pedidos(), List.of(), ComposicionFlota.porDefecto(), false,
+                TipoEscenario.DIA_A_DIA);
+        motor.preparar();
+
+        assertThrows(OperacionNoPermitidaException.class, () -> motor.cambiarVelocidad(600));
+    }
+
     @Test
     void pausar_relojAvanzaEnPausa_noAvanzaLaSimulacion() {
         MotorEjecucion motor = crearMotor(pedidos(), false);

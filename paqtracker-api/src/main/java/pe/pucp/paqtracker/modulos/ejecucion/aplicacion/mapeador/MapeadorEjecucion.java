@@ -42,7 +42,7 @@ public class MapeadorEjecucion {
         MensajeEstadoEjecucion instantanea = motor.getUltimaInstantanea();
         RangosSemaforo.CortesPorDebajo holgura = semaforo.vigentes().holgura();
         ParametrosEjecucion parametros = new ParametrosEjecucion(configuracion.scSegundos(),
-                configuracion.saMinutos(), configuracion.factorAceleracion(), holgura.rojo(), holgura.ambar());
+                configuracion.saMinutos(), motor.getFactorAceleracion(), holgura.rojo(), holgura.ambar());
         return new RespuestaEjecucion(configuracion.id(), configuracion.nombre(),
                 configuracion.tipoEscenario().name(), motor.getEstado().name(), configuracion.algoritmo().name(),
                 configuracion.fechaInicio(), configuracion.horaInicio(), configuracion.dias(),

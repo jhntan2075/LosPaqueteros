@@ -2,12 +2,14 @@ import React, { useRef, useState } from 'react';
 import { ArrowRight, Play, RefreshCw } from 'lucide-react';
 import { UNIDADES } from '../../config/dominio';
 import { NOMBRE_HOLGURA, RANGO_HOLGURA } from '../../config/glosario';
+import { VELOCIDAD_POR_DEFECTO, VELOCIDADES, minutosReales } from '../../config/velocidad';
 import { mensajeDeError, useEjecuciones } from '../../hooks/useEjecuciones';
 import { cn } from '../../lib/clases';
 import { formatearFechaLarga, formatearMiles } from '../../lib/formato';
 import { NOMBRE_REGISTRO, mesDeArchivo, subirArchivo } from '../../services/servicioArchivos';
 import type { ComposicionFlotaApi, EjecucionApi, EstadoEjecucionApi } from '../../types/api';
 import { IndicadorRadio } from '../layout/IndicadorRadio';
+import { SelectorVelocidad } from './SelectorVelocidad';
 import { Aviso, Boton, Campo, EncabezadoPagina, Entrada, FilaDato, Insignia, Pestanas, Tarjeta, type Tono } from '../ui';
 import type { ArchivoCargado, EscenarioSimulacion, TipoArchivo } from '../../types/simulacion';
 
@@ -17,7 +19,7 @@ import type { ArchivoCargado, EscenarioSimulacion, TipoArchivo } from '../../typ
 const DIAS_PERIODO = 5;
 
 const ESCENARIOS: { valor: EscenarioSimulacion; titulo: string; descripcion: string }[] = [
-  { valor: 'SIMULACION_PERIODO', titulo: 'Simulación 5 días', descripcion: 'Comprime 5 días de operación en 30–60 min de ejecución.' },
+  { valor: 'SIMULACION_PERIODO', titulo: 'Simulación 5 días', descripcion: 'Comprime 5 días de operación; la duración depende de la velocidad.' },
   { valor: 'COLAPSO_LOGISTICO', titulo: 'Hasta el colapso', descripcion: 'Corre hasta el primer pedido imposible de entregar en plazo.' },
 ];
 
@@ -209,6 +211,8 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
     motos: Number(textoFlota.motos) || 0,
     bicicletas: Number(textoFlota.bicicletas) || 0,
   };
+  const [velocidad, setVelocidad] = useState(VELOCIDAD_POR_DEFECTO);
+  const opcionVelocidad = VELOCIDADES.find((v) => v.factor === velocidad) ?? VELOCIDADES[0];
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -255,6 +259,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
         dias: escenario === 'SIMULACION_PERIODO' ? DIAS_PERIODO : undefined,
         flota,
         lotePedidos: archivos.pedidos?.lote ?? undefined,
+        factorAceleracion: velocidad,
       });
       onAbrir(ejecucion);
     } catch (e) {
@@ -379,6 +384,17 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
                     ))}
                   </div>
                 </Seccion>
+
+                <Seccion numero="05" titulo="Velocidad" resumen={opcionVelocidad.etiqueta}>
+                  <SelectorVelocidad valor={velocidad} onCambiar={setVelocidad} className="self-start" />
+                  <p className="text-body-sm text-neutral-600">
+                    {opcionVelocidad.ritmo} de simulación.{' '}
+                    {escenario === 'SIMULACION_PERIODO'
+                      ? `Los ${DIAS_PERIODO} días tardan unos ${Math.round(minutosReales(DIAS_PERIODO, velocidad))} min reales.`
+                      : 'Corre hasta el colapso: a más velocidad, antes llega.'}{' '}
+                    Puedes cambiarla mientras corre.
+                  </p>
+                </Seccion>
               </>
             )}
           </div>
@@ -391,6 +407,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
                 <FilaResumen etiqueta="Pedidos" valor={resumenArchivo('pedidos')} />
                 <FilaResumen etiqueta="Bloqueos" valor={resumenArchivo('bloqueos')} />
                 <FilaResumen etiqueta="Flota" valor={`${flota.autos} autos · ${flota.motos} motos · ${flota.bicicletas} bicis`} />
+                <FilaResumen etiqueta="Velocidad" valor={`${opcionVelocidad.etiqueta} · ${opcionVelocidad.ritmo}`} />
                 <FilaResumen
                   etiqueta="Semáforo de holgura"
                   valor={`${NOMBRE_HOLGURA.ROJO} ${RANGO_HOLGURA.ROJO} · ${NOMBRE_HOLGURA.AMBAR} ${RANGO_HOLGURA.AMBAR}`}

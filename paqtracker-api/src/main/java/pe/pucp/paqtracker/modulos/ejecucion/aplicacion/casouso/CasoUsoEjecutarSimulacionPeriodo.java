@@ -66,7 +66,7 @@ public class CasoUsoEjecutarSimulacionPeriodo {
         MotorEjecucion motor = creador.crear(id, "Simulación de " + dias + " días desde " + solicitud.descripcionInicio(),
                 TipoEscenario.SIMULACION_PERIODO, algoritmo, solicitud.fechaInicio(),
                 solicitud.horaInicioOMedianoche(), dias,
-                propiedades.ejecucion().factorPeriodo(), cargadorDatos.cargarRango(solicitud.fechaInicio(),
+                solicitud.factorOPorDefecto(propiedades.ejecucion().factorPeriodo()), cargadorDatos.cargarRango(solicitud.fechaInicio(),
                         solicitud.horaInicioOMedianoche(), dias, solicitud.lotePedidos()),
                 solicitud.flotaOPorDefecto());
         if (solicitud.lotePedidos() != null) {
