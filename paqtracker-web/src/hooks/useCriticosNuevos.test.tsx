@@ -88,6 +88,17 @@ describe('AvisoCriticos', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Descartar aviso' }));
     expect(m.onDescartar).toHaveBeenCalled();
   });
+  it('cerrado con el puntero encima, el siguiente aviso vuelve a irse solo', () => {
+    const onDescartar = vi.fn();
+    const aviso = (alertas: AlertaOperacion[]) => <AvisoCriticos alertas={alertas} onVer={vi.fn()} onDescartar={onDescartar} />;
+    const { rerender } = render(aviso([B]));
+    fireEvent.mouseEnter(screen.getByRole('status').parentElement!);
+    // "Descartar" vacía la lista: el aviso desaparece sin que llegue a salir el puntero.
+    rerender(aviso([]));
+    rerender(aviso([C]));
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(onDescartar).toHaveBeenCalledTimes(1);
+  });
   it('se va solo a los 10 s, salvo con el puntero o el foco encima', () => {
     const m = montarAviso([B]);
     fireEvent.mouseEnter(screen.getByRole('status').parentElement!);

@@ -44,12 +44,12 @@ export const PanelEstado: React.FC<PanelEstadoProps> = ({
         <button
           type="button"
           onClick={onAlternar}
-          aria-label={`Abrir estado de la operación, ${rojo} ${rojo === 1 ? 'crítico' : 'críticos'}`}
+          aria-label={`Abrir estado de la operación, ${rojo} ${rojo === 1 ? 'pedido crítico' : 'pedidos críticos'}`}
           title="Mostrar el estado ( [ )"
           className="flex flex-col items-center gap-1 rounded-control py-1.5 text-neutral-700 outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-primary-600"
         >
           <PanelLeftOpen className="size-4" aria-hidden="true" />
-          <span className="text-caption text-neutral-600">Críticos</span>
+          <span className="text-center text-caption leading-tight text-neutral-600">Pedidos críticos</span>
           <span className="flex items-center gap-1 text-title-sm tabular-nums">
             {rojo > 0 && <MarcaSemaforo nivel="ROJO" />}
             {rojo}

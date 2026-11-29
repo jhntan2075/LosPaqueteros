@@ -19,6 +19,8 @@ export const AvisoCriticos: React.FC<{ alertas: AlertaOperacion[]; onVer: () => 
     descartar.current = onDescartar;
   });
   const clave = alertas.map((a) => a.id).join('|');
+  // Al desaparecer (visto o descartado) no llega mouseleave ni blur: la retención se suelta aquí.
+  if (retenido && !clave) setRetenido(false);
   useEffect(() => {
     if (!clave || retenido) return;
     const temporizador = setTimeout(() => descartar.current(), DURACION_MS);

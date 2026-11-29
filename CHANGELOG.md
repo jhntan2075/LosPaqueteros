@@ -18,6 +18,8 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 - Operación ya no lleva barra inferior: la versión y el commit van en la esquina del mapa.
 - Atajos `[`, `]`, `1`–`5` y `F`; los de una tecla se pueden desactivar desde la ayuda.
 - La pestaña "Bitácora" pasa a llamarse "Eventos". La barra superior no cambia.
+- El mapa de Operación usa lienzo claro también en tema oscuro; el de Simulación no cambia.
+- Al abrir o cerrar un panel con el teclado, el foco se queda en la misma zona.
 
 ### Rendimiento de la malla, despacho ante estrés y correcciones (núcleo y API)
 

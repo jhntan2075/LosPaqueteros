@@ -206,13 +206,23 @@ describe('Operación · estado de los paneles', () => {
 });
 
 describe('Operación · avisos sobre el mapa', () => {
+  const aviso = () => document.querySelector('[data-aviso="dato"]')?.textContent ?? '';
+  const anunciado = () => document.querySelector('[data-aviso="dato"] [role="status"]')!.textContent;
+
+  it('el texto anunciado no cambia con cada segundo de atraso', () => {
+    const { actualizar } = montar({ props: { segundosDesdeActualizacion: 12 } });
+    expect(anunciado()).toBe('Sin actualizaciones');
+    actualizar(undefined, { segundosDesdeActualizacion: 13 });
+    expect(anunciado()).toBe('Sin actualizaciones');
+    expect(aviso()).toContain('hace 13 s');
+  });
   it('dato de hace 12 s: aviso con los paneles cerrados', () => {
     montar({ props: { segundosDesdeActualizacion: 12 } });
-    expect(screen.getByText('Sin actualizaciones hace 12 s')).toBeTruthy();
+    expect(aviso()).toContain('Sin actualizaciones hace 12 s');
   });
   it('sin conexión: aviso con la antigüedad del último dato', () => {
     montar({ props: { conectado: false, segundosDesdeActualizacion: 12 } });
-    expect(screen.getByText('Sin conexión · último dato hace 12 s')).toBeTruthy();
+    expect(aviso()).toContain('Sin conexión · último dato hace 12 s');
   });
   it('con el dato al día no hay aviso', () => {
     montar({ props: { segundosDesdeActualizacion: 3 } });
@@ -291,5 +301,41 @@ describe('Operación · celular', () => {
     expect(estado()!.className).toContain('inset-0');
     tecla(']');
     expect(trabajo()!.parentElement!.className).toContain('inset-0');
+  });
+});
+
+describe('Operación · el foco del teclado no se pierde (WCAG 2.4.3)', () => {
+  const activar = (elemento: HTMLElement) => {
+    act(() => elemento.focus());
+    fireEvent.click(elemento);
+  };
+  const boton = (nombre: string | RegExp) => screen.getByRole('button', { name: nombre });
+  const pestana = (nombre: string) => screen.getByRole('tab', { name: new RegExp(`^${nombre}`) });
+
+  it('abrir el estado lo deja en "Ocultar"; ocultarlo lo devuelve al botón que lo abre', () => {
+    montar();
+    activar(boton(/Abrir estado de la operación/));
+    expect(document.activeElement).toBe(boton('Ocultar estado de la operación'));
+    activar(boton('Ocultar estado de la operación'));
+    expect(document.activeElement).toBe(boton(/Abrir estado de la operación/));
+  });
+  it('abrir una pestaña lo deja en ella; ocultar el panel lo devuelve a esa pestaña', () => {
+    montar();
+    activar(pestana('Pedidos'));
+    expect(document.activeElement).toBe(pestana('Pedidos'));
+    activar(boton('Ocultar panel de trabajo'));
+    expect(document.activeElement).toBe(pestana('Pedidos'));
+  });
+  it('"Mostrar paneles" deja el foco en el botón Solo mapa', () => {
+    montar();
+    tecla('f');
+    activar(boton('Mostrar paneles'));
+    expect(document.activeElement).toBe(boton('Solo mapa'));
+  });
+  it('un atajo con el foco fuera de los paneles no lo mueve', () => {
+    montar();
+    tecla('[');
+    tecla(']');
+    expect(document.activeElement).toBe(document.body);
   });
 });

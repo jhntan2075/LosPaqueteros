@@ -104,6 +104,23 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
   const incidenciasALaVista = !enfoque && panelAbierto && nav.seleccionPanel.tipo === 'incidencias';
   const nuevos = useCriticosNuevos(alertas, visible && !incidenciasALaVista);
 
+  // Abrir o cerrar un panel quita del documento el control pulsado y el foco cae en <body>: se devuelve a la
+  // misma zona (WCAG 2.4.3). Solo si se perdió: los atajos usados desde fuera no lo mueven.
+  const refArea = useRef<HTMLDivElement>(null);
+  const zonaConFoco = useRef<'estado' | 'mapa' | 'trabajo' | null>(null);
+  const buscarEnArea = (selector: string) => refArea.current?.querySelector<HTMLElement>(selector);
+  useEffect(() => {
+    if (document.activeElement !== document.body || zonaConFoco.current !== 'estado') return;
+    buscarEnArea('[data-zona="estado"] button')?.focus();
+  }, [estadoAbierto, enfoque]);
+  useEffect(() => {
+    const zona = zonaConFoco.current;
+    if (document.activeElement !== document.body || zona === null || zona === 'estado') return;
+    const pestana = buscarEnArea(`[data-zona="trabajo"] [data-pestana="${nav.pestanaActiva}"]`);
+    // Desde el mapa sin panel abierto (p. ej. "Mostrar paneles") el foco queda en su botón de Solo mapa.
+    (zona === 'mapa' && !panelAbierto ? buscarEnArea('[aria-label="Solo mapa"]') : pestana)?.focus();
+  }, [panelAbierto, enfoque, nav.pestanaActiva]);
+
   const cerrarPanel = () => {
     setSiguiendo(null);
     nav.cerrar();
@@ -220,7 +237,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
     : `minmax(${anchoEstado}px,.8fr) minmax(0,calc(100cqh*70/50)) minmax(${anchoTrabajo}px,1fr)`;
 
   const zonaEstado = (
-    <div key="estado" className={`flex min-h-0 min-w-0 ${celular ? 'shrink-0' : 'justify-start'} ${flotantes ? '' : 'relative'}`}>
+    <div key="estado" data-zona="estado" onFocus={() => (zonaConFoco.current = 'estado')} className={`flex min-h-0 min-w-0 ${celular ? 'shrink-0' : 'justify-start'} ${flotantes ? '' : 'relative'}`}>
       {!enfoque && (
         <PanelEstado
           abierto={estadoAbierto}
@@ -246,7 +263,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
     </div>
   );
   const zonaMapa = (
-    <div key="mapa" className={`relative grid min-h-0 min-w-0 place-items-center overflow-hidden [container-type:size] ${celular ? 'flex-1' : ''}`}>
+    <div key="mapa" data-zona="mapa" onFocus={() => (zonaConFoco.current = 'mapa')} className={`relative grid min-h-0 min-w-0 place-items-center overflow-hidden [container-type:size] ${celular ? 'flex-1' : ''}`}>
       <div
         data-columna="mapa"
         className="relative flex h-[min(100cqh,calc(100cqw*50/70))] w-[min(100cqw,calc(100cqh*70/50))] overflow-hidden bg-lienzo-mapa outline outline-1 -outline-offset-1 outline-neutral-200"
@@ -341,7 +358,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
     </div>
   );
   const zonaTrabajo = (
-    <div key="trabajo" className={`flex min-h-0 min-w-0 ${celular ? 'shrink-0' : 'justify-end'} ${flotantes ? '' : 'relative'}`}>
+    <div key="trabajo" data-zona="trabajo" onFocus={() => (zonaConFoco.current = 'trabajo')} className={`flex min-h-0 min-w-0 ${celular ? 'shrink-0' : 'justify-end'} ${flotantes ? '' : 'relative'}`}>
       {!enfoque &&
         (panelAbierto ? (
           <div
@@ -390,7 +407,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
   );
 
   return (
-    <div data-area className="relative flex-1 min-h-0 min-w-0 bg-fondo [container-type:size]">
+    <div ref={refArea} data-area className="relative flex-1 min-h-0 min-w-0 bg-fondo [container-type:size]">
       {/* 100cqh es el alto del área, que ya descuenta la barra superior. Las claves conservan el mapa al reordenar. */}
       <div
         className={celular ? 'flex h-full flex-col' : 'grid h-full'}

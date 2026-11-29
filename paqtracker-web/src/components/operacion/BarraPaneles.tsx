@@ -90,6 +90,7 @@ export const BarraPaneles: React.FC<BarraPanelesProps> = ({
             }}
             type="button"
             role="tab"
+            data-pestana={tipo}
             aria-selected={esActiva}
             tabIndex={indice === Math.max(0, indiceActivo) ? 0 : -1}
             onClick={() => onSeleccionar(tipo)}

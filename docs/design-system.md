@@ -79,7 +79,8 @@ la vez; bajo 640 px todo se apila (mapa, franja del estado, pestañas) y un pane
 
 **Mapa.** Margen interno de 28 px para que ningún símbolo del borde se corte, sin rótulos de ejes. No se
 aleja más que la vista completa; con zoom se arrastra 72 px más allá del borde, para descubrir lo que quede
-bajo un control. Simulación conserva el desplazamiento libre.
+bajo un control. Usa lienzo claro en los dos temas. Simulación conserva el desplazamiento libre y los
+ajustes oscuros del lienzo (`lienzo-mapa`).
 
 **Avisos sobre el mapa**, en una sola columna y por prioridad: dato atrasado, críticos nuevos, resaltado,
 seguimiento.

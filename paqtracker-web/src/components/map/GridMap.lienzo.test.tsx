@@ -8,22 +8,32 @@ import { GridMap } from './GridMap'
 beforeEach(() => prepararEntornoMapa())
 afterEach(cleanup)
 
-describe('GridMap · lienzo claro en los dos temas', () => {
-  it('el mapa principal no aplica los ajustes oscuros del lienzo, pero conserva su fondo claro', () => {
-    const { container } = renderConDatos(
-      <GridMap
-        unidades={[]}
-        destinos={[]}
-        bloqueos={[]}
-        seleccion={null}
-        riesgo={{ rojo: 0, ambar: 0 }}
-        onSeleccionar={() => {}}
-        onAbrirIncidencias={() => {}}
-      />,
-    )
+const montar = (acotada: boolean) =>
+  renderConDatos(
+    <GridMap
+      unidades={[]}
+      destinos={[]}
+      bloqueos={[]}
+      seleccion={null}
+      riesgo={{ rojo: 0, ambar: 0 }}
+      onSeleccionar={() => {}}
+      onAbrirIncidencias={() => {}}
+      acotada={acotada}
+    />,
+  )
+
+describe('GridMap · lienzo según la pantalla', () => {
+  it('el mapa de Operación no aplica los ajustes oscuros del lienzo, pero conserva su fondo claro', () => {
+    const { container } = montar(true)
     const svg = container.querySelector('svg.absolute')
     expect(svg).toBeTruthy()
     expect(svg!.classList.contains('lienzo-mapa')).toBe(false)
     expect(container.querySelector('div.relative.bg-lienzo-mapa')).toBeTruthy()
+  })
+  it('sin acotar (Simulación) se ve como antes: superficie del tema y ajustes oscuros del lienzo', () => {
+    const { container } = montar(false)
+    expect(container.querySelector('svg.absolute')!.classList.contains('lienzo-mapa')).toBe(true)
+    expect(container.querySelector('div.relative.bg-superficie')).toBeTruthy()
+    expect(container.querySelector('div.relative.bg-lienzo-mapa')).toBeNull()
   })
 })

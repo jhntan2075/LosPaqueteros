@@ -25,7 +25,8 @@ describe('PanelEstado cerrado', () => {
   it('muestra una franja con los críticos y la ocupación global', () => {
     const m = montar({ abierto: false });
     expect(screen.queryByRole('complementary')).toBeNull();
-    const abrir = screen.getByRole('button', { name: /Abrir estado de la operación, \d+ críticos?/ });
+    const abrir = screen.getByRole('button', { name: /Abrir estado de la operación, \d+ pedidos? críticos?/ });
+    expect(abrir.textContent).toContain('Pedidos críticos');
     fireEvent.click(abrir);
     expect(m.onAlternar).toHaveBeenCalled();
     const ocupacion = within(screen.getByRole('region', { name: 'Ocupación global' }));

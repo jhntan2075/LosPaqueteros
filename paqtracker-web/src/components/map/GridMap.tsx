@@ -491,7 +491,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
         setHover(null);
         setCursorEnMapa(false);
       }}
-      className={`relative flex-1 w-full h-full bg-lienzo-mapa overflow-hidden select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+      className={`relative flex-1 w-full h-full ${acotada ? 'bg-lienzo-mapa' : 'bg-superficie'} overflow-hidden select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
     >
       {/* 1. Barra flotante: búsqueda, riesgo, bloqueos y averías a la izquierda; ocupación global a la
           derecha. En pantallas angostas los indicadores bajan a una segunda fila en lugar de tapar las
@@ -1003,8 +1003,9 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
     );
   };
 
+  // Operación (acotada) usa el lienzo claro en los dos temas; el resto conserva los ajustes oscuros.
   return (
-    <svg ref={svgRef} className="absolute inset-0 w-full h-full">
+    <svg ref={svgRef} className={`${lienzo.acotada ? '' : 'lienzo-mapa '}absolute inset-0 w-full h-full`}>
       {/* Cuadrícula continua y uniforme en todo el lienzo */}
       {Array.from({ length: Math.max(0, iMax - iMin + 1) }, (_, idx) => {
         const i = iMin + idx;
