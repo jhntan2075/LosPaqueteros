@@ -4,6 +4,21 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Operación: indicadores a la izquierda, trabajo a la derecha (web)
+
+- Tres zonas: **Estado de la operación** (pedidos por holgura y por estado, ocupación y cumplimiento), el
+  **mapa** y el panel de trabajo (**Incidencias, Flota, Almacenes, Pedidos y Eventos**). Los dos paneles
+  arrancan cerrados; `F` deja solo el mapa.
+- El mapa conserva la proporción 70:50 y llena el alto. A 1920 × 1080, 1536 × 730 y 1366 × 650 lo llena
+  también con los dos paneles abiertos. Bajo 1280 px los paneles flotan sobre el mapa.
+- Cada total abre su lista filtrada y resalta en el mapa lo que cuenta. Pedidos suma los filtros
+  Críticos, Ajustados y Holgados (también en Simulación).
+- Incidencias separa Crítico y Aviso. Los críticos nuevos y el dato atrasado o sin conexión se avisan sobre
+  el mapa.
+- Operación ya no lleva barra inferior: la versión y el commit van en la esquina del mapa.
+- Atajos `[`, `]`, `1`–`5` y `F`; los de una tecla se pueden desactivar desde la ayuda.
+- La pestaña "Bitácora" pasa a llamarse "Eventos". La barra superior no cambia.
+
 ### Rendimiento de la malla, despacho ante estrés y correcciones (núcleo y API)
 
 Sale del análisis de rendimiento y de las pruebas de estrés del 12-11-2026 (meses reales hasta el colapso y

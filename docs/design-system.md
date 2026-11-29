@@ -66,6 +66,27 @@ de la interfaz, para no confundirlo con una alerta.
 | Entrega completada | `ok-600` |
 | Almacenes, red vial, cuadrícula | neutros |
 
+## Pantalla de Operación
+
+**Zonas.** La izquierda cuenta (totales), la derecha nombra (qué pedido, qué unidad) y el mapa ubica. Cada
+dato vive en un solo lugar.
+
+**Reparto del ancho.** El área bajo la barra superior es un contenedor de tamaño. El mapa mide
+`min(ancho libre, alto × 70/50)` y los paneles se reparten el resto en razón 0,8 : 1, con mínimos de 212 px
+(estado) y 264 px (trabajo) y un máximo de 440 px. Cerrados dejan franjas de 68 y 64 px. Reemplaza al
+centrado exacto del mapa: no se mueve al abrir paneles. Bajo 1280 px los paneles flotan y hay uno abierto a
+la vez; bajo 640 px todo se apila (mapa, franja del estado, pestañas) y un panel abierto ocupa el área.
+
+**Mapa.** Margen interno de 28 px para que ningún símbolo del borde se corte, sin rótulos de ejes. No se
+aleja más que la vista completa; con zoom se arrastra 72 px más allá del borde, para descubrir lo que quede
+bajo un control. Simulación conserva el desplazamiento libre.
+
+**Avisos sobre el mapa**, en una sola columna y por prioridad: dato atrasado, críticos nuevos, resaltado,
+seguimiento.
+
+**Atajos.** `/` buscar · `[` estado · `]` panel de trabajo · `1`–`5` pestañas · `F` solo mapa · `L` capas ·
+`?` ayuda · `Esc` cierra lo de arriba. Los de una tecla se desactivan en la ayuda (WCAG 2.1.4).
+
 ## Validación de daltonismo (simulación Machado, ΔE76)
 
 Un ΔE menor a 20 indica colores que se confunden.

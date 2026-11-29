@@ -10,6 +10,18 @@ brechas de `docs/encargo-brechas-rubrica.md` ya están cerradas). No se levantó
 > **envío** = pedido; **producto** = paquete del producto único P (no tienen ID individual).
 > Rutas del front relativas a `paqtracker-web/src/`.
 
+## Actualización 4 · 29-11-2026 · rediseño de Operación
+
+Rama `feature/operacion-indicadores-paneles`. Verificado con las pruebas del front y en Chrome contra una
+**API simulada** (no se levantó la API real ni se probó en la VM).
+
+| Ítem | Estado | Evidencia |
+|---|---|---|
+| A01 | ✅ | Versión y commit en la esquina del mapa (`components/operacion/VersionApp.tsx`); en celular, bajo el mapa; en las demás pantallas, en el pie |
+| C11 / E01 | ✅ | Los dos paneles arrancan cerrados y no se recuerdan (`ModuloOperacion.tsx`; prueba `C4`) |
+| G01–G04 | ✅ | Región "Ocupación global" en la franja cerrada y en el panel de estado (`IndicadoresGlobales.tsx`, formas `franja` y `panel`) |
+| G09 | ✅ | "Generar reporte de cierre" en el bloque Cumplimiento del panel de estado |
+
 ## Actualización 3 · 07-11-2026 · nivel 5 (distancias en km)
 
 Con E08, E09, E11, E16 y E17, **el sistema cumple todo lo obligatorio también para un equipo de 5**: no queda
