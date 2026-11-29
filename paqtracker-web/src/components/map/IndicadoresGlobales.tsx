@@ -32,14 +32,14 @@ const Indicador: React.FC<IndicadorProps> = ({ etiqueta, ocupacion, descripcion,
       ) : (
         <span className="flex items-center gap-1">
           <MarcaSemaforo nivel={nivel} />
-          <span className={`tabular-nums font-semibold text-body ${TEXTO_SEMAFORO[nivel]}`}>{porcentaje} %</span>
+          <span className={`tabular-nums font-semibold text-body whitespace-nowrap ${TEXTO_SEMAFORO[nivel]}`}>{porcentaje} %</span>
         </span>
       )}
     </>
   );
-  const clase = 'h-full px-3 flex items-center gap-2';
+  const clase = 'h-full px-3 flex items-center gap-2 whitespace-nowrap';
   return onAbrir ? (
-    <button type="button" onClick={onAbrir} aria-label={`${lectura}. ${descripcion}. Ver detalle`} title={descripcion} className={`${clase} hover:bg-neutral-50`}>
+    <button type="button" onClick={onAbrir} aria-label={`${lectura}. ${descripcion}. Ver detalle`} title={descripcion} className={`${clase} hover:bg-neutral-50 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600`}>
       {contenido}
     </button>
   ) : (

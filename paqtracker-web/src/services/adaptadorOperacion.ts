@@ -116,6 +116,7 @@ export function adaptarPedido(pedido: PedidoEnMapaApi, ahoraMs: number): PedidoO
     cantidad: pedido.cantidad,
     plazoHoras: Math.round((pedido.horaLimiteMs - pedido.registroMs) / MS_POR_HORA),
     registrado: fechaYHora(pedido.registroMs),
+    registroFecha: new Date(pedido.registroMs),
     horaLimite: fechaYHora(pedido.horaLimiteMs),
     eta: pedido.etaMs === null ? '—' : fechaYHora(pedido.etaMs),
     holgura: formatearHolgura(holguraMinutos),

@@ -25,7 +25,7 @@ export const TituloGrupo: React.FC<TituloGrupoProps> = ({ icono: Icono, derecha,
       <Etiqueta id={id} className="min-w-0 truncate text-overline uppercase text-neutral-600">
         {children}
       </Etiqueta>
-      {derecha && <span className="ml-auto whitespace-nowrap text-body-sm tabular-nums text-neutral-600">{derecha}</span>}
+      {derecha != null && derecha !== false && <span className="ml-auto whitespace-nowrap text-body-sm tabular-nums text-neutral-600">{derecha}</span>}
     </div>
   );
 };

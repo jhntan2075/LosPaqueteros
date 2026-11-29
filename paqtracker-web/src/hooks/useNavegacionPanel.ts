@@ -34,6 +34,8 @@ interface Opciones {
   abrirPestana: (pestana: PestanaPanel) => void;
   /** Cierra el panel. */
   cerrarPanel: () => void;
+  /** Pestaña a la que vuelve el panel mientras no se haya abierto otra; por defecto Incidencias. */
+  pestanaInicial?: PestanaPanel;
 }
 
 export interface NavegacionPanel {
@@ -58,14 +60,16 @@ export interface NavegacionPanel {
   resaltar: (objeto: SeleccionResaltable) => void;
   volver: () => void;
   cerrar: () => void;
+  /** Quita la selección: cierra el detalle (y vuelve a la última pestaña) y la marca del mapa; sin detalle, solo la marca. */
+  limpiar: () => void;
 }
 
-export function useNavegacionPanel({ pestana, abrirPestana, cerrarPanel }: Opciones): NavegacionPanel {
+export function useNavegacionPanel({ pestana, abrirPestana, cerrarPanel, pestanaInicial = 'incidencias' }: Opciones): NavegacionPanel {
   const [detalle, setDetalle] = useState<SeleccionResaltable | null>(null);
   // Detalles anteriores: "Volver" desde un pedido abierto desde un almacén regresa al almacén.
   const [pila, setPila] = useState<SeleccionResaltable[]>([]);
   const [resaltado, setResaltado] = useState<SeleccionResaltable | null>(null);
-  const [ultimaPestana, setUltimaPestana] = useState<PestanaPanel>(pestana ?? 'incidencias');
+  const [ultimaPestana, setUltimaPestana] = useState<PestanaPanel>(pestana ?? pestanaInicial);
   // La pestaña puede venir de fuera (la URL en Operación): se recuerda la última al cambiar, durante el render.
   if (pestana !== null && pestana !== ultimaPestana) setUltimaPestana(pestana);
 
@@ -110,6 +114,14 @@ export function useNavegacionPanel({ pestana, abrirPestana, cerrarPanel }: Opcio
     cerrarPanel();
   };
 
+  const limpiar = () => {
+    setResaltado(null);
+    if (detalle === null) return;
+    setDetalle(null);
+    setPila([]);
+    abrirPestana(ultimaPestana);
+  };
+
   const anterior = pila[pila.length - 1];
   return {
     detalle,
@@ -124,5 +136,6 @@ export function useNavegacionPanel({ pestana, abrirPestana, cerrarPanel }: Opcio
     resaltar: setResaltado,
     volver,
     cerrar,
+    limpiar,
   };
 }

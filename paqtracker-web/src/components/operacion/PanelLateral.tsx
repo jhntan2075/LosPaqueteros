@@ -1,17 +1,19 @@
 import React, { useState } from 'react';
+import { cn } from '../../lib/clases';
 import { ALMACENES, CORTE_OCUPACION, UNIDADES } from '../../config/dominio';
 import { alertaStockBajo, NOMBRE_CARGA, SITUACION_UNIDAD, etiquetaPlazo, nombreAveria } from '../../config/glosario';
-import { admisionDeAverias, useAveriaPendiente, useAverias } from '../../hooks/useAverias';
+import { admisionDeAverias, useAveriaPendiente } from '../../hooks/useAverias';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useTrazabilidadPedido } from '../../hooks/useTrazabilidadPedido';
 import { capitalizar, formatearHora, formatearMomento } from '../../lib/formato';
-import { cantidadBloqueos, distanciaDesdeOrigen, fueraDelAlmacen, pedidosEnRiesgo, unidadPorCodigo } from '../../lib/operacion';
+import { distanciaDesdeOrigen, fueraDelAlmacen, nombreUnidad, unidadPorCodigo } from '../../lib/operacion';
 import { BORDE_SEMAFORO, FONDO_SEMAFORO, TEXTO_SEMAFORO, nivelDeOcupacion } from '../../lib/semaforo';
 import { turnoVigente } from '../../lib/turnos';
 import type { Coordenada } from '../../types/domain';
 import type { PedidoOperacion, SeleccionPanel, UnidadOperacion } from '../../types/operacion';
 import { TITULO_PESTANA } from '../../hooks/useNavegacionPanel';
 import { buscarPedido, type SeleccionResaltable } from '../../lib/envios';
+import { Boton } from '../ui';
 import { FilaFraccion } from './FilaFraccion';
 import { EnviosAlmacen, ListaAlmacenes } from './ListaAlmacenes';
 import { ListaPedidos } from './ListaPedidos';
@@ -23,9 +25,9 @@ import { PuntoHolgura } from '../pedidos/iconos';
 import { BitacoraEventos } from './BitacoraEventos';
 import { Trazabilidad } from './Trazabilidad';
 import { RecuadroHolgura } from '../pedidos/RecuadroHolgura';
-import { FilaConBarra, TituloSeccion } from './comunes';
-import { useAvisos } from '../../hooks/useAvisos';
-import { DialogoRegistrarAveria } from './DialogoRegistrarAveria';
+import { TituloSeccion } from './comunes';
+import { useRegistroAveria, type AbrirRegistroAveria } from '../../hooks/useRegistroAveria';
+import { ListaIncidencias } from './ListaIncidencias';
 import { EstadoFlota } from './EstadoFlota';
 import { ResumenOperacion } from './ResumenOperacion';
 
@@ -50,6 +52,12 @@ interface PanelLateralProps {
   resaltado?: SeleccionResaltable | null;
   /** Marca un objeto desde una fila de lista, sin salir de la lista. */
   onResaltar?: (objeto: SeleccionResaltable) => void;
+  /** 'flotante' (por defecto) se superpone al mapa; 'columna' llena la columna que lo contiene. */
+  variante?: 'flotante' | 'columna';
+  /** Código de la unidad que la cámara está siguiendo, si hay una. */
+  siguiendo?: string | null;
+  /** Sigue (código) o deja de seguir (null) una unidad; sin él no se ofrece seguir. */
+  onSeguir?: (codigo: string | null) => void;
 }
 
 /** Mismo punto de 7 px para los cuatro niveles: la forma del semáforo no cambia de una pantalla a otra. */
@@ -115,10 +123,9 @@ const EncabezadoObjeto: React.FC<{ onVolver: () => void; onCerrar: () => void; t
 );
 
 const Acciones: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="h-8 px-3 flex items-center justify-between border-t border-neutral-200 text-body-sm shrink-0">{children}</div>
+  <div className="min-h-8 py-1 px-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-neutral-200 text-body-sm shrink-0">{children}</div>
 );
 
-const nombreUnidad = (u: UnidadOperacion) => `${capitalizar(UNIDADES[u.tipo].nombre)} ${u.codigo}`;
 const formatoSoles = (monto: number) => `S/ ${monto.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}`;
 
 // --- Detalle de pedido ---------------------------------------------------------------------------
@@ -273,9 +280,6 @@ const Paradas: React.FC<{ unidad: UnidadOperacion; onSeleccionar: PanelLateralPr
   </section>
 );
 
-/** Abre el diálogo de registro de avería; con unidad, ya elegida. */
-type AbrirRegistroAveria = (unidad?: string) => void;
-
 /** Recuadro de la avería vigente, con el mismo formato que los recuadros de holgura y ocupación. */
 const RecuadroAveria: React.FC<{ unidad: UnidadOperacion; reloj: Date }> = ({ unidad, reloj }) => (
   <div className="border border-critical-600 bg-critical-50 rounded-control px-3 py-2 flex flex-col gap-1 text-body-sm">
@@ -299,7 +303,7 @@ const RecuadroAveria: React.FC<{ unidad: UnidadOperacion; reloj: Date }> = ({ un
 
 const DetalleVehiculo: React.FC<
   { unidad: UnidadOperacion; onRegistrarAveria: AbrirRegistroAveria; onDeshacerAveria: (unidad: string) => void } & Omit<PanelLateralProps, 'seleccion'>
-> = ({ unidad, onSeleccionar, onCentrar, onCerrar, onRegistrarAveria, onDeshacerAveria, onVolver, etiquetaVolver }) => {
+> = ({ unidad, onSeleccionar, onCentrar, onCerrar, onRegistrarAveria, onDeshacerAveria, onVolver, etiquetaVolver, siguiendo, onSeguir }) => {
   const volver = onVolver ?? (() => onSeleccionar({ tipo: 'incidencias' }));
   const [pestana, setPestana] = useState<'resumen' | 'ruta'>('resumen');
   const parametros = UNIDADES[unidad.tipo];
@@ -402,6 +406,11 @@ const DetalleVehiculo: React.FC<
         <button type="button" onClick={() => onCentrar(unidad.posicion)} className="font-sans font-medium text-primary-600 hover:underline">
           Centrar en el mapa
         </button>
+        {onSeguir && fueraDelAlmacen(unidad) && (
+          <Boton variante="secundario" tamano="sm" aria-pressed={siguiendo === unidad.codigo} onClick={() => onSeguir(siguiendo === unidad.codigo ? null : unidad.codigo)}>
+            {siguiendo === unidad.codigo ? 'Dejar de seguir' : 'Seguir en el mapa'}
+          </Boton>
+        )}
         {!averiada &&
           !pendiente &&
           (admision.admite ? (
@@ -519,95 +528,6 @@ const DetalleAlmacen: React.FC<{ codigo: string } & Omit<PanelLateralProps, 'sel
   );
 };
 
-// --- Incidencias ---------------------------------------------------------------------------------
-
-/** Filas de "Pedidos en riesgo" que se muestran antes de ofrecer "ver más": con 26 en riesgo no tenía sentido listarlos todos de una. */
-const LIMITE_RIESGO_VISIBLE = 8;
-
-const ListaIncidencias: React.FC<Pick<PanelLateralProps, 'onSeleccionar' | 'onCentrar'> & { onRegistrarAveria: AbrirRegistroAveria }> = ({
-  onSeleccionar,
-  onCentrar,
-  onRegistrarAveria,
-}) => {
-  const datos = useDatosOperacion();
-  const riesgo = pedidosEnRiesgo(datos);
-  const averiadas = datos.flota.filter((u) => u.estado === 'AVERIADA');
-  const admision = admisionDeAverias(datos);
-  const bloqueos = datos.bloqueos;
-  const [verTodoElRiesgo, setVerTodoElRiesgo] = useState(false);
-  const riesgoVisible = verTodoElRiesgo ? riesgo : riesgo.slice(0, LIMITE_RIESGO_VISIBLE);
-  return (
-    <div className="flex-1 min-h-0 overflow-y-auto">
-      <section className="px-3 pt-2.5 pb-2 flex flex-col gap-1 border-b border-neutral-200">
-        <TituloSeccion derecha={riesgo.length}>Pedidos en riesgo · menor holgura</TituloSeccion>
-        {riesgoVisible.map((p) => (
-          <FilaConBarra
-            key={p.codigo}
-            color={p.nivel === 'ROJO' ? 'rojo' : 'ambar'}
-            titulo={`${p.codigo} · ${p.unidad}`}
-            detalle={`holgura ${p.holgura} · llega ${p.eta}`}
-            detalleMono
-            onClick={() => onSeleccionar({ tipo: 'pedido', codigo: p.codigo })}
-            className="py-1.5 rounded"
-          />
-        ))}
-        {riesgo.length > LIMITE_RIESGO_VISIBLE && (
-          <button
-            type="button"
-            onClick={() => setVerTodoElRiesgo(!verTodoElRiesgo)}
-            className="self-start font-sans text-body-sm font-medium text-primary-600 hover:underline"
-          >
-            {verTodoElRiesgo ? 'Ver menos' : `Ver los ${riesgo.length - LIMITE_RIESGO_VISIBLE} restantes`}
-          </button>
-        )}
-      </section>
-      <section className="px-3 pt-2.5 pb-2 flex flex-col gap-1 border-b border-neutral-200">
-        <TituloSeccion
-          derecha={
-            <span className="flex items-center gap-2.5">
-              {averiadas.length}
-              {admision.admite && (
-                <button type="button" onClick={() => onRegistrarAveria()} className="font-sans font-medium text-critical-600 hover:underline">
-                  + Registrar avería
-                </button>
-              )}
-            </span>
-          }
-        >
-          Averías activas
-        </TituloSeccion>
-        {!admision.admite && <p className="text-body-sm text-neutral-600">{admision.motivo}</p>}
-        {averiadas.length === 0 && <p className="text-body-sm text-neutral-600">Ninguna unidad averiada.</p>}
-        {averiadas.map((u) => (
-          <FilaConBarra
-            key={u.codigo}
-            color="rojo"
-            titulo={nombreUnidad(u)}
-            detalle={`${
-              u.averia ? `${nombreAveria(u.averia.tipo)} · vuelve ${formatearMomento(u.averia.vuelve, datos.reloj)}` : 'Fuera de servicio'
-            } · (${Math.round(u.posicion.x)},${Math.round(u.posicion.y)})`}
-            onClick={() => onSeleccionar({ tipo: 'vehiculo', codigo: u.codigo })}
-            className="py-1.5 rounded"
-          />
-        ))}
-      </section>
-      <section className="px-3 pt-2.5 pb-2 flex flex-col gap-1">
-        <TituloSeccion derecha={cantidadBloqueos(datos)}>Bloqueos activos</TituloSeccion>
-        {bloqueos.map((b) => (
-          <FilaConBarra
-            key={b.id}
-            color="rojo"
-            titulo={`(${b.desde.x},${b.desde.y})–(${b.hasta.x},${b.hasta.y})`}
-            detalle={`hasta ${b.fin}${b.rutasAfectadas > 0 ? ` · ${b.rutasAfectadas} ruta${b.rutasAfectadas > 1 ? 's' : ''} afectada${b.rutasAfectadas > 1 ? 's' : ''}` : ''}`}
-            onClick={() => onCentrar({ x: (b.desde.x + b.hasta.x) / 2, y: (b.desde.y + b.hasta.y) / 2 })}
-            className="py-1.5 rounded"
-          />
-        ))}
-      </section>
-    </div>
-  );
-};
-
 export const PanelLateral: React.FC<PanelLateralProps> = ({
   seleccion,
   onSeleccionar,
@@ -617,21 +537,12 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
   etiquetaVolver,
   resaltado = null,
   onResaltar,
+  variante = 'flotante',
+  siguiendo,
+  onSeguir,
 }) => {
   const datos = useDatosOperacion();
-  const mostrarAviso = useAvisos();
-  const { cancelar } = useAverias();
-  const deshacerAveria = async (codigoUnidad: string) => {
-    try {
-      await cancelar(datos.ejecucionId, codigoUnidad);
-      mostrarAviso({ texto: `Avería de ${codigoUnidad} cancelada: sigue en servicio.` });
-    } catch (e) {
-      mostrarAviso({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo deshacer la avería.' });
-    }
-  };
-  // Diálogo de registro de avería: null cerrado; con unidad, abierto desde su detalle.
-  const [registro, setRegistro] = useState<{ unidad?: string } | null>(null);
-  const abrirRegistro: AbrirRegistroAveria = (codigo) => setRegistro({ unidad: codigo });
+  const registro = useRegistroAveria((u) => onSeleccionar({ tipo: 'vehiculo', codigo: u }));
   const esDetalle = seleccion.tipo === 'pedido' || seleccion.tipo === 'fraccion' || seleccion.tipo === 'vehiculo' || seleccion.tipo === 'almacen';
   // Un pedido recién entregado ya no está entre los activos: se busca también entre los entregados recientes.
   const pedido =
@@ -642,7 +553,13 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
   return (
     <aside
       aria-label="Incidencias, flota y bitácora"
-      className="absolute right-3 top-0 bottom-0 z-20 w-[340px] bg-superficie border border-neutral-200 rounded-card shadow-overlay flex flex-col overflow-hidden"
+      className={cn(
+        'bg-superficie flex flex-col overflow-hidden',
+        // En columna el borde y la sombra los lleva el bloque que lo contiene (con la franja de pestañas arriba).
+        variante === 'columna'
+          ? 'relative h-full flex-1 min-h-0 w-full'
+          : 'absolute right-3 top-0 bottom-0 z-20 w-[340px] rounded-card border border-neutral-200 shadow-overlay',
+      )}
       data-sin-zoom
       onPointerDown={(e) => e.stopPropagation()}
     >
@@ -673,8 +590,10 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
           onSeleccionar={onSeleccionar}
           onCentrar={onCentrar}
           onCerrar={onCerrar}
-          onRegistrarAveria={abrirRegistro}
-          onDeshacerAveria={deshacerAveria}
+          onRegistrarAveria={registro.abrir}
+          onDeshacerAveria={registro.deshacer}
+          siguiendo={siguiendo}
+          onSeguir={onSeguir}
           onVolver={onVolver}
           etiquetaVolver={etiquetaVolver}
         />
@@ -691,26 +610,12 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
         />
       )}
       {seleccion.tipo === 'resumen' && <ResumenOperacion onSeleccionar={onSeleccionar} />}
-      {seleccion.tipo === 'incidencias' && <ListaIncidencias onSeleccionar={onSeleccionar} onCentrar={onCentrar} onRegistrarAveria={abrirRegistro} />}
+      {seleccion.tipo === 'incidencias' && <ListaIncidencias onSeleccionar={onSeleccionar} onCentrar={onCentrar} onRegistrarAveria={registro.abrir} />}
       {seleccion.tipo === 'pedidos' && <ListaPedidos resaltado={resaltado} onResaltar={resaltar} onSeleccionar={onSeleccionar} onCentrar={onCentrar} />}
       {seleccion.tipo === 'flota' && <EstadoFlota onSeleccionar={onSeleccionar} resaltado={resaltado} onResaltar={resaltar} onCentrar={onCentrar} />}
       {seleccion.tipo === 'almacenes' && <ListaAlmacenes resaltado={resaltado} onResaltar={resaltar} onSeleccionar={onSeleccionar} onCentrar={onCentrar} />}
       {seleccion.tipo === 'bitacora' && <BitacoraEventos onSeleccionar={onSeleccionar} />}
-      {registro && (
-        <DialogoRegistrarAveria
-          unidadInicial={registro.unidad}
-          onCerrar={() => setRegistro(null)}
-          onRegistrada={(respuesta) => {
-            setRegistro(null);
-            onSeleccionar({ tipo: 'vehiculo', codigo: respuesta.unidad });
-            mostrarAviso({
-              texto: `Avería registrada en ${respuesta.unidad} · vuelve a operar ${formatearMomento(new Date(respuesta.reincorporacionMs), datos.reloj)}`,
-              // Deshacer es la acción más valiosa justo después de registrar; la bitácora está a una pestaña.
-              accion: { etiqueta: 'Deshacer', alHacer: () => deshacerAveria(respuesta.unidad) },
-            });
-          }}
-        />
-      )}
+      {registro.dialogo}
     </aside>
   );
 };

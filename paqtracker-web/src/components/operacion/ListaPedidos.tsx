@@ -3,6 +3,7 @@ import { ALMACENES } from '../../config/dominio';
 import { NOMBRE_HOLGURA, vaEnUnidades } from '../../config/glosario';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useDesplazarAResaltado } from '../../hooks/useDesplazarAResaltado';
+import { useListaEstable } from '../../hooks/useListaEstable';
 import {
   fraccionesVigentes,
   listarPedidos,
@@ -79,7 +80,8 @@ export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResalta
   const [orden, setOrden] = useState<OrdenPedidos>('HORA_LIMITE');
   const [termino, setTermino] = useState('');
   const listaRef = useRef<HTMLUListElement>(null);
-  const pedidos = useMemo(() => listarPedidos(pedidosConocidos(datos), filtro, termino, orden, datos.reloj), [datos, filtro, termino, orden]);
+  const pedidosOrdenados = useMemo(() => listarPedidos(pedidosConocidos(datos), filtro, termino, orden, datos.reloj), [datos, filtro, termino, orden]);
+  const { items: pedidos, propsContenedor } = useListaEstable(pedidosOrdenados, (p) => p.codigo);
   const pedidoResaltado = resaltado?.tipo === 'pedido' ? resaltado.codigo : resaltado?.tipo === 'fraccion' ? resaltado.pedido : null;
   useDesplazarAResaltado(listaRef, pedidoResaltado ? `[data-pedido="${pedidoResaltado}"]` : null);
 
@@ -130,7 +132,7 @@ export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResalta
           </select>
         </label>
         {pedidos.length === 0 && <p className="text-body-sm text-neutral-600">{termino.trim() ? 'Ningún pedido coincide con la búsqueda.' : VACIO[filtro]}</p>}
-        <ul ref={listaRef} className="flex flex-col">
+        <ul ref={listaRef} {...propsContenedor} className="flex flex-col">
           {pedidos.map((p) => {
             const seleccionado = pedidoResaltado === p.codigo && resaltado?.tipo === 'pedido';
             const fracciones = p.fracciones;
