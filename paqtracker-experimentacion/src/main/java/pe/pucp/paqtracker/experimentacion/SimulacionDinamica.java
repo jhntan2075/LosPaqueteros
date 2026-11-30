@@ -260,6 +260,8 @@ public final class SimulacionDinamica {
                 resultado.getUrgentesRepartidos()));
         informe.append(String.format("Averias atendidas: %d%n", resultado.getAveriasAtendidas()));
         informe.append(String.format("Distancia total: %.0f km%n", resultado.getDistanciaTotal()));
+        informe.append(String.format("Reposicionamientos en vacio: %d (%.0f km)%n",
+                resultado.getReposicionamientos(), resultado.getDistanciaReposicionamiento()));
         informe.append(String.format("Costo total: %.2f%n", resultado.getCostoTotal()));
         informe.append(String.format("Ta (computo por planificacion): promedio %.1f ms, maximo %d ms",
                 resultado.getTiempoComputoPromedioMs(), resultado.getTiempoComputoMaximoMs()));

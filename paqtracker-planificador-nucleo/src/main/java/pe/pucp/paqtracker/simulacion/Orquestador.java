@@ -13,6 +13,7 @@ import pe.pucp.paqtracker.modelo.Pedido;
 import pe.pucp.paqtracker.modelo.Ruta;
 import pe.pucp.paqtracker.modelo.SolucionRuteo;
 import pe.pucp.paqtracker.modelo.TipoAveria;
+import pe.pucp.paqtracker.modelo.TipoTramo;
 import pe.pucp.paqtracker.modelo.TipoVehiculo;
 import pe.pucp.paqtracker.modelo.Tramo;
 import pe.pucp.paqtracker.modelo.Vehiculo;
@@ -823,6 +824,90 @@ public final class Orquestador {
     }
 
     /**
+     * Devuelve en vacio al almacen central las unidades libres que quedaron en un intermedio cuyo stock
+     * ya no alcanza para llenarlas. Sin esto se quedaban quietas hasta la recarga de medianoche mientras
+     * los pedidos de su zona esperaban. Se llama despues de despachar el plan, asi que solo mueve unidades
+     * a las que el plan no dio ruta.
+     *
+     * @param enRuta    unidades en transito (se agregan las reposicionadas)
+     * @param instante  instante actual del reloj
+     * @param resultado resultado agregado a actualizar
+     */
+    void reposicionarVaradas(List<UnidadEnTransito> enRuta, int instante, ResultadoSimulacion resultado) {
+        Almacen central = almacenCentral();
+        EscenarioOperativo escenario = escenarioDirecto(instante);
+        for (Almacen almacen : almacenes) {
+            if (almacen.esIlimitado()) {
+                continue;
+            }
+            for (Vehiculo vehiculo : varadasEn(almacen)) {
+                reposicionar(vehiculo, almacen, central, escenario, enRuta, resultado);
+            }
+        }
+    }
+
+    /**
+     * Reparte el stock del intermedio entre sus unidades libres de menor a mayor capacidad y devuelve las
+     * que no alcanza a llenar. Salen primero las grandes porque son las mas rapidas: las que mejor
+     * atienden la zona del intermedio desde el central.
+     *
+     * @param almacen almacen intermedio
+     * @return unidades libres en el almacen que su stock ya no alcanza a llenar
+     */
+    private List<Vehiculo> varadasEn(Almacen almacen) {
+        List<Vehiculo> enAlmacen = new ArrayList<>();
+        for (Vehiculo vehiculo : flota) {
+            if (vehiculo.estaDisponible() && vehiculo.getPosicion().getId() == almacen.getId()) {
+                enAlmacen.add(vehiculo);
+            }
+        }
+        enAlmacen.sort(Comparator.comparingInt(Vehiculo::getCapacidad));
+        List<Vehiculo> varadas = new ArrayList<>();
+        int restante = almacen.getStockDisponible();
+        for (Vehiculo vehiculo : enAlmacen) {
+            if (restante >= vehiculo.getCapacidad()) {
+                restante -= vehiculo.getCapacidad();
+            } else {
+                varadas.add(vehiculo);
+            }
+        }
+        return varadas;
+    }
+
+    /**
+     * Pone a la unidad en camino al central, sin carga. No sale si los bloqueos no le dejan camino o si
+     * la recarga de medianoche llega antes que ella al central: en ese caso le conviene esperar ahi.
+     *
+     * @param vehiculo  unidad varada
+     * @param origen    intermedio en que esta
+     * @param central   almacen central
+     * @param escenario escenario con la malla vigente, en el instante de salida
+     * @param enRuta    unidades en transito (se agrega la reposicionada)
+     * @param resultado resultado agregado a actualizar
+     */
+    private void reposicionar(Vehiculo vehiculo, Almacen origen, Almacen central, EscenarioOperativo escenario,
+                              List<UnidadEnTransito> enRuta, ResultadoSimulacion resultado) {
+        int instante = escenario.getInstanteActual();
+        int distancia = CalculadoraTiempos.distancia(escenario, origen.getUbicacion(), central.getUbicacion(),
+                instante, vehiculo);
+        if (!Malla.hayCamino(distancia)) {
+            return;
+        }
+        Tramo viaje = CalculadoraTiempos.trazarViaje(escenario, vehiculo, origen.getUbicacion(),
+                central.getUbicacion(), TipoTramo.RETORNO, instante);
+        int proximaRecarga = (instante / MINUTOS_POR_DIA + 1) * MINUTOS_POR_DIA;
+        if (viaje.getLlegada() >= proximaRecarga) {
+            return;
+        }
+        Ruta ruta = new Ruta(vehiculo, origen);
+        ruta.setDestino(central);
+        vehiculo.setEstado(EstadoVehiculo.EN_RUTA);
+        enRuta.add(new UnidadEnTransito(vehiculo, ruta, instante, viaje.getLlegada(), List.of(viaje)));
+        resultado.registrarReposicionamiento(viaje.getDistancia());
+        resultado.sumarCosto(viaje.getDistancia() * vehiculo.getCostoPorKm());
+    }
+
+    /**
      * Pone en el taller a las unidades ociosas con su mantenimiento preventivo vigente y en refrigerio a
      * las que tienen su ventana de refrigerio vigente (LE-024); las devuelve a disponible cuando termina.
      * El mantenimiento manda sobre el refrigerio. Solo toca unidades que estaban disponibles, en
@@ -1046,7 +1131,7 @@ public final class Orquestador {
                 pedido.getInstanteRegistro(), pedido.getPlazo());
         Ruta ruta = new Ruta(vehiculo, vehiculo.getPosicion());
         ruta.getSecuencia().add(entrega);
-        ruta.setDestino(almacenDestinoDirecto(entrega.getDestino(), escenario));
+        ruta.setDestino(almacenDestinoDirecto(entrega.getDestino(), vehiculo, escenario));
         despacharRutaDirecta(ruta, instante, escenario, enRuta, resultado);
     }
 
@@ -1158,17 +1243,18 @@ public final class Orquestador {
     }
 
     /**
-     * Elige el almacen de retorno para un despacho directo: el mas cercano con
-     * stock proyectado positivo, calculado sobre una solucion vacia (stock
-     * inicial sin descuentos de este ciclo).
+     * Elige el almacen de retorno para un despacho directo: el mas cercano que
+     * puede recibir a la unidad, con el stock vigente (sin descuentos de este
+     * ciclo), igual que el reparador.
      *
      * @param destino   nodo de entrega de la ruta
+     * @param vehiculo  unidad que vuelve
      * @param escenario escenario con los almacenes y la malla vigente
      * @return almacen de retorno valido
      */
-    private Almacen almacenDestinoDirecto(Nodo destino, EscenarioOperativo escenario) {
+    private Almacen almacenDestinoDirecto(Nodo destino, Vehiculo vehiculo, EscenarioOperativo escenario) {
         Map<Integer, Integer> stock = InventarioProyectado.calcular(new SolucionRuteo(), escenario);
-        return new Reparador(escenario).almacenValido(destino, stock);
+        return new Reparador(escenario).almacenValido(destino, stock, vehiculo.getCapacidad());
     }
 
     /**

@@ -114,8 +114,14 @@ public final class ConstructorSoluciones {
 
     /**
      * Agrupa cada entrega al almacen mas cercano que tenga una unidad con
-     * capacidad suficiente para atenderla. Si ninguno la tiene, la asigna al
-     * almacen con la mayor capacidad disponible.
+     * capacidad suficiente y stock para atenderla. Si ninguno la tiene, la
+     * asigna al almacen con la mayor capacidad disponible.
+     *
+     * El stock de los intermedios se va descontando al agrupar: sin ese tope,
+     * todas las entregas de la zona de un intermedio casi vacio se agrupaban
+     * ahi y terminaban en la cola de espera aunque el central tuviera unidades
+     * libres. Las entregas llegan ordenadas por hora limite, asi que el stock
+     * escaso queda para las mas urgentes.
      *
      * @param libres unidades disponibles
      * @return mapa de identificador de almacen a sus entregas
@@ -123,39 +129,44 @@ public final class ConstructorSoluciones {
     private Map<Integer, List<Entrega>> agruparPorAlmacen(List<Vehiculo> libres) {
         Set<Integer> conFlota = new HashSet<>();
         Map<Integer, Integer> capacidadMaxima = new HashMap<>();
+        Map<Integer, List<Entrega>> grupos = new HashMap<>();
         for (Almacen almacen : escenario.getAlmacenes()) {
             capacidadMaxima.put(almacen.getId(), 0);
+            grupos.put(almacen.getId(), new ArrayList<>());
         }
         for (Vehiculo vehiculo : libres) {
             conFlota.add(vehiculo.getPosicion().getId());
             capacidadMaxima.merge(vehiculo.getPosicion().getId(), vehiculo.getCapacidad(), Math::max);
         }
-        Map<Integer, List<Entrega>> grupos = new HashMap<>();
-        for (Almacen almacen : escenario.getAlmacenes()) {
-            grupos.put(almacen.getId(), new ArrayList<>());
-        }
+        Map<Integer, Integer> stock = stockDisponiblePorAlmacen();
         for (Entrega entrega : escenario.getEntregas()) {
-            Almacen elegido = elegirAlmacenParaEntrega(entrega, conFlota, capacidadMaxima);
+            Almacen elegido = elegirAlmacenParaEntrega(entrega, conFlota, capacidadMaxima, stock);
             grupos.get(elegido.getId()).add(entrega);
+            if (!elegido.esIlimitado()) {
+                stock.merge(elegido.getId(), -entrega.getCantidad(), Integer::sum);
+            }
         }
         return grupos;
     }
 
     /**
-     * Elige el almacen de agrupamiento de una entrega segun cercania y
-     * capacidad suficiente.
+     * Elige el almacen de agrupamiento de una entrega segun cercania,
+     * capacidad suficiente y stock.
      *
      * @param entrega         entrega a agrupar
      * @param conFlota        identificadores de almacenes con unidades
      * @param capacidadMaxima capacidad maxima disponible por almacen
+     * @param stock           stock aun no agrupado por almacen
      * @return almacen elegido
      */
     private Almacen elegirAlmacenParaEntrega(Entrega entrega, Set<Integer> conFlota,
-                                             Map<Integer, Integer> capacidadMaxima) {
+                                             Map<Integer, Integer> capacidadMaxima,
+                                             Map<Integer, Integer> stock) {
         Almacen mejor = null;
         int minima = Integer.MAX_VALUE;
         for (Almacen almacen : escenario.getAlmacenes()) {
-            if (!conFlota.contains(almacen.getId())
+            boolean sinStock = !almacen.esIlimitado() && stock.get(almacen.getId()) < entrega.getCantidad();
+            if (!conFlota.contains(almacen.getId()) || sinStock
                     || capacidadMaxima.get(almacen.getId()) < entrega.getCantidad()) {
                 continue;
             }
@@ -434,7 +445,7 @@ public final class ConstructorSoluciones {
         for (Ruta ruta : solucion.getRutas()) {
             if (!ruta.getSecuencia().isEmpty()) {
                 Nodo ultimo = ruta.getSecuencia().get(ruta.getSecuencia().size() - 1).getDestino();
-                ruta.setDestino(reparador.almacenValido(ultimo, stock));
+                ruta.setDestino(reparador.almacenValido(ultimo, stock, ruta.getVehiculo().getCapacidad()));
             }
         }
     }

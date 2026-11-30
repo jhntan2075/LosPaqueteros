@@ -35,6 +35,8 @@ public final class ResultadoSimulacion {
     private long tiempoComputoTotalMs;
     private int ejecucionesMedidas;
     private int averiasAtendidas;
+    private int reposicionamientos;
+    private double distanciaReposicionamiento;
     private final Map<String, Integer> usoPorTipo;
     private final List<String> detalleIncumplimientos;
 
@@ -290,6 +292,31 @@ public final class ResultadoSimulacion {
      */
     public void registrarReparto() {
         this.urgentesRepartidos++;
+    }
+
+    /**
+     * @return viajes en vacio de una unidad desde un intermedio sin stock hasta el central
+     */
+    public int getReposicionamientos() {
+        return reposicionamientos;
+    }
+
+    /**
+     * @return kilometros recorridos en esos viajes en vacio; ya estan incluidos en la distancia total
+     */
+    public double getDistanciaReposicionamiento() {
+        return distanciaReposicionamiento;
+    }
+
+    /**
+     * Registra un viaje en vacio de reposicionamiento y suma su distancia al total.
+     *
+     * @param distancia kilometros del viaje
+     */
+    public void registrarReposicionamiento(double distancia) {
+        this.reposicionamientos++;
+        this.distanciaReposicionamiento += distancia;
+        this.distanciaTotal += distancia;
     }
 
     public int getAveriasAtendidas() {

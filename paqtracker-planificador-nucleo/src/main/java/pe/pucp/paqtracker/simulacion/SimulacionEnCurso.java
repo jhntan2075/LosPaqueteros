@@ -109,6 +109,9 @@ public final class SimulacionEnCurso {
         int despachadasAntes = enRuta.size();
         Planificacion planificacion = planificar ? despacharPendientes(instante)
                 : new Planificacion(ResultadoPaso.SIN_PLANIFICACION, 0.0);
+        if (planificar && !debeDetenerse()) {
+            orquestador.reposicionarVaradas(enRuta, instante, resultado);
+        }
         detenida = debeDetenerse();
         ultimoInstante = instante;
         List<UnidadEnTransito> despachadas = new ArrayList<>();
