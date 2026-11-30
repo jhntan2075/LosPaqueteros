@@ -1,0 +1,163 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { datosRubrica, prepararEntornoMapa } from '../../test/rubrica/escenario';
+import { renderConDatos } from '../../test/rubrica/montaje';
+import type { DatosOperacion } from '../../types/operacion';
+import { CONSULTA_CELULAR } from '../../hooks/useConsultaMedios';
+import { ModuloOperacion } from './ModuloOperacion';
+import { PanelLateral } from './PanelLateral';
+
+// Panel derecho compacto (filtros plegados) y aviso de operación sin pedidos.
+
+beforeEach(() => {
+  prepararEntornoMapa();
+  localStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const nada = () => {};
+type PropsPanel = Partial<React.ComponentProps<typeof PanelLateral>>;
+const panel = (props: PropsPanel) =>
+  renderConDatos(
+    <PanelLateral variante="columna" seleccion={{ tipo: 'flota' }} onSeleccionar={nada} onCerrar={nada} onCentrar={nada} {...props} />,
+  );
+const modulo = (datos: DatosOperacion, props: Partial<React.ComponentProps<typeof ModuloOperacion>> = {}) =>
+  renderConDatos(<ModuloOperacion subvista="vivo" onCambiarSubvista={nada} {...props} />, datos);
+const sinPedidos = (): DatosOperacion => {
+  const datos = datosRubrica();
+  return { ...datos, pedidos: {}, flota: datos.flota.map((u) => ({ ...u, estado: 'DISPONIBLE' as const, averia: undefined, paradas: [] })) };
+};
+
+const grupo = (name: string) => screen.queryByRole('group', { name });
+const botonFiltros = () => screen.getByRole('button', { name: /^Filtrar lista/ });
+
+describe('Panel derecho compacto', () => {
+  it('Almacenes no repite el tipo ni "Sin tope" en la fila', () => {
+    const { container } = panel({ seleccion: { tipo: 'almacenes' } });
+    const fila = (codigo: string) => container.querySelector(`[data-almacen="${codigo}"]`)!.textContent!;
+    expect(fila('CENTRAL').match(/Sin tope/g)).toHaveLength(1);
+    expect(fila('CENTRAL').match(/Central/g)).toHaveLength(1);
+    expect(fila('INTERMEDIO_1').match(/Intermedio/g)).toHaveLength(1);
+  });
+
+  it('Flota arranca con los filtros plegados y el orden a la vista', () => {
+    panel({});
+    expect(grupo('Filtrar unidades')).toBeNull();
+    expect(grupo('Distancia al destino')).toBeNull();
+    expect(screen.queryByLabelText('Minutos como máximo')).toBeNull();
+    expect(screen.getByLabelText('Ordenar por')).toBeTruthy();
+    expect(botonFiltros().getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(botonFiltros());
+    expect(botonFiltros().getAttribute('aria-expanded')).toBe('true');
+    expect(grupo('Filtrar unidades')).toBeTruthy();
+    expect(grupo('Distancia al destino')).toBeTruthy();
+    expect(screen.getByLabelText('Minutos como máximo')).toBeTruthy();
+  });
+
+  it('con filtros plegados dice cuáles están activos y permite quitarlos', () => {
+    panel({ filtros: { version: 1, flota: 'DISPONIBLE' } });
+    expect(botonFiltros().getAttribute('aria-label')).toBe('Filtrar lista, 1 activo');
+    const activos = screen.getByRole('status', { name: 'Filtros activos' });
+    expect(activos.textContent).toContain('Disponibles');
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar filtros' }));
+    expect(screen.queryByRole('status', { name: 'Filtros activos' })).toBeNull();
+    expect(botonFiltros().getAttribute('aria-label')).toBe('Filtrar lista');
+  });
+
+  it('Flota conserva la carga por tipo, dice la saturación y no repite las averías', () => {
+    panel({});
+    expect(screen.getByRole('meter', { name: 'Carga a bordo de auto' })).toBeTruthy();
+    expect(document.body.textContent).toContain('2 de 4 en ruta (50 %)');
+    expect(screen.queryByText(/Requiere atención/)).toBeNull();
+    expect(screen.queryByText(/unidad averiada|unidades averiadas/)).toBeNull();
+  });
+
+  it('Pedidos arranca con los filtros plegados, con buscador y orden a la vista', () => {
+    panel({ seleccion: { tipo: 'pedidos' }, filtros: { version: 1, pedidos: 'CRITICOS' } });
+    expect(grupo('Filtrar pedidos')).toBeNull();
+    expect(screen.getByLabelText('Buscar en la lista de pedidos')).toBeTruthy();
+    expect(screen.getByLabelText('Ordenar por')).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Filtros activos' }).textContent).toContain('Críticos');
+    fireEvent.click(botonFiltros());
+    const criticos = within(grupo('Filtrar pedidos')!).getByRole('button', { name: 'Críticos' });
+    expect(criticos.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('Simulación no pliega nada', () => {
+    panel({ variante: 'flotante' });
+    expect(grupo('Filtrar unidades')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Filtrar lista/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Requiere atención/ })).toBeNull();
+  });
+});
+
+describe('Operación sin pedidos pendientes', () => {
+  const aviso = () => screen.queryByText('No hay pedidos pendientes');
+
+  it('lo explica, dice dónde están las unidades y ofrece registrar', () => {
+    const datos = sinPedidos();
+    const registrar = vi.fn();
+    modulo(datos, { onRegistrarPedido: registrar });
+    expect(aviso()).toBeTruthy();
+    expect(screen.getByText(`Las ${datos.flota.length} unidades están disponibles en los almacenes.`)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar pedido' }));
+    expect(registrar).toHaveBeenCalledTimes(1);
+  });
+
+  it('no afirma que todas están disponibles si alguna no lo está', () => {
+    modulo({ ...datosRubrica(), pedidos: {} });
+    expect(aviso()).toBeTruthy();
+    expect(screen.queryByText(/están disponibles en los almacenes/)).toBeNull();
+  });
+
+  it('no aparece con pedidos pendientes ni con la operación terminada', () => {
+    modulo(datosRubrica());
+    expect(aviso()).toBeNull();
+    cleanup();
+    modulo({ ...sinPedidos(), estadoEjecucion: 'FINALIZADA' });
+    expect(aviso()).toBeNull();
+  });
+});
+
+describe('Panel derecho compacto · sin recortes', () => {
+  it('las filas de fracciones muestran su segunda línea completa', () => {
+    const datos = datosRubrica();
+    const [pedido] = Object.values(datos.pedidos).filter((p) => p.estado !== 'Entregado');
+    const fraccion = (indice: number) => ({
+      indice,
+      codigo: `${pedido.codigo}·${indice}`,
+      pedido: pedido.codigo,
+      unidad: 'M-01',
+      origen: 'CENTRAL' as const,
+      cantidad: 1,
+      salida: datos.reloj,
+      llegada: datos.reloj,
+      estado: 'EN_CAMINO' as const,
+    });
+    renderConDatos(
+      <PanelLateral variante="columna" seleccion={{ tipo: 'pedidos' }} onSeleccionar={nada} onCerrar={nada} onCentrar={nada} />,
+      { ...datos, pedidos: { ...datos.pedidos, [pedido.codigo]: { ...pedido, fracciones: [fraccion(1), fraccion(2)] } } },
+    );
+    const fracciones = document.querySelectorAll('[data-fraccion] button > span:last-child');
+    expect(fracciones.length).toBeGreaterThan(0);
+    fracciones.forEach((linea) => expect(linea.className).not.toContain('truncate'));
+  });
+});
+
+describe('Operación sin pedidos en celular', () => {
+  it('el aviso va fuera del recuadro del mapa para no taparlo', () => {
+    vi.stubGlobal('matchMedia', (consulta: string) => ({
+      matches: consulta === CONSULTA_CELULAR,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    modulo(sinPedidos());
+    const texto = screen.getByText('No hay pedidos pendientes');
+    expect(texto.closest('[data-columna="mapa"]')).toBeNull();
+    expect(texto.closest('[data-zona="mapa"]')).toBeTruthy();
+  });
+});

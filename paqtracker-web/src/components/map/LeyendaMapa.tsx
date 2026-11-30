@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import {
   alertaStockBajo,
-  NOMBRE_CARGA,
   RANGO_HOLGURA,
   RANGO_OCUPACION,
   RANGO_STOCK,
@@ -12,7 +11,7 @@ import {
   nombreAveria,
 } from '../../config/glosario';
 import { useRangosSemaforo } from '../../hooks/useRangosSemaforo';
-import { NIVELES_CARGA } from '../../lib/semaforo';
+import { NIVELES_CARGA, type NivelCarga } from '../../lib/semaforo';
 import { CAPAS, type Capa } from './capas';
 import { Boton } from '../ui';
 import { DialogoRangosSemaforo } from './DialogoRangosSemaforo';
@@ -64,6 +63,7 @@ const Fila: React.FC<{ simbolo: React.ReactNode; nombre: string; detalle?: strin
 );
 
 const NIVELES_HOLGURA: ('ROJO' | 'AMBAR' | 'VERDE')[] = ['ROJO', 'AMBAR', 'VERDE'];
+const NOMBRE_COLOR: Record<NivelCarga, string> = { VACIO: 'Vacío', VERDE: 'Verde', AMBAR: 'Ámbar', ROJO: 'Rojo' };
 
 interface LeyendaMapaProps {
   onCerrar: () => void;
@@ -117,7 +117,7 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
       <Fila
         simbolo={
           <Simbolo caja="-14 -14 28 28">
-            <AlmacenIntermedio color={GRIS} fraccionStock={0.1} />
+            <AlmacenIntermedio color={ROJO} fraccionStock={0.1} />
             <g transform="translate(11, -10)">
               <InsigniaStockBajo />
             </g>
@@ -173,7 +173,7 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
         <caption className="text-left font-semibold text-body-sm text-neutral-900 pb-1">Semáforo de carga y stock</caption>
         <thead>
           <tr className="text-caption text-neutral-600">
-            <th scope="col" className="text-left font-normal pb-0.5">Nivel</th>
+            <th scope="col" className="text-left font-normal pb-0.5">Color</th>
             <th scope="col" className="text-right font-normal pb-0.5">Unidad</th>
             <th scope="col" className="text-right font-normal pb-0.5">Almacén</th>
           </tr>
@@ -181,14 +181,19 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
         <tbody>
           {NIVELES_CARGA.map((nivel) => (
             <tr key={nivel} className="h-5 text-neutral-900">
-              <th scope="row" className="text-left font-normal">
-                <span className="flex items-center gap-1.5 whitespace-nowrap">
+              <th scope="row" className="text-left font-normal whitespace-nowrap">{NOMBRE_COLOR[nivel]}</th>
+              <td className="whitespace-nowrap">
+                <span className="flex items-center justify-end gap-1.5">
                   <MarcaSemaforo nivel={nivel} />
-                  {NOMBRE_CARGA[nivel]}
+                  {RANGO_OCUPACION[nivel]}
                 </span>
-              </th>
-              <td className="text-right whitespace-nowrap">{RANGO_OCUPACION[nivel]}</td>
-              <td className="text-right whitespace-nowrap">{RANGO_STOCK[nivel]}</td>
+              </td>
+              <td className="whitespace-nowrap">
+                <span className="flex items-center justify-end gap-1.5">
+                  <MarcaSemaforo nivel={nivel} stock />
+                  {RANGO_STOCK[nivel]}
+                </span>
+              </td>
             </tr>
           ))}
         </tbody>

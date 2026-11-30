@@ -29,6 +29,7 @@ import { useDesplazarAResaltado } from '../../hooks/useDesplazarAResaltado';
 import { useListaEstable } from '../../hooks/useListaEstable';
 import type { SeleccionResaltable } from '../../lib/envios';
 import { FilaConBarra, TituloSeccion } from './comunes';
+import { FiltrosPlegables } from './FiltrosPlegables';
 
 import { iconoDeCarga, iconoDeUnidad } from '../map/iconosVehiculo';
 
@@ -107,6 +108,8 @@ interface EstadoFlotaProps {
   conResumen?: boolean;
   /** Estado con el que se abre la lista (desde un total del panel de estado). */
   filtroInicial?: EstadoUnidad;
+  /** Panel angosto de Operación: filtros y "Requiere atención" plegados, segundas líneas sin recortar. */
+  compacta?: boolean;
 }
 
 export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
@@ -116,6 +119,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
   onCentrar,
   conResumen = true,
   filtroInicial,
+  compacta = false,
 }) => {
   const datos = useDatosOperacion();
   const listaRef = useRef<HTMLUListElement>(null);
@@ -135,7 +139,8 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
   const visibles = segmentos.filter((s) => s.valor > 0 || s.clave === 'ruta' || s.clave === 'disp');
 
   const atencion = [
-    flota.averiadas.length > 0 && {
+    // En Operación las averías ya se listan en Estado.
+    !compacta && flota.averiadas.length > 0 && {
       color: 'rojo' as const,
       titulo: `${unidades(flota.averiadas.length)} ${flota.averiadas.length === 1 ? 'averiada' : 'averiadas'}`,
       detalle: flota.averiadas
@@ -187,6 +192,153 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
     setSentido(SENTIDO_NATURAL[criterio]);
   };
 
+  const filtrosActivos = [
+    ...(filtro === 'TODAS' ? [] : FILTROS_UNIDAD.filter((f) => f.valor === filtro).map((f) => f.etiqueta)),
+    ...(limite === null ? [] : [`≤ ${limite} ${magnitud === 'KM' ? 'km' : 'min'} ${referencia === 'LLEGADA' ? 'al destino' : 'desde el origen'}`]),
+    ...RANGOS_KM.filter((r) => rangosKm.has(r.id)).map((r) => r.etiqueta),
+  ];
+  const quitarFiltros = () => {
+    setFiltro('TODAS');
+    setMinutos('');
+    cambiarRangosKm(new Set());
+  };
+  const ordenar = (
+    <div className="flex flex-wrap items-center gap-1.5 text-body-sm">
+      <label htmlFor="orden-unidades" className="font-sans text-neutral-600 whitespace-nowrap">
+        Ordenar por
+      </label>
+      <select
+        id="orden-unidades"
+        value={orden}
+        onChange={(e) => cambiarOrden(e.target.value as CriterioOrden)}
+        className="h-7 px-1.5 rounded-control border border-neutral-300 bg-superficie text-body-sm text-neutral-900"
+      >
+        {CRITERIOS_ORDEN.map(({ valor, etiqueta }) => (
+          <option key={valor} value={valor}>
+            {etiqueta}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        onClick={() => setSentido(sentido === 'ASC' ? 'DESC' : 'ASC')}
+        aria-label={sentido === 'ASC' ? 'Orden ascendente; cambiar a descendente' : 'Orden descendente; cambiar a ascendente'}
+        title={sentido === 'ASC' ? 'Ascendente' : 'Descendente'}
+        className="h-7 px-2 rounded-control border border-neutral-300 bg-superficie text-neutral-900 hover:bg-neutral-50 flex items-center gap-1"
+      >
+        {sentido === 'ASC' ? <ArrowUpNarrowWide className="size-3.5" /> : <ArrowDownWideNarrow className="size-3.5" />}
+        <span className="text-caption">{sentido === 'ASC' ? 'Asc.' : 'Desc.'}</span>
+      </button>
+    </div>
+  );
+  const filtrosDeUnidades = (
+    <>
+      <fieldset className="flex flex-wrap items-center gap-1.5 text-body-sm">
+        <legend className="sr-only">Buscar por tiempo o distancia del tramo en curso</legend>
+        <label htmlFor="minutos-unidades" className="font-sans text-neutral-600 whitespace-nowrap">
+          A ≤
+        </label>
+        <input
+          id="minutos-unidades"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          placeholder="—"
+          value={minutos}
+          onChange={(e) => setMinutos(e.target.value)}
+          step={magnitud === 'KM' ? 'any' : 1}
+          aria-label={magnitud === 'KM' ? 'Kilómetros como máximo' : 'Minutos como máximo'}
+          className="h-7 w-14 px-1.5 rounded-control border border-neutral-300 bg-superficie tabular-nums text-body-sm text-neutral-900"
+        />
+        <div role="radiogroup" aria-label="Magnitud de la búsqueda" className="flex rounded-control border border-neutral-300 overflow-hidden">
+          {(
+            [
+              ['MIN', 'min'],
+              ['KM', 'km'],
+            ] as const
+          ).map(([valor, etiqueta]) => (
+            <button
+              key={valor}
+              type="button"
+              role="radio"
+              aria-checked={magnitud === valor}
+              aria-label={valor === 'MIN' ? 'Minutos' : 'Kilómetros'}
+              onClick={() => setMagnitud(valor)}
+              className={`h-6 px-2 text-caption font-sans ${
+                magnitud === valor ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie text-neutral-600 hover:bg-neutral-50'
+              }`}
+            >
+              {etiqueta}
+            </button>
+          ))}
+        </div>
+        <span className="font-sans text-neutral-600">de la</span>
+        <div role="radiogroup" aria-label="Referencia de tiempo" className="flex rounded-control border border-neutral-300 overflow-hidden">
+          {(
+            [
+              ['LLEGADA', 'Llegada al destino'],
+              ['SALIDA', 'Salida del origen'],
+            ] as const
+          ).map(([valor, etiqueta]) => (
+            <button
+              key={valor}
+              type="button"
+              role="radio"
+              aria-checked={referencia === valor}
+              onClick={() => setReferencia(valor)}
+              className={`h-6 px-2 text-caption font-sans ${
+                referencia === valor ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie text-neutral-600 hover:bg-neutral-50'
+              }`}
+            >
+              {etiqueta}
+            </button>
+          ))}
+        </div>
+        {limite !== null && (
+          <button type="button" onClick={() => setMinutos('')} className="text-caption text-primary-600 hover:underline">
+            Quitar
+          </button>
+        )}
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-1 text-body-sm" role="group" aria-label="Distancia al destino">
+        <span className="font-sans text-neutral-600 mr-0.5">Al destino:</span>
+        {RANGOS_KM.map(({ id, etiqueta }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={rangosKm.has(id)}
+            onClick={() => alternarRangoKm(id)}
+            className={`px-2 py-1 rounded text-body-sm font-sans tabular-nums ${
+              rangosKm.has(id) ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie border border-neutral-200 text-neutral-600 hover:border-neutral-300'
+            }`}
+          >
+            {etiqueta}
+          </button>
+        ))}
+        {rangosKm.size > 0 && (
+          <button type="button" onClick={() => cambiarRangosKm(new Set())} className="text-caption text-primary-600 hover:underline">
+            Todas las distancias
+          </button>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar unidades">
+        {FILTROS_UNIDAD.map(({ valor, etiqueta }) => (
+          <button
+            key={valor}
+            type="button"
+            aria-pressed={filtro === valor}
+            onClick={() => setFiltro(valor)}
+            className={`px-2 py-1 rounded text-body-sm font-sans ${
+              filtro === valor ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie border border-neutral-200 text-neutral-600 hover:border-neutral-300'
+            }`}
+          >
+            {etiqueta}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+
   return (
       <div className="flex-1 min-h-0 overflow-y-auto">
         {/* Resumen */}
@@ -214,7 +366,9 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
 
         {/* Por tipo de unidad */}
         <section className="px-3 pt-3 pb-3.5 border-b border-neutral-200 flex flex-col gap-2.5">
-          <TituloSeccion derecha="en ruta · carga a bordo">Por tipo de unidad</TituloSeccion>
+          <TituloSeccion derecha={compacta ? `${flota.enRuta} de ${flota.total} en ruta (${utilizacion} %)` : 'en ruta · carga a bordo'}>
+            Por tipo de unidad
+          </TituloSeccion>
           {flota.porTipo.map(({ tipo, enRuta, total, carga, capacidad, cargaABordo }) => {
             // La barra y el porcentaje miden lo mismo: la carga a bordo, con el semáforo de carga.
             const nivel = cargaABordo === null ? null : nivelDeOcupacion(carga, capacidad);
@@ -253,150 +407,32 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
           </p>
         </section>
 
-        {/* Requiere atención */}
-        <section className="px-3 pt-3 pb-3.5 border-b border-neutral-200 flex flex-col gap-3">
-          <TituloSeccion derecha={atencion.length}>Requiere atención</TituloSeccion>
-          {atencion.length === 0 && <p className="font-sans text-body-sm text-neutral-600">Ninguna unidad requiere atención.</p>}
-          {atencion.map((item) => (
-            <FilaConBarra key={item.titulo} color={item.color} titulo={item.titulo} detalle={item.detalle} detalleMono />
-          ))}
-        </section>
+        {/* En Operación solo queda lo que no está en Estado: unidades llenas y en refrigerio. */}
+        {(!compacta || atencion.length > 0) && (
+          <section className="px-3 pt-3 pb-3.5 border-b border-neutral-200 flex flex-col gap-3">
+            <TituloSeccion derecha={atencion.length}>{compacta ? 'Carga completa y refrigerio' : 'Requiere atención'}</TituloSeccion>
+            {atencion.length === 0 && <p className="font-sans text-body-sm text-neutral-600">Ninguna unidad requiere atención.</p>}
+            {atencion.map((item) => (
+              <FilaConBarra key={item.titulo} color={item.color} titulo={item.titulo} detalle={item.detalle} detalleMono />
+            ))}
+          </section>
+        )}
 
         {/* Todas las unidades: lista completa, clicable (abre su detalle), filtrable por estado y por rangos de
             km al destino (E11), ordenable (E13–E17) y con búsqueda por minutos o km al destino o desde el
             origen (E06–E09). */}
         <section ref={refUnidades} className="px-3 pt-3 pb-3.5 flex flex-col gap-2" aria-label="Todas las unidades">
           <TituloSeccion derecha={`${unidadesFiltradas.length} de ${flota.total}`}>Todas las unidades</TituloSeccion>
-          <div className="flex flex-wrap items-center gap-1.5 text-body-sm">
-            <label htmlFor="orden-unidades" className="font-sans text-neutral-600 whitespace-nowrap">
-              Ordenar por
-            </label>
-            <select
-              id="orden-unidades"
-              value={orden}
-              onChange={(e) => cambiarOrden(e.target.value as CriterioOrden)}
-              className="h-7 px-1.5 rounded-control border border-neutral-300 bg-superficie text-body-sm text-neutral-900"
-            >
-              {CRITERIOS_ORDEN.map(({ valor, etiqueta }) => (
-                <option key={valor} value={valor}>
-                  {etiqueta}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => setSentido(sentido === 'ASC' ? 'DESC' : 'ASC')}
-              aria-label={sentido === 'ASC' ? 'Orden ascendente; cambiar a descendente' : 'Orden descendente; cambiar a ascendente'}
-              title={sentido === 'ASC' ? 'Ascendente' : 'Descendente'}
-              className="h-7 px-2 rounded-control border border-neutral-300 bg-superficie text-neutral-900 hover:bg-neutral-50 flex items-center gap-1"
-            >
-              {sentido === 'ASC' ? <ArrowUpNarrowWide className="size-3.5" /> : <ArrowDownWideNarrow className="size-3.5" />}
-              <span className="text-caption">{sentido === 'ASC' ? 'Asc.' : 'Desc.'}</span>
-            </button>
-          </div>
-          <fieldset className="flex flex-wrap items-center gap-1.5 text-body-sm">
-            <legend className="sr-only">Buscar por tiempo o distancia del tramo en curso</legend>
-            <label htmlFor="minutos-unidades" className="font-sans text-neutral-600 whitespace-nowrap">
-              A ≤
-            </label>
-            <input
-              id="minutos-unidades"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              placeholder="—"
-              value={minutos}
-              onChange={(e) => setMinutos(e.target.value)}
-              step={magnitud === 'KM' ? 'any' : 1}
-              aria-label={magnitud === 'KM' ? 'Kilómetros como máximo' : 'Minutos como máximo'}
-              className="h-7 w-14 px-1.5 rounded-control border border-neutral-300 bg-superficie tabular-nums text-body-sm text-neutral-900"
-            />
-            <div role="radiogroup" aria-label="Magnitud de la búsqueda" className="flex rounded-control border border-neutral-300 overflow-hidden">
-              {(
-                [
-                  ['MIN', 'min'],
-                  ['KM', 'km'],
-                ] as const
-              ).map(([valor, etiqueta]) => (
-                <button
-                  key={valor}
-                  type="button"
-                  role="radio"
-                  aria-checked={magnitud === valor}
-                  aria-label={valor === 'MIN' ? 'Minutos' : 'Kilómetros'}
-                  onClick={() => setMagnitud(valor)}
-                  className={`h-6 px-2 text-caption font-sans ${
-                    magnitud === valor ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie text-neutral-600 hover:bg-neutral-50'
-                  }`}
-                >
-                  {etiqueta}
-                </button>
-              ))}
-            </div>
-            <span className="font-sans text-neutral-600">de la</span>
-            <div role="radiogroup" aria-label="Referencia de tiempo" className="flex rounded-control border border-neutral-300 overflow-hidden">
-              {(
-                [
-                  ['LLEGADA', 'Llegada al destino'],
-                  ['SALIDA', 'Salida del origen'],
-                ] as const
-              ).map(([valor, etiqueta]) => (
-                <button
-                  key={valor}
-                  type="button"
-                  role="radio"
-                  aria-checked={referencia === valor}
-                  onClick={() => setReferencia(valor)}
-                  className={`h-6 px-2 text-caption font-sans ${
-                    referencia === valor ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie text-neutral-600 hover:bg-neutral-50'
-                  }`}
-                >
-                  {etiqueta}
-                </button>
-              ))}
-            </div>
-            {limite !== null && (
-              <button type="button" onClick={() => setMinutos('')} className="text-caption text-primary-600 hover:underline">
-                Quitar
-              </button>
-            )}
-          </fieldset>
-          <div className="flex flex-wrap items-center gap-1 text-body-sm" role="group" aria-label="Distancia al destino">
-            <span className="font-sans text-neutral-600 mr-0.5">Al destino:</span>
-            {RANGOS_KM.map(({ id, etiqueta }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={rangosKm.has(id)}
-                onClick={() => alternarRangoKm(id)}
-                className={`px-2 py-1 rounded text-body-sm font-sans tabular-nums ${
-                  rangosKm.has(id) ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie border border-neutral-200 text-neutral-600 hover:border-neutral-300'
-                }`}
-              >
-                {etiqueta}
-              </button>
-            ))}
-            {rangosKm.size > 0 && (
-              <button type="button" onClick={() => cambiarRangosKm(new Set())} className="text-caption text-primary-600 hover:underline">
-                Todas las distancias
-              </button>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar unidades">
-            {FILTROS_UNIDAD.map(({ valor, etiqueta }) => (
-              <button
-                key={valor}
-                type="button"
-                aria-pressed={filtro === valor}
-                onClick={() => setFiltro(valor)}
-                className={`px-2 py-1 rounded text-body-sm font-sans ${
-                  filtro === valor ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie border border-neutral-200 text-neutral-600 hover:border-neutral-300'
-                }`}
-              >
-                {etiqueta}
-              </button>
-            ))}
-          </div>
+          {compacta ? (
+            <FiltrosPlegables activos={filtrosActivos} onQuitar={quitarFiltros} junto={ordenar}>
+              {filtrosDeUnidades}
+            </FiltrosPlegables>
+          ) : (
+            <>
+              {ordenar}
+              {filtrosDeUnidades}
+            </>
+          )}
           {unidadesFiltradas.length === 0 && (
             <p className="font-sans text-body-sm text-neutral-600">
               {limite !== null
@@ -442,7 +478,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
                   >
                     <span className="flex items-center gap-2 w-full">
                       <img src={iconoDeUnidad(u).href} alt="" className="block -my-1" />
-                      <span className="font-semibold text-neutral-900">{u.codigo}</span>
+                      <span className="font-semibold text-neutral-900 whitespace-nowrap">{u.codigo}</span>
                       <span className="text-neutral-600 truncate">{ESTADO_UNIDAD[u.estado]}</span>
                       <span className={`ml-auto flex items-center gap-1.5 tabular-nums whitespace-nowrap ${TEXTO_SEMAFORO[nivel]}`}>
                         {porcentaje === null ? (
@@ -455,7 +491,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
                         )}
                       </span>
                     </span>
-                    <span className="pl-10 text-caption text-neutral-600 tabular-nums truncate">
+                    <span className={`pl-10 text-caption text-neutral-600 tabular-nums ${compacta ? '' : 'truncate'}`}>
                       {u.tramo && paraLlegar !== null && desdeSalida !== null ? (
                         <>
                           → ({Math.round(u.tramo.destino.x)},{Math.round(u.tramo.destino.y)}) ·{' '}
@@ -474,7 +510,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
                       )}
                     </span>
                     {(u.kmPorRecorrer > 0 || u.distanciaRecorridaKm > 0) && (
-                      <span className="pl-10 text-caption text-neutral-600 tabular-nums truncate">
+                      <span className={`pl-10 text-caption text-neutral-600 tabular-nums ${compacta ? '' : 'truncate'}`}>
                         Ruta: <span className={orden === 'KM_RECORRIDOS' ? 'text-neutral-900 font-medium' : undefined}>recorrió {formatoKm(u.distanciaRecorridaKm)}</span>
                         {' · '}
                         <span className={orden === 'KM_POR_RECORRER' ? 'text-neutral-900 font-medium' : undefined}>faltan {formatoKm(u.kmPorRecorrer)}</span>

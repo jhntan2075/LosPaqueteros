@@ -1,5 +1,5 @@
 import React from 'react';
-import { COLOR_SEMAFORO, type NivelCarga } from '../../lib/semaforo';
+import { COLOR_SEMAFORO, COLOR_STOCK, type NivelCarga } from '../../lib/semaforo';
 import { COLOR_AVERIA } from './iconosVehiculo';
 
 // Símbolos del mapa como elementos SVG, con la geometría de los frames de Figma (pin de destino,
@@ -7,6 +7,14 @@ import { COLOR_AVERIA } from './iconosVehiculo';
 // exactamente lo que se ve en el mapa. Cada símbolo se dibuja respecto de su punto de anclaje (0, 0).
 
 const SOMBRA = 'drop-shadow(0px 1px 1.5px rgba(0,0,0,0.24))';
+
+/** Tamaño de los íconos dentro del mapa respecto de su dibujo; la leyenda los ajusta a su propia caja. */
+export const ESCALA_ICONO = 0.75;
+/** Radio (px) del área de clic de un objeto del mapa: 24 px aunque el dibujo sea más chico (WCAG 2.5.8). */
+export const RADIO_CLIC = 12;
+
+/** Área de clic invisible bajo el dibujo de un objeto del mapa. */
+export const AreaClic: React.FC<{ y?: number }> = ({ y = 0 }) => <circle data-area-clic cx="0" cy={y} r={RADIO_CLIC} fill="transparent" />;
 
 /** Gota de 18 × 24 con la punta en (0, 0) y la cabeza circular centrada en (0, -15). */
 const PIN_PATH = 'M0 0C-3.4 -5.4 -9 -10.4 -9 -15C-9 -19.97 -4.97 -24 0 -24C4.97 -24 9 -19.97 9 -15C9 -10.4 3.4 -5.4 0 0Z';
@@ -29,6 +37,8 @@ export const COLOR_BLOQUEO = '#BE185D';
 /** Fondo del aspa: claro del mismo tono; el aspa contrasta 5,14:1 sobre él. */
 export const FONDO_BLOQUEO = '#FCE7F3';
 export const OPACIDAD_LINEA_BLOQUEO = 0.75;
+/** Grosor (px) de la línea del tramo bloqueado. */
+export const GROSOR_LINEA_BLOQUEO = 2;
 
 export const PinDestino: React.FC<{ color: string; critico?: boolean }> = ({ color, critico = false }) => (
   <>
@@ -71,9 +81,9 @@ export const AlmacenIntermedio: React.FC<{ color: string; fraccionStock?: number
  * Marca de 9 px del semáforo + vacío: la forma también distingue el nivel (anillo vacío, cuadrado verde,
  * triángulo ámbar, círculo rojo), para no depender solo del color (WCAG 1.4.1).
  */
-export const MarcaSemaforo: React.FC<{ nivel: NivelCarga; titulo?: string }> = ({ nivel, titulo }) => (
+export const MarcaSemaforo: React.FC<{ nivel: NivelCarga; titulo?: string; stock?: boolean }> = ({ nivel, titulo, stock = false }) => (
   <svg width="9" height="9" viewBox="0 0 9 9" className="shrink-0" role={titulo ? 'img' : undefined} aria-label={titulo} aria-hidden={titulo ? undefined : true}>
-    {nivel === 'VACIO' && <circle cx="4.5" cy="4.5" r="3.5" fill="#FFFFFF" stroke={COLOR_SEMAFORO.VACIO} strokeWidth="1.5" />}
+    {nivel === 'VACIO' && <circle cx="4.5" cy="4.5" r="3.5" fill="#FFFFFF" stroke={(stock ? COLOR_STOCK : COLOR_SEMAFORO).VACIO} strokeWidth="1.5" />}
     {nivel === 'VERDE' && <rect x="0.5" y="0.5" width="8" height="8" rx="1" fill={COLOR_SEMAFORO.VERDE} />}
     {nivel === 'AMBAR' && <path d="M4.5 0.5L8.6 8H0.4L4.5 0.5Z" fill={COLOR_SEMAFORO.AMBAR} />}
     {nivel === 'ROJO' && <circle cx="4.5" cy="4.5" r="4" fill={COLOR_SEMAFORO.ROJO} />}
@@ -131,12 +141,12 @@ export const InsigniaAveria: React.FC<{ tipo: 1 | 2 | 3; restante?: number }> = 
 /** Tramo bloqueado: aspa magenta sobre fondo claro, centrada en el punto medio del tramo. */
 export const MarcaBloqueo: React.FC = () => (
   <>
-    <circle r="10" fill={FONDO_BLOQUEO} />
-    <path d="M -6 -6 L 6 6 M -6 6 L 6 -6" stroke={COLOR_BLOQUEO} strokeWidth="2.5" />
+    <circle r="6" fill={FONDO_BLOQUEO} />
+    <path d="M -3.5 -3.5 L 3.5 3.5 M -3.5 3.5 L 3.5 -3.5" stroke={COLOR_BLOQUEO} strokeWidth="1.5" />
   </>
 );
 
 /** Línea del tramo bloqueado, como en el mapa, para la leyenda. */
 export const LineaBloqueo: React.FC = () => (
-  <line x1="-12" y1="0" x2="12" y2="0" stroke={COLOR_BLOQUEO} strokeWidth="4" strokeLinecap="round" opacity={OPACIDAD_LINEA_BLOQUEO} />
+  <line x1="-12" y1="0" x2="12" y2="0" stroke={COLOR_BLOQUEO} strokeWidth={GROSOR_LINEA_BLOQUEO} strokeLinecap="round" opacity={OPACIDAD_LINEA_BLOQUEO} />
 );

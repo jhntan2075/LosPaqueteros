@@ -38,11 +38,13 @@ const CARGA: CampoUmbral[] = [
   { umbral: 'rojo', etiqueta: 'Rojo desde' },
 ];
 
+// El vacío del stock viaja en `ocupacionAlmacen`; sus otros dos cortes son los de `inventario`.
+const STOCK: CampoUmbral[] = [{ umbral: 'vacio', etiqueta: 'Vacío hasta' }, ...POR_DEBAJO];
+
 const GRUPOS: DefinicionGrupo[] = [
   { grupo: 'holgura', mide: 'Holgura restante sobre el plazo del pedido. Sobre el ámbar es verde.', campos: POR_DEBAJO },
-  { grupo: 'inventario', mide: 'Stock de un intermedio sobre su capacidad: alerta de stock bajo.', campos: POR_DEBAJO },
   { grupo: 'ocupacionUnidad', mide: 'Carga de la unidad sobre su capacidad. 0 en vacío = solo sin carga.', campos: CARGA },
-  { grupo: 'ocupacionAlmacen', mide: 'Stock de un intermedio sobre su capacidad (rojo = lleno).', campos: CARGA },
+  { grupo: 'inventario', mide: 'Stock de un intermedio sobre su capacidad: verde desde el ámbar; en rojo salta la alerta de stock bajo.', campos: STOCK },
 ];
 
 const aTexto = (fraccion: number) => String(Math.round(fraccion * 1000) / 10);
@@ -52,7 +54,9 @@ const aFraccion = (texto: string | undefined) =>
 function aFormulario(rangos: RangosSemaforoApi): Formulario {
   const formulario = {} as Formulario;
   for (const { grupo, campos } of GRUPOS) {
-    const cortes = rangos[grupo] as Partial<Record<Umbral, number>>;
+    const cortes = (
+      grupo === 'inventario' ? { ...rangos.inventario, vacio: rangos.ocupacionAlmacen.vacio } : rangos[grupo]
+    ) as Partial<Record<Umbral, number>>;
     formulario[grupo] = Object.fromEntries(campos.map(({ umbral }) => [umbral, aTexto(cortes[umbral] ?? 0)]));
   }
   return formulario;
@@ -63,16 +67,18 @@ function aRangos(formulario: Formulario): RangosSemaforoApi {
     rojo: aFraccion(formulario[grupo].rojo),
     ambar: aFraccion(formulario[grupo].ambar),
   });
-  const carga = (grupo: 'ocupacionUnidad' | 'ocupacionAlmacen') => ({
-    vacio: aFraccion(formulario[grupo].vacio),
-    ambar: aFraccion(formulario[grupo].ambar),
-    rojo: aFraccion(formulario[grupo].rojo),
-  });
+  const inventario = porDebajo('inventario');
   return {
     holgura: porDebajo('holgura'),
-    inventario: porDebajo('inventario'),
-    ocupacionUnidad: carga('ocupacionUnidad'),
-    ocupacionAlmacen: carga('ocupacionAlmacen'),
+    inventario,
+    ocupacionUnidad: {
+      vacio: aFraccion(formulario.ocupacionUnidad.vacio),
+      ambar: aFraccion(formulario.ocupacionUnidad.ambar),
+      rojo: aFraccion(formulario.ocupacionUnidad.rojo),
+    },
+    // La API exige vacío < ámbar < rojo en este grupo y solo se usa su vacío: así su regla coincide con la
+    // del stock (vacío < rojo < ámbar).
+    ocupacionAlmacen: { vacio: aFraccion(formulario.inventario.vacio), ambar: inventario.rojo, rojo: inventario.ambar },
   };
 }
 

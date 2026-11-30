@@ -123,6 +123,35 @@ describe('GridMap · encuadre acotado', () => {
       expect(y).toBeLessThanOrEqual(ALTO_MAPA - 27.5);
     }
   });
+  const cuadricula = (contenedor: HTMLElement) =>
+    [...contenedor.querySelectorAll('svg.absolute > line[stroke="#E2E8F0"]')].map((linea) =>
+      ['x1', 'y1', 'x2', 'y2'].map((atributo) => Number(linea.getAttribute(atributo))),
+    );
+  it('con acotada solo se dibuja el territorio 70 × 50: con borde, y la cuadrícula no sale de él', () => {
+    const { container } = renderConDatos(<GridMap {...base} destinos={esquinas} acotada />);
+    const [origen, fin] = esquinas.map(({ pedido }) => posicionEnPantalla(objetoMapa(container, `pedido:${pedido}`)!));
+    const territorio = container.querySelector('rect[data-territorio]')!;
+    const medida = (atributo: string) => Number(territorio.getAttribute(atributo));
+    expect(medida('x')).toBeCloseTo(origen.x, 1);
+    expect(medida('y')).toBeCloseTo(origen.y, 1);
+    expect(medida('x') + medida('width')).toBeCloseTo(fin.x, 1);
+    expect(medida('y') + medida('height')).toBeCloseTo(fin.y, 1);
+    expect(territorio.getAttribute('stroke')).toBeTruthy();
+    const lineas = cuadricula(container);
+    expect(lineas.length).toBeGreaterThan(10);
+    for (const [x1, y1, x2, y2] of lineas) {
+      expect(Math.min(x1, x2)).toBeGreaterThanOrEqual(origen.x - 0.1);
+      expect(Math.max(x1, x2)).toBeLessThanOrEqual(fin.x + 0.1);
+      expect(Math.min(y1, y2)).toBeGreaterThanOrEqual(origen.y - 0.1);
+      expect(Math.max(y1, y2)).toBeLessThanOrEqual(fin.y + 0.1);
+    }
+  });
+  it('sin acotada la cuadrícula sigue llenando todo el lienzo y no hay borde de territorio', () => {
+    const { container } = renderConDatos(<GridMap {...base} />);
+    expect(container.querySelector('rect[data-territorio]')).toBeNull();
+    const verticales = cuadricula(container).filter(([x1, , x2]) => x1 === x2);
+    expect(verticales.every(([, y1, , y2]) => y1 === 0 && y2 === ALTO_MAPA)).toBe(true);
+  });
   it('sin acotada conserva los rótulos de los ejes', () => {
     const { container } = renderConDatos(<GridMap {...base} />);
     expect(rotulos(container)).toContain('70k');
@@ -134,34 +163,69 @@ describe('GridMap · encuadre acotado', () => {
   });
 });
 
+/** Un mapa del tamaño pedido en lugar del que trae el entorno de prueba. */
+const mapaDe = (ancho: number, alto: number) =>
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      private readonly alCambiar: ResizeObserverCallback;
+      constructor(alCambiar: ResizeObserverCallback) {
+        this.alCambiar = alCambiar;
+      }
+      observe(elemento: Element) {
+        this.alCambiar([{ target: elemento, contentRect: { width: ancho, height: alto } } as unknown as ResizeObserverEntry], this as never);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+
 describe('GridMap · rótulos en un mapa angosto', () => {
   const rotulo = (contenedor: HTMLElement) => objetoMapa(contenedor, 'almacen:INTERMEDIO_2')!.querySelector('text')!;
-  const mapaDe = (ancho: number, alto: number) =>
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        private readonly alCambiar: ResizeObserverCallback;
-        constructor(alCambiar: ResizeObserverCallback) {
-          this.alCambiar = alCambiar;
-        }
-        observe(elemento: Element) {
-          this.alCambiar([{ target: elemento, contentRect: { width: ancho, height: alto } } as unknown as ResizeObserverEntry], this as never);
-        }
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-
   it('si el nombre de un almacén no cabe a la derecha, se escribe a la izquierda', () => {
     mapaDe(390, 279);
     const { container } = renderConDatos(<GridMap {...base} acotada />);
     expect(rotulo(container).getAttribute('text-anchor')).toBe('end');
-    expect(rotulo(container).getAttribute('x')).toBe('-24');
+    expect(rotulo(container).getAttribute('x')).toBe('-18');
   });
   it('con espacio queda a la derecha', () => {
     const { container } = renderConDatos(<GridMap {...base} acotada />);
-    expect(rotulo(container).getAttribute('x')).toBe('24');
+    expect(rotulo(container).getAttribute('x')).toBe('18');
     expect(rotulo(container).getAttribute('text-anchor')).toBeNull();
+  });
+});
+
+describe('GridMap · rótulo de las unidades del borde derecho', () => {
+  const base1 = datosRubrica().flota.find((u) => u.estado === 'EN_RUTA')!;
+  const enX = (x: number, extra: object = {}) => ({ ...base1, posicion: { x, y: 20 }, paradas: [], ruta: [], ...extra });
+  // El recuadro real de Operación a 1536 × 730: la ciudad con 28 px de marco.
+  beforeEach(() => mapaDe(927, 678));
+  const textos = (contenedor: HTMLElement) => [...objetoMapa(contenedor, `vehiculo:${base1.codigo}`)!.querySelectorAll('text')];
+  const averia = { tipo: 1 as const, desde: new Date('2026-03-03T08:00:00'), vuelve: new Date('2026-03-03T10:00:00') };
+
+  it('si no cabe a la derecha, la carga se escribe a la izquierda', () => {
+    const { container } = renderConDatos(<GridMap {...base} unidades={[enX(70)]} acotada />);
+    const [carga] = textos(container);
+    expect(carga.getAttribute('text-anchor')).toBe('end');
+    expect(Number(carga.getAttribute('x'))).toBeLessThan(0);
+    const barras = [...objetoMapa(container, `vehiculo:${base1.codigo}`)!.querySelectorAll('rect')];
+    expect(barras.length).toBe(2);
+    for (const barra of barras) expect(Number(barra.getAttribute('x')) + 24).toBeLessThan(0);
+  });
+  it('una averiada del borde derecho también se escribe a la izquierda', () => {
+    const { container } = renderConDatos(<GridMap {...base} unidades={[enX(70, { estado: 'AVERIADA', averia })]} acotada />);
+    const rotulos = textos(container).filter((t) => !t.closest('[data-averia]'));
+    expect(rotulos.length).toBe(2);
+    for (const rotulo of rotulos) {
+      expect(rotulo.getAttribute('text-anchor')).toBe('end');
+      expect(Number(rotulo.getAttribute('x'))).toBeLessThan(0);
+    }
+  });
+  it('lejos del borde queda a la derecha', () => {
+    const { container } = renderConDatos(<GridMap {...base} unidades={[enX(35)]} acotada />);
+    const [carga] = textos(container);
+    expect(carga.getAttribute('text-anchor')).toBeNull();
+    expect(Number(carga.getAttribute('x'))).toBeGreaterThan(0);
   });
 });
 

@@ -1,0 +1,117 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TIPOS_UNIDAD, type TipoUnidad } from '../../config/dominio';
+import { COLOR_SEMAFORO } from '../../lib/semaforo';
+import { iconoVehiculo } from './iconosVehiculo';
+import { clienteApi } from '../../services/clienteApi';
+import { AHORA_MS, datosRubrica, mensajeRubrica, objetoMapa, prepararEntornoMapa } from '../../test/rubrica/escenario';
+import { montarOperacion } from '../../test/rubrica/montaje';
+
+// Íconos pequeños dentro del mapa, bloqueos delgados y almacenes en verde cuando están llenos y rojo cuando
+// están vacíos.
+
+beforeEach(() => {
+  prepararEntornoMapa();
+  vi.spyOn(clienteApi, 'detallePedido').mockResolvedValue({ hitos: [] } as never);
+  vi.spyOn(clienteApi, 'estimarAverias').mockResolvedValue([]);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const conBloqueo = () =>
+  datosRubrica({ bloqueos: [{ id: 1, puntos: [{ x: 20, y: 10 }, { x: 24, y: 10 }], inicioMs: AHORA_MS - 1000, finMs: AHORA_MS + 3_600_000 }] });
+
+describe('Mapa · tamaño de los íconos', () => {
+  it('pedidos y almacenes se dibujan al 75 %', () => {
+    const { container } = montarOperacion();
+    for (const id of ['pedido:#1001', 'almacen:CENTRAL', 'almacen:INTERMEDIO_1']) {
+      expect(objetoMapa(container, id)!.querySelector('[data-icono]')?.getAttribute('transform'), id).toBe('scale(0.75)');
+    }
+  });
+
+  it('aunque el dibujo es más chico, cada objeto conserva un área de clic de 24 px o más', () => {
+    const { container } = montarOperacion({ datos: conBloqueo() });
+    const bloqueo = container.querySelector('[data-objeto^="bloqueo:"]')!;
+    for (const objeto of [objetoMapa(container, 'vehiculo:A-01')!, objetoMapa(container, 'pedido:#1001')!, objetoMapa(container, 'almacen:CENTRAL')!, bloqueo]) {
+      const area = objeto.querySelector('circle[data-area-clic]')!;
+      expect(Number(area.getAttribute('r'))).toBeGreaterThanOrEqual(12);
+      expect(area.getAttribute('fill')).toBe('transparent');
+    }
+  });
+
+  it('el bloqueo tiene la línea y el aspa delgadas', () => {
+    const { container } = montarOperacion({ datos: conBloqueo() });
+    const marca = container.querySelector('[data-objeto^="bloqueo:"]')!;
+    expect(Number(marca.parentElement!.querySelector('line')!.getAttribute('stroke-width'))).toBe(2);
+    expect(Number(marca.querySelector('circle:not([data-area-clic])')!.getAttribute('r'))).toBe(6);
+    expect(Number(marca.querySelector('path')!.getAttribute('stroke-width'))).toBe(1.5);
+  });
+});
+
+describe('Íconos de unidad · vista superior', () => {
+  const dibujo = (tipo: TipoUnidad, color = '#15803D', hueco = false) => decodeURIComponent(iconoVehiculo(tipo, color, hueco).href);
+
+  it('los tres tipos miden 28 × 20, centrados en su nodo', () => {
+    for (const tipo of TIPOS_UNIDAD) {
+      const icono = iconoVehiculo(tipo, '#15803D');
+      expect([icono.ancho, icono.alto, icono.centroX, icono.centroY], tipo).toEqual([28, 20, 14, 10]);
+      expect(dibujo(tipo), tipo).toContain('viewBox="-14 -10 28 20"');
+    }
+  });
+
+  it('cada tipo tiene su propio dibujo, con el color de la carga y contorno blanco', () => {
+    expect(new Set(TIPOS_UNIDAD.map((t) => dibujo(t))).size).toBe(3);
+    for (const tipo of TIPOS_UNIDAD) {
+      expect(dibujo(tipo, '#B45309'), tipo).toContain('#B45309');
+      expect(dibujo(tipo), tipo).toContain('#FFFFFF');
+    }
+  });
+
+  it('vacía va hueca: cuerpo blanco con contorno del color', () => {
+    for (const tipo of TIPOS_UNIDAD) {
+      expect(dibujo(tipo, '#64748B', true), tipo).toContain('fill="#FFFFFF" stroke="#64748B"');
+      expect(dibujo(tipo, '#64748B'), tipo).not.toContain('fill="#FFFFFF" stroke="#64748B"');
+    }
+  });
+
+  it('en el mapa se dibuja a su tamaño, el mismo que en la leyenda y las listas', () => {
+    const { container } = montarOperacion();
+    const unidad = objetoMapa(container, 'vehiculo:A-01')!;
+    const imagen = unidad.querySelector('image')!;
+    expect([imagen.getAttribute('width'), imagen.getAttribute('height')]).toEqual(['28', '20']);
+    expect(imagen.closest('[transform^="scale("]')).toBeNull();
+  });
+});
+
+describe('Mapa · color de los almacenes intermedios', () => {
+  const conStock = (stock: number) => {
+    const nivel: 'ROJO' | 'AMBAR' | 'VERDE' = stock < 20 ? 'ROJO' : stock < 50 ? 'AMBAR' : 'VERDE';
+    const almacenes = mensajeRubrica().almacenes!.map((a) => (a.codigo === 'INTERMEDIO_1' ? { ...a, stockActual: stock, nivelInventario: nivel } : a));
+    return datosRubrica({ almacenes });
+  };
+  const color = (stock: number) => {
+    const { container, unmount } = montarOperacion({ datos: conStock(stock) });
+    const contorno = objetoMapa(container, 'almacen:INTERMEDIO_1')!.querySelector('[data-icono] path')!.getAttribute('stroke');
+    unmount();
+    return contorno;
+  };
+
+  it('verde lleno, ámbar a medias, rojo bajo y rojo vacío', () => {
+    expect(color(100)).toBe(COLOR_SEMAFORO.VERDE);
+    expect(color(50)).toBe(COLOR_SEMAFORO.VERDE);
+    expect(color(40)).toBe(COLOR_SEMAFORO.AMBAR);
+    expect(color(10)).toBe(COLOR_SEMAFORO.ROJO);
+    expect(color(0)).toBe(COLOR_SEMAFORO.ROJO);
+  });
+
+  it('el tooltip nombra el nivel según el stock', () => {
+    const { container } = montarOperacion({ datos: conStock(0) });
+    fireEvent.pointerMove(objetoMapa(container, 'almacen:INTERMEDIO_1')!, { clientX: 10, clientY: 10 });
+    expect(screen.getByRole('tooltip').textContent).toContain('Stock 0 % · vacío');
+  });
+});

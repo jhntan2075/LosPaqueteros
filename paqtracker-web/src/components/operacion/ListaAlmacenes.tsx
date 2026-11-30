@@ -1,11 +1,11 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ALMACENES, type IdAlmacen } from '../../config/dominio';
-import { alertaStockBajo, NOMBRE_CARGA, STOCK_CENTRAL } from '../../config/glosario';
+import { alertaStockBajo, NOMBRE_STOCK, STOCK_CENTRAL } from '../../config/glosario';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useDesplazarAResaltado } from '../../hooks/useDesplazarAResaltado';
 import { buscarPedido, enviosDeAlmacen, VENTANA_PANEL_HORAS, type SeleccionResaltable } from '../../lib/envios';
 import { formatearHora } from '../../lib/formato';
-import { FONDO_SEMAFORO, TEXTO_SEMAFORO } from '../../lib/semaforo';
+import { FONDO_STOCK, TEXTO_STOCK } from '../../lib/semaforo';
 import type { Coordenada } from '../../types/domain';
 import type { Fraccion, SeleccionPanel } from '../../types/operacion';
 import { MarcaSemaforo } from '../map/simbolos';
@@ -74,26 +74,29 @@ export const ListaAlmacenes: React.FC<ListaAlmacenesProps> = ({ resaltado, onRes
                 >
                   <span className="flex items-center gap-2 w-full">
                     {conStock && nivel ? (
-                      <MarcaSemaforo nivel={nivel} titulo={NOMBRE_CARGA[nivel]} />
+                      <MarcaSemaforo nivel={nivel} titulo={NOMBRE_STOCK[nivel]} stock />
                     ) : (
                       <span aria-hidden="true" className="size-2 rounded-sm bg-neutral-900 shrink-0" />
                     )}
                     <span className="font-semibold text-neutral-900">{almacen.nombre}</span>
-                    <span className="text-neutral-600">{central ? 'Central' : 'Intermedio'}</span>
-                    <span className={`ml-auto tabular-nums whitespace-nowrap ${conStock && nivel ? TEXTO_SEMAFORO[nivel] : 'text-neutral-600'}`}>
-                      {conStock ? `${estado.stock}/${estado.capacidad} · ${porcentaje} %` : central ? 'Sin tope' : '—'}
-                    </span>
+                    {/* El Central no tiene tope: lo dice la línea de abajo. */}
+                    {!central && (
+                      <span className={`ml-auto tabular-nums whitespace-nowrap ${conStock && nivel ? TEXTO_STOCK[nivel] : 'text-neutral-600'}`}>
+                        {conStock ? `${estado.stock}/${estado.capacidad} · ${porcentaje} %` : '—'}
+                      </span>
+                    )}
                   </span>
                   {conStock && nivel ? (
                     <span className="h-1 bg-neutral-200 rounded-full overflow-hidden" aria-hidden="true">
-                      <span className={`block h-full rounded-full ${FONDO_SEMAFORO[nivel]}`} style={{ width: `${Math.min(100, porcentaje ?? 0)}%` }} />
+                      <span className={`block h-full rounded-full ${FONDO_STOCK[nivel]}`} style={{ width: `${Math.min(100, porcentaje ?? 0)}%` }} />
                     </span>
                   ) : (
                     central && <span className="text-caption text-neutral-600">{STOCK_CENTRAL}</span>
                   )}
-                  <span className="flex items-center gap-2">
+                  {/* La alerta baja de renglón entera si no cabe junto a los contadores. */}
+                  <span className="flex flex-wrap items-center gap-x-2">
                     <Contadores enCamino={enCamino.length} porSalir={porSalir.length} entregadas={entregadas.length} />
-                    {estado?.stockBajo && <span className="ml-auto text-caption font-medium text-neutral-900">! {alertaStockBajo()}</span>}
+                    {estado?.stockBajo && <span className="ml-auto whitespace-nowrap text-caption font-medium text-neutral-900">! {alertaStockBajo()}</span>}
                   </span>
                 </button>
                 <button

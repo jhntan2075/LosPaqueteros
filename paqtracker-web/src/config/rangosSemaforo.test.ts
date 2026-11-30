@@ -22,7 +22,7 @@ describe('validarRangos', () => {
 
   it('exige vacío < ámbar < rojo en la carga', () => {
     expect(validarRangos(con({ ocupacionUnidad: { vacio: 0.7, ambar: 0.7, rojo: 0.9 } }))[0]).toMatch(/vacío < ámbar < rojo/);
-    expect(validarRangos(con({ ocupacionAlmacen: { vacio: 0, ambar: 0.9, rojo: 0.8 } }))).toHaveLength(1);
+    expect(validarRangos(con({ ocupacionAlmacen: { vacio: 0.3, ambar: 0.5, rojo: 0.8 } }))).toHaveLength(1);
   });
 
   it('rechaza valores fuera de 0–100 % o que no son números', () => {
@@ -59,6 +59,8 @@ describe('fijarRangos', () => {
     expect(nivelDeOcupacion(1, 10)).toBe('VACIO');
     expect(nivelDeOcupacion(5, 10)).toBe('AMBAR');
     expect(nivelDeOcupacion(8, 10)).toBe('ROJO');
+    // Stock: con los cortes de inventario recién fijados (25 % y 50 %).
+    expect(nivelDeStock(20, 100)).toBe('ROJO');
     expect(nivelDeStock(30, 100)).toBe('AMBAR');
     expect(RANGO_OCUPACION.VACIO).toBe('≤ 10 %');
     expect(RANGO_OCUPACION.VERDE).toBe('10–50 %');

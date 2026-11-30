@@ -77,22 +77,6 @@ const alertasDeEspera = (datos: DatosOperacion): AlertaOperacion[] =>
       accion: { tipo: 'seleccionar', seleccion: { tipo: 'pedido', codigo: p.codigo } },
     }));
 
-const alertasDeAlmacenLleno = (datos: DatosOperacion): AlertaOperacion[] =>
-  ALMACENES.flatMap((a) => {
-    const estado = datos.almacenes.find((x) => x.id === a.id);
-    if (estado?.nivelStock !== 'ROJO') return [];
-    return [
-      {
-        id: `lleno-${a.id}`,
-        grupo: 'almacenes',
-        gravedad: 'aviso',
-        titulo: `Casi lleno · ${a.nombre}`,
-        detalle: `${estado.porcentajeStock ?? 0} % de ocupación`,
-        accion: { tipo: 'seleccionar', seleccion: { tipo: 'almacen', codigo: a.id } },
-      } satisfies AlertaOperacion,
-    ];
-  });
-
 /** Un bloqueo con varios tramos es una sola alerta, y solo si afecta alguna ruta. */
 const alertasDeBloqueos = (datos: DatosOperacion): AlertaOperacion[] => {
   const porBloqueo = new Map<number, DatosOperacion['bloqueos']>();
@@ -123,7 +107,6 @@ export function alertasOperacion(datos: DatosOperacion): AlertaOperacion[] {
     ...riesgo.filter((p) => p.nivel === 'ROJO').map((p) => alertaDePedido(p, 'critica')),
     ...alertasDeStockBajo(datos),
     ...alertasDeEspera(datos),
-    ...alertasDeAlmacenLleno(datos),
     ...riesgo.filter((p) => p.nivel === 'AMBAR').map((p) => alertaDePedido(p, 'aviso')),
     ...alertasDeBloqueos(datos),
   ];

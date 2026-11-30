@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaqTracker · un panel o dos</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Prototipo desechable: datos de muestra, sin conexión con la aplicación. Colores de tailwind.config.js. */
+  :root {
+    --n50:#F8F9FA; --n100:#F1F3F5; --n200:#E2E5E9; --n300:#AEB8CB; --n400:#8190AA; --n500:#5F6F8C; --n600:#465572; --n900:#0D152E;
+    --p50:#EEF3FF; --p600:#1B4DD9; --p700:#153CB0; --ok:#12805C; --warn:#B44D08; --warn5:#FB8229; --crit:#C81E3A; --crit50:#FDECEF; --info:#1586D7;
+    --fuera:#E4E8EF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 13px/20px "Fira Sans", system-ui, sans-serif; color: var(--n900); background: #CBD2DE; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--p600); outline-offset: -2px; }
+  svg.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* --- Controles del prototipo --- */
+  .control { position: sticky; top: 0; z-index: 100; background: var(--n900); color: #fff; padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+  .grupo { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+  .grupo > b { font-weight: 500; color: #AEB8CB; }
+  .seg { display: flex; border: 1px solid #465572; border-radius: 6px; overflow: hidden; }
+  .seg button { padding: 3px 10px; color: #DCE1EA; }
+  .seg button + button { border-left: 1px solid #465572; }
+  .seg button[aria-pressed="true"] { background: var(--p600); color: #fff; font-weight: 600; }
+  .medidas { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px 0; }
+  .medida { background: #fff; border-radius: 8px; padding: 6px 12px; min-width: 170px; }
+  .medida span { display: block; font-size: 11px; color: var(--n600); }
+  .medida strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+  .escenario { padding: 10px 16px; }
+  .nota { padding: 0 16px 20px; font-size: 12px; color: var(--n900); max-width: 900px; }
+
+  /* --- Aplicación --- */
+  .marco-escala { overflow: hidden; margin: 0 auto; }
+  .app { background: #fff; transform-origin: top left; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 8px 30px rgb(13 21 46 / .25); }
+  .barra-app { height: 52px; flex: none; border-bottom: 1px solid var(--n300); display: flex; align-items: center; gap: 4px; padding: 0 16px; font-size: 12px; white-space: nowrap; }
+  .logo { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px; margin-right: 18px; }
+  .logo i { width: 26px; height: 26px; border-radius: 7px; background: linear-gradient(135deg,#1586D7 0 40%,#1B4DD9 40% 70%,#FB8229 70%); }
+  .barra-app .nav { padding: 6px 12px; border-radius: 6px; color: var(--n600); font-weight: 600; }
+  .barra-app .nav.activa { background: var(--p50); color: var(--p600); }
+  .barra-app .der { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .pill { border-radius: 99px; padding: 3px 10px; background: var(--p50); color: var(--p700); font-weight: 600; font-size: 11px; line-height: 16px; white-space: nowrap; }
+  .pill.ok { background: #E6F6F0; color: #0E6B4C; }
+  .pill.crit { background: var(--crit50); color: var(--crit); }
+  .reloj-op { border: 1px solid var(--n200); border-radius: 8px; padding: 2px 12px; font-size: 11px; line-height: 15px; color: var(--n600); }
+  .reloj-op b { display: block; font-size: 13px; color: var(--n900); }
+
+  /* Barra de corrida (opción A) */
+  .corrida { flex: none; border-bottom: 1px solid var(--n200); border-top: 3px solid var(--p600); }
+  .corrida.colapso { border-top-color: var(--crit); }
+  .corrida .fila1 { height: 52px; display: flex; align-items: center; gap: 14px; padding: 0 12px 0 0; white-space: nowrap; }
+  .identidad { align-self: stretch; display: flex; align-items: center; gap: 6px; padding: 0 14px 0 6px; background: var(--p600); color: #fff; }
+  .colapso .identidad { background: var(--crit); }
+  .identidad button { color: #fff; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; }
+  .identidad b { display: block; font-size: 11px; letter-spacing: .06em; line-height: 14px; }
+  .identidad small { display: block; font-size: 11px; line-height: 14px; opacity: .9; }
+  .tiempo .et { display: block; font-size: 11px; line-height: 16px; font-weight: 500; color: var(--n600); }
+  .tiempo .v { display: block; line-height: 24px; font-variant-numeric: tabular-nums; }
+  .v.sim { font-size: 20px; font-weight: 600; } .v.real { font-size: 16px; font-weight: 600; } .v.tr { font-size: 14px; font-weight: 500; }
+  .v.tr em { font-style: normal; font-weight: 400; color: var(--n600); }
+  .colapso .v.sim { color: var(--crit); }
+  .sep { width: 1px; height: 34px; background: var(--n200); }
+  .acciones { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .btn { height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--n300); display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12px; white-space: nowrap; }
+  .btn.peligro { color: var(--crit); border-color: var(--crit); }
+  .btn.primario { background: var(--p600); border-color: var(--p600); color: #fff; }
+  .avance { height: 30px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-top: 1px solid var(--n100); font-size: 11px; white-space: nowrap; }
+  .pista { position: relative; flex: 1; height: 100%; }
+  .pista .linea { position: absolute; left: 0; right: 0; top: 18px; height: 2px; background: var(--n300); }
+  .pista .lleno { position: absolute; left: 0; top: 17px; height: 4px; background: var(--p600); }
+  .colapso .pista .lleno, .colapso .pista .cursor { background: var(--crit); }
+  .pista .dia { position: absolute; top: 13px; width: 1px; height: 12px; background: var(--n400); }
+  .pista .dia span { position: absolute; top: -12px; left: 3px; color: var(--n600); line-height: 12px; }
+  .pista .cursor { position: absolute; top: 9px; width: 2px; height: 18px; background: var(--p600); }
+  .pista .marca { position: absolute; top: 11px; width: 4px; height: 4px; background: var(--n600); }
+
+  .cuerpo { display: flex; min-height: 0; }
+  .zona { position: relative; min-width: 0; flex: none; }
+  .zona-mapa { display: grid; place-items: center; background: var(--fuera); }
+  .mapa { position: relative; background: var(--fuera); }
+  .mapa svg.lienzo { display: block; }
+  .buscar, .flot { position: absolute; background: #fff; border: 1px solid var(--n200); border-radius: 99px; height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12px; box-shadow: 0 1px 3px rgb(13 21 46 / .08); white-space: nowrap; }
+  .buscar { top: 12px; left: 12px; width: 208px; color: var(--n500); }
+  .zoom { position: absolute; right: 14px; bottom: 36px; background: #fff; border: 1px solid var(--n200); border-radius: 10px; padding: 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; box-shadow: 0 1px 3px rgb(13 21 46 / .08); }
+  .zoom span { width: 32px; height: 30px; display: grid; place-items: center; font-size: 11px; font-weight: 600; color: var(--n600); }
+  .version { position: absolute; right: 8px; bottom: 6px; font-size: 11px; line-height: 16px; color: var(--n600); background: #fff; border-radius: 6px; padding: 0 6px; }
+
+  /* Franja izquierda (dos paneles) */
+  .franja { height: 100%; border-right: 1px solid var(--n200); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 2px; text-align: center; font-size: 11px; line-height: 14px; color: var(--n600); background: #fff; }
+  .franja b { display: block; font-size: 14px; color: var(--n900); }
+  .franja button { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; padding: 4px 0; border-radius: 6px; }
+
+  .panel { position: relative; height: 100%; display: flex; flex-direction: column; background: #fff; min-height: 0; }
+  .panel.izq { border-right: 1px solid var(--n200); } .panel.der { border-left: 1px solid var(--n200); }
+  .lengueta { position: absolute; top: 38%; z-index: 5; width: 24px; height: 40px; display: grid; place-items: center; background: #fff; border: 1px solid var(--n200); color: var(--n600); box-shadow: 0 1px 3px rgb(13 21 46 / .1); }
+  .izq > .lengueta { left: 100%; border-left: 0; border-radius: 0 6px 6px 0; }
+  .der > .lengueta { right: 100%; border-right: 0; border-radius: 6px 0 0 6px; }
+  .titulo-panel { padding: 8px 12px; border-bottom: 1px solid var(--n200); font-size: 14px; font-weight: 600; flex: none; }
+  .titulo-panel small { display: block; font-size: 11px; font-weight: 400; color: var(--n600); line-height: 14px; }
+  .scroll { overflow-y: auto; min-height: 0; flex: 1; }
+
+  /* Resumen fijo (un panel) */
+  .resumen { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--n200); background: var(--n50); }
+  .resumen button { padding: 5px 2px 6px; text-align: center; font-size: 11px; line-height: 14px; color: var(--n600); }
+  .resumen button + button { border-left: 1px solid var(--n200); }
+  .resumen button:hover { background: var(--n100); }
+  .resumen b { display: block; font-size: 18px; line-height: 22px; color: var(--n900); font-variant-numeric: tabular-nums; }
+
+  .pestanas { flex: none; display: flex; border-bottom: 1px solid var(--n200); }
+  .pestanas button, .riel button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; line-height: 12px; color: var(--n600); }
+  .pestanas button { flex: 1; height: 48px; border-bottom: 2px solid transparent; }
+  .pestanas button.activa { border-bottom-color: var(--p600); background: var(--p50); color: var(--p600); }
+  .riel { height: 100%; display: flex; flex-direction: column; border-left: 1px solid var(--n200); background: #fff; }
+  .riel button { min-height: 48px; padding: 6px 0; border-left: 2px solid transparent; }
+  .riel button:hover, .pestanas button:hover { background: var(--n50); }
+  .riel .dato { font-weight: 600; font-size: 12px; line-height: 14px; font-variant-numeric: tabular-nums; }
+  .insignia { position: absolute; top: 2px; right: 6px; min-width: 16px; height: 16px; border-radius: 99px; background: var(--crit); color: #fff; font-size: 11px; font-weight: 600; line-height: 16px; padding: 0 4px; }
+
+  .bloque { padding: 8px 12px; border-bottom: 1px solid var(--n200); }
+  .over { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--n600); display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .over em { font-style: normal; font-weight: 400; letter-spacing: 0; text-transform: none; }
+  .barra { display: flex; height: 8px; gap: 2px; border-radius: 4px; overflow: hidden; margin: 4px 0; }
+  .linea-total { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 24px; font-size: 12px; }
+  .linea-total b { margin-left: auto; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { min-height: 24px; border: 1px solid var(--n200); border-radius: 6px; padding: 0 6px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .chip b { font-size: 12px; }
+  .chip[aria-pressed="true"] { border-color: var(--p600); background: var(--p50); color: var(--p700); }
+  .punto { width: 8px; height: 8px; border-radius: 99px; flex: none; }
+  .punto.cu { border-radius: 2px; }
+  .nota-b { font-size: 11px; line-height: 15px; color: var(--n600); }
+  .enlace { color: var(--p600); font-weight: 600; font-size: 12px; min-height: 24px; }
+  .medidor { height: 4px; border-radius: 4px; background: var(--n200); overflow: hidden; margin: 2px 0 6px; }
+  .medidor i { display: block; height: 100%; }
+  .fila { display: flex; gap: 8px; align-items: flex-start; padding: 6px 12px; border-bottom: 1px solid var(--n100); font-size: 12px; line-height: 16px; width: 100%; text-align: left; }
+  .fila > div { min-width: 0; flex: 1; }
+  .fila small { display: block; font-size: 11px; line-height: 15px; color: var(--n600); }
+  .fila .fin { margin-left: auto; white-space: nowrap; font-size: 11px; color: var(--n600); }
+  .franja-grav { width: 4px; align-self: stretch; border-radius: 4px; background: var(--crit); flex: none; }
+  .franja-grav.aviso { background: var(--warn5); }
+  img.u { width: 28px; height: 20px; flex: none; }
+</style>
+</head>
+<body>
+
+<div class="control">
+  <div class="grupo"><b>Pantalla</b><div class="seg" data-k="pantalla"><button data-v="op">Operación</button><button data-v="sim">Simulación (barra A)</button></div></div>
+  <div class="grupo"><b>Diseño</b><div class="seg" data-k="diseno"><button data-v="dos">Dos paneles</button><button data-v="uno">Un panel</button></div></div>
+  <div class="grupo"><b>Paneles</b><div class="seg" data-k="abiertos"><button data-v="no">Cerrados</button><button data-v="si">Abiertos</button></div></div>
+  <div class="grupo" id="g-corrida"><b>Corrida</b><div class="seg" data-k="corrida"><button data-v="curso">En curso</button><button data-v="colapso">Colapso</button><button data-v="fin">Terminada</button></div></div>
+  <div class="grupo"><b>Ventana</b><div class="seg" data-k="tam"><button data-v="1280x650">1280×650</button><button data-v="1366x650">1366×650</button><button data-v="1536x730">1536×730</button><button data-v="1920x960">1920×960</button></div></div>
+</div>
+<div class="medidas" aria-live="polite">
+  <div class="medida"><span>Mapa de la ciudad</span><strong id="m-mapa">—</strong></div>
+  <div class="medida"><span>Filas de la lista a la vista</span><strong id="m-filas">—</strong></div>
+  <div class="medida"><span>Totales a la vista a la vez</span><strong id="m-totales">—</strong></div>
+</div>
+<div class="escenario"><div class="marco-escala" id="escala"><div class="app" id="app"></div></div></div>
+<p class="nota">Prototipo con datos de muestra. Dentro de la pantalla funcionan la barra, las pestañas, las lengüetas y los totales (filtran la lista y atenúan el mapa). No incluye celular ni anchos menores de 1280 px.</p>
+
+<script>
+const q = new URLSearchParams(location.search);
+const S = {
+  pantalla: q.get('pantalla') || 'op', diseno: q.get('diseno') || 'uno', corrida: q.get('corrida') || 'curso', tam: q.get('tam') || '1366x650',
+  izq: q.get('izq') === '1', der: q.get('der') === '1', tab: q.get('tab') || 'incidencias', filtro: null,
+};
+const VERDE = '#15803D', AMBAR = '#B45309', ROJO = '#B91C1C', GRIS = '#64748B';
+
+const I = {
+  alerta: '<path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3"/><path d="M12 9v4M12 17h.01"/>',
+  paquete: '<path d="M11 21.7a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7z"/><path d="M12 22V12M3.3 7 12 12l8.7-5M7.5 4.3l9 5.1"/>',
+  camion: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.7a1 1 0 0 0-.2-.6l-3.5-4.4a1 1 0 0 0-.8-.3H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+  almacen: '<path d="M18 21V10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v11M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 1.1-1.8l8-4a2 2 0 0 1 1.8 0l8 4A2 2 0 0 1 22 8zM6 13h12M6 17h12"/>',
+  eventos: '<path d="M15 12h-5M15 8h-5M19 17V5a2 2 0 0 0-2-2H4M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
+  diag: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
+  izq: '<path d="m15 18-6-6 6-6"/>', der: '<path d="m9 18 6-6-6-6"/>',
+  atras: '<path d="m12 19-7-7 7-7M19 12H5"/>', parar: '<rect x="3" y="3" width="18" height="18" rx="2"/>',
+  buscar: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+};
+const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+
+// Íconos de unidad vistos desde arriba (los mismos de iconosVehiculo.ts).
+function vehiculo(tipo, color, hueco) {
+  const R = '#1F2937';
+  const c = hueco ? `fill="#FFF" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"` : `fill="${color}"`;
+  const d = hueco ? color : '#FFF';
+  const t = {
+    AUTO: `<rect x="-12" y="-7" width="24" height="14" rx="5" fill="#FFF"/><g fill="${R}"><rect x="-8" y="-7" width="4.5" height="2" rx="1"/><rect x="3.5" y="-7" width="4.5" height="2" rx="1"/><rect x="-8" y="5" width="4.5" height="2" rx="1"/><rect x="3.5" y="5" width="4.5" height="2" rx="1"/></g><rect x="-11" y="-5.8" width="22" height="11.6" rx="4.2" ${c}/><path d="M2.5-4 5.8-3.2Q6.8 0 5.8 3.2L2.5 4Z" fill="${d}"/><path d="M-6.8-3.4-4.6-4V4L-6.8 3.4Z" fill="${d}"/>`,
+    MOTO: `<g stroke="#FFF" stroke-width="3.6" fill="#FFF" stroke-linejoin="round"><rect x="-11" y="-2" width="22" height="4" rx="2"/><rect x="-10" y="-5" width="8" height="10" rx="1.5"/><path d="M5-6V6"/></g><g fill="${R}"><rect x="6" y="-1.8" width="5.5" height="3.6" rx="1.6"/><rect x="-11.5" y="-1.8" width="4" height="3.6" rx="1.6"/></g><path d="M-4-2.6 4-3 7 0 4 3-4 2.6Z" ${c}/><rect x="-9.5" y="-4.6" width="7.4" height="9.2" rx="1.4" ${c}/><path d="M5.2-6V6" stroke="${hueco ? color : R}" stroke-width="1.7" stroke-linecap="round"/>`,
+    BICI: `<g stroke="#FFF" stroke-width="4" stroke-linecap="round" fill="none"><path d="M-11 0H11M5.5-5.5V5.5"/></g><path d="M-11 0H-4.5M4.5 0H11" stroke="${R}" stroke-width="1.8" stroke-linecap="round"/><path d="M-6 0H6" stroke="${color}" stroke-width="1.8"/><path d="M5.5-5.5V5.5" stroke="${color}" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="-1" cy="0" rx="3.4" ry="4.4" ${c}/><circle cx=".2" cy="0" r="1.6" fill="${d}"/>`,
+  }[tipo];
+  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="28" height="20" viewBox="-14 -10 28 20">${t}</svg>`);
+}
+
+// --- Mapa ----------------------------------------------------------------------------------------
+function mapa(w, h) {
+  const e = (w - 56) / 70;
+  const X = (x) => 28 + x * e, Y = (y) => 28 + y * e;
+  const apagar = (grupo) => (S.filtro && S.filtro !== grupo ? 'opacity=".25"' : '');
+  let g = `<rect x="28" y="28" width="${70 * e}" height="${50 * e}" fill="#fff"/>`;
+  for (let x = 0; x <= 70; x += 1) g += `<path d="M${X(x)} ${Y(0)}V${Y(50)}" stroke="${x % 5 ? '#EEF0F4' : '#DDE2EA'}"/>`;
+  for (let y = 0; y <= 50; y += 1) g += `<path d="M${X(0)} ${Y(y)}H${X(70)}" stroke="${y % 5 ? '#EEF0F4' : '#DDE2EA'}"/>`;
+  g += `<rect x="28" y="28" width="${70 * e}" height="${50 * e}" fill="none" stroke="#AEB8CB" stroke-width="1.5"/>`;
+  const ruta = (pts) => `<path d="${pts.map(([x, y], i) => `${i ? 'L' : 'M'}${X(x)} ${Y(y)}`).join('')}" fill="none" stroke="#8D99AE" stroke-width="2" stroke-dasharray="6 5"/>`;
+  g += ruta([[27, 18], [27, 24], [38, 24]]) + ruta([[56, 27], [50, 27], [50, 24]]) + ruta([[66, 5], [66, 9]]) + ruta([[6, 45], [20, 45], [20, 44]]);
+  g += `<path d="M${X(40)} ${Y(10)}V${Y(20)}" stroke="#BE185D" stroke-width="2"/><circle cx="${X(40)}" cy="${Y(15)}" r="6" fill="#fff" stroke="#BE185D"/><path d="M${X(40) - 3} ${Y(15) - 3}l6 6m0-6-6 6" stroke="#BE185D" stroke-width="1.5"/>`;
+  const pin = (x, y, color, nivel) => `<g transform="translate(${X(x)} ${Y(y)})" ${apagar(nivel)}><path d="M0 8C-4 3-6 0-6-3a6 6 0 0 1 12 0c0 3-2 6-6 11z" fill="${color}" stroke="#fff"/><circle cy="-3" r="2" fill="#fff"/></g>`;
+  g += pin(27, 24, VERDE, 'VERDE') + pin(50, 24, ROJO, 'ROJO') + pin(66, 9, ROJO, 'ROJO') + pin(20, 44, AMBAR, 'AMBAR');
+  const casa = (x, y, color, rotulo, relleno) => `<g transform="translate(${X(x)} ${Y(y)})"><path d="M-8 7V-2l8-6 8 6v9z" fill="#fff" stroke="${color}" stroke-width="1.8"/><path d="M-6 6h12V${6 - 10 * relleno}H-6z" fill="${color}"/><text x="13" y="4" font-size="11" font-weight="600" fill="#5F6F8C" paint-order="stroke" stroke="#fff" stroke-width="3">${rotulo}</text></g>`;
+  g += casa(27, 13, '#0D152E', 'Central', 1) + casa(12, 36, AMBAR, 'Interm. 1 / 40 %', .4) + casa(56, 27, ROJO, 'Interm. 2 / 10 %', .1);
+  const u = (tipo, x, y, color, giro, rotulo, hueco) => `<g transform="translate(${X(x)} ${Y(y)})" ${S.filtro && S.filtro !== 'unidades' ? 'opacity=".25"' : ''}><image href="${vehiculo(tipo, color, hueco)}" x="-14" y="-10" width="28" height="20" transform="${giro}"/>${rotulo ? `<text x="15" y="-2" font-size="11" font-weight="600" fill="#5F6F8C" paint-order="stroke" stroke="#fff" stroke-width="3">${rotulo}</text>` : ''}</g>`;
+  g += u('AUTO', 27, 18, AMBAR, 'rotate(90)', '20/24') + u('MOTO', 51, 27, ROJO, 'scale(-1 1)', '8/8') + u('MOTO', 66, 5, VERDE, 'rotate(90)', '') +
+    u('MOTO', 6, 45, VERDE, '', '5/8') + u('MOTO', 63, 45, VERDE, '', '5/8') + u('MOTO', 9, 6, VERDE, 'scale(-1 1)', '5/8') + u('BICI', 16, 11, '#0F6AAE', '', 'B-01', false);
+  return `<div class="mapa" style="width:${w}px;height:${h}px"><svg class="lienzo" width="${w}" height="${h}">${g}</svg>
+    <div class="buscar">${ic('buscar')}Pedido, unidad o almacén</div>
+    <div class="zoom"><span>＋</span><span>－</span><span>⤢</span><span>100%</span><span>◎</span><span>?</span></div>
+    <div class="flot" style="left:12px;bottom:12px">Capas y leyenda</div><div class="flot" style="left:142px;bottom:12px">Filtros</div>
+    <div class="version">v0.6.0</div></div>`;
+}
+
+// --- Totales ---------------------------------------------------------------------------------------
+const marca = (color, cu) => `<i class="punto${cu ? ' cu' : ''}" style="background:${color}"></i>`;
+const HOLGURA = [['Críticos', 3, 'var(--crit)', 'ROJO'], ['Ajustados', 2, 'var(--warn5)', 'AMBAR'], ['Holgados', 10, 'var(--ok)', 'VERDE']];
+const ESTADOS = [['En espera', 9, 'var(--warn5)', ''], ['En tránsito', 6, 'var(--info)', ''], ['Entregados', 50, 'var(--n400)', '']];
+const FLOTA = [['En ruta', 6, 'var(--info)'], ['Disponibles', 1, 'var(--n300)'], ['Averiadas', 1, 'var(--crit)']];
+const barra = (items) => `<div class="barra" aria-hidden="true">${items.map(([, v, c]) => `<i style="flex:${v};background:${c}"></i>`).join('')}</div>`;
+const lineas = (items) => items.map(([e, v, c, f]) => `<button class="linea-total" ${f ? `data-total="${f}"` : ''}>${marca(c, true)}${e}<b>${v}</b></button>`).join('');
+const chips = (items) => `<div class="chips">${items.map(([e, v, c, f]) => `<button class="chip" ${f ? `data-total="${f}" aria-pressed="${S.filtro === f}"` : ''}>${marca(c, true)}${e} <b>${v}</b></button>`).join('')}</div>`;
+const ocupacion = (etiqueta, pct, color) => `<div class="linea-total">${etiqueta}<b style="color:${color}">▲ ${pct} %</b></div><div class="medidor"><i style="width:${pct}%;background:${color}"></i></div>`;
+
+const panelEstado = () => `
+  <div class="bloque"><div class="over">Pedidos por holgura</div><div class="linea-total"><span><b style="font-size:20px">3</b> críticos de 15 activos</span></div>${barra(HOLGURA)}${lineas(HOLGURA)}</div>
+  <div class="bloque"><div class="over">Pedidos por estado</div>${barra(ESTADOS)}${lineas(ESTADOS)}</div>
+  <div class="bloque"><div class="over">Ocupación</div>${ocupacion('Flota', 71, AMBAR)}${ocupacion('Almacenes', 25, AMBAR)}<div class="nota-b">8 unidades · en ruta 6 de 8 (75 %)</div>${barra(FLOTA)}${lineas(FLOTA)}</div>
+  <div class="bloque"><div class="over">Cumplimiento <em>94 %</em></div><div class="nota-b">47 a tiempo · 3 con retraso</div><button class="enlace">Reporte de cierre</button></div>`;
+
+// --- Listas ----------------------------------------------------------------------------------------
+const fila = (izq, titulo, sub, fin = '') => `<button class="fila" data-fila>${izq}<div><b>${titulo}</b><small>${sub}</small></div><span class="fin">${fin}</span></button>`;
+const grav = (aviso) => `<span class="franja-grav${aviso ? ' aviso' : ''}"></span>`;
+const unidad = (t, c, giro, hueco) => `<img class="u" alt="" src="${vehiculo(t, c, hueco)}">`;
+
+function lista(tab) {
+  if (tab === 'incidencias')
+    return `<div class="bloque"><div class="chips"><button class="chip" aria-pressed="true">Todas</button><button class="chip">Pedidos</button><button class="chip">Flota</button><button class="chip">Almacenes</button></div></div>
+      <div class="bloque over">Crítico <em>5</em></div>
+      ${fila(grav(), 'Bicicleta B-01 averiada', 'Tipo 1 · vuelve hoy 10:10 · (16,11)')}${fila(grav(), '#1002 · M-01', 'holgura 02:30 · llega 09:30', '02:30')}
+      ${fila(grav(), '#200 · M-10', 'holgura 02:50 · llega 09:10', '02:50')}${fila(grav(), '#201 · M-11', 'holgura 02:50 · llega 09:10', '02:50')}${fila(grav(), 'Intermedio 2', '10/100 · stock bajo')}
+      <div class="bloque over">Aviso <em>9</em></div>${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => fila(grav(1), `#40${n} espera unidad`, 'desde 03:30 · 3 paq.')).join('')}`;
+  if (tab === 'pedidos') {
+    const P = [['#1002', 'ROJO'], ['#200', 'ROJO'], ['#201', 'ROJO'], ['#202', 'AMBAR'], ['#203', 'AMBAR'], ['#1001', 'VERDE'], ['#1004', 'VERDE'], ['#204', 'VERDE'], ['#205', 'VERDE'], ['#206', 'VERDE'], ['#207', 'VERDE'], ['#208', 'VERDE'], ['#209', 'VERDE'], ['#210', 'VERDE'], ['#211', 'VERDE']];
+    const col = { ROJO: 'var(--crit)', AMBAR: 'var(--warn5)', VERDE: 'var(--ok)' };
+    return P.filter(([, n]) => !HOLGURA.some((h) => h[3] === S.filtro) || n === S.filtro)
+      .map(([c, n]) => fila(marca(col[n]), `${c} → (27,24) · 3 paq.`, 'Central → A-01 · llega 09:00', 'En tránsito')).join('');
+  }
+  if (tab === 'flota')
+    return fila(unidad('AUTO', AMBAR), 'A-01 · En ruta', '→ (27,24) · llega 09:00', '20/24 · 83 %') + fila(unidad('AUTO', GRIS, '', true), 'A-02 · Disponible', 'Sin tramo en curso', '0/10') +
+      fila(unidad('BICI', '#0F6AAE'), 'B-01 · Averiada', 'Tipo 1 · vuelve 10:10', '0/4') + fila(unidad('MOTO', ROJO), 'M-01 · En ruta', 'recorrió 13 km · faltan 7', '8/8 · 100 %') +
+      [10, 11, 12, 13].map((n) => fila(unidad('MOTO', VERDE), `M-${n} · En ruta`, 'recorrió 0 km · faltan 41', '5/8 · 63 %')).join('');
+  if (tab === 'almacenes')
+    return fila(marca('var(--n900)', true), 'Central', 'Sin tope · abastece a toda la red<br>↗ 1 en camino · 0 por salir') +
+      fila(marca(AMBAR), 'Intermedio 1', '0 en camino · 0 por salir', '40/100 · 40 %') + fila(marca(ROJO), 'Intermedio 2', '1 en camino · 1 por salir · stock bajo', '10/100 · 10 %');
+  if (tab === 'eventos')
+    return ['08:30|Planificación|12 rutas recalculadas', '08:24|Avería|B-01 tipo 1 en (16,11)', '08:15|Entrega|#1003 entregado a tiempo', '08:10|Salida|M-01 sale de Intermedio 2', '08:00|Bloqueo|(40,10)–(40,20) hasta 12:00']
+      .map((t) => { const [h, a, b] = t.split('|'); return fila(`<span class="nota-b">${h}</span>`, a, b); }).join('');
+  return `<div class="bloque"><div class="over">01 · Antes — deterioro previo</div><div class="nota-b">08:10 · flota al 100 % de uso<br>08:20 · 9 pedidos en espera</div></div>
+    <div class="bloque"><div class="over">02 · Instante — pedido que rompe el plazo</div><div style="border:1px solid var(--crit);border-radius:6px;padding:6px 10px"><b>Pedido #1002</b><div class="nota-b">Destino (50,27) · 3 u<br>Límite 12:00 · mejor llegada 12:20</div></div></div>
+    <div class="bloque"><div class="over">03 · Después — causa probable</div><div style="background:var(--crit50);border-radius:6px;padding:6px 10px"><b>Capacidad de flota agotada</b></div></div>
+    <div class="bloque"><button class="btn primario">Ver informe</button></div>`;
+}
+
+/** Con un panel, cada pestaña abre con los totales de su tema; los totales son a la vez el filtro. */
+function totalesDeTema(tab) {
+  if (tab === 'pedidos')
+    return `<div class="bloque">${chips(HOLGURA)}<div style="height:4px"></div>${chips(ESTADOS)}<div class="linea-total"><span class="nota-b">Cumplimiento <b>94 %</b> · 47 a tiempo · 3 tarde</span><button class="enlace" style="margin-left:auto">Reporte</button></div></div>`;
+  if (tab === 'flota')
+    return `<div class="bloque">${chips(FLOTA)}<div class="nota-b" style="margin-top:4px">En ruta 6 de 8 (75 %) · carga a bordo</div>${ocupacion('Auto · 1 / 2 en ruta', 83, AMBAR)}${ocupacion('Moto · 5 / 5 en ruta', 70, AMBAR)}</div>`;
+  if (tab === 'almacenes') return `<div class="bloque">${ocupacion('Ocupación de intermedios', 25, AMBAR)}</div>`;
+  return '';
+}
+
+const listaDeDos = (tab) => (tab === 'flota' ? `<div class="bloque"><div class="over">Por tipo de unidad</div>${ocupacion('Auto · 1 / 2 en ruta', 83, AMBAR)}${ocupacion('Moto · 5 / 5 en ruta', 70, AMBAR)}</div>` : '') + lista(tab);
+
+// --- Barras y paneles ------------------------------------------------------------------------------
+const TABS = [['incidencias', 'Incidencias', 'alerta'], ['pedidos', 'Pedidos', 'paquete'], ['flota', 'Flota', 'camion'], ['almacenes', 'Almacenes', 'almacen'], ['eventos', 'Eventos', 'eventos']];
+const TABS_DOS = ['incidencias', 'flota', 'almacenes', 'pedidos', 'eventos'].map((id) => TABS.find((t) => t[0] === id));
+const colapso = () => S.pantalla === 'sim' && S.corrida === 'colapso';
+const tabs = () => (colapso() ? [['diag', 'Colapso', 'diag']] : []).concat(S.diseno === 'dos' ? TABS_DOS : TABS);
+
+function pestanas() {
+  return `<div class="pestanas" role="tablist">${tabs().map(([id, e, i]) => `<button role="tab" aria-selected="${S.tab === id}" class="${S.tab === id ? 'activa' : ''}" data-tab="${id}">${ic(i)}<span>${e}</span>${id === 'incidencias' ? '<span class="insignia">5</span>' : ''}</button>`).join('')}</div>`;
+}
+
+function riel() {
+  const dato = S.diseno === 'uno'
+    ? { pedidos: `<span class="dato" style="color:var(--crit)">● 3</span><span>críticos</span>`, flota: `<span class="dato">1 libre</span><span class="dato" style="color:${AMBAR}">▲ 71 %</span>`, almacenes: `<span class="dato" style="color:${AMBAR}">▲ 25 %</span>` }
+    : {};
+  return `<div class="riel" role="tablist">${tabs().map(([id, e, i]) => `<button role="tab" data-tab="${id}">${ic(i)}<span>${e}</span>${dato[id] || ''}${id === 'incidencias' ? '<span class="insignia">5</span>' : ''}</button>`).join('')}</div>`;
+}
+
+function resumenFijo() {
+  return `<div class="resumen" aria-label="Resumen">
+    <button data-ir="pedidos" data-total="ROJO"><b style="color:var(--crit)">3</b>críticos</button>
+    <button data-ir="flota"><b>1</b>libre</button>
+    <button data-ir="flota"><b style="color:${AMBAR}">71 %</b>flota</button>
+    <button data-ir="almacenes"><b style="color:${AMBAR}">25 %</b>almacenes</button></div>`;
+}
+
+function panelDerecho() {
+  const uno = S.diseno === 'uno';
+  return `<div class="panel der"><button class="lengueta" data-cerrar="der" aria-label="Ocultar panel">${ic('der')}</button>
+    ${uno ? resumenFijo() : ''}${pestanas()}<div class="scroll" id="lista">${uno ? totalesDeTema(S.tab) + lista(S.tab) : listaDeDos(S.tab)}</div></div>`;
+}
+
+const franja = () => `<div class="franja"><button data-abrir="izq" aria-label="Abrir estado">${ic('der')}Pedidos críticos<b style="color:var(--crit)">● 3</b></button><span>Flota<b style="color:${AMBAR}">▲ 71 %</b></span><span>Almac.<b style="color:${AMBAR}">▲ 25 %</b></span></div>`;
+
+function barraCorrida() {
+  const col = S.corrida === 'colapso', fin = S.corrida === 'fin';
+  const pct = fin ? 100 : col ? 52 : 6;
+  const dia = fin ? 'D5 · 23:59' : col ? 'D3 · 14:12' : 'D1 · 08:30';
+  const marcas = [1, 3, 4, 9, 14, 22, 31, 38, 45, 50, 58, 66, 74, 83, 91].filter((m) => m <= pct).map((m) => `<span class="marca" style="left:${m}%"></span>`).join('');
+  return `<div class="corrida${col ? ' colapso' : ''}"><div class="fila1">
+      <div class="identidad"><button aria-label="Otras simulaciones" title="Otras simulaciones">${ic('atras')}</button><span><b>SIMULACIÓN</b><small>5 días · ×180</small></span></div>
+      <div class="tiempo"><span class="et">${col ? 'Instante del colapso' : 'Fecha y hora simulada'}</span><span class="v sim">${fin ? '7 mar 2026 · 23:59:59' : col ? '5 mar 2026 · 14:12:07' : '3 mar 2026 · 08:30:01'}</span></div>
+      <div class="tiempo"><span class="et">Tiempo simulado transcurrido</span><span class="v tr">${fin ? '5 d 00 h 00 m 00 s' : col ? '2 d 14 h 12 m 07 s' : '0 d 08 h 30 m 01 s'}</span></div>
+      <div class="sep"></div>
+      <div class="tiempo"><span class="et">Fecha y hora real</span><span class="v real">30 nov 2026 · 11:09:04</span></div>
+      <div class="tiempo"><span class="et">${col || fin ? 'Tiempo real / Estado' : 'Tiempo real transcurrido / Restante'}</span><span class="v tr">${fin ? '40:00 <em>· terminada</em>' : col ? '20:44 <em>· terminada</em>' : '02:50 <em>· ~37:10 restante</em>'}</span></div>
+      <div class="acciones">
+        <span class="pill ${col ? 'crit' : fin ? 'ok' : ''}">● ${col ? 'Colapso detectado' : fin ? 'Completada' : 'En ejecución'}</span>
+        ${col || fin ? '<button class="btn primario">Ver informe</button>' : `<button class="btn peligro" aria-label="Detener simulación">${ic('parar')}Detener</button>`}
+      </div></div>
+    <div class="avance"><span class="nota-b">Avance</span><div class="pista"><div class="linea"></div><div class="lleno" style="width:${pct}%"></div>
+      ${[0, 1, 2, 3, 4].map((d) => `<div class="dia" style="left:${d * 20}%"><span>D${d + 1}</span></div>`).join('')}${marcas}<div class="cursor" style="left:${pct}%"></div></div>
+      <b>${dia}</b><span>${pct} %</span></div></div>`;
+}
+
+// --- Pintado ----------------------------------------------------------------------------------------
+const limitar = (min, v, max) => Math.max(min, Math.min(max, v));
+
+function pintar() {
+  const [W, H] = S.tam.split('x').map(Number);
+  const sim = S.pantalla === 'sim';
+  if (S.tab === 'diag' && !colapso()) S.tab = 'incidencias';
+  const altoCuerpo = H - 52 - (sim ? 86 : 0);
+  const M = ((altoCuerpo - 56) * 70) / 50 + 56;
+  let izq = 0, der;
+  if (S.diseno === 'dos') {
+    izq = S.izq ? limitar(212, W - M - (S.der ? 320 : 64), 300) : 68;
+    der = S.der ? limitar(320, W - M - izq, 360) : 64;
+  } else der = S.der ? limitar(320, W - M, 360) : 72;
+  const zona = W - izq - der;
+  const mw = Math.round(Math.min(zona, M)), mh = Math.round(Math.min(altoCuerpo, ((zona - 56) * 50) / 70 + 56));
+
+  const app = document.getElementById('app');
+  const previo = document.getElementById('lista')?.scrollTop;
+  app.style.width = W + 'px';
+  app.style.height = H + 'px';
+  app.innerHTML = `
+    <div class="barra-app"><span class="logo"><i></i>PaqTracker</span>
+      ${['Operación', 'Pedidos', 'Simulación', 'Métricas', 'Configuración'].map((n) => `<span class="nav ${(n === 'Operación' && !sim) || (n === 'Simulación' && sim) ? 'activa' : ''}">${n}</span>`).join('')}
+      <span class="der">${sim ? '' : '<span class="reloj-op">OPERACIÓN 3 mar 2026<b>08:30:01</b></span><span class="reloj-op">REAL 30 nov 2026<b>11:09:04</b></span><span class="pill">Turno 07:00–15:00</span>'}<span class="pill">Conectado</span></span></div>
+    ${sim ? barraCorrida() : ''}
+    <div class="cuerpo" style="height:${altoCuerpo}px">
+      ${S.diseno === 'dos' ? `<div class="zona" style="width:${izq}px">${S.izq ? `<div class="panel izq"><button class="lengueta" data-cerrar="izq" aria-label="Ocultar estado">${ic('izq')}</button><div class="titulo-panel">${sim ? 'Estado de la simulación' : 'Estado de la operación'}<small>actualizado hace 1 s</small></div><div class="scroll">${panelEstado()}</div></div>` : franja()}</div>` : ''}
+      <div class="zona zona-mapa" style="width:${zona}px">${mapa(mw, mh)}</div>
+      <div class="zona" style="width:${der}px">${S.der ? panelDerecho() : riel()}</div>
+    </div>`;
+
+  const marco = document.getElementById('escala');
+  const escala = Math.min(1, (document.documentElement.clientWidth - 32) / W);
+  app.style.transform = `scale(${escala})`;
+  marco.style.width = W * escala + 'px';
+  marco.style.height = H * escala + 'px';
+
+  const caja = document.getElementById('lista');
+  if (caja && previo) caja.scrollTop = previo;
+  const filas = caja && caja.querySelector('[data-fila]') ? [...caja.querySelectorAll('[data-fila]')].filter((f) => f.offsetTop - caja.offsetTop + f.offsetHeight <= caja.clientHeight).length : null;
+  document.getElementById('m-mapa').textContent = `${mw} × ${mh} px`;
+  document.getElementById('m-filas').textContent = filas === null ? (caja ? 'sin lista' : 'panel cerrado') : String(filas);
+  document.getElementById('m-totales').textContent =
+    S.diseno === 'dos' ? (S.izq ? 'Todos (4 bloques)' : '3 en la franja') : S.der ? '4 fijos + los del tema' : '4 en la barra';
+  document.getElementById('g-corrida').style.display = sim ? '' : 'none';
+  document.querySelectorAll('.seg').forEach((s) => {
+    const k = s.dataset.k;
+    const actual = k === 'abiertos' ? (S.der || (S.diseno === 'dos' && S.izq) ? 'si' : 'no') : S[k];
+    s.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === actual));
+  });
+}
+
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  const seg = b.closest('.seg');
+  if (seg) {
+    const k = seg.dataset.k, v = b.dataset.v;
+    if (k === 'abiertos') S.izq = S.der = v === 'si';
+    else S[k] = v;
+    if (k === 'corrida' && v === 'colapso') { S.tab = 'diag'; S.der = true; }
+    if (k === 'diseno' || k === 'pantalla') S.filtro = null;
+  } else if (b.dataset.tab) { S.tab = b.dataset.tab; S.der = true; }
+  else if (b.dataset.abrir) S[b.dataset.abrir] = true;
+  else if (b.dataset.cerrar) S[b.dataset.cerrar] = false;
+  else if (b.dataset.ir || b.dataset.total) {
+    const total = b.dataset.total || null;
+    S.filtro = S.filtro === total ? null : total;
+    if (b.dataset.ir || total) { S.tab = b.dataset.ir || 'pedidos'; S.der = true; }
+  } else return;
+  pintar();
+});
+addEventListener('resize', pintar);
+pintar();
+document.fonts?.ready.then(pintar);
+</script>
+</body>
+</html>

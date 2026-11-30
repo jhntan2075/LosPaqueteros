@@ -65,13 +65,12 @@ describe('Rúbrica · MAPA · pantalla principal', () => {
   it('C4 · al inicio el mapa está libre: panel lateral y capas y leyenda cerrados', () => {
     localStorage.clear();
     montarOperacion();
-    expect(screen.queryByRole('complementary', { name: 'Estado de la operación' })).toBeNull();
-    expect(screen.queryByRole('complementary', { name: 'Incidencias, flota y bitácora' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'Panel de la operación' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Capas y leyenda' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Capas visibles' })).toBeNull();
     // Se abre a demanda desde la barra vertical de paneles, siempre visible junto al mapa.
     fireEvent.click(screen.getByRole('tab', { name: /Flota/ }));
-    expect(screen.getByRole('complementary', { name: 'Incidencias, flota y bitácora' })).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'Panel de la operación' })).toBeTruthy();
   });
 });
 
@@ -151,13 +150,13 @@ describe('Rúbrica · MAPA · almacenes intermedios', () => {
     expect(tooltip()).toContain('Stock 40 %');
   });
 
-  it('C15 · el stock del intermedio usa semáforo + vacío con rojo = lleno, y la alerta de stock bajo va aparte', () => {
+  it('C15 · el stock del intermedio usa semáforo + vacío (verde lleno, rojo bajo) y la insignia de stock bajo', () => {
     const { container } = montarOperacion();
     const color = (id: string) => objetoMapa(container, `almacen:${id}`)!.querySelector('path')!.getAttribute('stroke');
-    // 40 % y 10 % tienen mucho espacio: verde (glosario de la rúbrica). Los cortes, en semaforo.test.ts.
-    expect(color('INTERMEDIO_1')).toBe(COLOR_SEMAFORO.VERDE);
-    expect(color('INTERMEDIO_2')).toBe(COLOR_SEMAFORO.VERDE);
-    // El 10 % dispara la alerta de stock bajo de la API (LE-078) como insignia, sin cambiar el color.
+    // 40 % es ámbar y 10 % rojo. Los cortes, en semaforo.test.ts.
+    expect(color('INTERMEDIO_1')).toBe(COLOR_SEMAFORO.AMBAR);
+    expect(color('INTERMEDIO_2')).toBe(COLOR_SEMAFORO.ROJO);
+    // El 10 % dispara además la alerta de stock bajo de la API (LE-078) como insignia.
     const insignia = (id: string) => objetoMapa(container, `almacen:${id}`)!.querySelector('circle[r="6"]');
     expect(insignia('INTERMEDIO_1')).toBeNull();
     expect(insignia('INTERMEDIO_2')).toBeTruthy();
@@ -360,11 +359,11 @@ describe('Rúbrica · CIRCUNSTANCIAS · filtros globales del mapa', () => {
   it('D07 · se filtran los almacenes por semáforo + vacío de su stock; el central siempre se ve', () => {
     const { container } = montarOperacion();
     abrirFiltros();
-    fireEvent.click(grupo('Stock de almacenes').getByRole('button', { name: /^Ocupación alta/ }));
+    fireEvent.click(grupo('Stock de almacenes').getByRole('button', { name: /^Abastecido/ }));
     expect(objetoMapa(container, 'almacen:INTERMEDIO_1')).toBeNull();
     expect(objetoMapa(container, 'almacen:INTERMEDIO_2')).toBeNull();
     expect(objetoMapa(container, 'almacen:CENTRAL')).toBeTruthy();
-    fireEvent.click(grupo('Stock de almacenes').getByRole('button', { name: /^Con espacio/ }));
+    fireEvent.click(grupo('Stock de almacenes').getByRole('button', { name: /^Stock medio/ }));
     expect(objetoMapa(container, 'almacen:INTERMEDIO_1')).toBeTruthy();
   });
 
@@ -379,21 +378,22 @@ describe('Rúbrica · CIRCUNSTANCIAS · filtros globales del mapa', () => {
 });
 
 describe('Rúbrica · CIERRE · indicadores globales', () => {
-  const indicadores = () => within(screen.getByRole('region', { name: 'Ocupación global' }));
+  // La ocupación global se lee en la barra, sin abrir nada: son las pestañas de Flota y Almacenes.
+  const indicadores = () => within(screen.getByRole('tablist', { name: 'Paneles del mapa' }));
 
   it('G01–G02 · la ocupación de la flota en conjunto se ve en % y con semáforo', () => {
     montarOperacion();
     // Fuera del almacén: A-01 20/24, M-01 8/8 y B-01 0/4 → 28/36 = 78 %, ámbar.
-    const flota = indicadores().getByRole('button', { name: /^Flota: 78 %, ocupación alta \(28 de 36\)/ });
+    const flota = indicadores().getByRole('tab', { name: /^Flota: 78 %, ocupación alta \(28 de 36\)/ });
     expect(flota.textContent).toContain('78 %');
     expect(flota.innerHTML).toContain('text-[#B45309]');
   });
 
   it('G03–G04 · la ocupación de los almacenes en conjunto se ve en % y con semáforo, y abre la lista de almacenes', () => {
     montarOperacion();
-    // Intermedios: 40/100 y 10/100 → 50/200 = 25 %, verde.
-    const almacenes = indicadores().getByRole('button', { name: /^Almacenes: 25 %, con espacio \(50 de 200\)/ });
-    expect(almacenes.innerHTML).toContain('text-[#15803D]');
+    // Intermedios: 40/100 y 10/100 → 50/200 = 25 %, ámbar.
+    const almacenes = indicadores().getByRole('tab', { name: /^Almacenes: 25 %, stock medio \(50 de 200\)/ });
+    expect(almacenes.innerHTML).toContain('text-[#B45309]');
     fireEvent.click(almacenes);
     expect(screen.getByRole('region', { name: 'Lista de almacenes' })).toBeTruthy();
   });
@@ -402,7 +402,7 @@ describe('Rúbrica · CIERRE · indicadores globales', () => {
     montarOperacion();
     fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
     fireEvent.click(within(screen.getByRole('group', { name: 'Tipo de unidad' })).getByRole('button', { name: /^Moto/ }));
-    expect(indicadores().getByRole('button', { name: /^Flota: 78 %/ })).toBeTruthy();
+    expect(indicadores().getByRole('tab', { name: /^Flota: 78 %/ })).toBeTruthy();
     localStorage.clear();
   });
 });

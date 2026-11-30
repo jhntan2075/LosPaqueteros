@@ -56,6 +56,8 @@ export const paletaOscura = {
 //  fondo          lienzo de la aplicación.
 //  superficie     tarjetas, paneles y diálogos (antes `bg-white`).
 //  lienzo-mapa    fondo del mapa; claro en los dos temas porque los símbolos tienen colores fijos.
+//  fuera-mapa     marco que rodea la ciudad en Operación: no es territorio. También claro en los dos temas.
+//  margen-mapa    ancho que sobra junto al mapa de Operación: en claro continúa el marco; en oscuro es el fondo.
 //  inverso        avisos y descripciones emergentes: contrastan con la superficie en los dos temas.
 //  sobre-inverso  texto sobre `inverso`.
 //  sobre-color    texto sobre un relleno de color (botón primario, contador, banda de la corrida).
@@ -66,6 +68,8 @@ export const semanticos = {
     fondo: '#FFFFFF',
     superficie: '#FFFFFF',
     'lienzo-mapa': '#FFFFFF',
+    'fuera-mapa': '#E4E8EF',
+    'margen-mapa': '#E4E8EF',
     inverso: '#0D152E',
     'sobre-inverso': '#FFFFFF',
     'sobre-color': '#FFFFFF',
@@ -76,6 +80,8 @@ export const semanticos = {
     fondo: '#0B1120',
     superficie: '#111A2C',
     'lienzo-mapa': '#EEF1F5',
+    'fuera-mapa': '#D2D8E2',
+    'margen-mapa': '#0B1120',
     inverso: '#E8ECF3',
     'sobre-inverso': '#0D152E',
     'sobre-color': '#0B1120',

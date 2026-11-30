@@ -4,7 +4,6 @@ import { useEffect, useRef } from 'react';
 // capas abiertas (leyenda, filtros, diálogos) corren antes, en captura, y marcan el evento como consumido.
 
 export type AccionAtajo =
-  | 'alternarEstado'
   | 'alternarPanel'
   | 'alternarEnfoque'
   | 'alternarLeyenda'
@@ -18,7 +17,6 @@ export type AccionAtajo =
   | 'pestana5';
 
 const TECLAS: Record<string, AccionAtajo> = {
-  '[': 'alternarEstado',
   ']': 'alternarPanel',
   f: 'alternarEnfoque',
   l: 'alternarLeyenda',

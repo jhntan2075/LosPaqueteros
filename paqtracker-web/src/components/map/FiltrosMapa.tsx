@@ -1,7 +1,7 @@
 import React from 'react';
 import { Check, X } from 'lucide-react';
 import { TIPOS_UNIDAD, UNIDADES, type TipoUnidad } from '../../config/dominio';
-import { NOMBRE_CARGA } from '../../config/glosario';
+import { NOMBRE_CARGA, NOMBRE_STOCK } from '../../config/glosario';
 import { SIN_FILTROS, alternar, cantidadFiltros, type FiltrosMapa as Filtros } from '../../lib/filtrosMapa';
 import { capitalizar } from '../../lib/formato';
 import { NIVELES_CARGA, type NivelCarga } from '../../lib/semaforo';
@@ -50,16 +50,17 @@ const Grupo: React.FC<{ titulo: string; nota?: string; children: React.ReactNode
   </fieldset>
 );
 
-const ChipsNivel: React.FC<{ marcados: NivelCarga[]; conteos: Record<NivelCarga, number>; onCambiar: (n: NivelCarga[]) => void }> = ({
+const ChipsNivel: React.FC<{ marcados: NivelCarga[]; conteos: Record<NivelCarga, number>; onCambiar: (n: NivelCarga[]) => void; stock?: boolean }> = ({
   marcados,
   conteos,
   onCambiar,
+  stock = false,
 }) => (
   <>
     {NIVELES_CARGA.map((nivel) => (
       <Chip key={nivel} activo={marcados.includes(nivel)} conteo={conteos[nivel]} onClick={() => onCambiar(alternar(marcados, nivel))}>
-        <MarcaSemaforo nivel={nivel} />
-        {NOMBRE_CARGA[nivel]}
+        <MarcaSemaforo nivel={nivel} stock={stock} />
+        {(stock ? NOMBRE_STOCK : NOMBRE_CARGA)[nivel]}
       </Chip>
     ))}
   </>
@@ -112,7 +113,7 @@ export const FiltrosMapa: React.FC<FiltrosMapaProps> = ({ filtros, conteos, onCa
       </Grupo>
 
       <Grupo titulo="Stock de almacenes" nota="El almacén central no tiene tope: siempre se muestra.">
-        <ChipsNivel marcados={filtros.stock} conteos={conteos.stock} onCambiar={(stock) => onCambiar({ ...filtros, stock })} />
+        <ChipsNivel stock marcados={filtros.stock} conteos={conteos.stock} onCambiar={(stock) => onCambiar({ ...filtros, stock })} />
       </Grupo>
 
       <footer className="px-3 py-2.5 flex items-center gap-2">

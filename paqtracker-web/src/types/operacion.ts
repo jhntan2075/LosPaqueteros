@@ -207,7 +207,7 @@ export interface AlmacenOperacion {
   capacidad: number | null;
   /** Stock como porcentaje de la capacidad; null en el almacén central (sin tope). */
   porcentajeStock: number | null;
-  /** Semáforo + vacío de ocupación (rojo = lleno); null en el central. */
+  /** Semáforo + vacío del stock (verde = abastecido, rojo = bajo o vacío); null en el central. */
   nivelStock: NivelCarga | null;
   /** Alerta de stock bajo calculada por la API (LE-078): true bajo su corte rojo. */
   stockBajo: boolean;

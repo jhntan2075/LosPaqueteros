@@ -28,12 +28,14 @@ describe('GridMap · lienzo según la pantalla', () => {
     const svg = container.querySelector('svg.absolute')
     expect(svg).toBeTruthy()
     expect(svg!.classList.contains('lienzo-mapa')).toBe(false)
-    expect(container.querySelector('div.relative.bg-lienzo-mapa')).toBeTruthy()
+    // Fuera de la ciudad va un marco de otro color; el territorio lleva el lienzo claro.
+    expect(container.querySelector('div.relative.bg-fuera-mapa')).toBeTruthy()
+    expect(container.querySelector('rect[data-territorio]')!.classList.contains('fill-lienzo-mapa')).toBe(true)
   })
   it('sin acotar (Simulación) se ve como antes: superficie del tema y ajustes oscuros del lienzo', () => {
     const { container } = montar(false)
     expect(container.querySelector('svg.absolute')!.classList.contains('lienzo-mapa')).toBe(true)
     expect(container.querySelector('div.relative.bg-superficie')).toBeTruthy()
-    expect(container.querySelector('div.relative.bg-lienzo-mapa')).toBeNull()
+    expect(container.querySelector('div.relative.bg-fuera-mapa')).toBeNull()
   })
 })

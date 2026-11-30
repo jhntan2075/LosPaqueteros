@@ -1,7 +1,8 @@
 import { CORTE_OCUPACION, CORTE_STOCK } from '../config/dominio';
 
-// Semáforo + vacío de la rúbrica (glosario): cuánto contiene una unidad o un almacén sobre su capacidad.
-// Vacío = nada; verde = poco (mucho espacio); ámbar = cantidad importante; rojo = casi lleno o lleno.
+// Semáforo + vacío de unidades y almacenes sobre su capacidad. Se leen en sentidos opuestos, porque lo que
+// preocupa es distinto: en una UNIDAD importa que ya no le quepa más (verde = con espacio, rojo = casi llena)
+// y en un ALMACÉN que se quede sin stock (verde = abastecido, rojo = bajo o vacío).
 // Mapa, panel, leyenda y filtros lo toman de aquí para que nunca muestren colores distintos.
 
 export type NivelCarga = 'VACIO' | 'VERDE' | 'AMBAR' | 'ROJO';
@@ -28,8 +29,17 @@ function nivelSegun(cantidad: number, capacidad: number, cortes: Cortes): NivelC
 /** Carga de una unidad sobre su capacidad (CF-02). */
 export const nivelDeOcupacion = (carga: number, capacidad: number) => nivelSegun(carga, capacidad, CORTE_OCUPACION);
 
-/** Stock de un almacén intermedio sobre su capacidad. */
-export const nivelDeStock = (stock: number, capacidad: number) => nivelSegun(stock, capacidad, CORTE_STOCK);
+/**
+ * Stock de un almacén intermedio sobre su capacidad. Mismos cortes y bordes que `nivelInventario` de la API
+ * (LE-078): rojo por debajo de `rojo`, ámbar por debajo de `ambar`, verde desde ahí.
+ */
+export function nivelDeStock(stock: number, capacidad: number): NivelCarga {
+  if (stock <= 0 || capacidad <= 0) return 'VACIO';
+  const fraccion = stock / capacidad;
+  if (fraccion <= CORTE_STOCK.vacio) return 'VACIO';
+  if (fraccion < CORTE_STOCK.rojo) return 'ROJO';
+  return fraccion < CORTE_STOCK.ambar ? 'AMBAR' : 'VERDE';
+}
 
 /** Vacío en gris pizarra (contraste 4,8:1 sobre blanco): se dibuja hueco, no relleno. */
 export const COLOR_SEMAFORO: Record<NivelCarga, string> = {
@@ -59,3 +69,9 @@ export const FONDO_SEMAFORO: Record<NivelCarga, string> = {
   AMBAR: 'bg-[#B45309]',
   ROJO: 'bg-[#B91C1C]',
 };
+
+// En un almacén, vacío también es rojo; se distingue de "bajo" porque se dibuja hueco.
+export const COLOR_STOCK: Record<NivelCarga, string> = { ...COLOR_SEMAFORO, VACIO: COLOR_SEMAFORO.ROJO };
+export const TEXTO_STOCK: Record<NivelCarga, string> = { ...TEXTO_SEMAFORO, VACIO: TEXTO_SEMAFORO.ROJO };
+export const BORDE_STOCK: Record<NivelCarga, string> = { ...BORDE_SEMAFORO, VACIO: BORDE_SEMAFORO.ROJO };
+export const FONDO_STOCK: Record<NivelCarga, string> = { ...FONDO_SEMAFORO, VACIO: FONDO_SEMAFORO.ROJO };

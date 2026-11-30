@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaqTracker · barra de instrumentos</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Prototipo desechable con datos de muestra. Colores de tailwind.config.js. */
+  :root {
+    --tinta:#0D152E; --n50:#F8F9FA; --n100:#F1F3F5; --n200:#E2E5E9; --n300:#AEB8CB; --n600:#465572;
+    --azul:#1B4DD9; --celeste:#1586D7; --naranja:#FB8229; --crit:#C81E3A; --ok:#12805C; --ambar:#B44D08; --lienzo:#E4E8EF;
+    /* Tono claro de la barra */
+    --barra:#FFFFFF; --barra-texto:#0D152E; --barra-suave:#465572; --barra-pista:#E2E5E9; --barra-activa:#EEF3FF; --barra-borde:#E2E5E9; --barra-critico:#C81E3A; --barra-ambar:#B44D08;
+  }
+  .app.noche { --barra:#0D152E; --barra-texto:#FFFFFF; --barra-suave:#C3CBDA; --barra-pista:#2A364D; --barra-activa:#1E3366; --barra-borde:#2A364D; --barra-critico:#FF95A6; --barra-ambar:#FFAE6B; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font:13px/20px "Fira Sans",system-ui,sans-serif; color:var(--tinta); background:#CBD2DE; }
+  button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; text-align:inherit; }
+  button:focus-visible { outline:2px solid var(--celeste); outline-offset:-2px; }
+
+  .control { background:var(--tinta); color:#fff; padding:8px 16px; display:flex; flex-wrap:wrap; gap:8px 24px; align-items:center; font-size:12px; }
+  .grupo { display:flex; align-items:center; gap:8px; }
+  .grupo > span { color:var(--n300); }
+  .seg { display:flex; border:1px solid var(--n600); border-radius:6px; overflow:hidden; }
+  .seg button { padding:3px 12px; }
+  .seg button[aria-pressed="true"] { background:var(--azul); font-weight:600; }
+  .escenario { padding:16px; }
+  .marco { margin:0 auto; overflow:hidden; }
+
+  /* --- Aplicación --- */
+  .app { background:#fff; transform-origin:top left; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 8px 30px rgb(13 21 46 / .25); }
+  .barra-app { height:52px; flex:none; border-bottom:1px solid var(--n300); display:flex; align-items:center; gap:4px; padding:0 16px; font-size:12px; white-space:nowrap; }
+  .logo { font-weight:700; font-size:14px; display:flex; align-items:center; gap:8px; margin-right:18px; }
+  .logo i { width:26px; height:26px; border-radius:7px; background:linear-gradient(135deg,#1586D7 0 40%,#1B4DD9 40% 70%,#FB8229 70%); }
+  .nav { padding:6px 12px; color:var(--n600); font-weight:600; border-radius:6px; }
+  .nav.activa { background:#EEF3FF; color:var(--azul); }
+  .reloj { margin-left:auto; color:var(--n600); } .reloj b { color:var(--tinta); font-size:14px; }
+  .cuerpo { display:flex; min-height:0; flex:1; }
+  .zona-mapa { flex:1; min-width:0; display:grid; place-items:center; background:var(--lienzo); }
+  .mapa { position:relative; }
+  .flot { position:absolute; background:#fff; border:1px solid var(--n200); border-radius:99px; height:30px; padding:0 14px; display:flex; align-items:center; font-size:12px; white-space:nowrap; }
+  .zoom { position:absolute; right:14px; bottom:36px; background:#fff; border:1px solid var(--n200); border-radius:10px; padding:4px; display:grid; }
+  .zoom span { width:32px; height:30px; display:grid; place-items:center; color:var(--n600); font-weight:600; font-size:12px; }
+
+  /* --- Instrumentos --- */
+  .inst { position:relative; display:flex; flex-direction:column; align-items:center; text-align:center; color:var(--barra-texto); }
+  .inst svg { display:block; }
+  .inst .valor { font-size:15px; line-height:18px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; margin-top:3px; }
+  .inst .nombre { font-size:11px; line-height:14px; color:var(--barra-suave); white-space:nowrap; }
+  .crit-t { color:var(--barra-critico); } .ambar-t { color:var(--barra-ambar); }
+
+  .riel { width:84px; flex:none; background:var(--barra); border-left:1px solid var(--barra-borde); display:flex; flex-direction:column; padding:6px 0; gap:4px; }
+  .riel .inst { padding:7px 0 6px; }
+  .riel .inst::before { content:""; position:absolute; left:0; top:12px; bottom:12px; width:3px; border-radius:0 3px 3px 0; background:transparent; }
+  .riel .inst:hover { background:var(--barra-activa); }
+  .riel .inst:hover::before { background:var(--celeste); }
+  .riel .extra { font-size:11px; line-height:14px; color:var(--barra-suave); }
+
+  /* --- Panel abierto --- */
+  .panel { position:relative; width:360px; flex:none; display:flex; flex-direction:column; background:#fff; border-left:1px solid var(--barra-borde); animation:entrar .18s ease-out; }
+  @keyframes entrar { from { transform:translateX(24px); opacity:.4; } }
+  @media (prefers-reduced-motion:reduce) { .panel { animation:none; } }
+  .tablero { flex:none; display:grid; grid-template-columns:repeat(5,1fr); background:var(--barra); border-bottom:1px solid var(--barra-borde); padding:6px 4px 0; }
+  .tablero .inst { padding:4px 0 7px; border-radius:10px 10px 0 0; }
+  .tablero .inst .valor { font-size:13px; line-height:16px; }
+  .tablero .inst:hover { background:var(--barra-activa); }
+  .tablero .inst[aria-selected="true"] { background:#fff; color:var(--tinta); }
+  .tablero .inst[aria-selected="true"] .nombre { color:var(--tinta); font-weight:600; }
+  .tablero .inst[aria-selected="true"] .crit-t { color:var(--crit); } .tablero .inst[aria-selected="true"] .ambar-t { color:var(--ambar); }
+  .tablero .inst[aria-selected="true"]::after { content:""; position:absolute; left:14px; right:14px; bottom:0; height:3px; border-radius:3px 3px 0 0; background:var(--azul); }
+  .app.claro .tablero .inst[aria-selected="true"] { background:var(--barra-activa); }
+
+  /* Solapa para ocultar: sale del borde del panel y dice lo que hace. */
+  .solapa { position:absolute; right:100%; top:30%; width:26px; height:100px; color:var(--barra-texto); }
+  .solapa svg.forma { position:absolute; inset:0; fill:var(--barra); stroke:var(--barra-borde); }
+  .solapa span { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; }
+  .solapa b { writing-mode:vertical-rl; transform:rotate(180deg); font-size:11px; font-weight:600; line-height:12px; }
+  .solapa:hover svg.forma { fill:var(--barra-activa); stroke:var(--celeste); }
+  .solapa:focus-visible { outline:none; } .solapa:focus-visible svg.forma { stroke:var(--celeste); stroke-width:2.5; }
+
+  .contenido { flex:1; min-height:0; overflow-y:auto; }
+  .seccion { padding:10px 14px; }
+  .seccion + .seccion { border-top:6px solid var(--n100); }
+  .cab { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:6px; }
+  .cab h3 { font-size:13px; font-weight:600; }
+  .cab small, .tenue { font-size:11px; color:var(--n600); }
+  .cab button, .enlace { font-size:12px; font-weight:600; color:var(--azul); min-height:24px; }
+  .cab button.peligro { color:var(--crit); }
+  .holgura { display:flex; gap:3px; }
+  .holgura button { min-width:76px; height:42px; padding:3px 8px; color:#fff; line-height:16px; font-size:11px; white-space:nowrap; }
+  .holgura button b { display:block; font-size:17px; line-height:19px; }
+  .holgura button:first-child { border-radius:8px 2px 2px 8px; } .holgura button:last-child { border-radius:2px 8px 8px 2px; }
+  .celdas { display:grid; grid-template-columns:repeat(3,1fr); }
+  .celdas button { padding:2px 0 2px 10px; border-left:3px solid var(--n200); font-size:11px; line-height:14px; color:var(--n600); }
+  .celdas button b { display:block; font-size:17px; line-height:20px; color:var(--tinta); font-variant-numeric:tabular-nums; }
+  .celdas button:hover { background:var(--n50); }
+  .item { width:100%; display:grid; grid-template-columns:24px 1fr auto 12px; align-items:center; gap:8px; min-height:40px; padding:4px 0; font-size:12px; line-height:15px; border-radius:6px; }
+  .item + .item { border-top:1px solid var(--n100); }
+  .item:hover { background:var(--n50); }
+  .item b { display:block; font-weight:600; }
+  .item small { display:block; font-size:11px; color:var(--n600); line-height:14px; }
+  .item em { font-style:normal; font-variant-numeric:tabular-nums; font-size:12px; font-weight:600; white-space:nowrap; }
+  .item i.flecha { font-style:normal; color:var(--n300); }
+  .volver { padding:6px 14px 0; }
+
+  /* --- Detalle de las piezas --- */
+  .detalle { max-width:1100px; margin:0 auto; padding:0 16px 24px; display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; }
+  .pieza { background:#fff; border-radius:10px; padding:12px; display:flex; gap:12px; align-items:center; font-size:12px; line-height:16px; }
+  .pieza .muestra { --barra-pista:#E2E5E9; flex:none; }
+</style>
+</head>
+<body>
+<div class="control">
+  <div class="grupo"><span>Barra</span><div class="seg" data-k="abierta"><button data-v="no">Cerrada</button><button data-v="si">Abierta</button></div></div>
+  <div class="grupo"><span>Primera pestaña</span><div class="seg" data-k="nombre"><button data-v="Estado">Estado</button><button data-v="Situación">Situación</button><button data-v="Panorama">Panorama</button><button data-v="Tablero">Tablero</button></div></div>
+  <div class="grupo"><span>Tono</span><div class="seg" data-k="tono"><button data-v="claro">Claro</button><button data-v="noche">Azul noche</button></div></div>
+  <div class="grupo"><span>Ventana</span><div class="seg" data-k="tam"><button data-v="1280x650">1280×650</button><button data-v="1366x650">1366×650</button><button data-v="1536x730">1536×730</button><button data-v="1920x960">1920×960</button></div></div>
+</div>
+<div class="escenario"><div class="marco" id="marco"><div class="app" id="app"></div></div></div>
+<div class="detalle" id="detalle"></div>
+
+<script>
+const q = new URLSearchParams(location.search);
+const S = { nombre: q.get('nombre') || 'Estado', abierta: q.get('abierta') === '1', tono: q.get('tono') || 'claro', tam: q.get('tam') || '1366x650', tab: q.get('tab') || 'resumen', filtro: null, desdeResumen: false };
+const C = { rojo: '#E0455E', rojoF: '#C81E3A', ambar: '#E8790C', verde: '#1A9A72', verdeF: '#12805C', azul: '#1586D7' };
+
+// --- Símbolos: los mismos del mapa, rellenos -------------------------------------------------------
+const GLIFO = {
+  pin: '<path d="M0 10C-5 4.5-7 1.5-7-2a7 7 0 0 1 14 0c0 3.500-2 6.500-7 12z" fill="currentColor"/><circle cy="-2.200" r="2.600" fill="var(--barra)"/>',
+  // Vehículo visto desde arriba, mirando al norte.
+  auto: '<g fill="currentColor"><rect x="-6" y="-10" width="12" height="20" rx="4.500"/><rect x="-8" y="-7" width="2.500" height="4.500" rx="1"/><rect x="5.500" y="-7" width="2.500" height="4.500" rx="1"/><rect x="-8" y="3" width="2.500" height="4.500" rx="1"/><rect x="5.500" y="3" width="2.500" height="4.500" rx="1"/></g><path d="M-3.800-3.500-3-6.500Q0-7.500 3-6.500L3.800-3.500Z" fill="var(--barra)"/><rect x="-3.500" y="4" width="7" height="2.500" rx=".8" fill="var(--barra)"/>',
+  caja: '<path d="M0-11 10-6 0-1-10-6zM-10-4.2-.8.4V11L-10 6.4zM10-4.2.8.4V11L10 6.4z" fill="currentColor"/><path d="M-5-8.5 5-3.5" stroke="var(--barra)" stroke-width="2"/>',
+  moto: '<g fill="none" stroke="currentColor" stroke-width="2"><circle cx="-6.8" cy="6" r="3.4"/><circle cx="7.6" cy="6" r="3.4"/><path d="M5-6 7.6 6" stroke-linecap="round"/><path d="M3-6.5H7.5" stroke-linecap="round"/></g><g fill="currentColor"><rect x="-11" y="-8" width="8.4" height="7.6" rx="1.4"/><path d="M-8 3.4-7 .8H.2L1.8 3.2H3.2L4.6-2.4 6.6-2 5.4 3.8Q5 5.6 3 5.6H-2.2Q-3 2.6-5.4 2.6Z"/></g>',
+  bodega: '<path d="M-11 10V-3.5L0-10.5 11-3.5V10z" fill="currentColor"/><path d="M-7.6 10V-2H7.6V10z" fill="var(--barra)"/><g fill="currentColor"><rect x="-6.4" y="4.6" width="5.8" height="5.4"/><rect x=".6" y="4.6" width="5.8" height="5.4"/><rect x="-2.9" y="-.6" width="5.8" height="4.4"/></g>',
+  almacen: '<path d="M-10 9V-3L0-10 10-3V9z" fill="currentColor"/><path d="M-5 9V0H5V9" fill="var(--barra)"/><path d="M-5 3.500H5M-5 6.500H5" stroke="currentColor" stroke-width="1.400"/>',
+  eventos: '<path d="M-6-9V9" stroke="currentColor" stroke-width="2"/><g fill="currentColor"><circle cx="-6" cy="-7" r="3"/><circle cx="-6" cy="1" r="3"/><circle cx="-6" cy="8" r="2"/><rect x="0" y="-9" width="10" height="4" rx="2"/><rect x="0" y="-1" width="7" height="4" rx="2"/><rect x="0" y="6" width="9" height="4" rx="2"/></g>',
+};
+
+/** Anillo de 44 px que dibuja el dato: segmentos [fracción, color] y un símbolo o una cifra al centro. */
+function anillo(segmentos, centro, tam = 44) {
+  const R = 19, L = 2 * Math.PI * R;
+  let usado = 0;
+  const hueco = segmentos.length > 1 ? 2.5 : 0;
+  const arcos = segmentos.map(([f, color]) => {
+    const largo = Math.max(0, f * L - hueco);
+    const arco = `<circle r="${R}" fill="none" stroke="${color}" stroke-width="4.500" stroke-dasharray="${largo} ${L - largo}" stroke-dashoffset="${-usado}" transform="rotate(-90)"/>`;
+    usado += f * L;
+    return arco;
+  }).join('');
+  return `<svg width="${tam}" height="${tam}" viewBox="-22 -22 44 44" aria-hidden="true">${segmentos.length ? `<circle r="${R}" fill="none" stroke="var(--barra-pista)" stroke-width="4.500"/>` : ''}${arcos}${centro}</svg>`;
+}
+const glifo = (n, e = 0.95) => `<g transform="scale(${e})">${GLIFO[n]}</g>`;
+const cifra = (t) => `<text y="5.500" text-anchor="middle" font-size="16" font-weight="700" fill="currentColor">${t}</text>`;
+
+const INSTRUMENTOS = [
+  { id: 'resumen', nombre: 'Resumen', dibujo: (t) => anillo([[1, C.rojo]], cifra(5), t), valor: '<span class="crit-t">urgentes</span>', aria: 'Resumen, 5 asuntos urgentes', explica: 'Cuántos asuntos urgen: averías, pedidos críticos y stock bajo.' },
+  { id: 'pedidos', nombre: 'Pedidos', dibujo: (t) => anillo([[3 / 15, C.rojo], [2 / 15, C.ambar], [10 / 15, C.verde]], glifo('caja'), t), valor: '<span class="crit-t">● 3</span>', extra: 'críticos', aria: 'Pedidos, 3 críticos de 15 activos', explica: 'El anillo reparte los 15 activos por holgura; la cifra, los críticos.' },
+  { id: 'flota', nombre: 'Flota', dibujo: (t) => anillo([[0.71, C.ambar]], glifo('moto', 1), t), valor: '<span class="ambar-t">▲ 71 %</span>', extra: '1 libre', aria: 'Flota: 71 % de ocupación, ocupación alta, 1 unidad libre', explica: 'El anillo es la carga de la flota, con su color de semáforo.' },
+  { id: 'almacenes', nombre: 'Almacenes', dibujo: (t) => anillo([[0.25, C.ambar]], glifo('bodega'), t), valor: '<span class="ambar-t">▲ 25 %</span>', aria: 'Almacenes: 25 % de stock, stock medio', explica: 'El anillo es el stock de los intermedios.' },
+  { id: 'eventos', nombre: 'Eventos', dibujo: (t) => anillo([], glifo('eventos', 1.15), t), valor: '<span class="tenue" style="color:var(--barra-suave)">08:30</span>', aria: 'Eventos, el último a las 08:30', explica: 'Sin anillo: no mide nada. Muestra la hora del último evento.' },
+];
+
+const instrumento = (i, { tam, rol, sel, extra }) =>
+  `<button class="inst" role="${rol}" data-tab="${i.id}" aria-label="${i.id === 'resumen' ? i.aria.replace('Resumen', S.nombre) : i.aria}" ${rol === 'tab' ? `aria-selected="${sel}"` : ''}>${i.dibujo(tam)}<span class="valor">${i.valor}</span>${extra && i.extra ? `<span class="extra">${i.extra}</span>` : ''}<span class="nombre">${i.id === 'resumen' ? S.nombre : i.nombre}</span></button>`;
+
+const riel = () => `<nav class="riel" role="tablist" aria-label="Paneles del mapa">${INSTRUMENTOS.map((i) => instrumento(i, { tam: 44, rol: 'button', extra: true })).join('')}</nav>`;
+
+const SOLAPA = `<button class="solapa" data-cerrar aria-label="Ocultar panel" title="Ocultar ( ] )">
+  <svg class="forma" viewBox="0 0 26 100" aria-hidden="true"><path d="M26 .5C26 12 18 12 10 15.500C3 18.500 1 23 1 31V69C1 77 3 81.500 10 84.500C18 88 26 88 26 99.500"/></svg>
+  <span aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d="m2 2 4 4-4 4M7 2l4 4-4 4"/></svg><b>Ocultar</b></span></button>`;
+
+// --- Contenido -------------------------------------------------------------------------------------
+const mini = (n, color) => `<svg width="24" height="24" viewBox="-12 -12 24 24" aria-hidden="true" style="color:${color}; --barra:#fff">${glifo(n, 0.9)}</svg>`;
+const averia = `<svg width="24" height="24" viewBox="-12 -12 24 24" aria-hidden="true"><circle r="9" fill="#0F6AAE"/><circle r="11" fill="none" stroke="#0F6AAE" stroke-dasharray="22 47" stroke-width="1.500"/><text y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">1</text></svg>`;
+const item = (icono, titulo, detalle, dato = '', color = '') => `<button class="item">${icono}<span><b>${titulo}</b><small>${detalle}</small></span><em style="color:${color}">${dato}</em><i class="flecha" aria-hidden="true">›</i></button>`;
+const seccion = (titulo, cuerpo, derecha = '') => `<section class="seccion"><div class="cab"><h3>${titulo}</h3>${derecha}</div>${cuerpo}</section>`;
+const celdas = (lista) => `<div class="celdas">${lista.map(([v, e, color]) => `<button style="border-left-color:${color}"><b>${v}</b>${e}</button>`).join('')}</div>`;
+
+function contenido() {
+  const t = S.tab;
+  const volver = S.desdeResumen && t !== 'resumen' ? '<div class="volver"><button class="enlace" data-tab="resumen">‹ ${S.nombre}</button></div>' : '';
+  if (t === 'resumen')
+    return seccion('15 pedidos activos', `<div class="holgura">
+          <button data-total="ROJO" style="flex:3;background:${C.rojoF}"><b>3</b>críticos</button>
+          <button data-total="AMBAR" style="flex:2;background:#B44D08"><b>2</b>ajustados</button>
+          <button data-total="VERDE" style="flex:10;background:${C.verdeF}"><b>10</b>holgados</button></div>
+        <div style="height:8px"></div>${celdas([[9, 'en espera', '#FB8229'], [6, 'en tránsito', C.azul], [50, 'entregados', '#8190AA']])}`)
+      + seccion('8 unidades', celdas([[6, 'en ruta', C.azul], [1, 'libre', '#AEB8CB'], [1, 'averiada', C.rojoF]]) + '<div class="cab" style="margin:6px 0 0"><small>94 % a tiempo: 47 de 50 entregas</small><button>Reporte de cierre</button></div>')
+      + seccion('Averías activas', item(averia, 'Bicicleta B-01', 'Tipo 1, en (16,11)', 'vuelve 10:10'), '<button class="peligro">+ Registrar avería</button>')
+      + seccion('Pedidos críticos', ['#1002|M-01|02:30', '#200|M-10|02:50', '#201|M-11|02:50'].map((x) => { const [p, u, h] = x.split('|'); return item(mini('pin', C.rojoF), `Pedido ${p}`, `en ${u}, llega 09:10`, h, C.rojoF); }).join(''), '<small>holgura</small>')
+      + seccion('Stock bajo', item(mini('almacen', C.rojoF), 'Intermedio 2', '1 envío por salir', '10 %', C.rojoF))
+      + seccion('Avisos', item('<span></span>', '9 pedidos esperan unidad', 'el más antiguo, desde las 03:30') + item('<span></span>', '1 tramo bloqueado', '(40,10) a (40,20), hasta las 12:00'));
+  if (t === 'pedidos') {
+    const lista = ['#1002 ROJO', '#200 ROJO', '#201 ROJO', '#202 AMBAR', '#203 AMBAR', '#1001 VERDE', '#1004 VERDE', '#204 VERDE', '#205 VERDE', '#206 VERDE', '#207 VERDE', '#208 VERDE'].map((x) => x.split(' '));
+    const color = { ROJO: C.rojoF, AMBAR: '#B44D08', VERDE: C.verdeF };
+    return volver + seccion(S.filtro ? 'Pedidos filtrados' : 'Pedidos', lista.filter(([, n]) => !S.filtro || n === S.filtro).map(([p, n]) => item(mini('pin', color[n]), `Pedido ${p}`, 'Central a A-01, llega 09:00', '3 paq.')).join(''), S.filtro ? '<button data-total="">Quitar filtro</button>' : '<button>Filtrar lista</button>');
+  }
+  if (t === 'flota')
+    return volver + seccion('Unidades', item(mini('auto', '#B45309'), 'A-01 en ruta', 'llega 09:00 a (27,24)', '20/24') + item(mini('auto', '#8190AA'), 'A-02 libre', 'en el Central', '0/10') + item(averia, 'B-01 averiada', 'vuelve 10:10', '0/4') + item(mini('auto', '#B91C1C'), 'M-01 en ruta', 'faltan 7 km', '8/8') + [10, 11, 12, 13].map((n) => item(mini('auto', '#15803D'), `M-${n} en ruta`, 'faltan 41 km', '5/8')).join(''), '<small>6 de 8 en ruta (75 %)</small>');
+  if (t === 'almacenes')
+    return volver + seccion('Almacenes', item(mini('almacen', '#0D152E'), 'Central', 'sin tope, abastece a toda la red') + item(mini('almacen', '#B45309'), 'Intermedio 1', '0 envíos en camino', '40 %', '#B44D08') + item(mini('almacen', C.rojoF), 'Intermedio 2', '1 en camino, 1 por salir', '10 %', C.rojoF));
+  return volver + seccion('Eventos', ['08:30|Planificación|12 rutas recalculadas', '08:24|Avería|B-01, tipo 1, en (16,11)', '08:15|Entrega|#1003 entregado a tiempo', '08:10|Salida|M-01 sale del Intermedio 2', '08:00|Bloqueo|hasta las 12:00'].map((x) => { const [h, a, b] = x.split('|'); return item(`<span class="tenue">${h}</span>`, a, b); }).join(''));
+}
+
+const panel = () => `<aside class="panel" aria-label="Panel del mapa">${SOLAPA}
+  <div class="tablero" role="tablist">${INSTRUMENTOS.map((i) => instrumento(i, { tam: 36, rol: 'tab', sel: S.tab === i.id })).join('')}</div>
+  <div class="contenido">${contenido()}</div></aside>`;
+
+/** Íconos de unidad que ya usa la aplicación (iconosVehiculo.ts): el mapa no cambia. */
+function vehiculo(tipo, color, hueco) {
+  const R = '#1F2937';
+  const c = hueco ? `fill="#FFF" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"` : `fill="${color}"`;
+  const d = hueco ? color : '#FFF';
+  const t = {
+    AUTO: `<rect x="-12" y="-7" width="24" height="14" rx="5" fill="#FFF"/><g fill="${R}"><rect x="-8" y="-7" width="4.5" height="2" rx="1"/><rect x="3.5" y="-7" width="4.5" height="2" rx="1"/><rect x="-8" y="5" width="4.5" height="2" rx="1"/><rect x="3.5" y="5" width="4.5" height="2" rx="1"/></g><rect x="-11" y="-5.8" width="22" height="11.6" rx="4.2" ${c}/><path d="M2.5-4 5.8-3.2Q6.8 0 5.8 3.2L2.5 4Z" fill="${d}"/><path d="M-6.8-3.4-4.6-4V4L-6.8 3.4Z" fill="${d}"/>`,
+    MOTO: `<g stroke="#FFF" stroke-width="3.6" fill="#FFF" stroke-linejoin="round"><rect x="-11" y="-2" width="22" height="4" rx="2"/><rect x="-10" y="-5" width="8" height="10" rx="1.5"/><path d="M5-6V6"/></g><g fill="${R}"><rect x="6" y="-1.8" width="5.5" height="3.6" rx="1.6"/><rect x="-11.5" y="-1.8" width="4" height="3.6" rx="1.6"/></g><path d="M-4-2.6 4-3 7 0 4 3-4 2.6Z" ${c}/><rect x="-9.5" y="-4.6" width="7.4" height="9.2" rx="1.4" ${c}/><path d="M5.2-6V6" stroke="${hueco ? color : R}" stroke-width="1.7" stroke-linecap="round"/>`,
+    BICI: `<g stroke="#FFF" stroke-width="4" stroke-linecap="round" fill="none"><path d="M-11 0H11M5.5-5.5V5.5"/></g><path d="M-11 0H-4.5M4.5 0H11" stroke="${R}" stroke-width="1.8" stroke-linecap="round"/><path d="M-6 0H6" stroke="${color}" stroke-width="1.8"/><path d="M5.5-5.5V5.5" stroke="${color}" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="-1" cy="0" rx="3.4" ry="4.4" ${c}/><circle cx=".2" cy="0" r="1.6" fill="${d}"/>`,
+  }[tipo];
+  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="28" height="20" viewBox="-14 -10 28 20">${t}</svg>`);
+}
+
+// --- Mapa (dibujo aproximado) ----------------------------------------------------------------------
+function mapa(w, h) {
+  const e = (w - 56) / 70, X = (x) => 28 + x * e, Y = (y) => 28 + y * e;
+  let g = `<rect x="28" y="28" width="${70 * e}" height="${50 * e}" fill="#fff" stroke="#AEB8CB"/>`;
+  for (let x = 1; x < 70; x++) g += `<path d="M${X(x)} ${Y(0)}V${Y(50)}" stroke="${x % 5 ? '#EEF0F4' : '#DDE2EA'}"/>`;
+  for (let y = 1; y < 50; y++) g += `<path d="M${X(0)} ${Y(y)}H${X(70)}" stroke="${y % 5 ? '#EEF0F4' : '#DDE2EA'}"/>`;
+  const ruta = (d) => `<path d="${d.map(([x, y], i) => (i ? 'L' : 'M') + X(x) + ' ' + Y(y)).join('')}" fill="none" stroke="#8D99AE" stroke-width="2" stroke-dasharray="6 5"/>`;
+  g += ruta([[27, 18], [27, 24], [38, 24]]) + ruta([[56, 27], [50, 27], [50, 24]]) + `<path d="M${X(40)} ${Y(10)}V${Y(20)}" stroke="#BE185D" stroke-width="2"/>`;
+  const op = (n) => (S.filtro && n !== S.filtro ? ' opacity=".2"' : '');
+  const pin = (x, y, c, n) => `<g transform="translate(${X(x)} ${Y(y)})" style="color:${c};--barra:#fff"${op(n)}>${glifo('pin', 0.8)}</g>`;
+  g += pin(27, 24, C.verdeF, 'VERDE') + pin(50, 24, C.rojoF, 'ROJO') + pin(66, 9, C.rojoF, 'ROJO') + pin(20, 44, '#B45309', 'AMBAR');
+  const alm = (x, y, c, t) => `<g transform="translate(${X(x)} ${Y(y)})" style="color:${c};--barra:#fff">${glifo('almacen', 0.85)}<text x="13" y="4" font-size="11" font-weight="600" fill="#5F6F8C">${t}</text></g>`;
+  g += alm(27, 13, '#0D152E', 'Central') + alm(12, 36, '#B45309', 'Interm. 1') + alm(56, 27, C.rojoF, 'Interm. 2');
+  const u = (tipo, x, y, c, giro) => `<image href="${vehiculo(tipo, c)}" x="-14" y="-10" width="28" height="20" transform="translate(${X(x)} ${Y(y)}) rotate(${giro})"/>`;
+  g += u('AUTO', 27, 18, '#B45309', 90) + u('MOTO', 51, 27, '#B91C1C', 180) + u('MOTO', 66, 5, '#15803D', 90) + u('MOTO', 6, 45, '#15803D', 0) + u('MOTO', 63, 45, '#15803D', 0) + u('MOTO', 9, 6, '#15803D', 180) + u('BICI', 16, 11, '#0F6AAE', 0);
+  return `<div class="mapa" style="width:${w}px;height:${h}px"><svg width="${w}" height="${h}">${g}</svg>
+    <div class="flot" style="left:12px;top:12px;width:208px;color:#465572">Pedido, unidad o almacén</div>
+    <div class="flot" style="left:12px;bottom:12px">Capas y leyenda</div><div class="flot" style="left:142px;bottom:12px">Filtros</div>
+    <div class="zoom"><span>＋</span><span>－</span><span>⤢</span><span>100%</span><span>◎</span><span>?</span></div></div>`;
+}
+
+function pintar() {
+  const [W, H] = S.tam.split('x').map(Number);
+  const app = document.getElementById('app');
+  const alto = H - 52, M = ((alto - 56) * 70) / 50 + 56, zona = W - (S.abierta ? 360 : 84);
+  const mw = Math.round(Math.min(zona, M)), mh = Math.round(Math.min(alto, ((zona - 56) * 50) / 70 + 56));
+  app.className = `app ${S.tono}`;
+  app.style.width = W + 'px';
+  app.style.height = H + 'px';
+  app.innerHTML = `<div class="barra-app"><span class="logo"><i></i>PaqTracker</span>${['Operación', 'Pedidos', 'Simulación', 'Métricas', 'Configuración'].map((n, i) => `<span class="nav ${i ? '' : 'activa'}">${n}</span>`).join('')}<span class="reloj">Operación, 3 mar 2026 <b>08:30:01</b></span></div>
+    <div class="cuerpo"><div class="zona-mapa">${mapa(mw, mh)}</div>${S.abierta ? panel() : riel()}</div>`;
+  const escala = Math.min(1, (document.documentElement.clientWidth - 32) / W);
+  app.style.transform = `scale(${escala})`;
+  const marco = document.getElementById('marco');
+  marco.style.width = W * escala + 'px';
+  marco.style.height = H * escala + 'px';
+  document.querySelectorAll('.seg').forEach((s) => {
+    const k = s.dataset.k, actual = k === 'abierta' ? (S.abierta ? 'si' : 'no') : S[k];
+    s.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === actual));
+  });
+}
+
+document.getElementById('detalle').innerHTML = INSTRUMENTOS.map((i) => `<div class="pieza"><span class="muestra inst" style="--barra:#fff;--barra-texto:#0D152E">${i.dibujo(60)}</span><span><b>${i.id === 'resumen' ? 'Primera pestaña' : i.nombre}</b><br>${i.explica}</span></div>`).join('');
+
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  const seg = b.closest('.seg');
+  if (seg) {
+    if (seg.dataset.k === 'abierta') S.abierta = b.dataset.v === 'si';
+    else S[seg.dataset.k] = b.dataset.v;
+  } else if (b.hasAttribute('data-cerrar')) { S.abierta = false; S.filtro = null; }
+  else if (b.dataset.total !== undefined) { S.filtro = b.dataset.total || null; S.tab = 'pedidos'; S.desdeResumen = true; }
+  else if (b.dataset.tab) { S.tab = b.dataset.tab; S.abierta = true; S.filtro = null; S.desdeResumen = false; }
+  else return;
+  pintar();
+});
+document.addEventListener('keydown', (ev) => {
+  const i = Number(ev.key) - 1;
+  if (INSTRUMENTOS[i]) { S.tab = INSTRUMENTOS[i].id; S.abierta = true; S.filtro = null; }
+  else if (ev.key === ']') S.abierta = !S.abierta;
+  else return;
+  pintar();
+});
+addEventListener('resize', pintar);
+pintar();
+</script>
+</body>
+</html>

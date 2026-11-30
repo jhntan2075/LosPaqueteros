@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import { cn } from '../../lib/clases';
 import { ALMACENES, CORTE_OCUPACION, UNIDADES } from '../../config/dominio';
-import { alertaStockBajo, NOMBRE_CARGA, SITUACION_UNIDAD, etiquetaPlazo, nombreAveria } from '../../config/glosario';
+import { alertaStockBajo, NOMBRE_CARGA, NOMBRE_STOCK, SITUACION_UNIDAD, etiquetaPlazo, nombreAveria } from '../../config/glosario';
 import { admisionDeAverias, useAveriaPendiente } from '../../hooks/useAverias';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useTrazabilidadPedido } from '../../hooks/useTrazabilidadPedido';
 import { capitalizar, formatearHora, formatearMomento } from '../../lib/formato';
 import { distanciaDesdeOrigen, fueraDelAlmacen, nombreUnidad, unidadPorCodigo } from '../../lib/operacion';
-import { BORDE_SEMAFORO, FONDO_SEMAFORO, TEXTO_SEMAFORO, nivelDeOcupacion } from '../../lib/semaforo';
+import { BORDE_SEMAFORO, BORDE_STOCK, FONDO_SEMAFORO, FONDO_STOCK, TEXTO_SEMAFORO, TEXTO_STOCK, nivelDeOcupacion } from '../../lib/semaforo';
 import { turnoVigente } from '../../lib/turnos';
 import type { Coordenada } from '../../types/domain';
 import type { EstadoUnidad, PedidoOperacion, SeleccionPanel, UnidadOperacion } from '../../types/operacion';
-import { TITULO_PESTANA } from '../../hooks/useNavegacionPanel';
+import { TITULO_OPERACION, TITULO_PESTANA } from '../../hooks/useNavegacionPanel';
 import { buscarPedido, type FiltroPedidos, type SeleccionResaltable } from '../../lib/envios';
 import { Boton } from '../ui';
 import { FilaFraccion } from './FilaFraccion';
@@ -28,7 +28,8 @@ import { RecuadroHolgura } from '../pedidos/RecuadroHolgura';
 import { TituloSeccion } from './comunes';
 import { useRegistroAveria, type AbrirRegistroAveria } from '../../hooks/useRegistroAveria';
 import { ListaIncidencias } from './ListaIncidencias';
-import { ListaAtencion } from './ListaAtencion';
+import { PestanaEstado } from './PestanaEstado';
+import type { FocoOperacion } from '../../lib/focoOperacion';
 import { EstadoFlota } from './EstadoFlota';
 import { ResumenOperacion } from './ResumenOperacion';
 
@@ -61,6 +62,11 @@ interface PanelLateralProps {
   onSeguir?: (codigo: string | null) => void;
   /** Filtro con el que abrir Pedidos o Flota; una `version` nueva reabre la lista con él. */
   filtros?: { version: number; pedidos?: FiltroPedidos; flota?: EstadoUnidad };
+  /** En columna: total resaltado de la pestaña Estado y cómo elegirlo. */
+  foco?: FocoOperacion | null;
+  onElegir?: (foco: FocoOperacion) => void;
+  /** Con la lista abierta desde un total: vuelve a Estado. */
+  volverAEstado?: () => void;
 }
 
 /** Mismo punto de 7 px para los cuatro niveles: la forma del semáforo no cambia de una pantalla a otra. */
@@ -96,7 +102,7 @@ const Subpestanas = <T extends string>({ opciones, activa, onCambiar, derecha }:
   </div>
 );
 
-const EncabezadoObjeto: React.FC<{ onVolver: () => void; onCerrar: () => void; titulo: React.ReactNode; estado: string; etiquetaVolver?: string }> = ({
+const EncabezadoObjeto: React.FC<{ onVolver: () => void; onCerrar?: () => void; titulo: React.ReactNode; estado: string; etiquetaVolver?: string }> = ({
   onVolver,
   onCerrar,
   titulo,
@@ -110,13 +116,15 @@ const EncabezadoObjeto: React.FC<{ onVolver: () => void; onCerrar: () => void; t
         type="button"
         onClick={onVolver}
         aria-label={etiquetaVolver ? `Volver a ${etiquetaVolver}` : 'Volver'}
-        className="font-sans text-body-sm text-primary-600 hover:underline"
+        className="min-h-6 font-sans text-body-sm text-primary-600 hover:underline"
       >
         ‹ {etiquetaVolver ?? 'Volver'}
       </button>
-      <button type="button" onClick={onCerrar} aria-label="Cerrar panel" className="size-6 rounded-control text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900">
-        ✕
-      </button>
+      {onCerrar && (
+        <button type="button" onClick={onCerrar} aria-label="Cerrar panel" className="size-6 rounded-control text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900">
+          ✕
+        </button>
+      )}
     </div>
     <div className="flex items-center gap-2">
       <h3 className="tabular-nums text-title-sm text-neutral-900 flex items-center gap-2">{titulo}</h3>
@@ -124,6 +132,9 @@ const EncabezadoObjeto: React.FC<{ onVolver: () => void; onCerrar: () => void; t
     </div>
   </div>
 );
+
+/** Lo que recibe un detalle. En la columna de Operación no hay `onCerrar`: se cierra desde la franja de pestañas. */
+type PropsDetalle = Omit<PanelLateralProps, 'seleccion' | 'onCerrar'> & { onCerrar?: () => void };
 
 const Acciones: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="min-h-8 py-1 px-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-neutral-200 text-body-sm shrink-0">{children}</div>
@@ -133,7 +144,7 @@ const formatoSoles = (monto: number) => `S/ ${monto.toFixed(2).replace('.', ',')
 
 // --- Detalle de pedido ---------------------------------------------------------------------------
 
-const DetallePedido: React.FC<{ pedido: PedidoOperacion; fraccionResaltada?: string } & Omit<PanelLateralProps, 'seleccion'>> = ({
+const DetallePedido: React.FC<{ pedido: PedidoOperacion; fraccionResaltada?: string } & PropsDetalle> = ({
   pedido,
   fraccionResaltada,
   onSeleccionar,
@@ -305,7 +316,7 @@ const RecuadroAveria: React.FC<{ unidad: UnidadOperacion; reloj: Date }> = ({ un
 );
 
 const DetalleVehiculo: React.FC<
-  { unidad: UnidadOperacion; onRegistrarAveria: AbrirRegistroAveria; onDeshacerAveria: (unidad: string) => void } & Omit<PanelLateralProps, 'seleccion'>
+  { unidad: UnidadOperacion; onRegistrarAveria: AbrirRegistroAveria; onDeshacerAveria: (unidad: string) => void } & PropsDetalle
 > = ({ unidad, onSeleccionar, onCentrar, onCerrar, onRegistrarAveria, onDeshacerAveria, onVolver, etiquetaVolver, siguiendo, onSeguir }) => {
   const volver = onVolver ?? (() => onSeleccionar({ tipo: 'incidencias' }));
   const [pestana, setPestana] = useState<'resumen' | 'ruta'>('resumen');
@@ -430,7 +441,7 @@ const DetalleVehiculo: React.FC<
 
 // --- Detalle de almacén --------------------------------------------------------------------------
 
-const DetalleAlmacen: React.FC<{ codigo: string } & Omit<PanelLateralProps, 'seleccion'>> = ({
+const DetalleAlmacen: React.FC<{ codigo: string } & PropsDetalle> = ({
   codigo,
   onSeleccionar,
   onCentrar,
@@ -461,23 +472,23 @@ const DetalleAlmacen: React.FC<{ codigo: string } & Omit<PanelLateralProps, 'sel
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="p-3 border-b border-neutral-200">
           {conStock && nivel ? (
-            <div className={`border rounded-control px-3 pt-2 pb-2.5 flex flex-col gap-2 ${BORDE_SEMAFORO[nivel]}`}>
+            <div className={`border rounded-control px-3 pt-2 pb-2.5 flex flex-col gap-2 ${BORDE_STOCK[nivel]}`}>
               <div className="flex items-center justify-between">
                 <div className="flex flex-col">
                   <span className="flex items-center gap-2 text-body-sm text-neutral-600">
-                    <MarcaSemaforo nivel={nivel} /> stock
+                    <MarcaSemaforo nivel={nivel} stock /> stock
                   </span>
-                  <span className={`tabular-nums text-kpi ${TEXTO_SEMAFORO[nivel]}`}>
+                  <span className={`tabular-nums text-kpi ${TEXTO_STOCK[nivel]}`}>
                     {estado.stock}/{estado.capacidad}
                   </span>
                 </div>
                 <div className="flex flex-col items-end text-body-sm">
-                  <span className={`tabular-nums ${TEXTO_SEMAFORO[nivel]}`}>{Math.round(fraccion * 100)} % de capacidad</span>
-                  <span className="text-neutral-600">{NOMBRE_CARGA[nivel]}</span>
+                  <span className={`tabular-nums ${TEXTO_STOCK[nivel]}`}>{Math.round(fraccion * 100)} % de capacidad</span>
+                  <span className="text-neutral-600">{NOMBRE_STOCK[nivel]}</span>
                 </div>
               </div>
               <div className="h-1 bg-neutral-200 rounded-full overflow-hidden">
-                <div className={`h-full rounded-full ${FONDO_SEMAFORO[nivel]}`} style={{ width: `${Math.min(100, fraccion * 100)}%` }} />
+                <div className={`h-full rounded-full ${FONDO_STOCK[nivel]}`} style={{ width: `${Math.min(100, fraccion * 100)}%` }} />
               </div>
               {estado.stockBajo && (
                 <p role="status" className="text-body-sm font-medium text-neutral-900">
@@ -544,10 +555,15 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
   siguiendo,
   onSeguir,
   filtros,
+  foco = null,
+  onElegir,
+  volverAEstado,
 }) => {
   const datos = useDatosOperacion();
-  // La columna de Operación ya muestra los totales a la izquierda: alertas por gravedad y flota sin resumen.
+  // En la columna de Operación los totales viven en la pestaña Estado: la flota va sin resumen.
   const enColumna = variante === 'columna';
+  // En columna, la pestaña activa ya nombra la lista y la franja trae "Ocultar": no se repiten aquí.
+  const cerrarPropio = enColumna ? undefined : onCerrar;
   const registro = useRegistroAveria((u) => onSeleccionar({ tipo: 'vehiculo', codigo: u }));
   const esDetalle = seleccion.tipo === 'pedido' || seleccion.tipo === 'fraccion' || seleccion.tipo === 'vehiculo' || seleccion.tipo === 'almacen';
   // Un pedido recién entregado ya no está entre los activos: se busca también entre los entregados recientes.
@@ -558,7 +574,7 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
   const unidad = seleccion.tipo === 'vehiculo' ? unidadPorCodigo(datos, seleccion.codigo) : undefined;
   return (
     <aside
-      aria-label="Incidencias, flota y bitácora"
+      aria-label={enColumna ? 'Panel de la operación' : 'Incidencias, flota y bitácora'}
       className={cn(
         'bg-superficie flex flex-col overflow-hidden',
         // En columna el borde y la sombra los lleva el bloque que lo contiene (con la franja de pestañas arriba).
@@ -569,7 +585,18 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
       data-sin-zoom
       onPointerDown={(e) => e.stopPropagation()}
     >
-      {!esDetalle && (
+      {!esDetalle && enColumna && <h2 className="sr-only">{TITULO_OPERACION[seleccion.tipo]}</h2>}
+      {!esDetalle && enColumna && volverAEstado && seleccion.tipo !== 'resumen' && (
+        <button
+          type="button"
+          onClick={volverAEstado}
+          aria-label="Volver a Estado"
+          className="min-h-7 shrink-0 self-start px-3 font-sans text-body-sm text-primary-600 hover:underline"
+        >
+          ‹ Estado
+        </button>
+      )}
+      {!esDetalle && !enColumna && (
         <div className="h-9 px-3 flex items-center border-b border-neutral-200 shrink-0">
           <h2 className="font-sans text-title-sm text-neutral-900">{TITULO_PESTANA[seleccion.tipo]}</h2>
           <button type="button" onClick={onCerrar} aria-label="Cerrar panel" className="ml-auto size-6 rounded-control text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900">
@@ -584,7 +611,7 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
           fraccionResaltada={seleccion.tipo === 'fraccion' ? seleccion.codigo : undefined}
           onSeleccionar={onSeleccionar}
           onCentrar={onCentrar}
-          onCerrar={onCerrar}
+          onCerrar={cerrarPropio}
           onVolver={onVolver}
           etiquetaVolver={etiquetaVolver}
         />
@@ -595,7 +622,7 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
           unidad={unidad}
           onSeleccionar={onSeleccionar}
           onCentrar={onCentrar}
-          onCerrar={onCerrar}
+          onCerrar={cerrarPropio}
           onRegistrarAveria={registro.abrir}
           onDeshacerAveria={registro.deshacer}
           siguiendo={siguiendo}
@@ -610,22 +637,29 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
           codigo={seleccion.codigo}
           onSeleccionar={onSeleccionar}
           onCentrar={onCentrar}
-          onCerrar={onCerrar}
+          onCerrar={cerrarPropio}
           onVolver={onVolver}
           etiquetaVolver={etiquetaVolver}
         />
       )}
-      {seleccion.tipo === 'resumen' && <ResumenOperacion onSeleccionar={onSeleccionar} />}
-      {seleccion.tipo === 'incidencias' &&
-        (enColumna ? (
-          <ListaAtencion onSeleccionar={onSeleccionar} onCentrar={onCentrar} onRegistrarAveria={registro.abrir} />
-        ) : (
-          <ListaIncidencias onSeleccionar={onSeleccionar} onCentrar={onCentrar} onRegistrarAveria={registro.abrir} />
-        ))}
+      {seleccion.tipo === 'resumen' && !enColumna && <ResumenOperacion onSeleccionar={onSeleccionar} />}
+      {enColumna && (seleccion.tipo === 'resumen' || seleccion.tipo === 'incidencias') && (
+        <PestanaEstado
+          foco={foco}
+          onElegir={onElegir ?? (() => {})}
+          onSeleccionar={onSeleccionar}
+          onCentrar={onCentrar}
+          onRegistrarAveria={registro.abrir}
+        />
+      )}
+      {seleccion.tipo === 'incidencias' && !enColumna && (
+        <ListaIncidencias onSeleccionar={onSeleccionar} onCentrar={onCentrar} onRegistrarAveria={registro.abrir} />
+      )}
       {seleccion.tipo === 'pedidos' && (
         <ListaPedidos
           key={filtros?.version ?? 0}
           filtroInicial={filtros?.pedidos}
+          compacta={enColumna}
           resaltado={resaltado}
           onResaltar={resaltar}
           onSeleccionar={onSeleccionar}
@@ -637,6 +671,7 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
           key={filtros?.version ?? 0}
           filtroInicial={filtros?.flota}
           conResumen={!enColumna}
+          compacta={enColumna}
           onSeleccionar={onSeleccionar}
           resaltado={resaltado}
           onResaltar={resaltar}

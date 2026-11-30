@@ -15,7 +15,7 @@ export const RANGOS_POR_DEFECTO: RangosSemaforoApi = {
 /** Nombre visible de cada semáforo, en el mismo orden que en el diálogo. */
 export const NOMBRE_RANGO: Record<keyof RangosSemaforoApi, string> = {
   holgura: 'Holgura del pedido',
-  inventario: 'Stock bajo de almacén',
+  inventario: 'Stock de almacenes',
   ocupacionUnidad: 'Carga de unidades',
   ocupacionAlmacen: 'Stock de almacenes',
 };
@@ -56,12 +56,21 @@ function erroresCarga(nombre: string, cortes: CortesCargaApi): string[] {
   return [];
 }
 
+/** Stock de almacén: vacío < rojo < ámbar (verde desde ahí). */
+function erroresStock({ inventario, ocupacionAlmacen: { vacio } }: RangosSemaforoApi): string[] {
+  const errores = erroresPorDebajo(NOMBRE_RANGO.inventario, inventario);
+  if (!esFraccion(vacio)) return [...errores, `${NOMBRE_RANGO.inventario}: cada umbral debe estar entre 0 % y 100 %.`];
+  if (errores.length === 0 && vacio >= inventario.rojo) {
+    return [`${NOMBRE_RANGO.inventario}: el vacío (${porcentaje(vacio)}) debe ser menor que el rojo (${porcentaje(inventario.rojo)}).`];
+  }
+  return errores;
+}
+
 /** Las mismas reglas que valida la API, para avisar antes de enviar. Vacío si los rangos son coherentes. */
 export function validarRangos(rangos: RangosSemaforoApi): string[] {
   return [
     ...erroresPorDebajo(NOMBRE_RANGO.holgura, rangos.holgura),
-    ...erroresPorDebajo(NOMBRE_RANGO.inventario, rangos.inventario),
+    ...erroresStock(rangos),
     ...erroresCarga(NOMBRE_RANGO.ocupacionUnidad, rangos.ocupacionUnidad),
-    ...erroresCarga(NOMBRE_RANGO.ocupacionAlmacen, rangos.ocupacionAlmacen),
   ];
 }

@@ -48,10 +48,27 @@ const rangos = (cortes: { vacio: number; ambar: number; rojo: number }): Record<
 /** Carga de una unidad sobre su capacidad. */
 export const RANGO_OCUPACION = rangos(CORTE_OCUPACION);
 
-/** Stock de un almacén intermedio sobre su capacidad. */
-export const RANGO_STOCK = rangos(CORTE_STOCK);
+/** Nivel de stock de un almacén intermedio. */
+export const NOMBRE_STOCK: Record<NivelCarga, string> = {
+  VACIO: 'Vacío',
+  VERDE: 'Abastecido',
+  AMBAR: 'Stock medio',
+  ROJO: 'Stock bajo',
+};
 
-/** Alerta de stock bajo de un intermedio (LE-078), aparte del semáforo de ocupación. */
+/** Stock de un almacén intermedio sobre su capacidad. */
+export const RANGO_STOCK: Record<NivelCarga, string> = {
+  get VACIO() { return CORTE_STOCK.vacio === 0 ? '0' : `≤ ${porcentaje(CORTE_STOCK.vacio)} %`; },
+  get ROJO() {
+    return CORTE_STOCK.vacio === 0
+      ? `< ${porcentaje(CORTE_STOCK.rojo)} %`
+      : `${porcentaje(CORTE_STOCK.vacio)}–${porcentaje(CORTE_STOCK.rojo)} %`;
+  },
+  get AMBAR() { return `${porcentaje(CORTE_STOCK.rojo)}–${porcentaje(CORTE_STOCK.ambar)} %`; },
+  get VERDE() { return `≥ ${porcentaje(CORTE_STOCK.ambar)} %`; },
+};
+
+/** Alerta de stock bajo de un intermedio (LE-078): la del nivel rojo del stock. */
 export const alertaStockBajo = () => `Stock bajo (< ${porcentaje(CORTE_INVENTARIO.rojo)} %)`;
 
 /** "Regular" (36 h) o "Priorizado" (plazos menores). */

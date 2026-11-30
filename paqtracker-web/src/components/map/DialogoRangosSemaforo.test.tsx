@@ -32,7 +32,11 @@ describe('DialogoRangosSemaforo', () => {
     expect(campo(dialogo, /Holgura del pedido: rojo por debajo de/).value).toBe('15');
     expect(campo(dialogo, /Carga de unidades: vacío hasta/).value).toBe('0');
     expect(campo(dialogo, /Carga de unidades: ámbar desde/).value).toBe('70');
-    expect(campo(dialogo, /Stock de almacenes: rojo desde/).value).toBe('80');
+    expect(campo(dialogo, /Stock de almacenes: vacío hasta/).value).toBe('0');
+    expect(campo(dialogo, /Stock de almacenes: rojo por debajo de/).value).toBe('20');
+    expect(campo(dialogo, /Stock de almacenes: ámbar por debajo de/).value).toBe('50');
+    // Un solo grupo para el stock: no hay dos reglas de color para el mismo almacén.
+    expect(within(dialogo).queryByText('Stock bajo de almacén')).toBeNull();
   });
 
   it('guarda en la API como fracciones y la leyenda cambia de inmediato', async () => {
@@ -50,6 +54,8 @@ describe('DialogoRangosSemaforo', () => {
     expect(guardar).toHaveBeenCalledWith({
       ...RANGOS_POR_DEFECTO,
       ocupacionUnidad: { vacio: 0.05, ambar: 0.6, rojo: 0.9 },
+      // La API exige vacío < ámbar < rojo en este grupo: lleva el vacío y los dos cortes de stock.
+      ocupacionAlmacen: { vacio: 0, ambar: 0.2, rojo: 0.5 },
     });
     expect(within(tablaLeyenda()).getByText('≤ 5 %')).toBeTruthy();
     expect(within(tablaLeyenda()).getByText('60–90 %')).toBeTruthy();

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { prepararEntornoMapa } from '../../test/rubrica/escenario';
 import { renderConDatos } from '../../test/rubrica/montaje';
@@ -13,9 +13,11 @@ type Props = Partial<React.ComponentProps<typeof PanelLateral>>;
 const panelCon = (props: Props) => <PanelLateral seleccion={{ tipo: 'incidencias' }} onSeleccionar={nada} onCerrar={nada} onCentrar={nada} {...props} />;
 
 describe('PanelLateral en columna (Operación)', () => {
-  it('Incidencias usa la lista por gravedad', () => {
-    renderConDatos(panelCon({ variante: 'columna' }));
-    expect(screen.getByRole('group', { name: 'Tipo de alerta' })).toBeTruthy();
+  it('Estado reúne los totales y lo que requiere atención', () => {
+    renderConDatos(panelCon({ variante: 'columna', seleccion: { tipo: 'resumen' } }));
+    expect(screen.getByRole('complementary', { name: 'Panel de la operación' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Críticos:/ })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Averías activas' })).toBeTruthy();
   });
   it('Flota va sin resumen y conserva la lista de unidades', () => {
     renderConDatos(panelCon({ variante: 'columna', seleccion: { tipo: 'flota' } }));
@@ -32,8 +34,11 @@ describe('PanelLateral en columna (Operación)', () => {
   });
   it('filtros.version nueva reabre Pedidos con su filtro', () => {
     renderConDatos(panelCon({ variante: 'columna', seleccion: { tipo: 'pedidos' } }));
-    const marcado = (nombre: string) =>
-      within(screen.getByRole('group', { name: 'Filtrar pedidos' })).getByRole('button', { name: nombre }).getAttribute('aria-pressed');
+    const marcado = (nombre: string) => {
+      const boton = screen.getByRole('button', { name: /^Filtrar lista/ });
+      if (boton.getAttribute('aria-expanded') === 'false') fireEvent.click(boton);
+      return within(screen.getByRole('group', { name: 'Filtrar pedidos' })).getByRole('button', { name: nombre }).getAttribute('aria-pressed');
+    };
     expect(marcado('Todos')).toBe('true');
     cleanup();
     renderConDatos(panelCon({ variante: 'columna', seleccion: { tipo: 'pedidos' }, filtros: { version: 1, pedidos: 'CRITICOS' } }));
@@ -41,6 +46,7 @@ describe('PanelLateral en columna (Operación)', () => {
   });
   it('filtros abre Flota con su estado', () => {
     renderConDatos(panelCon({ variante: 'columna', seleccion: { tipo: 'flota' }, filtros: { version: 1, flota: 'DISPONIBLE' } }));
+    fireEvent.click(screen.getByRole('button', { name: /^Filtrar lista/ }));
     const filtros = within(screen.getByRole('group', { name: 'Filtrar unidades' }));
     expect(filtros.getByRole('button', { name: 'Disponibles' }).getAttribute('aria-pressed')).toBe('true');
   });

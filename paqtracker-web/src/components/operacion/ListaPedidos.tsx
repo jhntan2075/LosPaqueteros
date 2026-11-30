@@ -21,6 +21,7 @@ import type { Fraccion, PedidoOperacion, SeleccionPanel } from '../../types/oper
 import { PuntoHolgura } from '../pedidos/iconos';
 import { TituloSeccion } from './comunes';
 import { FilaFraccion } from './FilaFraccion';
+import { FiltrosPlegables } from './FiltrosPlegables';
 
 // Pestaña "Pedidos" del panel (rúbrica 91.EvaSw E31): cada pedido con su destino, cantidad, unidades, ruta y
 // horarios; si va fraccionado, una fila por fracción con su unidad, origen, salida y llegada (el "producto"
@@ -80,9 +81,11 @@ interface ListaPedidosProps {
   onCentrar: (punto: Coordenada) => void;
   /** Filtro con el que se abre la lista (desde un total del panel de estado). */
   filtroInicial?: FiltroPedidos;
+  /** Panel angosto de Operación: filtros plegados y segundas líneas sin recortar. */
+  compacta?: boolean;
 }
 
-export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResaltar, onSeleccionar, onCentrar, filtroInicial = 'TODOS' }) => {
+export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResaltar, onSeleccionar, onCentrar, filtroInicial = 'TODOS', compacta = false }) => {
   const datos = useDatosOperacion();
   const [filtro, setFiltro] = useState<FiltroPedidos>(filtroInicial);
   const [orden, setOrden] = useState<OrdenPedidos>('HORA_LIMITE');
@@ -98,6 +101,40 @@ export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResalta
     onCentrar(destino);
   };
 
+  const chips = (
+    <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar pedidos">
+      {FILTROS.map(({ valor, etiqueta }) => (
+        <button
+          key={valor}
+          type="button"
+          aria-pressed={filtro === valor}
+          onClick={() => setFiltro(valor)}
+          className={`px-2 py-1 rounded text-body-sm font-sans ${
+            filtro === valor ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie border border-neutral-200 text-neutral-600 hover:border-neutral-300'
+          }`}
+        >
+          {etiqueta}
+        </button>
+      ))}
+    </div>
+  );
+  const ordenar = (
+    <label className="flex items-center gap-1.5 text-body-sm text-neutral-600">
+      Ordenar por
+      <select
+        value={orden}
+        onChange={(e) => setOrden(e.target.value as OrdenPedidos)}
+        className="h-6 px-1 rounded-control border border-neutral-300 text-body-sm text-neutral-900 bg-superficie"
+      >
+        {ORDENES.map(({ valor, etiqueta }) => (
+          <option key={valor} value={valor}>
+            {etiqueta}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
   return (
     <div className="flex-1 min-h-0 overflow-y-auto">
       <section aria-label="Lista de pedidos" className="px-3 pt-2.5 pb-1.5 flex flex-col gap-1.5">
@@ -110,35 +147,20 @@ export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResalta
           aria-label="Buscar en la lista de pedidos"
           className="h-7 px-2 rounded-control border border-neutral-300 text-body-sm focus:outline-none focus:ring-1 focus:ring-primary-600"
         />
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar pedidos">
-          {FILTROS.map(({ valor, etiqueta }) => (
-            <button
-              key={valor}
-              type="button"
-              aria-pressed={filtro === valor}
-              onClick={() => setFiltro(valor)}
-              className={`px-2 py-1 rounded text-body-sm font-sans ${
-                filtro === valor ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie border border-neutral-200 text-neutral-600 hover:border-neutral-300'
-              }`}
-            >
-              {etiqueta}
-            </button>
-          ))}
-        </div>
-        <label className="flex items-center gap-1.5 text-body-sm text-neutral-600">
-          Ordenar por
-          <select
-            value={orden}
-            onChange={(e) => setOrden(e.target.value as OrdenPedidos)}
-            className="h-6 px-1 rounded-control border border-neutral-300 text-body-sm text-neutral-900 bg-superficie"
+        {compacta ? (
+          <FiltrosPlegables
+            activos={filtro === 'TODOS' ? [] : FILTROS.filter((f) => f.valor === filtro).map((f) => f.etiqueta)}
+            onQuitar={() => setFiltro('TODOS')}
+            junto={ordenar}
           >
-            {ORDENES.map(({ valor, etiqueta }) => (
-              <option key={valor} value={valor}>
-                {etiqueta}
-              </option>
-            ))}
-          </select>
-        </label>
+            {chips}
+          </FiltrosPlegables>
+        ) : (
+          <>
+            {chips}
+            {ordenar}
+          </>
+        )}
         {pedidos.length === 0 && <p className="text-body-sm text-neutral-600">{termino.trim() ? 'Ningún pedido coincide con la búsqueda.' : VACIO[filtro]}</p>}
         <ul ref={listaRef} {...propsContenedor} className="flex flex-col">
           {pedidos.map((p) => {
@@ -169,7 +191,7 @@ export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResalta
                       </span>
                       <span className="ml-auto text-neutral-600 whitespace-nowrap">{p.estado}</span>
                     </span>
-                    <span className="pl-3.5 text-caption text-neutral-600 tabular-nums truncate">{resumenRuta(p)}</span>
+                    <span className={`pl-3.5 text-caption text-neutral-600 tabular-nums ${compacta ? '' : 'truncate'}`}>{resumenRuta(p)}</span>
                   </button>
                   <button
                     type="button"
@@ -188,6 +210,7 @@ export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResalta
                         fraccion={f}
                         total={fracciones.length}
                         contexto="ruta"
+                        completa={compacta}
                         ahora={datos.reloj}
                         resaltada={resaltado?.tipo === 'fraccion' && resaltado.codigo === f.codigo}
                         onElegir={(fraccion) => resaltarFraccion(fraccion, p.destino)}

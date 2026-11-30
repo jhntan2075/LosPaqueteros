@@ -16,6 +16,12 @@ export const TITULO_PESTANA: Record<PestanaPanel, string> = {
   bitacora: 'Eventos',
 };
 
+/** En Operación la primera pestaña reúne totales y atención. */
+export const TITULO_OPERACION: Record<PestanaPanel, string> = { ...TITULO_PESTANA, resumen: 'Estado' };
+
+/** Pestañas de la barra de Operación, en orden. */
+export const PESTANAS_OPERACION: PestanaPanel[] = ['resumen', 'pedidos', 'flota', 'almacenes', 'bitacora'];
+
 /** Nombre corto del objeto de un detalle, para el botón "‹ Volver" del detalle siguiente. */
 export function tituloDeSeleccion(s: SeleccionResaltable): string {
   if (s.tipo === 'almacen') return `Almacén ${ALMACENES.find((a) => a.id === s.codigo)?.nombre ?? s.codigo}`;
@@ -36,6 +42,8 @@ interface Opciones {
   cerrarPanel: () => void;
   /** Pestaña a la que vuelve el panel mientras no se haya abierto otra; por defecto Incidencias. */
   pestanaInicial?: PestanaPanel;
+  /** Nombres de las pestañas en "‹ Volver"; por defecto TITULO_PESTANA. */
+  titulos?: Record<PestanaPanel, string>;
 }
 
 export interface NavegacionPanel {
@@ -64,7 +72,7 @@ export interface NavegacionPanel {
   limpiar: () => void;
 }
 
-export function useNavegacionPanel({ pestana, abrirPestana, cerrarPanel, pestanaInicial = 'incidencias' }: Opciones): NavegacionPanel {
+export function useNavegacionPanel({ pestana, abrirPestana, cerrarPanel, pestanaInicial = 'incidencias', titulos = TITULO_PESTANA }: Opciones): NavegacionPanel {
   const [detalle, setDetalle] = useState<SeleccionResaltable | null>(null);
   // Detalles anteriores: "Volver" desde un pedido abierto desde un almacén regresa al almacén.
   const [pila, setPila] = useState<SeleccionResaltable[]>([]);
@@ -130,7 +138,7 @@ export function useNavegacionPanel({ pestana, abrirPestana, cerrarPanel, pestana
     panelAbierto: pestana !== null || detalle !== null,
     pestanaActiva: pestana ?? ultimaPestana,
     seleccionPanel: detalle ?? { tipo: pestana ?? ultimaPestana },
-    etiquetaVolver: anterior ? tituloDeSeleccion(anterior) : TITULO_PESTANA[ultimaPestana],
+    etiquetaVolver: anterior ? tituloDeSeleccion(anterior) : titulos[ultimaPestana],
     seleccionar,
     elegirEnMapa,
     resaltar: setResaltado,

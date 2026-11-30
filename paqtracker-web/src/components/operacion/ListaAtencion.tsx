@@ -1,125 +1,150 @@
 import React, { useState } from 'react';
-import { Check, Clock, OctagonX, Warehouse, XCircle, type LucideIcon } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { admisionDeAverias } from '../../hooks/useAverias';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useListaEstable } from '../../hooks/useListaEstable';
 import type { AbrirRegistroAveria } from '../../hooks/useRegistroAveria';
-import { alertasOperacion, type AlertaOperacion, type GrupoAlerta } from '../../lib/atencion';
+import { alertasOperacion, type AlertaOperacion } from '../../lib/atencion';
+import { COLOR_SEMAFORO, COLOR_STOCK } from '../../lib/semaforo';
 import type { Coordenada } from '../../types/domain';
 import type { SeleccionPanel } from '../../types/operacion';
-import { TituloGrupo } from '../ui';
+import { AlmacenIntermedio, InsigniaAveria, MarcaBloqueo, PinDestino } from '../map/simbolos';
 
-// "Requiere atención" del panel: las alertas de la ejecución por gravedad, con filtro por tipo.
+// "Requiere atención": las alertas de la ejecución por tema y con lo urgente primero. El stock bajo va antes de
+// los pedidos porque son pocas filas y así no queda fuera de la vista. Los avisos van plegados. Cada fila lleva
+// el mismo símbolo que su objeto en el mapa.
 
-const GRUPOS: { grupo: GrupoAlerta; etiqueta: string; icono: LucideIcon }[] = [
-  { grupo: 'pedidos', etiqueta: 'Pedidos', icono: Clock },
-  { grupo: 'flota', etiqueta: 'Flota', icono: XCircle },
-  { grupo: 'almacenes', etiqueta: 'Almacenes', icono: Warehouse },
-  { grupo: 'vias', etiqueta: 'Vías', icono: OctagonX },
-];
-
-const FRANJA = { critica: 'bg-critical-600', aviso: 'bg-warn-500' } as const;
 const GRAVEDAD = { critica: 'Crítica', aviso: 'Aviso' } as const;
 
-/** Avisos que se muestran antes de ofrecer "ver más": las críticas se muestran todas. */
-const LIMITE_AVISOS = 6;
-
-const claseChip = (activo: boolean) =>
-  `px-2 py-1 rounded text-body-sm font-sans ${
-    activo ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie border border-neutral-200 text-neutral-600 hover:border-neutral-300'
-  }`;
-
-export const ListaAtencion: React.FC<{
+interface ListaAtencionProps {
   onSeleccionar: (seleccion: SeleccionPanel) => void;
   onCentrar: (punto: Coordenada) => void;
   onRegistrarAveria: AbrirRegistroAveria;
-}> = ({ onSeleccionar, onCentrar, onRegistrarAveria }) => {
+}
+
+export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onCentrar, onRegistrarAveria }) => {
   const datos = useDatosOperacion();
   const admision = admisionDeAverias(datos);
-  const alertas = alertasOperacion(datos);
-  const [filtro, setFiltro] = useState<GrupoAlerta | null>(null);
-  const gruposConAlertas = GRUPOS.filter(({ grupo }) => alertas.some((a) => a.grupo === grupo));
-  // Si el grupo elegido se quedó sin alertas, se vuelve a mostrar todo.
-  const filtroVigente = filtro && gruposConAlertas.some(({ grupo }) => grupo === filtro) ? filtro : null;
-  const { items, propsContenedor } = useListaEstable(
-    alertas.filter((a) => !filtroVigente || a.grupo === filtroVigente),
-    (a) => a.id,
-  );
+  const { items, propsContenedor } = useListaEstable(alertasOperacion(datos), (a) => a.id);
+  const [verAvisos, setVerAvisos] = useState(false);
   const abrir = (a: AlertaOperacion) => (a.accion.tipo === 'seleccionar' ? onSeleccionar(a.accion.seleccion) : onCentrar(a.accion.punto));
-  const [todosLosAvisos, setTodosLosAvisos] = useState(false);
-  const criticas = items.filter((a) => a.gravedad === 'critica');
+
+  const averias = items.filter((a) => a.grupo === 'flota');
+  const stock = items.filter((a) => a.grupo === 'almacenes');
+  const criticos = items.filter((a) => a.grupo === 'pedidos' && a.gravedad === 'critica');
   const avisos = items.filter((a) => a.gravedad === 'aviso');
 
-  const fila = (a: AlertaOperacion) => {
-    const Icono = GRUPOS.find(({ grupo }) => grupo === a.grupo)?.icono ?? XCircle;
+  const simbolo = (a: AlertaOperacion) => {
+    const codigo = a.accion.tipo === 'seleccionar' ? a.accion.seleccion.codigo : '';
+    if (a.grupo === 'flota') {
+      const tipo = datos.flota.find((u) => u.codigo === codigo)?.averia?.tipo ?? 1;
+      return (
+        <svg width="22" height="22" viewBox="-11 -11 22 22">
+          <InsigniaAveria tipo={tipo} />
+        </svg>
+      );
+    }
+    if (a.grupo === 'almacenes') {
+      return (
+        <svg width="22" height="20" viewBox="-13 -12 26 24">
+          <AlmacenIntermedio color={COLOR_STOCK.ROJO} />
+        </svg>
+      );
+    }
+    if (a.grupo === 'vias') {
+      return (
+        <svg width="16" height="16" viewBox="-7 -7 14 14">
+          <MarcaBloqueo />
+        </svg>
+      );
+    }
+    // Pedido: rojo si es crítico, ámbar si va ajustado y gris si espera unidad.
+    const color = a.gravedad === 'critica' ? COLOR_SEMAFORO.ROJO : a.id.startsWith('espera-') ? COLOR_SEMAFORO.VACIO : COLOR_SEMAFORO.AMBAR;
     return (
-      <li key={a.id}>
-        <button type="button" onClick={() => abrir(a)} className="w-full min-h-6 flex items-stretch gap-2.5 py-1.5 rounded text-left hover:bg-neutral-50 transition">
-          <span aria-hidden="true" className={`w-1 self-stretch rounded-full shrink-0 ${FRANJA[a.gravedad]}`} />
-          <span className="flex-1 min-w-0 flex flex-col gap-0.5">
-            <span className="flex items-center gap-1.5">
-              <Icono aria-hidden="true" className="size-3 shrink-0 text-neutral-600" />
-              <span className="sr-only">{`${GRAVEDAD[a.gravedad]}: `}</span>
-              <span className="font-sans text-body-sm font-medium text-neutral-900 truncate">{a.titulo}</span>
-            </span>
-            <span className="font-sans text-caption text-neutral-600 truncate">{a.detalle}</span>
-          </span>
-          {a.momento && <span className="text-caption text-neutral-600 tabular-nums shrink-0">{a.momento}</span>}
-        </button>
-      </li>
+      <svg width="16" height="21" viewBox="-10 -25 20 27">
+        <PinDestino color={color} />
+      </svg>
     );
   };
-  const seccion = (titulo: string, lista: AlertaOperacion[], mostradas = lista) => (
-    <section aria-label={titulo} className="flex flex-col gap-1">
-      <TituloGrupo derecha={lista.length}>{titulo}</TituloGrupo>
-      <ul className="flex flex-col gap-1">{mostradas.map(fila)}</ul>
+
+  const fila = (a: AlertaOperacion) => (
+    <li key={a.id} className="border-t border-neutral-100 first:border-t-0">
+      <button type="button" onClick={() => abrir(a)} className="flex min-h-10 w-full items-center gap-2 rounded-control py-1 text-left transition hover:bg-neutral-50">
+        <span aria-hidden="true" className="flex w-6 shrink-0 justify-center">
+          {simbolo(a)}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="sr-only">{`${GRAVEDAD[a.gravedad]}: `}</span>
+          <span className="font-sans text-body-sm font-semibold text-neutral-900">{a.titulo}</span>
+          <span className="font-sans text-caption text-neutral-600">{a.detalle}</span>
+        </span>
+        {a.momento && <span className="shrink-0 text-body-sm font-semibold tabular-nums text-critical-600">{a.momento}</span>}
+        <span aria-hidden="true" className="shrink-0 text-neutral-400">
+          ›
+        </span>
+      </button>
+    </li>
+  );
+
+  const seccion = (titulo: string, cuerpo: React.ReactNode, derecha?: React.ReactNode) => (
+    <section aria-label={titulo} className="border-b-4 border-neutral-100 px-3 py-2 last:border-b-0">
+      <div className="flex min-h-6 items-center justify-between gap-2">
+        <h3 className="text-body font-semibold text-neutral-900">{titulo}</h3>
+        {derecha}
+      </div>
+      {cuerpo}
     </section>
   );
 
+  // Qué hay plegado, por clase de aviso.
+  const enEspera = avisos.filter((a) => a.id.startsWith('espera-')).length;
+  const ajustados = avisos.filter((a) => a.grupo === 'pedidos').length - enEspera;
+  const bloqueos = avisos.filter((a) => a.grupo === 'vias').length;
+  const detalleAvisos = [
+    enEspera > 0 && `${enEspera} en espera de unidad`,
+    ajustados > 0 && `${ajustados} ${ajustados === 1 ? 'ajustado' : 'ajustados'}`,
+    bloqueos > 0 && `${bloqueos} ${bloqueos === 1 ? 'bloqueo' : 'bloqueos'}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto">
-      <div className="px-3 py-2.5 flex items-start justify-between gap-2.5 border-b border-neutral-200">
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Tipo de alerta">
-          <button type="button" aria-pressed={filtroVigente === null} onClick={() => setFiltro(null)} className={claseChip(filtroVigente === null)}>
-            Todas
-          </button>
-          {gruposConAlertas.map(({ grupo, etiqueta }) => (
-            <button key={grupo} type="button" aria-pressed={filtroVigente === grupo} onClick={() => setFiltro(grupo)} className={claseChip(filtroVigente === grupo)}>
-              {etiqueta}
-            </button>
-          ))}
-        </div>
-        {admision.admite ? (
-          <button type="button" onClick={() => onRegistrarAveria()} className="shrink-0 min-h-6 font-sans text-body-sm font-medium text-critical-600 hover:underline">
-            + Registrar avería
-          </button>
-        ) : (
-          <p className="text-caption text-neutral-600 text-right">{admision.motivo}</p>
-        )}
-      </div>
-      {items.length === 0 ? (
-        <p className="px-3 py-3 flex items-center gap-2 text-body-sm text-neutral-600">
+    <div {...propsContenedor}>
+      {items.length === 0 && (
+        <p className="flex items-center gap-2 px-3 py-2 text-body-sm text-neutral-600">
           <Check aria-hidden="true" className="size-3 shrink-0" />
           Nada requiere atención ahora.
         </p>
-      ) : (
-        <div className="px-3 py-2 flex flex-col gap-3" {...propsContenedor}>
-          {criticas.length > 0 && seccion('Crítico', criticas)}
-          {avisos.length > 0 && (
-            <div className="flex flex-col gap-1">
-              {seccion('Aviso', avisos, todosLosAvisos ? avisos : avisos.slice(0, LIMITE_AVISOS))}
-              {avisos.length > LIMITE_AVISOS && (
-                <button
-                  type="button"
-                  onClick={() => setTodosLosAvisos(!todosLosAvisos)}
-                  className="self-start min-h-6 font-sans text-body-sm font-medium text-primary-600 hover:underline"
-                >
-                  {todosLosAvisos ? 'Mostrar menos' : `Mostrar ${avisos.length - LIMITE_AVISOS} más`}
-                </button>
-              )}
-            </div>
+      )}
+      {seccion(
+        'Averías activas',
+        <>
+          {!admision.admite && <p className="text-caption text-neutral-600">{admision.motivo}</p>}
+          {averias.length === 0 ? <p className="text-body-sm text-neutral-600">Ninguna unidad averiada.</p> : <ul>{averias.map(fila)}</ul>}
+        </>,
+        admision.admite && (
+          <button type="button" onClick={() => onRegistrarAveria()} className="min-h-6 shrink-0 font-sans text-body-sm font-medium text-critical-600 hover:underline">
+            + Registrar avería
+          </button>
+        ),
+      )}
+      {stock.length > 0 && seccion('Stock bajo', <ul>{stock.map(fila)}</ul>)}
+      {criticos.length > 0 && seccion('Pedidos críticos', <ul>{criticos.map(fila)}</ul>, <span className="text-caption text-neutral-600">holgura</span>)}
+      {avisos.length > 0 && (
+        <section aria-label="Avisos" className="px-3 py-2">
+          <button type="button" onClick={() => setVerAvisos((v) => !v)} aria-expanded={verAvisos} className="flex min-h-7 w-full items-center justify-between gap-2 text-left">
+            <span className="text-body font-semibold text-neutral-900">Avisos</span>
+            <span className="flex items-center gap-1 text-body-sm tabular-nums text-neutral-600">
+              {avisos.length}
+              <ChevronDown className={`size-3.5 ${verAvisos ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </span>
+          </button>
+          {verAvisos ? (
+            <ul>{avisos.map(fila)}</ul>
+          ) : (
+            <p className="text-caption text-neutral-600">{detalleAvisos}</p>
           )}
-        </div>
+        </section>
       )}
     </div>
   );

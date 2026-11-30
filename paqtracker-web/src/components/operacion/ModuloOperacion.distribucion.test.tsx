@@ -8,6 +8,7 @@ import { CONSULTA_CELULAR, CONSULTA_PANELES_FLOTANTES } from '../../hooks/useCon
 import { ContextoDatosOperacion } from '../../hooks/useDatosOperacion';
 import { averiasFalsas, datosRubrica, objetoMapa, prepararEntornoMapa } from '../../test/rubrica/escenario';
 import type { DatosOperacion, SubvistaOperacion } from '../../types/operacion';
+import { semanticos } from '../../../tailwind.config.js';
 import { ModuloOperacion } from './ModuloOperacion';
 
 beforeEach(() => {
@@ -58,114 +59,174 @@ function montar(opciones: Opciones = {}) {
   };
 }
 
-const estado = () => screen.queryByRole('complementary', { name: 'Estado de la operación' });
-const trabajo = () => screen.queryByRole('complementary', { name: 'Incidencias, flota y bitácora' });
+const panel = () => screen.queryByRole('complementary', { name: 'Panel de la operación' });
 const tecla = (key: string) => fireEvent.keyDown(window, { key });
-const total = (etiqueta: string) => within(estado()!).getByRole('button', { name: new RegExp(`^${etiqueta}:`) });
+const pestana = (nombre: string) => screen.getByRole('tab', { name: new RegExp(`^${nombre}`) });
+const abrirEstado = () => fireEvent.click(pestana('Estado'));
+const total = (etiqueta: string) => within(panel()!).getByRole('button', { name: new RegExp(`^${etiqueta}:`) });
 const resaltado = () => screen.queryByRole('button', { name: 'Quitar resaltado' });
+const volverAEstado = () => screen.getByRole('button', { name: 'Volver a Estado' });
+const ocultar = () => screen.getByRole('button', { name: 'Ocultar panel' });
+const columnas = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-area] > div')!.style.gridTemplateColumns;
 const pantallaAngosta = () =>
   vi.stubGlobal('matchMedia', (consulta: string) => ({
     matches: consulta === CONSULTA_PANELES_FLOTANTES,
     addEventListener() {},
     removeEventListener() {},
   }));
+const celular = () =>
+  vi.stubGlobal('matchMedia', (consulta: string) => ({
+    matches: consulta === CONSULTA_CELULAR || consulta === CONSULTA_PANELES_FLOTANTES,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
 
-describe('Operación · distribución', () => {
-  it('arranca con los dos paneles cerrados y la ocupación global visible', () => {
-    montar();
-    expect(estado()).toBeNull();
-    expect(trabajo()).toBeNull();
-    const ocupacion = within(screen.getByRole('region', { name: 'Ocupación global' }));
-    expect(ocupacion.getByRole('button', { name: /^Flota: 78 %/ })).toBeTruthy();
-    expect(ocupacion.getByRole('button', { name: /^Almacenes: 25 %/ })).toBeTruthy();
+describe('Operación · distribución: mapa y un solo panel', () => {
+  it('arranca cerrado, con la barra de cinco pestañas y la ocupación a la vista', () => {
+    const { container } = montar();
+    expect(panel()).toBeNull();
+    expect(container.querySelector('[data-zona="estado"]')).toBeNull();
+    expect(screen.getByRole('tablist').getAttribute('aria-orientation')).toBe('vertical');
+    expect(screen.getAllByRole('tab')).toHaveLength(5);
+    expect(pestana('Flota').getAttribute('aria-label')).toContain('78 %');
+    expect(pestana('Almacenes').getAttribute('aria-label')).toContain('25 %');
   });
-  it('el área es un contenedor de tamaño y el mapa pide 70/50 del alto', () => {
+  it('el área es un contenedor de tamaño y el mapa pide 70/50 del alto más el marco de 28 px', () => {
     const { container } = montar();
     expect(container.querySelector('[data-area]')!.className).toContain('[container-type:size]');
     const mapa = container.querySelector('[data-columna="mapa"]')!.className;
-    expect(mapa).toContain('w-[min(100cqw,calc(100cqh*70/50))]');
-    expect(mapa).toContain('h-[min(100cqh,calc(100cqw*50/70))]');
+    // El recuadro es la ciudad en 70/50 con el mismo marco por los cuatro lados.
+    expect(mapa).toContain('w-[min(100cqw,calc((100cqh_-_56px)*70/50_+_56px))]');
+    expect(mapa).toContain('h-[min(100cqh,calc((100cqw_-_56px)*50/70_+_56px))]');
   });
-  it('[ abre el estado, ] el trabajo, F deja solo el mapa y 1–5 eligen pestaña', () => {
+  it('cerrado, la rejilla reserva solo la barra y el lienzo del mapa llena lo demás', () => {
+    const { container } = montar();
+    expect(columnas(container)).toBe('minmax(0,1fr) 84px');
+    expect(container.querySelector('[data-columna="mapa"]')!.parentElement!.className).toContain('bg-margen-mapa');
+    // En claro continúa el marco del mapa; en oscuro es el fondo, para no encender media pantalla.
+    expect(semanticos.claro['margen-mapa']).toBe(semanticos.claro['fuera-mapa']);
+    expect(semanticos.oscuro['margen-mapa']).toBe(semanticos.oscuro.fondo);
+  });
+  it('abierto, el panel llena su columna y lleva las cinco pestañas arriba', () => {
+    montar();
+    abrirEstado();
+    expect(panel()!.parentElement!.className).toContain('w-full');
+    expect(panel()!.parentElement!.className).not.toContain('max-w-');
+    expect(screen.getByRole('tablist', { name: 'Paneles del mapa' }).getAttribute('aria-orientation')).toBe('horizontal');
+  });
+  it('se cierra con un solo control, la lengüeta, en la lista y en un detalle', () => {
+    montar();
+    tecla('3');
+    expect(within(panel()!).getByRole('heading', { name: 'Flota' }).className).toContain('sr-only');
+    expect(screen.queryByRole('button', { name: 'Cerrar panel' })).toBeNull();
+    expect(ocultar().textContent).toBe('Ocultar');
+    expect(ocultar().getAttribute('data-lengueta')).toBe('derecho');
+    expect(ocultar().className).toContain('right-full');
+    expect(ocultar().className).toContain('w-[26px]');
+    expect(ocultar().closest('[role="tablist"]')).toBeNull();
+    fireEvent.click(ocultar());
+    expect(panel()).toBeNull();
+    cleanup();
+    montar({ props: { pedidoAEnfocar: '#1001' } });
+    expect(within(panel()!).getByRole('heading', { name: /#1001/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cerrar panel' })).toBeNull();
+    expect(ocultar()).toBeTruthy();
+  });
+  it('con el panel flotante la lengüeta sigue y el panel no pierde su posición', () => {
+    pantallaAngosta();
+    const { container } = montar();
+    abrirEstado();
+    expect(columnas(container)).toBe('minmax(0,1fr) 84px');
+    expect(ocultar().getAttribute('data-lengueta')).toBe('derecho');
+    expect(panel()!.parentElement!.className).toContain('absolute');
+    expect(panel()!.parentElement!.className).not.toMatch(/(^|\s)relative(\s|$)/);
+  });
+  it('] abre y cierra el panel, F deja solo el mapa y 1–5 eligen pestaña; [ ya no hace nada', () => {
     const { cambios } = montar();
     tecla('[');
-    expect(estado()).toBeTruthy();
+    expect(panel()).toBeNull();
     tecla(']');
-    expect(trabajo()).toBeTruthy();
+    expect(panel()).toBeTruthy();
     tecla('f');
-    expect(estado()).toBeNull();
-    expect(trabajo()).toBeNull();
+    expect(panel()).toBeNull();
     expect(screen.queryByRole('tablist')).toBeNull();
     tecla('f');
-    expect(estado()).toBeTruthy();
-    ['incidencias', 'flota', 'almacenes', 'pedidos', 'bitacora'].forEach((pestana, i) => {
+    expect(panel()).toBeTruthy();
+    ['resumen', 'pedidos', 'flota', 'almacenes', 'bitacora'].forEach((nombre, i) => {
       tecla(String(i + 1));
-      expect(cambios.at(-1)).toBe(pestana);
+      expect(cambios.at(-1)).toBe(nombre);
     });
   });
   it('con la pantalla oculta (visible=false) los atajos no actúan', () => {
     montar({ props: { visible: false } });
-    tecla('[');
-    tecla('1');
-    expect(estado()).toBeNull();
-    expect(trabajo()).toBeNull();
-  });
-  it('abrir el panel de trabajo bajo 1280 px cierra el estado', () => {
-    pantallaAngosta();
-    montar();
-    tecla('[');
-    expect(estado()).toBeTruthy();
     tecla(']');
-    expect(trabajo()).toBeTruthy();
-    expect(estado()).toBeNull();
-    tecla('[');
-    expect(estado()).toBeTruthy();
-    expect(trabajo()).toBeNull();
+    tecla('1');
+    expect(panel()).toBeNull();
   });
 });
 
 describe('Operación · enlaces y navegación', () => {
-  it('?panel=resumen abre el estado y limpia la URL', () => {
-    const { cambios } = montar({ subvista: 'resumen' });
-    expect(estado()).toBeTruthy();
-    expect(trabajo()).toBeNull();
-    expect(cambios).toContain('vivo');
+  it('?panel=resumen abre Estado', () => {
+    montar({ subvista: 'resumen' });
+    expect(pestana('Estado').getAttribute('aria-selected')).toBe('true');
+    expect(within(panel()!).getByRole('region', { name: 'Averías activas' })).toBeTruthy();
+  });
+  it('?panel=incidencias (enlaces viejos) abre Estado y corrige la URL', () => {
+    const { cambios } = montar({ subvista: 'incidencias' });
+    expect(pestana('Estado').getAttribute('aria-selected')).toBe('true');
+    expect(cambios).toContain('resumen');
   });
   it('?panel=bitacora abre Eventos', () => {
     montar({ subvista: 'bitacora' });
-    expect(screen.getByRole('tab', { name: 'Eventos' }).getAttribute('aria-selected')).toBe('true');
-    expect(estado()).toBeNull();
+    expect(pestana('Eventos').getAttribute('aria-selected')).toBe('true');
   });
   it('pedidoAEnfocar abre el detalle del pedido', () => {
     montar({ props: { pedidoAEnfocar: '#1001' } });
-    expect(within(trabajo()!).getByRole('heading', { name: /#1001/ })).toBeTruthy();
+    expect(within(panel()!).getByRole('heading', { name: /#1001/ })).toBeTruthy();
+  });
+  it('al volver a montar arranca cerrado aunque se haya dejado abierto', () => {
+    montar();
+    abrirEstado();
+    cleanup();
+    montar();
+    expect(panel()).toBeNull();
+  });
+  it('al ocultar y mostrar la pantalla (visible) conserva lo abierto', () => {
+    const { actualizar } = montar({ props: { visible: true } });
+    abrirEstado();
+    actualizar(undefined, { visible: false });
+    actualizar(undefined, { visible: true });
+    expect(panel()).toBeTruthy();
   });
 });
 
 describe('Operación · resaltar un total', () => {
-  const conCriticosFiltrados = () =>
-    within(screen.getByRole('group', { name: 'Filtrar pedidos' }))
-      .getByRole('button', { name: 'Críticos' })
-      .getAttribute('aria-pressed');
+  const conCriticosFiltrados = () => screen.getByRole('status', { name: 'Filtros activos' }).textContent;
 
-  it('pulsar Críticos abre Pedidos filtrado y resalta; pulsarlo otra vez quita el resaltado y deja la lista', () => {
+  it('pulsar Críticos abre Pedidos filtrado y resalta; se vuelve a Estado y pulsarlo otra vez quita el resaltado', () => {
     const { container } = montar();
-    tecla('[');
+    abrirEstado();
     fireEvent.click(total('Críticos'));
-    expect(conCriticosFiltrados()).toBe('true');
-    expect(resaltado()).toBeTruthy();
+    expect(pestana('Pedidos').getAttribute('aria-selected')).toBe('true');
+    expect(conCriticosFiltrados()).toBe('Críticos');
     expect(screen.getByText('Resaltado: 1 pedido crítico')).toBeTruthy();
     expect(objetoMapa(container, 'vehiculo:A-01')!.getAttribute('opacity')).toBe('0.2');
     expect(objetoMapa(container, 'vehiculo:M-01')!.getAttribute('opacity')).toBeNull();
+    fireEvent.click(volverAEstado());
+    expect(total('Críticos').getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(total('Críticos'));
     expect(resaltado()).toBeNull();
-    expect(conCriticosFiltrados()).toBe('true');
     expect(objetoMapa(container, 'vehiculo:A-01')!.getAttribute('opacity')).toBeNull();
+  });
+  it('elegir una pestaña a mano no ofrece volver a Estado', () => {
+    montar();
+    fireEvent.click(pestana('Pedidos'));
+    expect(screen.queryByRole('button', { name: 'Volver a Estado' })).toBeNull();
   });
   it('un total resaltado se recalcula con otra instantánea y Esc lo quita', () => {
     const datos = datosRubrica();
     const { actualizar } = montar({ datos });
-    tecla('[');
+    abrirEstado();
     fireEvent.click(total('Críticos'));
     const sinCriticos = {
       ...datos,
@@ -178,30 +239,11 @@ describe('Operación · resaltar un total', () => {
   });
   it('si nada del total está en el mapa, no se atenúa', () => {
     const { container } = montar();
-    tecla('[');
+    abrirEstado();
     fireEvent.click(total('Disponibles'));
     expect(screen.getByText('Resaltado: 1 unidad disponible · 1 no está en el mapa')).toBeTruthy();
     expect(container.querySelectorAll('[data-objeto][opacity]')).toHaveLength(0);
-    expect(screen.getByRole('tab', { name: /^Flota/ }).getAttribute('aria-selected')).toBe('true');
-  });
-});
-
-describe('Operación · estado de los paneles', () => {
-  it('al volver a montar arranca cerrado aunque se haya dejado abierto', () => {
-    montar();
-    tecla('[');
-    cleanup();
-    montar();
-    expect(estado()).toBeNull();
-  });
-  it('al ocultar y mostrar la pantalla (visible) conserva lo abierto', () => {
-    const { actualizar } = montar({ props: { visible: true } });
-    tecla('[');
-    tecla(']');
-    actualizar(undefined, { visible: false });
-    actualizar(undefined, { visible: true });
-    expect(estado()).toBeTruthy();
-    expect(trabajo()).toBeTruthy();
+    expect(pestana('Flota').getAttribute('aria-selected')).toBe('true');
   });
 });
 
@@ -216,7 +258,7 @@ describe('Operación · avisos sobre el mapa', () => {
     expect(anunciado()).toBe('Sin actualizaciones');
     expect(aviso()).toContain('hace 13 s');
   });
-  it('dato de hace 12 s: aviso con los paneles cerrados', () => {
+  it('dato de hace 12 s: aviso con el panel cerrado', () => {
     montar({ props: { segundosDesdeActualizacion: 12 } });
     expect(aviso()).toContain('Sin actualizaciones hace 12 s');
   });
@@ -228,7 +270,7 @@ describe('Operación · avisos sobre el mapa', () => {
     montar({ props: { segundosDesdeActualizacion: 3 } });
     expect(screen.queryByText(/Sin conexión|Sin actualizaciones/)).toBeNull();
   });
-  it('un crítico nuevo se avisa y "Ver" abre Incidencias', () => {
+  it('un crítico nuevo se avisa y "Ver" abre Estado', () => {
     const datos = datosRubrica();
     const sinAveria = { ...datos, flota: datos.flota.map((u) => (u.codigo === 'B-01' ? { ...u, estado: 'DISPONIBLE' as const } : u)) };
     const { actualizar, cambios } = montar({ datos: sinAveria });
@@ -236,7 +278,7 @@ describe('Operación · avisos sobre el mapa', () => {
     act(() => actualizar(datos));
     expect(screen.getByText(/Crítico nuevo: Bicicleta B-01/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Ver' }));
-    expect(cambios.at(-1)).toBe('incidencias');
+    expect(cambios.at(-1)).toBe('resumen');
     expect(screen.queryByText(/Crítico nuevo/)).toBeNull();
   });
   it('la versión y el commit se ven sobre el mapa al iniciar', () => {
@@ -253,14 +295,14 @@ describe('Operación · atajos desactivables (WCAG 2.1.4)', () => {
     expect(interruptor.checked).toBe(true);
     fireEvent.click(interruptor);
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
-    tecla('[');
-    expect(estado()).toBeNull();
+    tecla(']');
+    expect(panel()).toBeNull();
     cleanup();
     montar();
-    tecla('[');
-    expect(estado()).toBeNull();
+    tecla(']');
+    expect(panel()).toBeNull();
     // Esc sigue funcionando: quita el resaltado.
-    fireEvent.click(screen.getByRole('button', { name: /Abrir estado de la operación/ }));
+    abrirEstado();
     fireEvent.click(total('Críticos'));
     tecla('Escape');
     tecla('Escape');
@@ -269,24 +311,15 @@ describe('Operación · atajos desactivables (WCAG 2.1.4)', () => {
 });
 
 describe('Operación · celular', () => {
-  const celular = () =>
-    vi.stubGlobal('matchMedia', (consulta: string) => ({
-      matches: consulta === CONSULTA_CELULAR || consulta === CONSULTA_PANELES_FLOTANTES,
-      addEventListener() {},
-      removeEventListener() {},
-    }));
   const sigue = (antes: Element, despues: Element) =>
     Boolean(antes.compareDocumentPosition(despues) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-  it('la franja del estado y la barra de pestañas van bajo el mapa', () => {
+  it('la barra va en horizontal bajo el mapa', () => {
     celular();
     const { container } = montar();
-    const mapa = container.querySelector('[data-columna="mapa"]')!;
-    const franja = screen.getByRole('button', { name: /Abrir estado de la operación/ });
     const barra = screen.getByRole('tablist');
     expect(barra.getAttribute('aria-orientation')).toBe('horizontal');
-    expect(sigue(mapa, franja)).toBe(true);
-    expect(sigue(franja, barra)).toBe(true);
+    expect(sigue(container.querySelector('[data-columna="mapa"]')!, barra)).toBe(true);
   });
   it('la versión va fuera del recuadro del mapa, donde sus controles no la tapan (A01)', () => {
     celular();
@@ -294,13 +327,14 @@ describe('Operación · celular', () => {
     expect(container.querySelector('[data-columna="mapa"]')!.textContent).not.toContain(__APP_VERSION__);
     expect(screen.getByText(`v${__APP_VERSION__} · ${__APP_COMMIT__}`)).toBeTruthy();
   });
-  it('un panel abierto ocupa toda el área', () => {
+  it('el panel abierto ocupa toda el área y se cierra con un botón dentro, sin lengüeta', () => {
     celular();
-    montar();
-    tecla('[');
-    expect(estado()!.className).toContain('inset-0');
-    tecla(']');
-    expect(trabajo()!.parentElement!.className).toContain('inset-0');
+    const { container } = montar();
+    abrirEstado();
+    expect(panel()!.parentElement!.className).toContain('inset-0');
+    expect(container.querySelector('[data-lengueta]')).toBeNull();
+    fireEvent.click(ocultar());
+    expect(panel()).toBeNull();
   });
 });
 
@@ -309,32 +343,22 @@ describe('Operación · el foco del teclado no se pierde (WCAG 2.4.3)', () => {
     act(() => elemento.focus());
     fireEvent.click(elemento);
   };
-  const boton = (nombre: string | RegExp) => screen.getByRole('button', { name: nombre });
-  const pestana = (nombre: string) => screen.getByRole('tab', { name: new RegExp(`^${nombre}`) });
 
-  it('abrir el estado lo deja en "Ocultar"; ocultarlo lo devuelve al botón que lo abre', () => {
-    montar();
-    activar(boton(/Abrir estado de la operación/));
-    expect(document.activeElement).toBe(boton('Ocultar estado de la operación'));
-    activar(boton('Ocultar estado de la operación'));
-    expect(document.activeElement).toBe(boton(/Abrir estado de la operación/));
-  });
   it('abrir una pestaña lo deja en ella; ocultar el panel lo devuelve a esa pestaña', () => {
     montar();
     activar(pestana('Pedidos'));
     expect(document.activeElement).toBe(pestana('Pedidos'));
-    activar(boton('Ocultar panel de trabajo'));
+    activar(ocultar());
     expect(document.activeElement).toBe(pestana('Pedidos'));
   });
   it('"Mostrar paneles" deja el foco en el botón Solo mapa', () => {
     montar();
     tecla('f');
-    activar(boton('Mostrar paneles'));
-    expect(document.activeElement).toBe(boton('Solo mapa'));
+    activar(screen.getByRole('button', { name: 'Mostrar paneles' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Solo mapa' }));
   });
-  it('un atajo con el foco fuera de los paneles no lo mueve', () => {
+  it('un atajo con el foco fuera del panel no lo mueve', () => {
     montar();
-    tecla('[');
     tecla(']');
     expect(document.activeElement).toBe(document.body);
   });

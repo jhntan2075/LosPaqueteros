@@ -102,6 +102,7 @@ export default function App() {
                       segundosDesdeActualizacion={segundosActualizado}
                       pedidoAEnfocar={pedidoAEnfocar}
                       onPedidoEnfocado={limpiarPedidoAEnfocar}
+                      onRegistrarPedido={() => abrirPedidos('registrar')}
                     />
                   </div>
                 )}

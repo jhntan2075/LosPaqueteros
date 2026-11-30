@@ -54,15 +54,18 @@ export const CORTE_HOLGURA = {
   get ambar() { return obtenerRangos().holgura.ambar; },
 };
 
-/** Ocupación de un almacén intermedio (semáforo + vacío de la rúbrica, rojo = lleno). */
+/**
+ * Stock de un almacén intermedio (semáforo + vacío, verde = abastecido): vacío hasta `vacio`, rojo por debajo
+ * de `rojo` y ámbar por debajo de `ambar`. Los dos últimos son los de la alerta de stock bajo de la API.
+ */
 export const CORTE_STOCK = {
   get vacio() { return obtenerRangos().ocupacionAlmacen.vacio; },
-  get ambar() { return obtenerRangos().ocupacionAlmacen.ambar; },
-  get rojo() { return obtenerRangos().ocupacionAlmacen.rojo; },
+  get rojo() { return obtenerRangos().inventario.rojo; },
+  get ambar() { return obtenerRangos().inventario.ambar; },
 };
 
 /**
- * Alerta de stock bajo de un almacén intermedio (LE-078), aparte del semáforo de ocupación. La calcula
+ * Alerta de stock bajo de un almacén intermedio (LE-078): salta en el nivel rojo del stock. La calcula
  * paqtracker-api con los mismos cortes.
  */
 export const CORTE_INVENTARIO = {

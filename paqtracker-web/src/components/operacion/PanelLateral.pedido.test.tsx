@@ -23,7 +23,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const panel = () => within(screen.getByRole('complementary', { name: 'Incidencias, flota y bitácora' }));
+const panel = () => within(screen.getByRole('complementary', { name: /^(Panel de la operación|Incidencias, flota y bitácora)$/ }));
 const tocar = (elemento: Element) => {
   fireEvent.pointerDown(elemento, { button: 0, clientX: 50, clientY: 50, pointerId: 1 });
   fireEvent.pointerUp(elemento, { button: 0, clientX: 50, clientY: 50, pointerId: 1 });

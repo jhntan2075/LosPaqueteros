@@ -4,8 +4,9 @@ import { useAtajosOperacion } from '../../hooks/useAtajosOperacion';
 import { CONSULTA_CELULAR, CONSULTA_PANELES_FLOTANTES, useConsultaMedios } from '../../hooks/useConsultaMedios';
 import { useCriticosNuevos } from '../../hooks/useCriticosNuevos';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
-import { useNavegacionPanel } from '../../hooks/useNavegacionPanel';
+import { PESTANAS_OPERACION, TITULO_OPERACION, useNavegacionPanel } from '../../hooks/useNavegacionPanel';
 import { alertasOperacion } from '../../lib/atencion';
+import { columnasOperacion } from '../../lib/columnasOperacion';
 import { listaDelFoco, mismoFoco, objetosDelFoco, type FocoOperacion } from '../../lib/focoOperacion';
 import { fueraDelAlmacen, resumenRiesgo } from '../../lib/operacion';
 import { guardarPreferencia, leerPreferencia } from '../../lib/preferencias';
@@ -14,22 +15,20 @@ import type { PestanaPanel, SubvistaOperacion } from '../../types/operacion';
 import { GridMap, type DestinoMapa, type GridMapHandle } from '../map/GridMap';
 import { AvisoCriticos } from './AvisoCriticos';
 import { AvisoDatoAtrasado } from './AvisoDatoAtrasado';
-import { BarraPaneles } from './BarraPaneles';
+import { AvisoSinPedidos } from './AvisoSinPedidos';
+import { BarraInstrumentos } from './BarraInstrumentos';
 import { DialogoAyudaOperacion } from './DialogoAyudaOperacion';
-import { PanelEstado } from './PanelEstado';
+import { LenguetaPanel } from './LenguetaPanel';
 import { PanelLateral } from './PanelLateral';
 import { VersionApp } from './VersionApp';
 
-// Operación día a día. A la izquierda, el estado de la operación (cuánto); al centro, el mapa de la ejecución
-// que difunde paqtracker-api (dónde); a la derecha, Incidencias, Flota, Almacenes, Pedidos y Eventos (cuál).
-// El mapa conserva la proporción 70:50 de la malla y llena el alto; los paneles se reparten el ancho restante.
-// Cada dato vive en un solo lugar y los dos paneles arrancan cerrados.
+// Operación día a día: el mapa de la ejecución que difunde paqtracker-api (dónde) y un solo panel a la derecha,
+// con Estado, Pedidos, Flota, Almacenes y Eventos. La barra cerrada ya dice cuánto; Estado reúne los totales y lo
+// que requiere atención; las otras pestañas nombran cuál. El mapa conserva la proporción 70:50 de la malla y llena
+// el alto; el ancho que sobra es del lienzo, con el mapa al centro. El panel arranca cerrado.
 
-const PESTANAS_OPERACION: PestanaPanel[] = ['incidencias', 'flota', 'almacenes', 'pedidos', 'bitacora'];
 const CLAVE_SIN_ATAJOS = 'paqtracker.atajosDesactivados';
 
-/** Anchos en px: franjas cerradas y mínimos de los paneles abiertos. */
-const ANCHO = { franjaEstado: 68, barraTrabajo: 64, estado: 212, trabajo: 264 };
 
 const claseBotonMapa =
   'w-8 h-8 flex items-center justify-center rounded-control transition cursor-pointer hover:bg-neutral-100 hover:text-neutral-900';
@@ -49,6 +48,8 @@ interface ModuloOperacionProps {
   visible?: boolean;
   segundosDesdeActualizacion?: number;
   conectado?: boolean;
+  /** Abre el registro de pedidos, desde el aviso de operación sin pedidos. */
+  onRegistrarPedido?: () => void;
 }
 
 export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
@@ -60,17 +61,14 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
   visible = true,
   segundosDesdeActualizacion,
   conectado = true,
+  onRegistrarPedido,
 }) => {
   const datos = useDatosOperacion();
-  // Con poco ancho los paneles se superponen al mapa y se taparían entre sí: uno abierto a la vez.
+  // Con poco ancho el panel se superpone al mapa.
   const flotantes = useConsultaMedios(CONSULTA_PANELES_FLOTANTES);
-  // En celular todo se apila: mapa, franja del estado y pestañas; un panel abierto ocupa toda el área.
+  // En celular todo se apila: mapa y barra de pestañas; el panel abierto ocupa toda el área.
   const celular = useConsultaMedios(CONSULTA_CELULAR);
   const mapaRef = useRef<GridMapHandle>(null);
-  // `?panel=resumen` (enlaces viejos) es el estado de la operación; el resto son pestañas del panel derecho.
-  const esEnlaceDeEstado = subvista === 'resumen';
-  // No se guarda: la pantalla siempre arranca con el mapa libre (C11, E01).
-  const [estadoAbierto, setEstadoAbierto] = useState(esEnlaceDeEstado);
   const [enfoque, setEnfoque] = useState(false);
   const [ayudaAbierta, setAyudaAbierta] = useState(false);
   const [sinAtajos, setSinAtajos] = useState(() => leerPreferencia(CLAVE_SIN_ATAJOS));
@@ -79,12 +77,17 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
   // Total resaltado y filtro con el que se abrió su lista.
   const [foco, setFoco] = useState<FocoOperacion | null>(null);
   const [filtros, setFiltros] = useState<NonNullable<React.ComponentProps<typeof PanelLateral>['filtros']>>({ version: 0 });
+  // La lista se abrió desde un total de Estado: ofrece volver.
+  const [desdeEstado, setDesdeEstado] = useState(false);
 
-  const pestanaPanel = subvista === 'vivo' || esEnlaceDeEstado ? null : subvista;
+  // `?panel=incidencias` (enlaces anteriores) es hoy parte de Estado.
+  const pestanaPanel = subvista === 'vivo' ? null : subvista === 'incidencias' ? 'resumen' : subvista;
   const nav = useNavegacionPanel({
     pestana: pestanaPanel,
     abrirPestana: onCambiarSubvista,
     cerrarPanel: () => onCambiarSubvista('vivo'),
+    pestanaInicial: 'resumen',
+    titulos: TITULO_OPERACION,
   });
   const { panelAbierto } = nav;
   // Destino por centrar: se reintenta con cada instantánea hasta que el mapa midió su contenedor.
@@ -100,22 +103,17 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
   const unidadesEnMapa = datos.flota.filter(fueraDelAlmacen);
   const objetos = foco ? objetosDelFoco(datos, foco) : null;
   const alertas = alertasOperacion(datos);
-  const criticas = alertas.filter((a) => a.gravedad === 'critica').length;
-  const incidenciasALaVista = !enfoque && panelAbierto && nav.seleccionPanel.tipo === 'incidencias';
-  const nuevos = useCriticosNuevos(alertas, visible && !incidenciasALaVista);
+  const atencionALaVista = !enfoque && panelAbierto && nav.seleccionPanel.tipo === 'resumen';
+  const nuevos = useCriticosNuevos(alertas, visible && !atencionALaVista);
 
-  // Abrir o cerrar un panel quita del documento el control pulsado y el foco cae en <body>: se devuelve a la
+  // Abrir o cerrar el panel quita del documento el control pulsado y el foco cae en <body>: se devuelve a la
   // misma zona (WCAG 2.4.3). Solo si se perdió: los atajos usados desde fuera no lo mueven.
   const refArea = useRef<HTMLDivElement>(null);
-  const zonaConFoco = useRef<'estado' | 'mapa' | 'trabajo' | null>(null);
+  const zonaConFoco = useRef<'mapa' | 'trabajo' | null>(null);
   const buscarEnArea = (selector: string) => refArea.current?.querySelector<HTMLElement>(selector);
   useEffect(() => {
-    if (document.activeElement !== document.body || zonaConFoco.current !== 'estado') return;
-    buscarEnArea('[data-zona="estado"] button')?.focus();
-  }, [estadoAbierto, enfoque]);
-  useEffect(() => {
     const zona = zonaConFoco.current;
-    if (document.activeElement !== document.body || zona === null || zona === 'estado') return;
+    if (document.activeElement !== document.body || zona === null) return;
     const pestana = buscarEnArea(`[data-zona="trabajo"] [data-pestana="${nav.pestanaActiva}"]`);
     // Desde el mapa sin panel abierto (p. ej. "Mostrar paneles") el foco queda en su botón de Solo mapa.
     (zona === 'mapa' && !panelAbierto ? buscarEnArea('[aria-label="Solo mapa"]') : pestana)?.focus();
@@ -123,22 +121,18 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
 
   const cerrarPanel = () => {
     setSiguiendo(null);
+    setDesdeEstado(false);
     nav.cerrar();
-  };
-  const alternarEstado = () => {
-    // En modo enfoque, pedir un panel sale del enfoque y lo muestra.
-    const abrir = enfoque || !estadoAbierto;
-    setEnfoque(false);
-    setEstadoAbierto(abrir);
-    if (abrir && flotantes && panelAbierto) cerrarPanel();
   };
   const olvidarFiltros = () => setFiltros(({ version }) => ({ version }));
   /** Elegir una pestaña a mano abre su lista sin el filtro de un total anterior. */
   const abrirPestana = (tipo: PestanaPanel) => {
     setEnfoque(false);
+    setDesdeEstado(false);
     olvidarFiltros();
     nav.seleccionar({ tipo } as Parameters<typeof nav.seleccionar>[0]);
   };
+  // En modo enfoque, pedir el panel sale del enfoque y lo muestra.
   const alternarPanel = () => (panelAbierto && !enfoque ? cerrarPanel() : abrirPestana(nav.pestanaActiva));
 
   const elegirTotal = (elegido: FocoOperacion) => {
@@ -149,6 +143,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
     setFoco(elegido);
     const lista = listaDelFoco(elegido);
     setFiltros(({ version }) => ({ version: version + 1, [lista.pestana]: lista.filtro }));
+    setDesdeEstado(true);
     nav.seleccionar({ tipo: lista.pestana });
   };
 
@@ -164,7 +159,6 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
   useAtajosOperacion(
     visible,
     {
-      alternarEstado,
       alternarPanel,
       alternarEnfoque: () => setEnfoque((activo) => !activo),
       alternarLeyenda: () => mapaRef.current?.alternarLeyenda(),
@@ -180,19 +174,10 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
     !sinAtajos,
   );
 
-  // Un enlace viejo (?panel=resumen) abre el estado y deja la URL sin panel.
+  // Un enlace anterior (?panel=incidencias) queda con la URL de Estado.
   useEffect(() => {
-    if (!esEnlaceDeEstado) return;
-    // oxlint-disable-next-line react/set-state-in-effect
-    setEstadoAbierto(true);
-    onCambiarSubvista('vivo');
-  }, [esEnlaceDeEstado, onCambiarSubvista]);
-
-  // Con paneles flotantes, al abrirse el de trabajo (desde donde sea) el estado se repliega.
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect
-    if (flotantes && panelAbierto) setEstadoAbierto(false);
-  }, [flotantes, panelAbierto]);
+    if (subvista === 'incidencias') onCambiarSubvista('resumen');
+  }, [subvista, onCambiarSubvista]);
 
   // Seguir una unidad: con cada instantánea la cámara va a su posición; si ya no existe o volvió al almacén, se suelta.
   useEffect(() => {
@@ -229,44 +214,13 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
     if (porCentrarRef.current && panelAbierto && mapaRef.current?.centrarEn(porCentrarRef.current)) porCentrarRef.current = null;
   }, [datos, panelAbierto]);
 
-  const conteos = { incidencias: criticas };
-  const anchoEstado = enfoque ? 0 : estadoAbierto ? ANCHO.estado : ANCHO.franjaEstado;
-  const anchoTrabajo = enfoque ? 0 : panelAbierto ? ANCHO.trabajo : ANCHO.barraTrabajo;
-  const columnas = flotantes
-    ? `${enfoque ? 0 : ANCHO.franjaEstado}px minmax(0,1fr) ${enfoque ? 0 : ANCHO.barraTrabajo}px`
-    : `minmax(${anchoEstado}px,.8fr) minmax(0,calc(100cqh*70/50)) minmax(${anchoTrabajo}px,1fr)`;
+  const columnas = columnasOperacion({ panelAbierto: Boolean(panelAbierto), flotantes, enfoque });
 
-  const zonaEstado = (
-    <div key="estado" data-zona="estado" onFocus={() => (zonaConFoco.current = 'estado')} className={`flex min-h-0 min-w-0 ${celular ? 'shrink-0' : 'justify-start'} ${flotantes ? '' : 'relative'}`}>
-      {!enfoque && (
-        <PanelEstado
-          abierto={estadoAbierto}
-          onAlternar={alternarEstado}
-          foco={foco}
-          onElegir={elegirTotal}
-          onAbrirFlota={() => abrirPestana('flota')}
-          onAbrirAlmacenes={() => abrirPestana('almacenes')}
-          segundosDesdeActualizacion={segundosDesdeActualizacion}
-          className={
-            !estadoAbierto
-              ? celular
-                ? 'h-auto flex-row items-center justify-center border-r-0 border-t [&>button]:flex-row [&_section]:flex-row [&_section]:items-center [&_section]:border-t-0 [&_section]:pt-0'
-                : 'w-[68px] shrink-0'
-              : celular
-                ? 'absolute inset-0 z-30'
-                : flotantes
-                  ? 'absolute inset-y-0 left-0 z-30 w-[min(320px,calc(100%-72px))] shadow-overlay'
-                  : 'max-w-[440px]'
-          }
-        />
-      )}
-    </div>
-  );
   const zonaMapa = (
-    <div key="mapa" data-zona="mapa" onFocus={() => (zonaConFoco.current = 'mapa')} className={`relative grid min-h-0 min-w-0 place-items-center overflow-hidden [container-type:size] ${celular ? 'flex-1' : ''}`}>
+    <div key="mapa" data-zona="mapa" onFocus={() => (zonaConFoco.current = 'mapa')} className={`relative grid min-h-0 min-w-0 place-items-center overflow-hidden bg-margen-mapa [container-type:size] ${celular ? 'flex-1' : ''}`}>
       <div
         data-columna="mapa"
-        className="relative flex h-[min(100cqh,calc(100cqw*50/70))] w-[min(100cqw,calc(100cqh*70/50))] overflow-hidden bg-lienzo-mapa outline outline-1 -outline-offset-1 outline-neutral-200"
+        className="relative flex h-[min(100cqh,calc((100cqw_-_56px)*50/70_+_56px))] w-[min(100cqw,calc((100cqh_-_56px)*70/50_+_56px))] overflow-hidden bg-fuera-mapa"
       >
         <GridMap
           ref={mapaRef}
@@ -284,7 +238,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
           // En celular el recuadro es bajo y sus controles taparían la versión: va debajo del mapa.
           pie={celular ? undefined : <VersionApp />}
           onSeleccionar={nav.elegirEnMapa}
-          onAbrirIncidencias={() => abrirPestana('incidencias')}
+          onAbrirIncidencias={() => abrirPestana('resumen')}
           onHoverCoordenada={onHoverCoordenada}
           onVistaMovida={() => setSiguiendo(null)}
           controlesExtra={
@@ -311,17 +265,18 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
             </>
           }
         />
-        {/* Una sola columna, por prioridad: dato atrasado, críticos, resaltado, seguimiento. Nunca se superponen. */}
+        {/* Una sola columna, por prioridad: dato atrasado, críticos, sin pedidos, resaltado, seguimiento. Nunca se superponen. */}
         <div className="pointer-events-none absolute left-1/2 top-14 z-10 flex max-w-[calc(100%-96px)] -translate-x-1/2 flex-col items-center gap-1.5">
           <AvisoDatoAtrasado conectado={conectado} segundos={segundosDesdeActualizacion} />
           <AvisoCriticos
             alertas={nuevos.nuevas}
             onVer={() => {
-              abrirPestana('incidencias');
+              abrirPestana('resumen');
               nuevos.descartar();
             }}
             onDescartar={nuevos.descartar}
           />
+          {!celular && <AvisoSinPedidos onRegistrar={onRegistrarPedido} />}
           {objetos && (
             <div className={clasePildora}>
               <span role="status">Resaltado: {objetos.etiqueta}</span>
@@ -351,9 +306,15 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
         </div>
       </div>
       {celular && (
-        <div className="absolute bottom-1 right-1">
-          <VersionApp />
-        </div>
+        <>
+          {/* El recuadro es bajo: el aviso va en la franja libre de arriba para no tapar los almacenes. */}
+          <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex justify-center">
+            <AvisoSinPedidos onRegistrar={onRegistrarPedido} />
+          </div>
+          <div className="absolute bottom-1 right-1">
+            <VersionApp />
+          </div>
+        </>
       )}
     </div>
   );
@@ -367,19 +328,16 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
                 ? 'absolute inset-0 z-40'
                 : flotantes
                   ? 'absolute inset-y-0 right-0 z-30 w-[min(360px,calc(100%-72px))] shadow-overlay'
-                  : 'w-full max-w-[440px]'
+                  : 'relative w-full'
             }`}
           >
-            <BarraPaneles
-              integrada
-              pestanas={PESTANAS_OPERACION}
-              activa={nav.pestanaActiva}
-              onSeleccionar={abrirPestana}
-              conteos={conteos}
-              onOcultar={cerrarPanel}
-            />
+            {!celular && <LenguetaPanel etiqueta="Ocultar panel" titulo="Ocultar ( ] )" onClick={cerrarPanel} />}
+            <BarraInstrumentos forma="tablero" activa={nav.pestanaActiva} onSeleccionar={abrirPestana} onOcultar={celular ? cerrarPanel : undefined} />
             <PanelLateral
               variante="columna"
+              foco={foco}
+              onElegir={elegirTotal}
+              volverAEstado={desdeEstado ? () => abrirPestana('resumen') : undefined}
               filtros={filtros}
               siguiendo={siguiendo}
               onSeguir={setSiguiendo}
@@ -394,14 +352,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
             />
           </div>
         ) : (
-          <BarraPaneles
-            pestanas={PESTANAS_OPERACION}
-            orientacion={celular ? 'horizontal' : 'vertical'}
-            activa={null}
-            onSeleccionar={abrirPestana}
-            conteos={conteos}
-            className={celular ? 'w-full flex-row border-l-0 border-t [&>button]:flex-1 [&>button]:border-l-0 [&>button]:border-t-2' : 'h-full'}
-          />
+          <BarraInstrumentos forma={celular ? 'fila' : 'riel'} activa={null} onSeleccionar={abrirPestana} />
         ))}
     </div>
   );
@@ -413,7 +364,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
         className={celular ? 'flex h-full flex-col' : 'grid h-full'}
         style={celular ? undefined : { gridTemplateRows: 'minmax(0,1fr)', gridTemplateColumns: columnas }}
       >
-        {celular ? [zonaMapa, zonaEstado, zonaTrabajo] : [zonaEstado, zonaMapa, zonaTrabajo]}
+        {[zonaMapa, zonaTrabajo]}
       </div>
       {ayudaAbierta && (
         <DialogoAyudaOperacion

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useImperativeHandle, forwardRef, useMemo } from 'react';
 import { ZoomIn, ZoomOut, Maximize2, MapIcon, ListFilter, X } from 'lucide-react';
 import { ALMACENES, MALLA_ALTO_KM, MALLA_ANCHO_KM, TIPOS_UNIDAD, UNIDADES, type IdAlmacen } from '../../config/dominio';
-import { alertaStockBajo, NOMBRE_CARGA, NOMBRE_HOLGURA, SITUACION_UNIDAD, nombreAveria } from '../../config/glosario';
+import { alertaStockBajo, NOMBRE_CARGA, NOMBRE_STOCK, NOMBRE_HOLGURA, SITUACION_UNIDAD, nombreAveria } from '../../config/glosario';
 import { useCerrarConEscape } from '../../hooks/useCerrarConEscape';
 import { useTamanoElemento } from '../../hooks/useTamanoElemento';
 import { capitalizar, formatearMomento } from '../../lib/formato';
@@ -23,7 +23,7 @@ import {
 import { opcionesBusqueda, type OpcionBusqueda } from '../../lib/busquedaMapa';
 import { fueraDelAlmacen, ocupacionAlmacenes, ocupacionFlota } from '../../lib/operacion';
 import { almacenPasaFiltros, cantidadFiltros, guardarFiltros, leerFiltros, SIN_FILTROS, unidadPasaFiltros, type FiltrosMapa as Filtros } from '../../lib/filtrosMapa';
-import { COLOR_SEMAFORO, NIVELES_CARGA, nivelDeOcupacion, type NivelCarga } from '../../lib/semaforo';
+import { COLOR_STOCK, NIVELES_CARGA, nivelDeOcupacion, type NivelCarga } from '../../lib/semaforo';
 import { destinoResaltado, unidadesResaltadas, type SeleccionResaltable } from '../../lib/envios';
 import { colorDeUnidad, iconoDeUnidad } from './iconosVehiculo';
 import type { Capa } from './capas';
@@ -34,6 +34,9 @@ import { LeyendaMapa } from './LeyendaMapa';
 import {
   AlmacenCentral,
   AlmacenIntermedio,
+  AreaClic,
+  ESCALA_ICONO,
+  GROSOR_LINEA_BLOQUEO,
   CENTRO_CABEZA_PIN,
   COLOR_EN_ENTREGA,
   InsigniaAveria,
@@ -125,9 +128,11 @@ interface GridMapProps {
  * La malla de 70 × 50 km se encuadra completa ('contener') con márgenes para que todos los
  * vehículos, almacenes y destinos se vean a la primera sin recortes. Los controles flotan sobre el mapa.
  */
+/** Ancho del marco; Operación suma dos veces esta medida al dimensionar el recuadro del mapa. */
+const MARCO_ACOTADO_PX = 28;
 const LIENZO_BASE = { margen: 32, margenSuperior: 56, ajuste: 'contener' } as const;
-/** Operación: margen mínimo para que ningún símbolo de un borde se corte. */
-const LIENZO_ACOTADO = { margen: 28, margenSuperior: 28, ajuste: 'contener', acotada: true } as const;
+/** Operación: marco fuera de la ciudad, el mínimo para que ningún símbolo de un borde se corte. */
+const LIENZO_ACOTADO = { margen: MARCO_ACOTADO_PX, margenSuperior: MARCO_ACOTADO_PX, ajuste: 'contener', acotada: true } as const;
 /** Tope (px/km) del zoom extra con que se centra un objeto cercano a un borde de la malla acotada. */
 const ESCALA_MAXIMA_AL_CENTRAR = 40;
 
@@ -491,7 +496,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
         setHover(null);
         setCursorEnMapa(false);
       }}
-      className={`relative flex-1 w-full h-full ${acotada ? 'bg-lienzo-mapa' : 'bg-superficie'} overflow-hidden select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+      className={`relative flex-1 w-full h-full ${acotada ? 'bg-fuera-mapa' : 'bg-superficie'} overflow-hidden select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
     >
       {/* 1. Barra flotante: búsqueda, riesgo, bloqueos y averías a la izquierda; ocupación global a la
           derecha. En pantallas angostas los indicadores bajan a una segunda fila en lugar de tapar las
@@ -715,6 +720,9 @@ interface CapasMapaProps {
 /** Fracción de la avería que falta cumplir (1 al empezar, 0 al reincorporarse). */
 /** Separación vertical (px) entre el símbolo de un almacén y cada averiada que está en él. */
 const DESPLAZAMIENTO_EN_ALMACEN_PX = 28;
+/** Distancia del centro de un almacén a su rótulo. */
+const ROTULO_ALMACEN_PX = 18;
+const ICONO = `scale(${ESCALA_ICONO})`;
 /** Tolerancia (km) para decir que una posición, que puede venir fraccionaria, está sobre un almacén. */
 const TOLERANCIA_NODO_KM = 0.01;
 
@@ -756,7 +764,7 @@ function contenidoTooltip(
       extra: entregando.length > 0 ? `Entregando ahora · ${entregando.join(', ')}` : undefined,
       color: COLOR_NIVEL[d.nivel],
       punto: d.destino,
-      alzaPx: 30,
+      alzaPx: 23,
     };
   }
   if (objeto.tipo === 'vehiculo') {
@@ -778,7 +786,7 @@ function contenidoTooltip(
           : SITUACION_UNIDAD[u.situacion],
       color: colorDeUnidad(u),
       punto: u.posicion,
-      alzaPx: 16,
+      alzaPx: 12,
     };
   }
   if (objeto.tipo === 'almacen') {
@@ -786,14 +794,16 @@ function contenidoTooltip(
     if (!a) return null;
     const estado = datos.almacenes.find((x) => x.id === a.id);
     const nivel = estado?.porcentajeStock != null ? estado.nivelStock : null;
-    const alerta = estado?.stockBajo ? ` · ${alertaStockBajo().toLowerCase()}` : '';
     return {
       titulo: `Almacén ${a.nombre}`,
-      detalle: nivel ? `Stock ${estado?.porcentajeStock} % · ${NOMBRE_CARGA[nivel].toLowerCase()}${alerta}` : 'Stock ilimitado',
+      // En stock bajo se nombra la alerta, que ya dice el nivel y su corte.
+      detalle: nivel
+        ? `Stock ${estado?.porcentajeStock} % · ${(estado?.stockBajo && nivel !== 'VACIO' ? alertaStockBajo() : NOMBRE_STOCK[nivel]).toLowerCase()}`
+        : 'Stock ilimitado',
       extra: pedidosQueSalen(datos.unidades, a.id),
-      color: nivel ? COLOR_SEMAFORO[nivel] : undefined,
+      color: nivel ? COLOR_STOCK[nivel] : undefined,
       punto: a.ubicacion,
-      alzaPx: 20,
+      alzaPx: 15,
     };
   }
   const b = datos.bloqueos.find((x) => x.id === objeto.codigo);
@@ -803,7 +813,7 @@ function contenidoTooltip(
     detalle: `Hasta ${b.fin}`,
     color: COLOR_BLOQUEO,
     punto: { x: (b.desde.x + b.hasta.x) / 2, y: (b.desde.y + b.hasta.y) / 2 },
-    alzaPx: 14,
+    alzaPx: 10,
   };
 }
 
@@ -888,11 +898,20 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   const paso = pasoCuadricula(vista.escala);
   const pasoPx = paso * vista.escala;
 
-  // Cuadrícula continua y uniforme en todo el lienzo
-  const iMin = Math.floor((0 - origen.x) / pasoPx) - 1;
-  const iMax = Math.ceil((lienzo.ancho - origen.x) / pasoPx) + 1;
-  const jMin = Math.floor((0 - origen.y) / pasoPx) - 1;
-  const jMax = Math.ceil((lienzo.alto - origen.y) / pasoPx) + 1;
+  // Operación (acotada) dibuja solo la ciudad: la cuadrícula termina en su borde y fuera queda un marco liso.
+  // Sin acotar, la cuadrícula sigue por todo el lienzo.
+  const territorio = lienzo.acotada
+    ? { x: origen.x, y: origen.y, width: MALLA_ANCHO_KM * vista.escala, height: MALLA_ALTO_KM * vista.escala }
+    : null;
+  // En la ciudad, las líneas de los extremos las dibuja el borde.
+  const iMin = territorio ? 1 : Math.floor((0 - origen.x) / pasoPx) - 1;
+  const iMax = territorio ? Math.ceil(MALLA_ANCHO_KM / paso) - 1 : Math.ceil((lienzo.ancho - origen.x) / pasoPx) + 1;
+  const jMin = territorio ? 1 : Math.floor((0 - origen.y) / pasoPx) - 1;
+  const jMax = territorio ? Math.ceil(MALLA_ALTO_KM / paso) - 1 : Math.ceil((lienzo.alto - origen.y) / pasoPx) + 1;
+  const arriba = territorio ? territorio.y : 0;
+  const abajo = territorio ? territorio.y + territorio.height : lienzo.alto;
+  const izquierda = territorio ? territorio.x : 0;
+  const derecha = territorio ? territorio.x + territorio.width : lienzo.ancho;
 
   // Rótulos de los ejes: marcas cada 10 km a lo largo del plano
   const hayEspacioSuperior = origen.y >= FRANJA_CONTROLES_PX + 14;
@@ -947,6 +966,17 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
     const seleccionada = unidadSeleccionada(u.codigo);
     const icono = iconoDeUnidad(u);
     const rotuloX = icono.medioAnchoVisible + (seleccionada ? 6 : 4);
+    const vuelve = averiada && u.averia ? `vuelve ${formatearMomento(u.averia.vuelve, reloj)}` : '';
+    // En la malla acotada, como con los almacenes: si el rótulo no cabe a la derecha, va a la izquierda.
+    const anchoRotulo = !averiada
+      ? Math.max(24, `${u.carga}/${capacidad}`.length * ANCHO_LETRA_ROTULO_PX)
+      : u.averia
+        ? 23 + Math.max(u.codigo.length, vuelve.length) * ANCHO_LETRA_ROTULO_PX
+        : `${u.codigo} · averiada`.length * ANCHO_LETRA_ROTULO_PX;
+    const aLaIzquierda = lienzo.acotada === true && x + rotuloX + anchoRotulo > lienzo.ancho;
+    const lado = aLaIzquierda ? -1 : 1;
+    const anclaje = aLaIzquierda ? 'end' : undefined;
+    const barraX = aLaIzquierda ? -rotuloX - 24 : rotuloX;
     return (
       // El grupo exterior lo mueve useDeslizamientoUnidades (reescribe su transform); el desplazamiento
       // bajo un almacén va en el grupo interior para no perderse.
@@ -961,7 +991,8 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
         data-ky={u.posicion.y}
       >
         <g transform={desplazamientoY === 0 ? undefined : `translate(0, ${desplazamientoY})`} data-en-almacen={desplazamientoY === 0 ? undefined : true}>
-          {seleccionada && <image href={haloSeleccion} x={-13} y={-13} width={26} height={26} />}
+          <AreaClic />
+          {seleccionada && <image href={haloSeleccion} x={-15} y={-15} width={30} height={30} />}
           <image
             href={icono.href}
             x={-icono.centroX}
@@ -974,28 +1005,30 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
             u.averia ? (
               // Ícono · insignia del tipo con el anillo de lo que falta · código y hora de regreso.
               <>
-                <g transform={`translate(${rotuloX + 9}, 0)`} data-averia={u.averia.tipo}>
-                  <InsigniaAveria tipo={u.averia.tipo} restante={fraccionRestante(u.averia.desde, u.averia.vuelve, reloj)} />
+                <g transform={`translate(${lado * (rotuloX + 9)}, 0)`} data-averia={u.averia.tipo}>
+                  <g transform={ICONO}>
+                    <InsigniaAveria tipo={u.averia.tipo} restante={fraccionRestante(u.averia.desde, u.averia.vuelve, reloj)} />
+                  </g>
                 </g>
-                <text x={rotuloX + 23} y="-1" fill={color} fontSize="12" fontWeight="600" {...halo}>
+                <text x={lado * (rotuloX + 23)} textAnchor={anclaje} y="-1" fill={color} fontSize="12" fontWeight="600" {...halo}>
                   {u.codigo}
                 </text>
-                <text x={rotuloX + 23} y="11" fill="#475569" fontSize="11" {...halo}>
-                  vuelve {formatearMomento(u.averia.vuelve, reloj)}
+                <text x={lado * (rotuloX + 23)} textAnchor={anclaje} y="11" fill="#475569" fontSize="11" {...halo}>
+                  {vuelve}
                 </text>
               </>
             ) : (
-              <text x={rotuloX} y="4" fill={color} fontSize="12" fontWeight="600" {...halo}>
+              <text x={lado * rotuloX} textAnchor={anclaje} y="4" fill={color} fontSize="12" fontWeight="600" {...halo}>
                 {u.codigo} · averiada
               </text>
             )
           ) : (
             <>
-              <text x={rotuloX} y="-1" fill="#64748B" fontSize="12" fontWeight="500" {...halo}>
+              <text x={lado * rotuloX} textAnchor={anclaje} y="-1" fill="#64748B" fontSize="12" fontWeight="500" {...halo}>
                 {u.carga}/{capacidad}
               </text>
-              <rect x={rotuloX} y="4" width="24" height="3" rx="1.5" fill="#CBD5E1" />
-              <rect x={rotuloX} y="4" width={24 * (u.carga / capacidad)} height="3" rx="1.5" fill={color} />
+              <rect x={barraX} y="4" width="24" height="3" rx="1.5" fill="#CBD5E1" />
+              <rect x={barraX} y="4" width={24 * (u.carga / capacidad)} height="3" rx="1.5" fill={color} />
             </>
           )}
         </g>
@@ -1006,7 +1039,9 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   // Operación (acotada) usa el lienzo claro en los dos temas; el resto conserva los ajustes oscuros.
   return (
     <svg ref={svgRef} className={`${lienzo.acotada ? '' : 'lienzo-mapa '}absolute inset-0 w-full h-full`}>
-      {/* Cuadrícula continua y uniforme en todo el lienzo */}
+      {territorio && <rect data-territorio {...territorio} className="fill-lienzo-mapa" stroke="#94A3B8" strokeWidth="1.5" />}
+
+      {/* Cuadrícula */}
       {Array.from({ length: Math.max(0, iMax - iMin + 1) }, (_, idx) => {
         const i = iMin + idx;
         const x = origen.x + i * pasoPx;
@@ -1014,9 +1049,9 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           <line
             key={`gv${i}`}
             x1={x}
-            y1={0}
+            y1={arriba}
             x2={x}
-            y2={lienzo.alto}
+            y2={abajo}
             stroke="#E2E8F0"
             strokeWidth="1"
           />
@@ -1028,9 +1063,9 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
         return (
           <line
             key={`gh${j}`}
-            x1={0}
+            x1={izquierda}
             y1={y}
-            x2={lienzo.ancho}
+            x2={derecha}
             y2={y}
             stroke="#E2E8F0"
             strokeWidth="1"
@@ -1088,8 +1123,9 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           const m = { x: (a.x + z.x) / 2, y: (a.y + z.y) / 2 };
           return (
             <g key={b.id}>
-              <line x1={a.x} y1={a.y} x2={z.x} y2={z.y} stroke={COLOR_BLOQUEO} strokeWidth="4" strokeLinecap="round" opacity={OPACIDAD_LINEA_BLOQUEO} />
+              <line x1={a.x} y1={a.y} x2={z.x} y2={z.y} stroke={COLOR_BLOQUEO} strokeWidth={GROSOR_LINEA_BLOQUEO} strokeLinecap="round" opacity={OPACIDAD_LINEA_BLOQUEO} />
               <g transform={`translate(${m.x}, ${m.y})`} data-objeto={`bloqueo:${b.id}`} opacity={atenuar(false)}>
+                <AreaClic />
                 <MarcaBloqueo />
               </g>
             </g>
@@ -1111,8 +1147,11 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
               data-objeto={`pedido:${d.pedido}`}
               opacity={atenuar(foco?.pedidos.has(d.pedido) ?? false, seleccionado)}
             >
-              {seleccionado && <circle cx="0" cy={CENTRO_CABEZA_PIN} r="13" fill="none" stroke="#1E40AF" strokeWidth="2" />}
-              <PinDestino color={entregando ? COLOR_EN_ENTREGA : COLOR_NIVEL[d.nivel]} critico={!entregando && d.nivel === 'ROJO'} />
+              <AreaClic y={CENTRO_CABEZA_PIN * ESCALA_ICONO} />
+              <g data-icono transform={ICONO}>
+                {seleccionado && <circle cx="0" cy={CENTRO_CABEZA_PIN} r="13" fill="none" stroke="#1E40AF" strokeWidth="2" />}
+                <PinDestino color={entregando ? COLOR_EN_ENTREGA : COLOR_NIVEL[d.nivel]} critico={!entregando && d.nivel === 'ROJO'} />
+              </g>
             </g>
           );
         })}
@@ -1131,7 +1170,10 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
                 data-objeto={`vehiculo:${u.codigo}`}
                 opacity={atenuar((foco?.unidades.has(u.codigo) || foco?.pedidos.has(u.pedidoEnEntrega!)) ?? false, unidadSeleccionada(u.codigo))}
               >
-                <PinDestino color={COLOR_EN_ENTREGA} />
+                <AreaClic y={CENTRO_CABEZA_PIN * ESCALA_ICONO} />
+                <g data-icono transform={ICONO}>
+                  <PinDestino color={COLOR_EN_ENTREGA} />
+                </g>
               </g>
             );
           })}
@@ -1148,11 +1190,11 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           const estado = almacenes.find((a) => a.id === almacen.id);
           const nivel = estado?.nivelStock;
           const etiqueta = stock === undefined ? almacen.nombre : `${almacen.nombreCorto.replace('Int.', 'Interm.')} / ${stock} %`;
-          // Semáforo + vacío de ocupación (rojo = lleno); vacío deja el depósito hueco y gris.
-          const color = stock === undefined || !nivel ? '#64748B' : COLOR_SEMAFORO[nivel];
+          // Semáforo + vacío de stock (verde = abastecido); vacío deja el depósito hueco y rojo.
+          const color = stock === undefined || !nivel ? '#64748B' : COLOR_STOCK[nivel];
           const central = almacen.id === 'CENTRAL';
           // En la malla acotada nada se corta: si el nombre no cabe a la derecha (mapa angosto), va a la izquierda.
-          const aLaIzquierda = lienzo.acotada === true && x + 24 + etiqueta.length * ANCHO_LETRA_ROTULO_PX > lienzo.ancho;
+          const aLaIzquierda = lienzo.acotada === true && x + ROTULO_ALMACEN_PX + etiqueta.length * ANCHO_LETRA_ROTULO_PX > lienzo.ancho;
           return (
             <g
               key={almacen.id}
@@ -1161,17 +1203,20 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
               data-objeto={`almacen:${almacen.id}`}
               opacity={atenuar(false, seleccion?.tipo === 'almacen' && seleccion.codigo === almacen.id)}
             >
-              {seleccion?.tipo === 'almacen' && seleccion.codigo === almacen.id && (
-                <circle r="21" fill="none" stroke="#1E40AF" strokeWidth="2" />
-              )}
-              {central ? <AlmacenCentral /> : <AlmacenIntermedio color={color} fraccionStock={stock === undefined ? undefined : stock / 100} />}
-              {estado?.stockBajo && (
-                <g transform="translate(11, -10)">
-                  <InsigniaStockBajo />
-                </g>
-              )}
+              <AreaClic />
+              <g data-icono transform={ICONO}>
+                {seleccion?.tipo === 'almacen' && seleccion.codigo === almacen.id && (
+                  <circle r="21" fill="none" stroke="#1E40AF" strokeWidth="2" />
+                )}
+                {central ? <AlmacenCentral /> : <AlmacenIntermedio color={color} fraccionStock={stock === undefined ? undefined : stock / 100} />}
+                {estado?.stockBajo && (
+                  <g transform="translate(11, -10)">
+                    <InsigniaStockBajo />
+                  </g>
+                )}
+              </g>
               <text
-                x={aLaIzquierda ? -24 : 24}
+                x={aLaIzquierda ? -ROTULO_ALMACEN_PX : ROTULO_ALMACEN_PX}
                 y="5"
                 textAnchor={aLaIzquierda ? 'end' : undefined}
                 fill="#64748B"

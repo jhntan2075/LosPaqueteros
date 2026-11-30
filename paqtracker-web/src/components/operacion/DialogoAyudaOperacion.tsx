@@ -12,9 +12,8 @@ const ATAJOS: { tecla: string; accion: string }[] = [
   { tecla: '−', accion: 'Alejar el mapa' },
   { tecla: '0', accion: 'Ver la malla completa' },
   { tecla: 'Flechas', accion: 'Mover el mapa' },
-  { tecla: '[', accion: 'Abrir o cerrar el estado de la operación' },
-  { tecla: ']', accion: 'Abrir o cerrar el panel de trabajo' },
-  { tecla: '1 … 5', accion: 'Ir a Incidencias, Flota, Almacenes, Pedidos o Eventos' },
+  { tecla: ']', accion: 'Abrir o cerrar el panel' },
+  { tecla: '1 … 5', accion: 'Ir a Estado, Pedidos, Flota, Almacenes o Eventos' },
   { tecla: 'F', accion: 'Solo mapa (oculta los dos paneles)' },
   { tecla: 'L', accion: 'Abrir o cerrar las capas y la leyenda' },
   { tecla: '?', accion: 'Mostrar esta ayuda' },
@@ -50,9 +49,10 @@ export const DialogoAyudaOperacion: React.FC<DialogoAyudaProps> = ({ onCerrar, a
         </h2>
         <dl className="flex flex-col gap-1 text-body text-neutral-700">
           {[
-            ['Izquierda · cuánto.', 'Totales: pedidos por holgura y por estado, ocupación y cumplimiento. Al pulsar uno se abre su lista y se resalta en el mapa.'],
-            ['Centro · dónde.', 'El mapa de 70 × 50 km; llena el espacio libre sin deformarse.'],
-            ['Derecha · cuál.', 'Incidencias, Flota, Almacenes, Pedidos y Eventos. Al elegir uno se abre su detalle y se ubica en el mapa.'],
+            ['Mapa · dónde.', 'La ciudad de 70 × 50 km; llena el espacio libre sin deformarse.'],
+            ['Barra · cuánto.', 'Cada pestaña muestra su cifra aunque el panel esté cerrado.'],
+            ['Estado.', 'Totales y lo que requiere atención. Al pulsar un total se abre su lista y se resalta en el mapa.'],
+            ['Pedidos, Flota, Almacenes y Eventos · cuál.', 'Al elegir uno se abre su detalle y se ubica en el mapa.'],
           ].map(([zona, texto]) => (
             <div key={zona}>
               <dt className="inline font-semibold">{zona}</dt> <dd className="inline">{texto}</dd>

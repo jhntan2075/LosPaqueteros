@@ -44,11 +44,13 @@ interface FilaFraccionProps {
   ahora: Date;
   destino?: Coordenada;
   resaltada?: boolean;
+  /** La segunda línea baja de renglón en vez de recortarse (panel angosto de Operación). */
+  completa?: boolean;
   /** Sin valor, la fila es de solo lectura. */
   onElegir?: (fraccion: Fraccion) => void;
 }
 
-export const FilaFraccion: React.FC<FilaFraccionProps> = ({ fraccion: f, total, contexto, ahora, destino, resaltada = false, onElegir }) => {
+export const FilaFraccion: React.FC<FilaFraccionProps> = ({ fraccion: f, total, contexto, ahora, destino, resaltada = false, completa = false, onElegir }) => {
   const contenido = (
     <>
       <span className="flex items-center gap-1.5 w-full">
@@ -61,7 +63,7 @@ export const FilaFraccion: React.FC<FilaFraccionProps> = ({ fraccion: f, total, 
         </span>
         <span className={`ml-auto whitespace-nowrap ${COLOR_ESTADO[f.estado]}`}>{NOMBRE_ESTADO_FRACCION[f.estado]}</span>
       </span>
-      <span className="pl-5 text-caption text-neutral-600 tabular-nums truncate">{segundaLinea(f, contexto, ahora, destino)}</span>
+      <span className={`pl-5 text-caption text-neutral-600 tabular-nums ${completa ? '' : 'truncate'}`}>{segundaLinea(f, contexto, ahora, destino)}</span>
     </>
   );
   const base = 'w-full py-1 -mx-1 px-1 rounded flex flex-col gap-px text-left text-body-sm';

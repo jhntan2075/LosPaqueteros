@@ -7,7 +7,8 @@ verifican en `paqtracker-web/src/config/paleta.test.ts` (`npm test`).
 
 1. Herramienta operativa: fondos neutros y de bajo estímulo; se mira durante horas.
 2. El color significa algo. La saturación se reserva para estados que piden atención.
-3. En el mapa, solo las unidades llevan color; almacenes, red vial y cuadrícula van en neutros.
+3. En el mapa llevan color las unidades (su carga), los almacenes intermedios (su stock), los pedidos y los
+   bloqueos; el central, la red vial y la cuadrícula van en neutros.
 4. El color nunca es la única señal: cada estado lleva además ícono y texto (✓ / ⚠ / ✕).
 
 ## Logo
@@ -64,28 +65,52 @@ de la interfaz, para no confundirlo con una alerta.
 | Con retraso | `warn-500` |
 | Averiada | `critical-600`, con ícono y pulso |
 | Entrega completada | `ok-600` |
-| Almacenes, red vial, cuadrícula | neutros |
+| Almacén intermedio | semáforo del stock: verde abastecido, ámbar medio, rojo bajo; vacío, rojo y hueco |
+| Almacén central, red vial, cuadrícula | neutros |
 
 ## Pantalla de Operación
 
-**Zonas.** La izquierda cuenta (totales), la derecha nombra (qué pedido, qué unidad) y el mapa ubica. Cada
-dato vive en un solo lugar.
+**Zonas.** El mapa ubica y un solo panel a la derecha cuenta y nombra. Cada lista vive en un solo lugar.
 
 **Reparto del ancho.** El área bajo la barra superior es un contenedor de tamaño. El mapa mide
-`min(ancho libre, alto × 70/50)` y los paneles se reparten el resto en razón 0,8 : 1, con mínimos de 212 px
-(estado) y 264 px (trabajo) y un máximo de 440 px. Cerrados dejan franjas de 68 y 64 px. Reemplaza al
-centrado exacto del mapa: no se mueve al abrir paneles. Bajo 1280 px los paneles flotan y hay uno abierto a
-la vez; bajo 640 px todo se apila (mapa, franja del estado, pestañas) y un panel abierto ocupa el área.
+`min(ancho libre, (alto − 56 px) × 70/50 + 56 px)`. Cerrado, el panel es una barra de 84 px pegada al borde;
+abierto mide entre 320 y 360 px, según lo que el mapa no use. La única columna flexible es la del mapa, que se
+centra en el espacio que queda (`margen-mapa`: en claro igual a `fuera-mapa`, en oscuro el fondo). Al abrir el
+panel el mapa se corre, sin cambiar de tamaño mientras quepa. Bajo 1280 px el panel flota sobre el mapa; bajo
+640 px la barra va en horizontal bajo el mapa y el panel abierto ocupa el área.
 
-**Mapa.** Margen interno de 28 px para que ningún símbolo del borde se corte, sin rótulos de ejes. No se
+**Mapa.** Muestra solo la ciudad (70 × 50 km): territorio con borde, cuadrícula recortada a él y, fuera, un
+marco liso (`fuera-mapa`) de 28 px, el mínimo para que ningún símbolo del borde se corte. El recuadro mide
+la ciudad en 70/50 más ese marco por los cuatro lados. Sin rótulos de ejes. No se
 aleja más que la vista completa; con zoom se arrastra 72 px más allá del borde, para descubrir lo que quede
 bajo un control. Usa lienzo claro en los dos temas. Simulación conserva el desplazamiento libre y los
 ajustes oscuros del lienzo (`lienzo-mapa`).
 
-**Avisos sobre el mapa**, en una sola columna y por prioridad: dato atrasado, críticos nuevos, resaltado,
-seguimiento.
+**Barra de pestañas.** Estado, Pedidos, Flota, Almacenes y Eventos. Cada una muestra su dato sin abrir nada:
+un anillo (44 px cerrada, 36 px abierta) con su símbolo, la cifra y el nombre. Estado: asuntos urgentes (rojo; verde
+si no hay). Pedidos: reparto por holgura y cuántos críticos. Flota: carga a bordo con su semáforo y, cerrada, las
+disponibles. Almacenes: stock con su semáforo. Eventos: hora del último, sin anillo porque no mide nada. La cifra
+siempre va en texto y, en flota y almacenes, con la forma del semáforo: el anillo no es la única señal. Los
+símbolos (caja, moto de reparto, bodega, línea de tiempo) nombran la categoría; el mapa y las filas conservan los
+suyos.
 
-**Atajos.** `/` buscar · `[` estado · `]` panel de trabajo · `1`–`5` pestañas · `F` solo mapa · `L` capas ·
+**Pestaña Estado.** Primero los totales (pedidos por holgura y por estado, unidades y cumplimiento), que filtran la
+lista y resaltan en el mapa, con "‹ Estado" para volver. Debajo, lo que requiere atención: averías activas (con
+registrar avería), stock bajo, pedidos críticos y los avisos plegados.
+
+**Ocultar el panel.** Solapa de 26 × 100 px en el borde que da al mapa, con doble flecha y la palabra "Ocultar"
+(`]`); es el único control para cerrarlo. Queda entre el buscador y los controles de zoom. En celular el panel ocupa
+todo el ancho y el botón va al final de las pestañas.
+
+**Panel de trabajo compacto.** Los filtros de Flota y Pedidos van plegados tras "Filtrar lista" (no
+"Filtros", que ya es el control del mapa); plegados, dicen cuáles están activos y permiten quitarlos. El
+orden, el buscador, la carga por tipo y la saturación quedan a la vista; las averías no se repiten en Flota. Las
+segundas líneas bajan de renglón en vez de recortarse. Simulación no cambia.
+
+**Avisos sobre el mapa**, en una sola columna y por prioridad: dato atrasado, críticos nuevos, sin pedidos
+pendientes, resaltado, seguimiento. En celular, "sin pedidos pendientes" va en la franja libre sobre el mapa.
+
+**Atajos.** `/` buscar · `]` panel · `1`–`5` pestañas · `F` solo mapa · `L` capas ·
 `?` ayuda · `Esc` cierra lo de arriba. Los de una tecla se desactivan en la ayuda (WCAG 2.1.4).
 
 ## Validación de daltonismo (simulación Machado, ΔE76)
@@ -147,8 +172,10 @@ tokens propios. Reglas: un `Boton primario` por vista; lo destructivo usa `pelig
 `lucide-react` con trazo por defecto. La referencia son los íconos de Operación (tabla en
 `propuesta-unificacion-ui.md` §2.4): mismo concepto, mismo ícono en todas las pestañas. Tamaños:
 12 px (`size-3`, en chips), 14 px (`size-3.5`, por defecto), 16 px (`size-4`, botones `lg`, barra
-superior, controles del mapa) y 18 px (solo la barra de paneles). Los símbolos del mapa
-(`map/simbolos.tsx`, `map/iconosVehiculo.ts`) se usan en todo mapa o minimapa.
+superior, controles del mapa, barra de paneles). Los símbolos del mapa
+(`map/simbolos.tsx`, `map/iconosVehiculo.ts`) se usan en todo mapa o minimapa. Las unidades se ven desde arriba (28 × 20 px, el mismo
+tamaño en mapa, leyenda y listas) y giran con la calle. En el mapa, pedidos y almacenes se dibujan al 75 %
+(`ESCALA_ICONO`); todo objeto tiene un área de clic de 24 px; el bloqueo lleva línea de 2 px y aspa fina.
 
 ## Candado
 

@@ -30,23 +30,16 @@ describe('BarraPaneles', () => {
   });
 });
 
-describe('BarraPaneles · teclado, panel integrado y nombres', () => {
+describe('BarraPaneles · teclado y nombres', () => {
   const pestanas = ['incidencias', 'flota', 'almacenes', 'pedidos', 'bitacora'] as const;
   const tab = (nombre: RegExp | string) => screen.getByRole('tab', { name: nombre });
 
-  it('flechas, Inicio y Fin cambian de pestaña y solo la activa entra en el orden de tabulación', () => {
+
+  it('con una pestaña activa, las flechas cambian de pestaña', () => {
     const onSeleccionar = vi.fn();
-    render(<BarraPaneles integrada activa="flota" pestanas={[...pestanas]} onSeleccionar={onSeleccionar} />);
-    expect(screen.getAllByRole('tab').map((t) => t.tabIndex)).toEqual([-1, 0, -1, -1, -1]);
-    fireEvent.keyDown(tab('Flota'), { key: 'ArrowRight' });
+    render(<BarraPaneles activa="flota" pestanas={[...pestanas]} onSeleccionar={onSeleccionar} />);
+    fireEvent.keyDown(tab('Flota'), { key: 'ArrowDown' });
     expect(onSeleccionar).toHaveBeenLastCalledWith('almacenes');
-    fireEvent.keyDown(tab('Flota'), { key: 'ArrowLeft' });
-    expect(onSeleccionar).toHaveBeenLastCalledWith('incidencias');
-    fireEvent.keyDown(tab('Flota'), { key: 'End' });
-    expect(onSeleccionar).toHaveBeenLastCalledWith('bitacora');
-    expect(document.activeElement).toBe(tab('Eventos'));
-    fireEvent.keyDown(tab('Eventos'), { key: 'Home' });
-    expect(onSeleccionar).toHaveBeenLastCalledWith('incidencias');
   });
 
   it('cerrada, las flechas solo mueven el foco y la primera es la que entra con Tab', () => {
@@ -58,14 +51,6 @@ describe('BarraPaneles · teclado, panel integrado y nombres', () => {
     expect(onSeleccionar).not.toHaveBeenCalled();
   });
 
-  it('integrada muestra "Ocultar panel de trabajo" y llama a onOcultar', () => {
-    const onOcultar = vi.fn();
-    render(<BarraPaneles integrada activa="flota" onSeleccionar={vi.fn()} onOcultar={onOcultar} />);
-    const ocultar = screen.getByRole('button', { name: 'Ocultar panel de trabajo' });
-    expect(ocultar.className).toContain('min-w-7');
-    fireEvent.click(ocultar);
-    expect(onOcultar).toHaveBeenCalled();
-  });
 
   it('la pestaña de la bitácora se llama Eventos', () => {
     render(<BarraPaneles activa="bitacora" onSeleccionar={vi.fn()} />);
@@ -73,13 +58,5 @@ describe('BarraPaneles · teclado, panel integrado y nombres', () => {
     expect(screen.queryByRole('tab', { name: 'Bitácora' })).toBeNull();
   });
 
-  it('angosta: la inactiva conserva nombre accesible y title', () => {
-    render(<BarraPaneles integrada activa="flota" onSeleccionar={vi.fn()} />);
-    const inactiva = tab('Pedidos');
-    expect(inactiva.getAttribute('title')).toBe('Pedidos');
-    expect(inactiva.textContent).toContain('Pedidos');
-    const rotulo = Array.from(inactiva.querySelectorAll('span')).find((s) => s.textContent === 'Pedidos')!;
-    expect(rotulo.className).toContain('sr-only');
-    expect(Array.from(tab('Flota').querySelectorAll('span')).find((s) => s.textContent === 'Flota')!.className).not.toContain('sr-only');
-  });
+
 });

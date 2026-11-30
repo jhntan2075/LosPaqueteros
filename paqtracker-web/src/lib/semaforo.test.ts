@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nivelDeOcupacion, nivelDeStock } from './semaforo';
+import { COLOR_SEMAFORO, COLOR_STOCK, nivelDeOcupacion, nivelDeStock } from './semaforo';
 
 describe('nivelDeOcupacion', () => {
   it('sin carga es vacío', () => {
@@ -20,12 +20,19 @@ describe('nivelDeOcupacion', () => {
 });
 
 describe('nivelDeStock', () => {
-  it('rojo es lleno, no stock bajo (glosario de la rúbrica)', () => {
+  it('verde es lleno y rojo es poco stock, con los mismos cortes que la alerta de la API (20 % y 50 %)', () => {
     expect(nivelDeStock(0, 100)).toBe('VACIO');
-    expect(nivelDeStock(10, 100)).toBe('VERDE');
-    expect(nivelDeStock(49, 100)).toBe('VERDE');
-    expect(nivelDeStock(50, 100)).toBe('AMBAR');
-    expect(nivelDeStock(80, 100)).toBe('ROJO');
-    expect(nivelDeStock(100, 100)).toBe('ROJO');
+    expect(nivelDeStock(10, 100)).toBe('ROJO');
+    expect(nivelDeStock(19, 100)).toBe('ROJO');
+    expect(nivelDeStock(20, 100)).toBe('AMBAR');
+    expect(nivelDeStock(49, 100)).toBe('AMBAR');
+    expect(nivelDeStock(50, 100)).toBe('VERDE');
+    expect(nivelDeStock(100, 100)).toBe('VERDE');
+  });
+
+  it('el almacén vacío se pinta de rojo; la unidad vacía sigue en gris', () => {
+    expect(COLOR_STOCK.VACIO).toBe(COLOR_SEMAFORO.ROJO);
+    expect(COLOR_STOCK.VERDE).toBe(COLOR_SEMAFORO.VERDE);
+    expect(COLOR_SEMAFORO.VACIO).not.toBe(COLOR_SEMAFORO.ROJO);
   });
 });

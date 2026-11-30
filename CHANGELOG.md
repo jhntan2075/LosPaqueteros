@@ -4,22 +4,36 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
-### Operación: indicadores a la izquierda, trabajo a la derecha (web)
+### Operación: mapa y un solo panel (web)
 
-- Tres zonas: **Estado de la operación** (pedidos por holgura y por estado, ocupación y cumplimiento), el
-  **mapa** y el panel de trabajo (**Incidencias, Flota, Almacenes, Pedidos y Eventos**). Los dos paneles
-  arrancan cerrados; `F` deja solo el mapa.
-- El mapa conserva la proporción 70:50 y llena el alto. A 1920 × 1080, 1536 × 730 y 1366 × 650 lo llena
-  también con los dos paneles abiertos. Bajo 1280 px los paneles flotan sobre el mapa.
+- El **mapa** y un solo panel a la derecha: **Estado, Pedidos, Flota, Almacenes y Eventos**. Arranca cerrado;
+  `F` deja solo el mapa. Cada pestaña muestra su cifra con un anillo, abierto o cerrado, con íconos nuevos.
+- **Estado** reúne los totales (holgura, estado, unidades, cumplimiento) y lo que requiere atención: averías
+  activas, stock bajo, pedidos críticos y avisos plegados. Reemplaza a la pestaña Incidencias; los enlaces
+  anteriores siguen funcionando.
+- El mapa conserva la proporción 70:50 y llena el alto. Bajo 1280 px el panel flota sobre el mapa.
 - Cada total abre su lista filtrada y resalta en el mapa lo que cuenta. Pedidos suma los filtros
   Críticos, Ajustados y Holgados (también en Simulación).
-- Incidencias separa Crítico y Aviso. Los críticos nuevos y el dato atrasado o sin conexión se avisan sobre
-  el mapa.
+- Los críticos nuevos y el dato atrasado o sin conexión se avisan sobre el mapa.
 - Operación ya no lleva barra inferior: la versión y el commit van en la esquina del mapa.
-- Atajos `[`, `]`, `1`–`5` y `F`; los de una tecla se pueden desactivar desde la ayuda.
+- Atajos `]`, `1`–`5` y `F`; los de una tecla se pueden desactivar desde la ayuda.
 - La pestaña "Bitácora" pasa a llamarse "Eventos". La barra superior no cambia.
 - El mapa de Operación usa lienzo claro también en tema oscuro; el de Simulación no cambia.
-- Al abrir o cerrar un panel con el teclado, el foco se queda en la misma zona.
+- Al abrir o cerrar el panel con el teclado, el foco se queda en la misma zona.
+- El panel no recorta sus textos. En Flota y Pedidos los filtros se abren con "Filtrar lista"; Flota dice la
+  saturación y ya no repite las averías.
+- Sin pedidos pendientes, un aviso lo explica y ofrece **Registrar pedido**.
+- El mapa de Operación muestra solo la ciudad de 70 × 50 km, con su borde visible; la cuadrícula ya no
+  sigue fuera de ella.
+- Íconos de pedidos y almacenes más pequeños (75 %), con un área de clic de 24 px; bloqueos con línea y aspa
+  más delgadas. Vale también en Simulación.
+- Autos, motos y bicicletas se dibujan vistos desde arriba y giran con la calle, en todas las pantallas.
+- El panel se oculta con una solapa que dice "Ocultar" (en celular, con un botón dentro). Queda pegado al borde,
+  sin huecos: mide entre 320 y 360 px abierto y 84 px cerrado.
+- La lista no repite el nombre de la pestaña. Almacenes ya no repite el tipo ni "Sin tope".
+- El almacén intermedio es **verde cuando está lleno y rojo cuando está bajo o vacío** (antes, rojo = lleno),
+  con los cortes de la alerta de stock bajo (20 % / 50 %). "Configurar rangos" tiene un solo grupo para su
+  stock y desaparece el aviso "Casi lleno" de almacén.
 
 ### Rendimiento de la malla, despacho ante estrés y correcciones (núcleo y API)
 

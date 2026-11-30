@@ -5,20 +5,31 @@ Si el profesor indica otra cosa, se corrigen aquí.
 
 ## Qué se configura
 
-Hay cuatro semáforos. Todos se guardan como fracciones entre 0 y 1, y la interfaz los muestra en %.
+Hay tres semáforos. Todos se guardan como fracciones entre 0 y 1, y la interfaz los muestra en %.
 
 | Semáforo | Mide | Umbrales | Regla | Por defecto | Lo calcula |
 |---|---|---|---|---|---|
 | Holgura del pedido | holgura restante / plazo | rojo, ámbar | rojo < ámbar | 15 % / 40 % | API |
-| Stock bajo de almacén (LE-078) | stock / capacidad | rojo, ámbar | rojo < ámbar | 20 % / 50 % | API |
+| Stock de almacenes (verde = abastecido; LE-078) | stock / capacidad | vacío, rojo, ámbar | vacío < rojo < ámbar | 0 / 20 % / 50 % | color: interfaz; alerta: API |
 | Carga de unidades | carga / capacidad | vacío, ámbar, rojo | vacío < ámbar < rojo | 0 / 70 % / 90 % | interfaz |
-| Stock de almacenes (rojo = lleno) | stock / capacidad | vacío, ámbar, rojo | vacío < ámbar < rojo | 0 / 50 % / 80 % | interfaz |
+
+## Colores del almacén (30-11-2026)
+
+El almacén intermedio se pinta **verde cuando está lleno y rojo cuando está bajo o vacío** (el vacío va hueco).
+La unidad se sigue leyendo al revés: verde con espacio, rojo casi llena. Antes el almacén usaba el sentido de
+la unidad (rojo = lleno, cortes 50 % / 80 %).
+
+- Los cortes son los de la alerta de stock bajo, así el color y la alerta nunca se contradicen.
+- No hubo cambio de API ni de base: el diálogo guarda esos cortes en `inventario` y el vacío en
+  `ocupacionAlmacen.vacio`. Como la API exige vacío < ámbar < rojo en `ocupacionAlmacen`, ahí manda
+  `ambar` = corte rojo y `rojo` = corte ámbar del stock, que la interfaz no lee.
+- Desapareció el aviso "Casi lleno" de un almacén.
 
 ## Decisiones
 
 1. **Estado vacío configurable con un umbral.** La unidad o el almacén es *vacío* si su fracción es
    ≤ `vacio`. Con 0 (por defecto) solo cuenta como vacío lo que no tiene carga, como antes.
-   Sin carga o con capacidad 0 siempre es vacío. Holgura y stock bajo no tienen estado vacío.
+   Sin carga o con capacidad 0 siempre es vacío. La holgura no tiene estado vacío.
 2. **Una sola configuración para todo el sistema.** Se guarda en la tabla `rangos_semaforo` (migración V6),
    que tiene una sola fila. Rige para el día a día y para todas las simulaciones, incluso las que ya están
    corriendo: los rangos no se guardan por ejecución.

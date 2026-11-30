@@ -37,7 +37,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const panel = () => within(screen.getByRole('complementary', { name: 'Incidencias, flota y bitácora' }));
+const panel = () => within(screen.getByRole('complementary', { name: /^(Panel de la operación|Incidencias, flota y bitácora)$/ }));
 
 /** Clic sin arrastre sobre un objeto del mapa, como lo interpreta GridMap. */
 function tocar(elemento: Element) {
@@ -124,14 +124,15 @@ describe('Rúbrica · panel · almacenes', () => {
     expect(panel().getByText('40 % de capacidad')).toBeTruthy();
   });
 
-  it('C60 · el stock del almacén usa semáforo + vacío en el panel (40 % y 10 % con espacio) y avisa el stock bajo', () => {
+  it('C60 · el stock del almacén usa semáforo + vacío en el panel (40 % ámbar y 10 % rojo) y avisa el stock bajo', () => {
     const { container } = montarOperacion();
     tocar(objetoMapa(container, 'almacen:INTERMEDIO_1')!);
-    expect(panel().getByText('40/100').className).toContain('text-[#15803D]');
+    expect(panel().getByText('40/100').className).toContain('text-[#B45309]');
     expect(panel().queryByText(/Stock bajo/)).toBeNull();
     tocar(objetoMapa(container, 'almacen:INTERMEDIO_2')!);
-    expect(panel().getByText('10/100').className).toContain('text-[#15803D]');
-    expect(panel().getByText(/Stock bajo/)).toBeTruthy();
+    expect(panel().getByText('10/100').className).toContain('text-[#B91C1C]');
+    // El nivel y la alerta con su corte.
+    expect(panel().getAllByText(/Stock bajo/).length).toBeGreaterThan(0);
   });
 
   it('C61 · se puede buscar un almacén (p. ej. "Central") desde el buscador del mapa', () => {

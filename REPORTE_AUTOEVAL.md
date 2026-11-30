@@ -21,6 +21,7 @@ Rama `feature/operacion-indicadores-paneles`. Verificado con las pruebas del fro
 | C11 / E01 | ✅ | Los dos paneles arrancan cerrados y no se recuerdan (`ModuloOperacion.tsx`; prueba `C4`) |
 | G01–G04 | ✅ | Región "Ocupación global" en la franja cerrada y en el panel de estado (`IndicadoresGlobales.tsx`, formas `franja` y `panel`) |
 | G09 | ✅ | "Generar reporte de cierre" en el bloque Cumplimiento del panel de estado |
+| E06–E09, E11, E32, E33 | ✅ | En Operación se abren con **Filtrar lista** (Flota y Pedidos); plegados muestran cuáles están activos (`FiltrosPlegables.tsx`). En Simulación siguen a la vista |
 
 ## Actualización 3 · 07-11-2026 · nivel 5 (distancias en km)
 

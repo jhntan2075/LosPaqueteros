@@ -2,7 +2,7 @@ import React from 'react';
 import type { IdAlmacen, TipoUnidad } from '../../config/dominio';
 import type { NivelHolgura } from '../../types/pedidos';
 import { cn } from '../../lib/clases';
-import { COLOR_SEMAFORO } from '../../lib/semaforo';
+import { COLOR_SEMAFORO, COLOR_STOCK } from '../../lib/semaforo';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { AlmacenCentral, AlmacenIntermedio, PinDestino } from '../map/simbolos';
 import { iconoVehiculo } from '../map/iconosVehiculo';
@@ -37,7 +37,7 @@ export const SimboloAlmacen: React.FC<{ almacen: IdAlmacen; x: number; y: number
 }) => {
   const estado = useDatosOperacion().almacenes.find((a) => a.id === almacen);
   const stock = estado?.porcentajeStock ?? undefined;
-  const color = stock === undefined || !estado?.nivelStock ? COLOR_SEMAFORO.VACIO : COLOR_SEMAFORO[estado.nivelStock];
+  const color = stock === undefined || !estado?.nivelStock ? COLOR_SEMAFORO.VACIO : COLOR_STOCK[estado.nivelStock];
   return (
     <g transform={`translate(${x}, ${y})${escala === 1 ? '' : ` scale(${escala})`}`} opacity={opacidad}>
       {almacen === 'CENTRAL' ? <AlmacenCentral /> : <AlmacenIntermedio color={color} fraccionStock={stock === undefined ? undefined : stock / 100} />}
