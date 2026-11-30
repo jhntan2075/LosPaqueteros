@@ -62,7 +62,7 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
     const color = a.gravedad === 'critica' ? COLOR_SEMAFORO.ROJO : a.id.startsWith('espera-') ? COLOR_SEMAFORO.VACIO : COLOR_SEMAFORO.AMBAR;
     return (
       <svg width="16" height="21" viewBox="-10 -25 20 27">
-        <PinDestino color={color} />
+        <PinDestino color={color} critico={a.gravedad === 'critica'} />
       </svg>
     );
   };

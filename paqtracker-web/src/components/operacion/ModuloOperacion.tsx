@@ -4,9 +4,10 @@ import { useAtajosOperacion } from '../../hooks/useAtajosOperacion';
 import { CONSULTA_CELULAR, CONSULTA_PANELES_FLOTANTES, useConsultaMedios } from '../../hooks/useConsultaMedios';
 import { useCriticosNuevos } from '../../hooks/useCriticosNuevos';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
+import { useTamanoElemento } from '../../hooks/useTamanoElemento';
 import { PESTANAS_OPERACION, TITULO_OPERACION, useNavegacionPanel } from '../../hooks/useNavegacionPanel';
 import { alertasOperacion } from '../../lib/atencion';
-import { columnasOperacion } from '../../lib/columnasOperacion';
+import { columnasOperacion, solapeDelPanel } from '../../lib/columnasOperacion';
 import { listaDelFoco, mismoFoco, objetosDelFoco, type FocoOperacion } from '../../lib/focoOperacion';
 import { fueraDelAlmacen, resumenRiesgo } from '../../lib/operacion';
 import { guardarPreferencia, leerPreferencia } from '../../lib/preferencias';
@@ -215,6 +216,9 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
   }, [datos, panelAbierto]);
 
   const columnas = columnasOperacion({ panelAbierto: Boolean(panelAbierto), flotantes, enfoque });
+  // Bajo 1280 px el panel flota sobre el mapa: el encuadre, sus controles y sus avisos usan lo que queda libre.
+  const tamanoArea = useTamanoElemento(refArea);
+  const solape = flotantes && !celular && panelAbierto && !enfoque ? solapeDelPanel(tamanoArea.ancho, tamanoArea.alto) : 0;
 
   const zonaMapa = (
     <div key="mapa" data-zona="mapa" onFocus={() => (zonaConFoco.current = 'mapa')} className={`relative grid min-h-0 min-w-0 place-items-center overflow-hidden bg-margen-mapa [container-type:size] ${celular ? 'flex-1' : ''}`}>
@@ -232,6 +236,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
           riesgo={riesgo}
           acotada
           indicadoresEnMapa={false}
+          anchoPanelDerecho={solape}
           mostrarCoordenadas
           // Sin nada que dibujar, el mapa no se atenúa.
           foco={objetos && objetos.dibujados > 0 ? objetos : null}
@@ -266,7 +271,10 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
           }
         />
         {/* Una sola columna, por prioridad: dato atrasado, críticos, sin pedidos, resaltado, seguimiento. Nunca se superponen. */}
-        <div className="pointer-events-none absolute left-1/2 top-14 z-10 flex max-w-[calc(100%-96px)] -translate-x-1/2 flex-col items-center gap-1.5">
+        <div
+          className="pointer-events-none absolute left-1/2 top-14 z-10 flex max-w-[calc(100%-96px)] -translate-x-1/2 flex-col items-center gap-1.5"
+          style={solape > 0 ? { left: `calc(50% - ${solape / 2}px)` } : undefined}
+        >
           <AvisoDatoAtrasado conectado={conectado} segundos={segundosDesdeActualizacion} />
           <AvisoCriticos
             alertas={nuevos.nuevas}

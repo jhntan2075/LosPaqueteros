@@ -112,15 +112,15 @@ export const TotalesEstado: React.FC<TotalesEstadoProps> = ({ foco, onElegir }) 
             {NOMBRE_HOLGURA[holgura.nivel]}
           </Insignia>
         </div>
-        <div className="flex gap-0.5">
+        {/* Tres casillas iguales: el ancho no sugiere una proporción y un nivel sin pedidos no se pinta de alarma. */}
+        <div className="grid grid-cols-3 gap-0.5">
           {porHolgura.map((t) => (
             <button
               key={t.etiqueta}
               {...boton(t)}
-              style={{ flexGrow: t.valor }}
               className={cn(
-                'min-h-6 min-w-[76px] basis-0 rounded-control px-2 py-1 text-left text-caption leading-4 text-sobre-color outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1',
-                t.clase,
+                'min-h-6 rounded-control px-2 py-1 text-left text-caption leading-4 outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1',
+                t.valor > 0 ? cn(t.clase, 'text-sobre-color') : 'bg-neutral-100 text-neutral-700',
                 mismoFoco(foco, t.foco) && 'ring-2 ring-neutral-900 ring-offset-1',
               )}
             >

@@ -4,6 +4,14 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Operación: revisión de diseño, tanda 2 — visibilidad y accesibilidad (web)
+
+- Bajo 1280 px, con el panel abierto, el mapa, sus controles y sus avisos usan la parte libre: ya no quedan
+  bajo el panel.
+- La holgura no depende solo del color: pines y puntos de lista llevan cuadrado, triángulo o círculo / "!"
+  (también en Pedidos).
+- Estado: las tres casillas de holgura miden lo mismo y un nivel sin pedidos va en gris, no en rojo.
+
 ### Operación: revisión de diseño, tanda 1 — claridad y rúbrica (web)
 
 - E11: en Flota los rangos de km quedan siempre a la vista; el resto sigue tras "Filtrar lista".

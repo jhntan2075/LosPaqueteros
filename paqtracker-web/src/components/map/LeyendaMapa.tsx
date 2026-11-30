@@ -34,6 +34,7 @@ import {
 
 const ROJO = '#B91C1C';
 const VERDE = '#15803D';
+const AMBAR = '#B45309';
 const GRIS = '#64748B';
 
 /**
@@ -141,7 +142,8 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
           detalle={tipo === 1 ? `${SIMBOLO_AVERIA[tipo]}; anillo = lo que falta` : SIMBOLO_AVERIA[tipo]}
         />
       ))}
-      <Fila simbolo={<Simbolo caja="-14 -27 28 29"><PinDestino color={VERDE} /></Simbolo>} nombre="Destino" detalle="color = holgura" />
+      <Fila simbolo={<Simbolo caja="-14 -27 28 29"><PinDestino color={VERDE} /></Simbolo>} nombre="Destino holgado" detalle="color y forma = holgura" />
+      <Fila simbolo={<Simbolo caja="-14 -27 28 29"><PinDestino color={AMBAR} /></Simbolo>} nombre="Destino ajustado" />
       <Fila simbolo={<Simbolo caja="-14 -27 28 29"><PinDestino color={ROJO} critico /></Simbolo>} nombre="Destino crítico" />
       <Fila simbolo={<Simbolo caja="-14 -27 28 29"><PinDestino color={COLOR_EN_ENTREGA} /></Simbolo>} nombre="Entregando ahora" detalle="la unidad está en el destino" />
       <Fila

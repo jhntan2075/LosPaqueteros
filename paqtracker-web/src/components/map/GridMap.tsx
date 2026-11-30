@@ -145,6 +145,8 @@ const lienzoDe = (ancho: number, alto: number, acotada: boolean, anchoPanelDerec
 const ANCHO_LETRA_ROTULO_PX = 7;
 /** Franja superior ocupada por los controles flotantes: los rótulos del eje x se dibujan debajo. */
 const FRANJA_CONTROLES_PX = 52;
+/** Ancho libre desde el que el pie del mapa cabe abajo, junto a las píldoras y la escala. */
+const ANCHO_MINIMO_PIE_ABAJO_PX = 520;
 /** Desplazamiento máximo (px) para considerar un toque como clic y no como arrastre. */
 const TOLERANCIA_CLIC_PX = 4;
 /** Escala mínima (px/km) al centrar en un objeto. */
@@ -682,7 +684,11 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
 
       {/* Esquina inferior derecha: nodo bajo el cursor (aria-live="off": cambia con cada movimiento) y pie propio. */}
       {(pie || (mostrarCoordenadas && vista && cursorEnMapa)) && (
-        <div className="absolute right-3 bottom-3 z-10 flex items-center gap-2 pointer-events-none">
+        <div
+          // Con poco mapa libre junto al panel flotante, abajo lo taparía la escala: va arriba.
+          className={`absolute right-3 ${anchoPanelDerecho > 0 && ancho - anchoPanelDerecho < ANCHO_MINIMO_PIE_ABAJO_PX ? 'top-3' : 'bottom-3'} z-10 flex items-center gap-2 pointer-events-none`}
+          style={anchoPanelDerecho > 0 ? { right: anchoPanelDerecho + 12 } : undefined}
+        >
           {mostrarCoordenadas && vista && cursorEnMapa && (
             <span
               role="status"

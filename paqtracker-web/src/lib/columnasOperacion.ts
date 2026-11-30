@@ -8,6 +8,19 @@ export const ANCHO_PANEL = { barra: 84, min: 320, max: 360 };
 /** Ancho del recuadro del mapa cuando llena el alto del área. */
 const ANCHO_MAPA = 'calc((100cqh - 56px) * 70 / 50 + 56px)';
 
+/**
+ * Con el panel flotante, cuánto del recuadro del mapa (centrado en su columna) queda debajo de él. El mapa y
+ * sus controles se encuadran en lo que sigue libre.
+ */
+export function solapeDelPanel(ancho: number, alto: number): number {
+  if (ancho <= 0 || alto <= 0) return 0;
+  const columna = ancho - ANCHO_PANEL.barra;
+  const recuadro = Math.min(columna, ((alto - 56) * 70) / 50 + 56);
+  // El mismo ancho que la clase del panel flotante en ModuloOperacion: min(360px, 100% − 72px).
+  const panel = Math.min(ANCHO_PANEL.max, ancho - 72);
+  return Math.max(0, Math.round((columna + recuadro) / 2 - (ancho - panel)));
+}
+
 export interface DisposicionOperacion {
   panelAbierto: boolean;
   /** Con el panel flotante la columna solo guarda el lugar de la barra. */

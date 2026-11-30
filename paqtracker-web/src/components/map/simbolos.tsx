@@ -40,16 +40,27 @@ export const OPACIDAD_LINEA_BLOQUEO = 0.75;
 /** Grosor (px) de la línea del tramo bloqueado. */
 export const GROSOR_LINEA_BLOQUEO = 2;
 
+/** Marca blanca de la cabeza del pin: la holgura no se distingue solo por el color (WCAG 1.4.1). */
+const MarcaPin: React.FC<{ color: string }> = ({ color }) => {
+  if (color === COLOR_SEMAFORO.VERDE) {
+    return <rect data-marca="cuadrado" x="-3" y={CENTRO_CABEZA_PIN - 3} width="6" height="6" rx="0.5" fill="#FFFFFF" />;
+  }
+  if (color === COLOR_SEMAFORO.AMBAR) {
+    return <path data-marca="triangulo" d={`M0 ${CENTRO_CABEZA_PIN - 4.5}L4.5 ${CENTRO_CABEZA_PIN + 3.2}H-4.5Z`} fill="#FFFFFF" />;
+  }
+  return <circle cx="0" cy={CENTRO_CABEZA_PIN} r="3" fill="#FFFFFF" />;
+};
+
 export const PinDestino: React.FC<{ color: string; critico?: boolean }> = ({ color, critico = false }) => (
   <>
     <path d={PIN_PATH} fill={color} stroke="#FFFFFF" strokeWidth="1.5" strokeLinejoin="round" filter={SOMBRA} />
     {critico ? (
-      <>
+      <g data-marca="exclamacion">
         <rect x="-1" y="-20" width="2" height="5.5" rx="1" fill="#FFFFFF" />
         <circle cx="0" cy="-11.6" r="1.2" fill="#FFFFFF" />
-      </>
+      </g>
     ) : (
-      <circle cx="0" cy={CENTRO_CABEZA_PIN} r="3" fill="#FFFFFF" />
+      <MarcaPin color={color} />
     )}
   </>
 );

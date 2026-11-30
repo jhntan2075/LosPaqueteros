@@ -9,7 +9,8 @@ verifican en `paqtracker-web/src/config/paleta.test.ts` (`npm test`).
 2. El color significa algo. La saturación se reserva para estados que piden atención.
 3. En el mapa llevan color las unidades (su carga), los almacenes intermedios (su stock), los pedidos y los
    bloqueos; el central, la red vial y la cuadrícula van en neutros.
-4. El color nunca es la única señal: cada estado lleva además ícono y texto (✓ / ⚠ / ✕).
+4. El color nunca es la única señal: cada estado lleva además ícono y texto (✓ / ⚠ / ✕). El semáforo en
+   listas y mapa usa forma propia: cuadrado (verde), triángulo (ámbar) y círculo o "!" (rojo).
 
 ## Logo
 
@@ -76,7 +77,8 @@ de la interfaz, para no confundirlo con una alerta.
 `min(ancho libre, (alto − 56 px) × 70/50 + 56 px)`. Cerrado, el panel es una barra de 84 px pegada al borde;
 abierto mide entre 320 y 360 px, según lo que el mapa no use. La única columna flexible es la del mapa, que se
 centra en el espacio que queda (`margen-mapa`: en claro igual a `fuera-mapa`, en oscuro el fondo). Al abrir el
-panel el mapa se corre, sin cambiar de tamaño mientras quepa. Bajo 1280 px el panel flota sobre el mapa; bajo
+panel el mapa se corre, sin cambiar de tamaño mientras quepa. Bajo 1280 px el panel flota sobre el mapa, y el
+encuadre, los controles y los avisos se corren a la parte libre (`solapeDelPanel`); bajo
 640 px la barra va en horizontal bajo el mapa y el panel abierto ocupa el área.
 
 **Mapa.** Muestra solo la ciudad (70 × 50 km): territorio con borde, cuadrícula recortada a él y, fuera, un
