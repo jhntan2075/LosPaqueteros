@@ -174,7 +174,8 @@ public final class OperadoresGeneticos {
     }
 
     /**
-     * Reasigna el almacen de destino de una ruta entre los que tienen stock.
+     * Reasigna el almacen de destino de una ruta entre los que pueden recibir
+     * a su unidad, con el mismo criterio que el reparador.
      *
      * @param solucion solucion a mutar
      */
@@ -186,7 +187,7 @@ public final class OperadoresGeneticos {
         Map<Integer, Integer> stock = InventarioProyectado.calcular(solucion, escenario);
         List<Almacen> validos = new ArrayList<>();
         for (Almacen almacen : escenario.getAlmacenes()) {
-            if (almacen.esIlimitado() || stock.get(almacen.getId()) > 0) {
+            if (Reparador.esRetornoValido(almacen, stock, ruta.getVehiculo().getCapacidad())) {
                 validos.add(almacen);
             }
         }

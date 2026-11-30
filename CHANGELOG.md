@@ -4,6 +4,19 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Almacenes intermedios: sin unidades varadas (planificador)
+
+- Una unidad solo vuelve a un intermedio si su stock proyectado alcanza para llenarla; antes bastaba con que fuera
+  positivo y la unidad quedaba varada sin carga hasta la recarga de medianoche (`Reparador.esRetornoValido`, que
+  también usan la mutación de destino y el despacho directo).
+- La construcción golosa ya no agrupa en un intermedio las entregas que su stock no cubre: salen del central en vez
+  de ir a la cola de espera, y el stock escaso queda para las más urgentes.
+- Una unidad libre en un intermedio cuyo stock ya no la llena vuelve en vacío al central
+  (`Orquestador.reposicionarVaradas`), salvo que la recarga llegue antes que ella. Los km en vacío entran en la
+  distancia total y se informan aparte.
+- Con `ventas.v20261126` (GA, semilla 1), la corrida continua desde ene-2026 ya no colapsa el 7-dic-2027 y cierra
+  2027 sin incumplimientos; enero de 2029 pasa de colapsar el día 3 al día 21.
+
 ### Sin barras inferiores (web)
 
 - Pedidos y Métricas ya no llevan la barra inferior con totales, antigüedad del dato y versión; la conexión la

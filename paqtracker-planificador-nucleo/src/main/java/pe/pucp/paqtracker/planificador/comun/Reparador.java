@@ -103,8 +103,8 @@ public final class Reparador {
     }
 
     /**
-     * Fase 3: reasigna el almacen de destino de cada ruta a uno con stock
-     * proyectado positivo si el actual ya no lo tiene.
+     * Fase 3: reasigna el almacen de destino de cada ruta si el actual ya no
+     * puede recibir a su unidad (ver {@link #esRetornoValido}).
      *
      * @param solucion solucion a reparar
      */
@@ -115,10 +115,11 @@ public final class Reparador {
                 continue;
             }
             Nodo ultimo = ruta.getSecuencia().get(ruta.getSecuencia().size() - 1).getDestino();
+            int capacidad = ruta.getVehiculo().getCapacidad();
             boolean invalido = ruta.getDestino() == null
-                    || (!ruta.getDestino().esIlimitado() && stock.get(ruta.getDestino().getId()) <= 0);
+                    || !esRetornoValido(ruta.getDestino(), stock, capacidad);
             if (invalido) {
-                ruta.setDestino(almacenValido(ultimo, stock));
+                ruta.setDestino(almacenValido(ultimo, stock, capacidad));
             }
         }
     }
@@ -149,18 +150,35 @@ public final class Reparador {
     }
 
     /**
-     * Almacen mas cercano con stock proyectado positivo; el central siempre
-     * sirve por ser ilimitado.
+     * Indica si una unidad puede terminar su ruta en un almacen: el central
+     * siempre, un intermedio solo si su stock proyectado alcanza para llenarla.
+     * Con el umbral anterior (stock positivo) las unidades volvian a un
+     * intermedio casi vacio y quedaban varadas ahi, sin poder cargar, hasta la
+     * recarga de medianoche, aunque sobraran unidades en el central.
      *
-     * @param desde nodo desde el cual se busca
-     * @param stock stock proyectado por almacen
+     * @param almacen   almacen candidato
+     * @param stock     stock proyectado por almacen
+     * @param capacidad capacidad de la unidad que vuelve
+     * @return verdadero si la unidad puede volver a cargar en ese almacen
+     */
+    public static boolean esRetornoValido(Almacen almacen, Map<Integer, Integer> stock, int capacidad) {
+        return almacen.esIlimitado() || stock.get(almacen.getId()) >= capacidad;
+    }
+
+    /**
+     * Almacen mas cercano en el que la unidad puede volver a cargar (ver
+     * {@link #esRetornoValido}); el central siempre sirve por ser ilimitado.
+     *
+     * @param desde     nodo desde el cual se busca
+     * @param stock     stock proyectado por almacen
+     * @param capacidad capacidad de la unidad que vuelve
      * @return almacen de retorno valido
      */
-    public Almacen almacenValido(Nodo desde, Map<Integer, Integer> stock) {
+    public Almacen almacenValido(Nodo desde, Map<Integer, Integer> stock, int capacidad) {
         Almacen mejor = null;
         int minima = Integer.MAX_VALUE;
         for (Almacen almacen : escenario.getAlmacenes()) {
-            if (!almacen.esIlimitado() && stock.get(almacen.getId()) <= 0) {
+            if (!esRetornoValido(almacen, stock, capacidad)) {
                 continue;
             }
             int distancia = desde.distanciaManhattan(almacen.getUbicacion());
@@ -247,7 +265,7 @@ public final class Reparador {
             }
             Ruta nueva = new Ruta(vehiculo, vehiculo.getPosicion());
             nueva.getSecuencia().add(entrega);
-            nueva.setDestino(almacenValido(entrega.getDestino(), stock));
+            nueva.setDestino(almacenValido(entrega.getDestino(), stock, vehiculo.getCapacidad()));
             solucion.getRutas().add(nueva);
             return true;
         }

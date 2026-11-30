@@ -36,7 +36,7 @@ no al núcleo del planificador).
 | LE-085 / LE-089 | Relojes simulado y real con tiempo transcurrido | Hecho (backend) | `RelojEjecucion`, `MensajeEstadoEjecucion` | `MotorEjecucionTest`, `RelojEjecucionTest` |
 | LE-086 | Indicador de cumplimiento de plazos | Hecho (backend) | `SeguimientoPedidos.indicadores` | `SeguimientoPedidosTest` |
 | LE-092 | Ruta planificada depurada de lo recorrido | Hecho (backend) | `ConstructorInstantanea.rutaRestante`, `RecorridoCamino` | `ConstructorInstantaneaTest`, `RecorridoCaminoTest` |
-| LE-063 | Retorno al almacén con stock alcanzable, si no el central | Parcial | `Reparador.almacenValido` (más cercano con stock; no valida el turno) | — |
+| LE-063 | Retorno al almacén con stock alcanzable, si no el central | Parcial | `Reparador.almacenValido` / `esRetornoValido` (más cercano cuyo stock alcanza para llenar la unidad; no valida el turno), `ConstructorSoluciones.agruparPorAlmacen` (no agrupa en un intermedio lo que su stock no cubre), `Orquestador.reposicionarVaradas` (la unidad que el intermedio ya no llena vuelve en vacío al central) | `ReparadorTest`, `ConstructorSolucionesTest`, `OrquestadorReposicionamientoTest` |
 | LE-067 | Criterio de colapso logístico | Hecho | `ResultadoSimulacion.registrarColapso` | — |
 | LE-101 | Ruta de la unidad de origen tras una reasignación | Parcial (solo ante avería) | `GestorTrasbordo.reanudar` (tipo 1: sigue con lo que le queda o vuelve a su almacén); la receptora se retraza con su carga y la trasvasada | `OrquestadorTest` |
 | CU-11 | Recarga diaria de intermedios a las 23:59:59 | Hecho | `Almacen.descontar` / `recargar`, `Orquestador.recargarAlmacenes` | `AlmacenTest` |
@@ -46,6 +46,5 @@ no al núcleo del planificador).
 
 ## Pruebas que faltan
 
-`PlanificadorGATest`, `OperadoresGeneticosTest`, `ReparadorTest`, `BusquedaLocalTest`,
-`ConstructorSolucionesTest`, `MallaTest` y `OrquestadorTest`. El estándar 62 exige
-una clase de prueba por cada clase con lógica de negocio.
+`PlanificadorGATest` y `OperadoresGeneticosTest`. El estándar 62 exige una clase de
+prueba por cada clase con lógica de negocio.
