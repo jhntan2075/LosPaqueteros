@@ -4,7 +4,7 @@ import { NOMBRE_CARGA, NOMBRE_STOCK } from '../../config/glosario';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useFlechasPestanas } from '../../hooks/useFlechasPestanas';
 import { PESTANAS_OPERACION, TITULO_OPERACION } from '../../hooks/useNavegacionPanel';
-import { alertasOperacion } from '../../lib/atencion';
+import { alertasOperacion, desgloseUrgentes } from '../../lib/atencion';
 import { cn } from '../../lib/clases';
 import { conteoHolgura } from '../../lib/indicadoresOperacion';
 import { estadoFlota, ocupacionAlmacenes, ocupacionFlota, type OcupacionGlobal } from '../../lib/operacion';
@@ -35,8 +35,8 @@ interface Instrumento {
   descripcion: string;
   dibujo: (tam: number) => React.ReactNode;
   valor: React.ReactNode;
-  /** Segunda línea, solo en la barra cerrada. */
-  extra?: string;
+  /** Líneas bajo la cifra, solo en la barra cerrada. */
+  extra?: string[];
 }
 
 const plural = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios);
@@ -62,7 +62,8 @@ const ocupacion = (nombre: string, { nivel, fraccion, cantidad, capacidad }: Ocu
 
 function useInstrumentos(): Record<string, Instrumento> {
   const datos = useDatosOperacion();
-  const urgentes = alertasOperacion(datos).filter((a) => a.gravedad === 'critica').length;
+  const alertas = alertasOperacion(datos);
+  const urgentes = alertas.filter((a) => a.gravedad === 'critica').length;
   const holgura = conteoHolgura(datos);
   const { disponibles } = estadoFlota(datos);
   const flota = ocupacion('Flota', ocupacionFlota(datos.flota), false, 'sin unidades fuera');
@@ -74,7 +75,7 @@ function useInstrumentos(): Record<string, Instrumento> {
   return {
     resumen: {
       lectura: urgentes === 0 ? 'Estado, nada urgente' : `Estado, ${urgentes} ${plural(urgentes, 'asunto urgente', 'asuntos urgentes')}`,
-      descripcion: 'Totales y lo que requiere atención',
+      descripcion: urgentes === 0 ? 'Totales y lo que requiere atención' : desgloseUrgentes(alertas),
       dibujo: (tam) => (
         <Anillo tam={tam} arcos={[{ fraccion: 1, clase: urgentes > 0 ? 'stroke-critical-600' : 'stroke-ok-600' }]}>
           <text y="5.5" textAnchor="middle" fontSize="16" fontWeight="600" fill="currentColor">
@@ -113,7 +114,7 @@ function useInstrumentos(): Record<string, Instrumento> {
         ) : (
           <span className="text-neutral-600">0</span>
         ),
-      extra: plural(holgura.rojo, 'crítico', 'críticos'),
+      extra: [plural(holgura.rojo, 'crítico', 'críticos')],
     },
     flota: {
       lectura: `${flota.lectura}, ${libres}`,
@@ -124,7 +125,8 @@ function useInstrumentos(): Record<string, Instrumento> {
         </Anillo>
       ),
       valor: flota.valor,
-      extra: libres,
+      // El porcentaje es la carga a bordo: se dice, para no leerlo como unidades disponibles.
+      extra: ['de carga', libres],
     },
     almacenes: {
       lectura: almacenes.lectura,
@@ -197,7 +199,12 @@ export const BarraInstrumentos: React.FC<BarraInstrumentosProps> = ({ forma, act
           >
             {dibujo(TAM[forma])}
             <span className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-body font-semibold leading-4 tabular-nums">{valor}</span>
-            {forma === 'riel' && extra && <span className="whitespace-nowrap text-caption leading-[14px] text-neutral-600">{extra}</span>}
+            {forma === 'riel' &&
+              extra?.map((linea) => (
+                <span key={linea} className="whitespace-nowrap text-caption leading-[14px] text-neutral-600">
+                  {linea}
+                </span>
+              ))}
             <span
               data-rotulo
               className={cn('whitespace-nowrap text-caption leading-[14px]', esActiva ? 'font-semibold text-neutral-900' : 'text-neutral-600')}

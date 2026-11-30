@@ -19,7 +19,7 @@ Rama `feature/operacion-indicadores-paneles`. Verificado con las pruebas del fro
 |---|---|---|
 | A01 | ✅ | Versión y commit en la esquina del mapa (`components/operacion/VersionApp.tsx`); en celular, bajo el mapa; en las demás pantallas, en el pie |
 | C11 / E01 | ✅ | Los dos paneles arrancan cerrados y no se recuerdan (`ModuloOperacion.tsx`; prueba `C4`) |
-| G01–G04 | ✅ | Región "Ocupación global" en la franja cerrada y en el panel de estado (`IndicadoresGlobales.tsx`, formas `franja` y `panel`) |
+| G01–G04 | ✅ | Operación: pestañas de Flota y Almacenes de la barra (`BarraInstrumentos.tsx`). Simulación: región "Ocupación global" (`IndicadoresGlobales.tsx`) |
 | G09 | ✅ | "Generar reporte de cierre" en el bloque Cumplimiento del panel de estado |
 | E06–E09, E11, E32, E33 | ✅ | En Operación se abren con **Filtrar lista** (Flota y Pedidos); plegados muestran cuáles están activos (`FiltrosPlegables.tsx`). En Simulación siguen a la vista |
 
@@ -246,7 +246,7 @@ Todo cumple. El detalle de contrastes está en `docs/verificacion-evaluacion.md`
 
 | Ítem | Nivel | Estado | Evidencia | Qué falta / Recomendación |
 |---|---|---|---|---|
-| E01 | Sí3 | ✅ | Panel lateral cerrado al inicio; barra de pestañas a la derecha (`BarraPaneles.tsx`) | — |
+| E01 | Sí3 | ✅ | Panel lateral cerrado al inicio; barra de pestañas a la derecha (`BarraInstrumentos.tsx` en Operación, `BarraPaneles.tsx` en Simulación) | — |
 | E02 | Sí3 | ✅ | Pestaña Flota → "Todas las unidades" con `carga/capacidad · %` (`EstadoFlota.tsx:270-290`) | — |
 | E03 | Sí3 | ✅ | `MarcaSemaforo` + `nivelDeOcupacion`; prueba `E02–E03` | — |
 | E04 | Sí3 | ✅ | Detalle de la UT → paradas = pedidos que lleva (`PanelLateral.tsx` `Paradas`); prueba `C73` | — |
@@ -283,7 +283,7 @@ Todo cumple. El detalle de contrastes está en `docs/verificacion-evaluacion.md`
 
 | Ítem | Nivel | Estado | Evidencia | Qué falta / Recomendación |
 |---|---|---|---|---|
-| G01 | Sí3 | ✅ | `components/map/IndicadoresGlobales.tsx`; prueba `G01–G02` | — |
+| G01 | Sí3 | ✅ | `components/operacion/BarraInstrumentos.tsx` (Operación), `components/map/IndicadoresGlobales.tsx` (Simulación); prueba `G01–G02` | — |
 | G02 | Sí3 | ✅ | Ídem | — |
 | G03 | Sí3 | ✅ | Prueba `G03–G04` | El indicador no abre nada (`onAbrirAlmacenes` sin conectar). |
 | G04 | Sí3 | ✅ | Ídem | — |

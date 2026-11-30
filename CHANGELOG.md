@@ -4,6 +4,16 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Operación: revisión de diseño, tanda 1 — claridad y rúbrica (web)
+
+- E11: en Flota los rangos de km quedan siempre a la vista; el resto sigue tras "Filtrar lista".
+- C22/C28: las cargas de las unidades y el stock de los almacenes buscan un sitio libre en el mapa; ninguna
+  cifra se oculta.
+- Textos con un solo nombre por concepto: "paq.", "Unidad asignada", "Posición", "críticos", "unidades en el
+  mapa", "Sin unidad · límite mañana 02:23". La operación día a día ya no dice "minutos simulados".
+- Estado desglosa los urgentes y la barra cerrada dice que el porcentaje de Flota es de carga.
+- Evidencias de la autoevaluación (hoja del responsable del visualizador) apuntan a los componentes vigentes.
+
 ### Operación: mapa y un solo panel (web)
 
 - El **mapa** y un solo panel a la derecha: **Estado, Pedidos, Flota, Almacenes y Eventos**. Arranca cerrado;

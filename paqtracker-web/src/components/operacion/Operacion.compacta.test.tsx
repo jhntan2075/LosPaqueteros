@@ -47,7 +47,6 @@ describe('Panel derecho compacto', () => {
   it('Flota arranca con los filtros plegados y el orden a la vista', () => {
     panel({});
     expect(grupo('Filtrar unidades')).toBeNull();
-    expect(grupo('Distancia al destino')).toBeNull();
     expect(screen.queryByLabelText('Minutos como máximo')).toBeNull();
     expect(screen.getByLabelText('Ordenar por')).toBeTruthy();
     expect(botonFiltros().getAttribute('aria-expanded')).toBe('false');
@@ -56,6 +55,18 @@ describe('Panel derecho compacto', () => {
     expect(grupo('Filtrar unidades')).toBeTruthy();
     expect(grupo('Distancia al destino')).toBeTruthy();
     expect(screen.getByLabelText('Minutos como máximo')).toBeTruthy();
+  });
+
+  it('E11 · el filtro por rangos de km queda siempre a la vista y se recuerda', () => {
+    const primera = panel({});
+    const rango = () => within(grupo('Distancia al destino')!).getByRole('button', { name: '10–20 km' });
+    fireEvent.click(rango());
+    expect(rango().getAttribute('aria-pressed')).toBe('true');
+    // No se cuenta entre los plegados: ya se ve marcado.
+    expect(botonFiltros().getAttribute('aria-label')).toBe('Filtrar lista');
+    primera.unmount();
+    panel({});
+    expect(rango().getAttribute('aria-pressed')).toBe('true');
   });
 
   it('con filtros plegados dice cuáles están activos y permite quitarlos', () => {

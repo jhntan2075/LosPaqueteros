@@ -118,8 +118,8 @@ export const FiltrosMapa: React.FC<FiltrosMapaProps> = ({ filtros, conteos, onCa
 
       <footer className="px-3 py-2.5 flex items-center gap-2">
         <p role="status" className="text-caption text-neutral-600 tabular-nums">
-          {conteos.unidades.visibles} de {conteos.unidades.total} unidades · {conteos.almacenes.visibles} de {conteos.almacenes.total}{' '}
-          almacenes
+          {conteos.unidades.visibles} de {conteos.unidades.total} unidades en el mapa · {conteos.almacenes.visibles} de{' '}
+          {conteos.almacenes.total} almacenes
         </p>
         <button
           type="button"

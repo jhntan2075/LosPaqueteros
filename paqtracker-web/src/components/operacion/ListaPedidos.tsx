@@ -15,7 +15,7 @@ import {
   type OrdenPedidos,
   type SeleccionResaltable,
 } from '../../lib/envios';
-import { formatearHora } from '../../lib/formato';
+import { formatearHora, formatearMomento } from '../../lib/formato';
 import type { Coordenada } from '../../types/domain';
 import type { Fraccion, PedidoOperacion, SeleccionPanel } from '../../types/operacion';
 import { PuntoHolgura } from '../pedidos/iconos';
@@ -58,9 +58,9 @@ const VACIO: Record<FiltroPedidos, string> = {
 const nombreAlmacen = (id: Fraccion['origen']) => ALMACENES.find((a) => a.id === id)?.nombre ?? id;
 
 /** Segunda línea del pedido: ruta (origen → unidad) y horarios, o en qué espera. */
-function resumenRuta(p: PedidoOperacion): string {
+function resumenRuta(p: PedidoOperacion, reloj: Date): string {
   const vigentes = fraccionesVigentes(p);
-  if (vigentes.length === 0) return p.estado === 'Entregado' ? `entregado ${p.entrega ? formatearHora(p.entrega) : ''}`.trim() : `En espera de unidad · límite ${formatearHora(p.horaLimiteFecha)}`;
+  if (vigentes.length === 0) return p.estado === 'Entregado' ? `entregado ${p.entrega ? formatearHora(p.entrega) : ''}`.trim() : `Sin unidad · límite ${formatearMomento(p.horaLimiteFecha, reloj)}`;
   const salida = salidaDePedido(p);
   const llegada = llegadaDePedido(p);
   const verbo = p.estado === 'Entregado' ? 'entregado' : 'llega';
@@ -191,7 +191,7 @@ export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResalta
                       </span>
                       <span className="ml-auto text-neutral-600 whitespace-nowrap">{p.estado}</span>
                     </span>
-                    <span className={`pl-3.5 text-caption text-neutral-600 tabular-nums ${compacta ? '' : 'truncate'}`}>{resumenRuta(p)}</span>
+                    <span className={`pl-3.5 text-caption text-neutral-600 tabular-nums ${compacta ? '' : 'truncate'}`}>{resumenRuta(p, datos.reloj)}</span>
                   </button>
                   <button
                     type="button"

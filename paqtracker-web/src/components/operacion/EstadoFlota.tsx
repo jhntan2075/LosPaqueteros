@@ -195,12 +195,13 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
   const filtrosActivos = [
     ...(filtro === 'TODAS' ? [] : FILTROS_UNIDAD.filter((f) => f.valor === filtro).map((f) => f.etiqueta)),
     ...(limite === null ? [] : [`≤ ${limite} ${magnitud === 'KM' ? 'km' : 'min'} ${referencia === 'LLEGADA' ? 'al destino' : 'desde el origen'}`]),
-    ...RANGOS_KM.filter((r) => rangosKm.has(r.id)).map((r) => r.etiqueta),
+    // En el panel compacto los rangos de km están a la vista, con su propio estado marcado.
+    ...(compacta ? [] : RANGOS_KM.filter((r) => rangosKm.has(r.id)).map((r) => r.etiqueta)),
   ];
   const quitarFiltros = () => {
     setFiltro('TODAS');
     setMinutos('');
-    cambiarRangosKm(new Set());
+    if (!compacta) cambiarRangosKm(new Set());
   };
   const ordenar = (
     <div className="flex flex-wrap items-center gap-1.5 text-body-sm">
@@ -231,8 +232,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
       </button>
     </div>
   );
-  const filtrosDeUnidades = (
-    <>
+  const busquedaDeUnidades = (
       <fieldset className="flex flex-wrap items-center gap-1.5 text-body-sm">
         <legend className="sr-only">Buscar por tiempo o distancia del tramo en curso</legend>
         <label htmlFor="minutos-unidades" className="font-sans text-neutral-600 whitespace-nowrap">
@@ -300,6 +300,8 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
           </button>
         )}
       </fieldset>
+  );
+  const rangosDeDistancia = (
       <div className="flex flex-wrap items-center gap-1 text-body-sm" role="group" aria-label="Distancia al destino">
         <span className="font-sans text-neutral-600 mr-0.5">Al destino:</span>
         {RANGOS_KM.map(({ id, etiqueta }) => (
@@ -321,6 +323,8 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
           </button>
         )}
       </div>
+  );
+  const estadosDeUnidades = (
       <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar unidades">
         {FILTROS_UNIDAD.map(({ valor, etiqueta }) => (
           <button
@@ -336,7 +340,6 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
           </button>
         ))}
       </div>
-    </>
   );
 
   return (
@@ -424,13 +427,20 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
         <section ref={refUnidades} className="px-3 pt-3 pb-3.5 flex flex-col gap-2" aria-label="Todas las unidades">
           <TituloSeccion derecha={`${unidadesFiltradas.length} de ${flota.total}`}>Todas las unidades</TituloSeccion>
           {compacta ? (
-            <FiltrosPlegables activos={filtrosActivos} onQuitar={quitarFiltros} junto={ordenar}>
-              {filtrosDeUnidades}
-            </FiltrosPlegables>
+            <>
+              <FiltrosPlegables activos={filtrosActivos} onQuitar={quitarFiltros} junto={ordenar}>
+                {busquedaDeUnidades}
+                {estadosDeUnidades}
+              </FiltrosPlegables>
+              {/* E11: filtro permanente, siempre a la vista. */}
+              {rangosDeDistancia}
+            </>
           ) : (
             <>
               {ordenar}
-              {filtrosDeUnidades}
+              {busquedaDeUnidades}
+              {rangosDeDistancia}
+              {estadosDeUnidades}
             </>
           )}
           {unidadesFiltradas.length === 0 && (

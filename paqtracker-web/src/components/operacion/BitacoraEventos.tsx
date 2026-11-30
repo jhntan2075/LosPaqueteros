@@ -76,7 +76,8 @@ export const BitacoraEventos: React.FC<{ onSeleccionar: (seleccion: SeleccionPan
         </div>
         <div className="flex items-center text-body-sm">
           <p className="font-sans text-neutral-600">
-            {visibles.length} {visibles.length === 1 ? 'evento' : 'eventos'} {verTodos ? 'registrados' : 'en los últimos 30 min simulados'}
+            {visibles.length} {visibles.length === 1 ? 'evento' : 'eventos'}{' '}
+            {verTodos ? 'registrados' : `en los últimos 30 min${datos.tipoEscenario === 'DIA_A_DIA' ? '' : ' simulados'}`}
             {congelados && ' · lista en pausa'}
           </p>
           <button

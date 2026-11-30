@@ -14,7 +14,7 @@ const ATAJOS: { tecla: string; accion: string }[] = [
   { tecla: 'Flechas', accion: 'Mover el mapa' },
   { tecla: ']', accion: 'Abrir o cerrar el panel' },
   { tecla: '1 … 5', accion: 'Ir a Estado, Pedidos, Flota, Almacenes o Eventos' },
-  { tecla: 'F', accion: 'Solo mapa (oculta los dos paneles)' },
+  { tecla: 'F', accion: 'Solo mapa (oculta el panel)' },
   { tecla: 'L', accion: 'Abrir o cerrar las capas y la leyenda' },
   { tecla: '?', accion: 'Mostrar esta ayuda' },
   { tecla: 'Esc', accion: 'Cerrar lo de arriba: diálogo, detalle, resaltado' },

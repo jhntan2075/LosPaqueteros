@@ -88,7 +88,7 @@ ajustes oscuros del lienzo (`lienzo-mapa`).
 
 **Barra de pestañas.** Estado, Pedidos, Flota, Almacenes y Eventos. Cada una muestra su dato sin abrir nada:
 un anillo (44 px cerrada, 36 px abierta) con su símbolo, la cifra y el nombre. Estado: asuntos urgentes (rojo; verde
-si no hay). Pedidos: reparto por holgura y cuántos críticos. Flota: carga a bordo con su semáforo y, cerrada, las
+si no hay), desglosados al abrir la pestaña y en su descripción emergente. Pedidos: reparto por holgura y cuántos críticos. Flota: carga a bordo con su semáforo y, cerrada, las
 disponibles. Almacenes: stock con su semáforo. Eventos: hora del último, sin anillo porque no mide nada. La cifra
 siempre va en texto y, en flota y almacenes, con la forma del semáforo: el anillo no es la única señal. Los
 símbolos (caja, moto de reparto, bodega, línea de tiempo) nombran la categoría; el mapa y las filas conservan los
@@ -104,8 +104,11 @@ todo el ancho y el botón va al final de las pestañas.
 
 **Panel de trabajo compacto.** Los filtros de Flota y Pedidos van plegados tras "Filtrar lista" (no
 "Filtros", que ya es el control del mapa); plegados, dicen cuáles están activos y permiten quitarlos. El
-orden, el buscador, la carga por tipo y la saturación quedan a la vista; las averías no se repiten en Flota. Las
+orden, el buscador, los rangos de km (filtro permanente, E11), la carga por tipo y la saturación quedan a la vista; las averías no se repiten en Flota. Las
 segundas líneas bajan de renglón en vez de recortarse. Simulación no cambia.
+
+**Rótulos del mapa.** La carga de cada unidad y el nombre con stock de cada almacén eligen una posición libre
+(a un lado, debajo o encima); si no hay ninguna, la menos encimada. Nunca se ocultan (`lib/rotulosMapa.ts`).
 
 **Avisos sobre el mapa**, en una sola columna y por prioridad: dato atrasado, críticos nuevos, sin pedidos
 pendientes, resaltado, seguimiento. En celular, "sin pedidos pendientes" va en la franja libre sobre el mapa.

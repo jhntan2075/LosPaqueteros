@@ -25,6 +25,7 @@ import { fueraDelAlmacen, ocupacionAlmacenes, ocupacionFlota } from '../../lib/o
 import { almacenPasaFiltros, cantidadFiltros, guardarFiltros, leerFiltros, SIN_FILTROS, unidadPasaFiltros, type FiltrosMapa as Filtros } from '../../lib/filtrosMapa';
 import { COLOR_STOCK, NIVELES_CARGA, nivelDeOcupacion, type NivelCarga } from '../../lib/semaforo';
 import { destinoResaltado, unidadesResaltadas, type SeleccionResaltable } from '../../lib/envios';
+import { colocarRotulos, type Estorbo } from '../../lib/rotulosMapa';
 import { colorDeUnidad, iconoDeUnidad } from './iconosVehiculo';
 import type { Capa } from './capas';
 import { FiltrosMapa, type ConteosFiltros } from './FiltrosMapa';
@@ -958,6 +959,112 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
     enAlmacen.push({ unidad: u, fila });
   }
 
+  // En la malla acotada los rótulos no se salen del lienzo (mapa angosto).
+  const marco = lienzo.acotada ? { x0: 0, y0: 0, x1: lienzo.ancho, y1: lienzo.alto } : undefined;
+  const iconosUnidad = (): Estorbo[] =>
+    !capas.unidades
+      ? []
+      : [
+          ...enCalle.map((unidad) => ({ unidad, desplazamientoY: 0 })),
+          ...enAlmacen.map(({ unidad, fila }) => ({ unidad, desplazamientoY: DESPLAZAMIENTO_EN_ALMACEN_PX * (fila + 1) })),
+        ].map(({ unidad, desplazamientoY }) => {
+          const { x, y } = proyectar(vista, unidad.posicion);
+          const centro = y + desplazamientoY;
+          return { x0: x - 11, y0: centro - 11, x1: x + 11, y1: centro + 11, de: unidad.codigo };
+        });
+
+  // C22: nombre y stock de cada almacén, a la derecha de su símbolo y, si ahí se saldría o quedaría sobre una
+  // unidad, a la izquierda, debajo o encima.
+  const rotulosAlmacen = (() => {
+    const todos = ALMACENES.filter((a) => !almacenesOcultos.has(a.id)).map((almacen) => {
+      const { x, y } = proyectar(vista, almacen.ubicacion);
+      const stock = stockDe(almacenes, almacen.id);
+      const etiqueta = stock === undefined ? almacen.nombre : `${almacen.nombreCorto.replace('Int.', 'Interm.')} / ${stock} %`;
+      return { almacen, x, y, stock, etiqueta, ancho: etiqueta.length * ANCHO_LETRA_ROTULO_PX };
+    });
+    const posiciones = colocarRotulos(
+      todos.map(({ almacen, x, y, ancho }) => ({
+        id: almacen.id,
+        candidatos: (
+          [
+            { dx: ROTULO_ALMACEN_PX, dy: 5, anclaje: undefined, desde: 0 },
+            { dx: -ROTULO_ALMACEN_PX, dy: 5, anclaje: 'end', desde: -ancho },
+            { dx: 0, dy: 27, anclaje: 'middle', desde: -ancho / 2 },
+            { dx: 0, dy: -17, anclaje: 'middle', desde: -ancho / 2 },
+          ] as const
+        ).map(({ dx, dy, anclaje, desde }) => {
+          const x0 = x + dx + desde;
+          return { valor: { dx, dy, anclaje }, caja: { x0, y0: y + dy - 15, x1: x0 + ancho, y1: y + dy + 3 } };
+        }),
+      })),
+      [...iconosUnidad(), ...todos.map(({ almacen, x, y }) => ({ x0: x - 12, y0: y - 12, x1: x + 12, y1: y + 12, de: almacen.id }))],
+      marco,
+    );
+    return todos.map((a) => ({ ...a, posicion: posiciones.get(a.almacen.id)! }));
+  })();
+
+  /** Medidas del rótulo de una unidad: carga y barra, o la insignia de avería con su código y regreso. */
+  const medidasRotulo = (u: UnidadOperacion) => {
+    const averiada = u.estado === 'AVERIADA';
+    const rotuloX = iconoDeUnidad(u).medioAnchoVisible + (unidadSeleccionada(u.codigo) ? 6 : 4);
+    const vuelve = averiada && u.averia ? `vuelve ${formatearMomento(u.averia.vuelve, reloj)}` : '';
+    if (!averiada) {
+      return { rotuloX, vuelve, ancho: Math.max(24, `${u.carga}/${u.capacidad}`.length * ANCHO_LETRA_ROTULO_PX), arriba: 10, abajo: 8 };
+    }
+    return u.averia
+      ? { rotuloX, vuelve, ancho: 23 + Math.max(u.codigo.length, vuelve.length) * ANCHO_LETRA_ROTULO_PX, arriba: 12, abajo: 14 }
+      : { rotuloX, vuelve, ancho: `${u.codigo} · averiada`.length * ANCHO_LETRA_ROTULO_PX, arriba: 10, abajo: 8 };
+  };
+
+  // C22/C28: cada rótulo de unidad busca un sitio libre (a un lado u otro, y más arriba o abajo) sin tapar
+  // otros símbolos ni rótulos. Primero la seleccionada y las averiadas, que son las que más se miran.
+  const posicionesRotulo = (() => {
+    if (!capas.unidades) return new Map<string, { lado: 1 | -1; dy: number }>();
+    const todas = [
+      ...enCalle.map((unidad) => ({ unidad, desplazamientoY: 0 })),
+      ...enAlmacen.map(({ unidad, fila }) => ({ unidad, desplazamientoY: DESPLAZAMIENTO_EN_ALMACEN_PX * (fila + 1) })),
+    ].map((u) => {
+      const { x, y } = proyectar(vista, u.unidad.posicion);
+      return { ...u, x, y: y + u.desplazamientoY };
+    });
+    const prioridad = (u: UnidadOperacion) => (unidadSeleccionada(u.codigo) ? 0 : u.estado === 'AVERIADA' ? 1 : 2);
+    todas.sort((a, b) => prioridad(a.unidad) - prioridad(b.unidad) || a.unidad.codigo.localeCompare(b.unidad.codigo));
+
+    const estorbos = iconosUnidad();
+    if (capas.almacenes) {
+      for (const { x, y, ancho, posicion } of rotulosAlmacen) {
+        const x0 = x + posicion.dx - (posicion.anclaje === 'end' ? ancho : posicion.anclaje === 'middle' ? ancho / 2 : 0);
+        estorbos.push(
+          { x0: x - 12, y0: y - 12, x1: x + 12, y1: y + 12 },
+          { x0, y0: y + posicion.dy - 15, x1: x0 + ancho, y1: y + posicion.dy + 3 },
+        );
+      }
+    }
+    if (capas.destinos) {
+      for (const d of destinos) {
+        const { x, y } = proyectar(vista, d.destino);
+        estorbos.push({ x0: x - 7, y0: y - 20, x1: x + 7, y1: y });
+      }
+    }
+
+    return colocarRotulos(
+      todas.map(({ unidad, x, y }) => {
+        const { rotuloX, ancho, arriba, abajo } = medidasRotulo(unidad);
+        const paso = arriba + abajo + 1;
+        const candidatos = [0, 1, -1, 2, -2].flatMap((nivel) =>
+          ([1, -1] as const).map((lado) => {
+            const dy = nivel * paso;
+            const x0 = lado === 1 ? x + rotuloX : x - rotuloX - ancho;
+            return { valor: { lado, dy }, caja: { x0, y0: y + dy - arriba, x1: x0 + ancho, y1: y + dy + abajo } };
+          }),
+        );
+        return { id: unidad.codigo, candidatos };
+      }),
+      estorbos,
+      marco,
+    );
+  })();
+
   const dibujarUnidad = (u: UnidadOperacion, desplazamientoY: number) => {
     const { x, y } = proyectar(vista, u.posicion);
     const capacidad = u.capacidad;
@@ -965,18 +1072,10 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
     const color = colorDeUnidad(u);
     const seleccionada = unidadSeleccionada(u.codigo);
     const icono = iconoDeUnidad(u);
-    const rotuloX = icono.medioAnchoVisible + (seleccionada ? 6 : 4);
-    const vuelve = averiada && u.averia ? `vuelve ${formatearMomento(u.averia.vuelve, reloj)}` : '';
-    // En la malla acotada, como con los almacenes: si el rótulo no cabe a la derecha, va a la izquierda.
-    const anchoRotulo = !averiada
-      ? Math.max(24, `${u.carga}/${capacidad}`.length * ANCHO_LETRA_ROTULO_PX)
-      : u.averia
-        ? 23 + Math.max(u.codigo.length, vuelve.length) * ANCHO_LETRA_ROTULO_PX
-        : `${u.codigo} · averiada`.length * ANCHO_LETRA_ROTULO_PX;
-    const aLaIzquierda = lienzo.acotada === true && x + rotuloX + anchoRotulo > lienzo.ancho;
-    const lado = aLaIzquierda ? -1 : 1;
-    const anclaje = aLaIzquierda ? 'end' : undefined;
-    const barraX = aLaIzquierda ? -rotuloX - 24 : rotuloX;
+    const { rotuloX, vuelve } = medidasRotulo(u);
+    const { lado, dy } = posicionesRotulo.get(u.codigo) ?? { lado: 1, dy: 0 };
+    const anclaje = lado === -1 ? 'end' : undefined;
+    const barraX = lado === -1 ? -rotuloX - 24 : rotuloX;
     return (
       // El grupo exterior lo mueve useDeslizamientoUnidades (reescribe su transform); el desplazamiento
       // bajo un almacén va en el grupo interior para no perderse.
@@ -1001,6 +1100,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
             height={icono.alto}
             transform={averiada ? undefined : orientacionIcono(u)}
           />
+          <g data-rotulo-unidad transform={`translate(0, ${dy})`}>
           {averiada ? (
             u.averia ? (
               // Ícono · insignia del tipo con el anillo de lo que falta · código y hora de regreso.
@@ -1031,6 +1131,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
               <rect x={barraX} y="4" width={24 * (u.carga / capacidad)} height="3" rx="1.5" fill={color} />
             </>
           )}
+          </g>
         </g>
       </g>
     );
@@ -1184,17 +1285,12 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
       {/* --- ALMACENES (posiciones de ConfiguracionDominio): al final, para que su símbolo y su rótulo
           nunca queden tapados por una ruta o una unidad que pase cerca. --- */}
       {capas.almacenes &&
-        ALMACENES.filter((almacen) => !almacenesOcultos.has(almacen.id)).map((almacen) => {
-          const { x, y } = proyectar(vista, almacen.ubicacion);
-          const stock = stockDe(almacenes, almacen.id);
+        rotulosAlmacen.map(({ almacen, x, y, stock, etiqueta, posicion }) => {
           const estado = almacenes.find((a) => a.id === almacen.id);
           const nivel = estado?.nivelStock;
-          const etiqueta = stock === undefined ? almacen.nombre : `${almacen.nombreCorto.replace('Int.', 'Interm.')} / ${stock} %`;
           // Semáforo + vacío de stock (verde = abastecido); vacío deja el depósito hueco y rojo.
           const color = stock === undefined || !nivel ? '#64748B' : COLOR_STOCK[nivel];
           const central = almacen.id === 'CENTRAL';
-          // En la malla acotada nada se corta: si el nombre no cabe a la derecha (mapa angosto), va a la izquierda.
-          const aLaIzquierda = lienzo.acotada === true && x + ROTULO_ALMACEN_PX + etiqueta.length * ANCHO_LETRA_ROTULO_PX > lienzo.ancho;
           return (
             <g
               key={almacen.id}
@@ -1216,9 +1312,9 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
                 )}
               </g>
               <text
-                x={aLaIzquierda ? -ROTULO_ALMACEN_PX : ROTULO_ALMACEN_PX}
-                y="5"
-                textAnchor={aLaIzquierda ? 'end' : undefined}
+                x={posicion.dx}
+                y={posicion.dy}
+                textAnchor={posicion.anclaje}
                 fill="#64748B"
                 fontSize="13"
                 fontWeight="500"

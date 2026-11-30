@@ -175,10 +175,10 @@ export const DetallePedido: React.FC<DetallePedidoProps> = ({ pedido, ejecucionI
           {/* 4. Reparto: todos los vehículos que llevan el pedido. */}
           <Tarjeta cuerpoClassName="flex flex-col gap-1 p-4">
             <TituloGrupo derecha={unidadesDistintas > 1 ? `pedido fraccionado en ${unidadesDistintas}` : undefined}>
-              {unidadesDistintas > 1 ? 'Vehículos asignados' : 'Vehículo asignado'}
+              {unidadesDistintas > 1 ? 'Unidades asignadas' : 'Unidad asignada'}
             </TituloGrupo>
             {fracciones.length > 0 ? (
-              <ul aria-label="Vehículos asignados" className="flex flex-col divide-y divide-dashed divide-neutral-200">
+              <ul aria-label="Unidades asignadas" className="flex flex-col divide-y divide-dashed divide-neutral-200">
                 {fracciones.map((f) => (
                   <FilaVehiculo key={f.codigo} fraccion={f} cantidadPedido={pedido.cantidad} />
                 ))}

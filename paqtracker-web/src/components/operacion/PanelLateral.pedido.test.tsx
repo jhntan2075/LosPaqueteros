@@ -58,7 +58,7 @@ describe('Detalle de pedido', () => {
       m01: { paradas: [...m01.paradas, { codigoPedido: '#1001', destino: { x: 27, y: 24 }, cantidad: 1, etaMs: INICIO_MS + 80 * MIN }] },
     });
     montarOperacion({ datos, pedidoAEnfocar: '#1001' });
-    const lista = panel().getByRole('list', { name: 'Vehículos asignados' });
+    const lista = panel().getByRole('list', { name: 'Unidades asignadas' });
     const filas = within(lista).getAllByRole('button').map((b) => b.textContent);
     expect(filas).toHaveLength(2);
     expect(filas[0]).toMatch(/Auto A-01.*3 de \d+ paq\..*llega/);
@@ -110,7 +110,7 @@ describe('Qué hace la unidad', () => {
     const datos = datosCon({ a01: { tramoEnCurso: null, ubicacionActual: { x: 25.009999999999998, y: 38 } } });
     montarOperacion({ datos });
     tocar(objetoMapa(document.body, 'vehiculo:A-01')!);
-    expect(panel().getByText('nodo (25,38)')).toBeTruthy();
+    expect(panel().getByText('Posición (25,38)')).toBeTruthy();
   });
 });
 

@@ -99,6 +99,21 @@ const alertasDeBloqueos = (datos: DatosOperacion): AlertaOperacion[] => {
   });
 };
 
+/** Qué suma la cifra de urgentes: "4 urgentes: 1 avería · 1 almacén con stock bajo · 2 pedidos críticos". */
+export function desgloseUrgentes(alertas: AlertaOperacion[]): string {
+  const urgentes = alertas.filter((a) => a.gravedad === 'critica');
+  const parte = (grupo: AlertaOperacion['grupo'], uno: string, varios: string) => {
+    const n = urgentes.filter((a) => a.grupo === grupo).length;
+    return n === 0 ? null : `${n} ${n === 1 ? uno : varios}`;
+  };
+  const partes = [
+    parte('flota', 'avería', 'averías'),
+    parte('almacenes', 'almacén con stock bajo', 'almacenes con stock bajo'),
+    parte('pedidos', 'pedido crítico', 'pedidos críticos'),
+  ].filter(Boolean);
+  return `${urgentes.length} ${urgentes.length === 1 ? 'urgente' : 'urgentes'}: ${partes.join(' · ')}`;
+}
+
 /** Alertas de la ejecución: primero las críticas y luego los avisos, cada bloque en el orden de su fila. */
 export function alertasOperacion(datos: DatosOperacion): AlertaOperacion[] {
   const riesgo = pedidosEnRiesgo(datos);

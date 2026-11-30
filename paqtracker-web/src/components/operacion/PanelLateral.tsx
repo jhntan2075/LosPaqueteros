@@ -173,7 +173,7 @@ const DetallePedido: React.FC<{ pedido: PedidoOperacion; fraccionResaltada?: str
         </div>
         <div className="py-1 border-b border-neutral-200">
           <Dato etiqueta="Cliente" valor={pedido.cliente} />
-          <Dato etiqueta="Cantidad" valor={`${pedido.cantidad} unidades de P`} />
+          <Dato etiqueta="Cantidad" valor={`${pedido.cantidad} paq.`} />
           <Dato etiqueta="Tipo de entrega" valor={etiquetaPlazo(pedido.plazoHoras)} />
           <Dato etiqueta="Registrado" valor={pedido.registrado} />
           <Dato etiqueta="Hora límite" valor={pedido.horaLimite} />
@@ -183,8 +183,8 @@ const DetallePedido: React.FC<{ pedido: PedidoOperacion; fraccionResaltada?: str
             <FraccionesDelPedido pedido={pedido} resaltada={fraccionResaltada} onSeleccionar={onSeleccionar} />
           ) : portadoras.length > 1 ? (
             <div className="px-3 py-1 flex flex-col gap-0.5 text-body-sm">
-              <span className="font-sans text-neutral-600">Vehículos asignados · pedido fraccionado en {portadoras.length}</span>
-              <ul aria-label="Vehículos asignados" className="flex flex-col">
+              <span className="font-sans text-neutral-600">Unidades asignadas · pedido fraccionado en {portadoras.length}</span>
+              <ul aria-label="Unidades asignadas" className="flex flex-col">
                 {portadoras.map(({ unidad: u, parada }) => (
                   <li key={u.codigo}>
                     <button
@@ -204,7 +204,7 @@ const DetallePedido: React.FC<{ pedido: PedidoOperacion; fraccionResaltada?: str
             </div>
           ) : (
             <Dato
-              etiqueta="Vehículo asignado"
+              etiqueta="Unidad asignada"
               valor={
                 unidad ? (
                   <button type="button" onClick={() => onSeleccionar({ tipo: 'vehiculo', codigo: unidad.codigo })} className="hover:underline">
@@ -353,7 +353,7 @@ const DetalleVehiculo: React.FC<
         ]}
         activa={pestana}
         onCambiar={setPestana}
-        derecha={`nodo (${Math.round(unidad.posicion.x)},${Math.round(unidad.posicion.y)})`}
+        derecha={`Posición (${Math.round(unidad.posicion.x)},${Math.round(unidad.posicion.y)})`}
       />
       <div className="flex-1 min-h-0 overflow-y-auto">
         {pestana === 'resumen' && (
@@ -404,7 +404,7 @@ const DetalleVehiculo: React.FC<
               <Dato etiqueta="Próximo turno" valor={turno.siguiente} />
               <Dato etiqueta="En refrigerio" valor={alimentacion} />
               {unidad.pedidoEnEntrega && <Dato etiqueta="Entregando ahora" valor={unidad.pedidoEnEntrega} />}
-              <Dato etiqueta="Pedidos a bordo" valor={`${unidad.paradas.length}${enRojo > 0 ? ` · ${enRojo} en rojo` : ''}`} />
+              <Dato etiqueta="Pedidos a bordo" valor={`${unidad.paradas.length}${enRojo > 0 ? ` · ${enRojo} ${enRojo === 1 ? 'crítico' : 'críticos'}` : ''}`} />
               <Dato etiqueta="Origen de carga" valor={ALMACENES.find((a) => a.id === unidad.origen)!.nombre} />
             </div>
           </>
