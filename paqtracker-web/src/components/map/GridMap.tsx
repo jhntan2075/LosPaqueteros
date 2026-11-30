@@ -77,6 +77,8 @@ export interface GridMapHandle {
    * mapa aún no midió su contenedor y no pudo centrar.
    */
   centrarEn: (punto: Coordenada) => boolean;
+  /** Deja un nodo a la vista sin cambiar el zoom: solo desplaza si quedó fuera del área libre. */
+  mostrar: (punto: Coordenada) => void;
   /** Lleva el foco al campo de búsqueda del mapa (atajo de teclado). */
   enfocarBuscador: () => void;
   /** Abre o cierra el panel de Capas y leyenda (atajo de teclado). */
@@ -145,6 +147,8 @@ const lienzoDe = (ancho: number, alto: number, acotada: boolean, anchoPanelDerec
 const ANCHO_LETRA_ROTULO_PX = 7;
 /** Franja superior ocupada por los controles flotantes: los rótulos del eje x se dibujan debajo. */
 const FRANJA_CONTROLES_PX = 52;
+/** Distancia al borde desde la que un objeto se considera a la vista. */
+const MARGEN_A_LA_VISTA_PX = 24;
 /** Ancho libre desde el que el pie del mapa cabe abajo, junto a las píldoras y la escala. */
 const ANCHO_MINIMO_PIE_ABAJO_PX = 520;
 /** Desplazamiento máximo (px) para considerar un toque como clic y no como arrastre. */
@@ -325,8 +329,18 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     animarA(limitarVista({ escala, x: centroX - punto.x * escala, y: alto / 2 - punto.y * escala }, lienzo));
     return true;
   };
+  // Deja el nodo a la vista sin cambiar el zoom: solo desplaza si quedó fuera del área libre.
+  const mostrar = (punto: Coordenada) => {
+    if (!vista) return;
+    const { x, y } = proyectar(vista, punto);
+    const libre = ancho - anchoPanelDerecho;
+    const dentro = (valor: number, total: number) => valor >= MARGEN_A_LA_VISTA_PX && valor <= total - MARGEN_A_LA_VISTA_PX;
+    if (dentro(x, libre) && dentro(y, alto)) return;
+    animarA(limitarVista({ ...vista, x: libre / 2 - punto.x * vista.escala, y: alto / 2 - punto.y * vista.escala }, lienzo));
+  };
   useImperativeHandle(ref, () => ({
     centrarEn,
+    mostrar,
     enfocarBuscador: () => refBuscador.current?.focus(),
     alternarLeyenda: () => alternarLeyenda(!leyendaAbierta),
   }));

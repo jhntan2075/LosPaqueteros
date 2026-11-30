@@ -4,7 +4,7 @@ import { admisionDeAverias } from '../../hooks/useAverias';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useListaEstable } from '../../hooks/useListaEstable';
 import type { AbrirRegistroAveria } from '../../hooks/useRegistroAveria';
-import { alertasOperacion, type AlertaOperacion } from '../../lib/atencion';
+import { alertasOperacion, bloqueosActivos, type AlertaOperacion } from '../../lib/atencion';
 import { COLOR_SEMAFORO, COLOR_STOCK } from '../../lib/semaforo';
 import type { Coordenada } from '../../types/domain';
 import type { SeleccionPanel } from '../../types/operacion';
@@ -27,6 +27,8 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
   const admision = admisionDeAverias(datos);
   const { items, propsContenedor } = useListaEstable(alertasOperacion(datos), (a) => a.id);
   const [verAvisos, setVerAvisos] = useState(false);
+  const [verBloqueos, setVerBloqueos] = useState(false);
+  const cortes = bloqueosActivos(datos);
   const abrir = (a: AlertaOperacion) => (a.accion.tipo === 'seleccionar' ? onSeleccionar(a.accion.seleccion) : onCentrar(a.accion.punto));
 
   const averias = items.filter((a) => a.grupo === 'flota');
@@ -130,6 +132,36 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
       )}
       {stock.length > 0 && seccion('Stock bajo', <ul>{stock.map(fila)}</ul>)}
       {criticos.length > 0 && seccion('Pedidos críticos', <ul>{criticos.map(fila)}</ul>, <span className="text-caption text-neutral-600">holgura</span>)}
+      {cortes.length > 0 && (
+        <section aria-label="Bloqueos activos" className="border-b-4 border-neutral-100 px-3 py-2 last:border-b-0">
+          <button type="button" onClick={() => setVerBloqueos((v) => !v)} aria-expanded={verBloqueos} className="flex min-h-7 w-full items-center justify-between gap-2 text-left">
+            <span className="text-body font-semibold text-neutral-900">Bloqueos activos</span>
+            <span className="flex items-center gap-1 text-body-sm tabular-nums text-neutral-600">
+              {cortes.length}
+              <ChevronDown className={`size-3.5 ${verBloqueos ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </span>
+          </button>
+          {verBloqueos && (
+            <ul>
+              {cortes.map((b) => (
+                <li key={b.id} className="border-t border-neutral-100 first:border-t-0">
+                  <button type="button" onClick={() => onCentrar(b.punto)} title="Centrar en el mapa" className="flex min-h-10 w-full items-center gap-2 rounded-control py-1 text-left hover:bg-neutral-50">
+                    <span aria-hidden="true" className="flex w-6 shrink-0 justify-center">
+                      <svg width="16" height="16" viewBox="-7 -7 14 14">
+                        <MarcaBloqueo />
+                      </svg>
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-body-sm font-semibold tabular-nums text-neutral-900">{b.titulo}</span>
+                      <span className="text-caption tabular-nums text-neutral-600">{b.detalle}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       {avisos.length > 0 && (
         <section aria-label="Avisos" className="px-3 py-2">
           <button type="button" onClick={() => setVerAvisos((v) => !v)} aria-expanded={verAvisos} className="flex min-h-7 w-full items-center justify-between gap-2 text-left">

@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { cn } from '../../lib/clases';
 import { ALMACENES, CORTE_OCUPACION, UNIDADES } from '../../config/dominio';
 import { alertaStockBajo, NOMBRE_CARGA, NOMBRE_STOCK, SITUACION_UNIDAD, etiquetaPlazo, nombreAveria } from '../../config/glosario';
 import { admisionDeAverias, useAveriaPendiente } from '../../hooks/useAverias';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
+import { useFocoDeDetalle } from '../../hooks/useFocoDeDetalle';
 import { useTrazabilidadPedido } from '../../hooks/useTrazabilidadPedido';
 import { capitalizar, formatearHora, formatearMomento } from '../../lib/formato';
 import { distanciaDesdeOrigen, fueraDelAlmacen, nombreUnidad, unidadPorCodigo } from '../../lib/operacion';
@@ -46,6 +47,8 @@ interface PanelLateralProps {
   onSeleccionar: (seleccion: SeleccionPanel) => void;
   onCerrar: () => void;
   onCentrar: (punto: Coordenada) => void;
+  /** Elegir una fila de lista: deja su objeto a la vista sin cambiar el zoom. Sin valor, centra con `onCentrar`. */
+  onMostrar?: (punto: Coordenada) => void;
   /** "‹ Volver" de un detalle (pedido, vehículo o almacén); sin valor, vuelve a Incidencias. */
   onVolver?: () => void;
   /** Adónde lleva "‹": la pestaña o el detalle anterior ("Flota", "Almacén Central"). */
@@ -127,7 +130,9 @@ const EncabezadoObjeto: React.FC<{ onVolver: () => void; onCerrar?: () => void; 
       )}
     </div>
     <div className="flex items-center gap-2">
-      <h3 className="tabular-nums text-title-sm text-neutral-900 flex items-center gap-2">{titulo}</h3>
+      <h3 tabIndex={-1} data-titulo-detalle className="tabular-nums text-title-sm text-neutral-900 flex items-center gap-2 rounded-control">
+        {titulo}
+      </h3>
       <span className="ml-auto border border-neutral-200 rounded px-1.5 py-0.5 font-sans font-medium text-body-sm text-neutral-900">{estado}</span>
     </div>
   </div>
@@ -558,6 +563,7 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
   foco = null,
   onElegir,
   volverAEstado,
+  onMostrar,
 }) => {
   const datos = useDatosOperacion();
   // En la columna de Operación los totales viven en la pestaña Estado: la flota va sin resumen.
@@ -572,8 +578,15 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
   // Sin onResaltar (pruebas de un componente suelto), una fila de lista abre el detalle directamente.
   const resaltar = onResaltar ?? ((objeto: SeleccionResaltable) => onSeleccionar(objeto));
   const unidad = seleccion.tipo === 'vehiculo' ? unidadPorCodigo(datos, seleccion.codigo) : undefined;
+  const refPanel = useRef<HTMLElement>(null);
+  const claveVista = seleccion.tipo === 'fraccion' ? `pedido:${seleccion.pedido}` : `${seleccion.tipo}:${'codigo' in seleccion ? seleccion.codigo : ''}`;
+  const manejadoresDeFoco = useFocoDeDetalle(refPanel, claveVista, esDetalle);
+  // Elegir una fila solo muestra su objeto en el mapa; "Centrar en el mapa" sí acerca la cámara.
+  const alElegirFila = onMostrar ?? onCentrar;
   return (
     <aside
+      ref={refPanel}
+      {...manejadoresDeFoco}
       aria-label={enColumna ? 'Panel de la operación' : 'Incidencias, flota y bitácora'}
       className={cn(
         'bg-superficie flex flex-col overflow-hidden',
@@ -663,7 +676,7 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
           resaltado={resaltado}
           onResaltar={resaltar}
           onSeleccionar={onSeleccionar}
-          onCentrar={onCentrar}
+          onCentrar={alElegirFila}
         />
       )}
       {seleccion.tipo === 'flota' && (
@@ -675,10 +688,10 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
           onSeleccionar={onSeleccionar}
           resaltado={resaltado}
           onResaltar={resaltar}
-          onCentrar={onCentrar}
+          onCentrar={alElegirFila}
         />
       )}
-      {seleccion.tipo === 'almacenes' && <ListaAlmacenes resaltado={resaltado} onResaltar={resaltar} onSeleccionar={onSeleccionar} onCentrar={onCentrar} />}
+      {seleccion.tipo === 'almacenes' && <ListaAlmacenes resaltado={resaltado} onResaltar={resaltar} onSeleccionar={onSeleccionar} onCentrar={alElegirFila} />}
       {seleccion.tipo === 'bitacora' && <BitacoraEventos onSeleccionar={onSeleccionar} />}
       {registro.dialogo}
     </aside>

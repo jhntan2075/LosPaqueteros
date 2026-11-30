@@ -1,5 +1,6 @@
 import React from 'react';
 import { X } from 'lucide-react';
+import { ALMACENES } from '../../config/dominio';
 import { NOMBRE_CARGA, NOMBRE_STOCK } from '../../config/glosario';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useFlechasPestanas } from '../../hooks/useFlechasPestanas';
@@ -7,7 +8,7 @@ import { PESTANAS_OPERACION, TITULO_OPERACION } from '../../hooks/useNavegacionP
 import { alertasOperacion, desgloseUrgentes } from '../../lib/atencion';
 import { cn } from '../../lib/clases';
 import { conteoHolgura } from '../../lib/indicadoresOperacion';
-import { estadoFlota, ocupacionAlmacenes, ocupacionFlota, type OcupacionGlobal } from '../../lib/operacion';
+import { estadoFlota, ocupacionAlmacenes, ocupacionFlota, peorAlmacen, type OcupacionGlobal } from '../../lib/operacion';
 import { COLOR_SEMAFORO, COLOR_STOCK, TEXTO_SEMAFORO, TEXTO_STOCK } from '../../lib/semaforo';
 import type { PestanaPanel } from '../../types/operacion';
 import { MarcaSemaforo } from '../map/simbolos';
@@ -36,7 +37,7 @@ interface Instrumento {
   dibujo: (tam: number) => React.ReactNode;
   valor: React.ReactNode;
   /** Líneas bajo la cifra, solo en la barra cerrada. */
-  extra?: string[];
+  extra?: React.ReactNode[];
 }
 
 const plural = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios);
@@ -68,6 +69,8 @@ function useInstrumentos(): Record<string, Instrumento> {
   const { disponibles } = estadoFlota(datos);
   const flota = ocupacion('Flota', ocupacionFlota(datos.flota), false, 'sin unidades fuera');
   const almacenes = ocupacion('Almacenes', ocupacionAlmacenes(datos.almacenes), true, 'sin datos de stock');
+  const peor = peorAlmacen(datos.almacenes);
+  const almacenPeor = peor && ALMACENES.find((a) => a.id === peor.id)!;
   const libres = `${disponibles} ${plural(disponibles, 'disponible', 'disponibles')}`;
   const ultimo = datos.eventos[0]?.hora;
   const parte = (n: number) => (holgura.activos === 0 ? 0 : n / holgura.activos);
@@ -129,8 +132,15 @@ function useInstrumentos(): Record<string, Instrumento> {
       extra: ['de carga', libres],
     },
     almacenes: {
-      lectura: almacenes.lectura,
+      lectura: peor ? `${almacenes.lectura}; el más bajo, ${almacenPeor!.nombre} con ${peor.porcentaje} %` : almacenes.lectura,
       descripcion: 'Stock total de los almacenes intermedios sobre su capacidad total',
+      extra: peor
+        ? [
+            <span key="peor" className={cn('font-semibold', TEXTO_STOCK[peor.nivel])}>
+              {almacenPeor!.nombreCorto}: {peor.porcentaje} %
+            </span>,
+          ]
+        : undefined,
       dibujo: (tam) => (
         <Anillo tam={tam} arcos={almacenes.arcos}>
           <GlifoBodega />
@@ -200,8 +210,8 @@ export const BarraInstrumentos: React.FC<BarraInstrumentosProps> = ({ forma, act
             {dibujo(TAM[forma])}
             <span className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-body font-semibold leading-4 tabular-nums">{valor}</span>
             {forma === 'riel' &&
-              extra?.map((linea) => (
-                <span key={linea} className="whitespace-nowrap text-caption leading-[14px] text-neutral-600">
+              extra?.map((linea, i) => (
+                <span key={i} className="whitespace-nowrap text-caption leading-[14px] text-neutral-600">
                   {linea}
                 </span>
               ))}

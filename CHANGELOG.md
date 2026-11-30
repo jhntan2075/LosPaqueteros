@@ -4,6 +4,15 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Operación: revisión de diseño, tanda 3 — usabilidad (web)
+
+- Al abrir un detalle con el teclado el foco va a su título, y al volver (o con `Esc`) regresa a la fila.
+- Estado lista los **bloqueos activos** (plegados, con su hora de fin); al elegir uno se centra en el mapa.
+- La barra cerrada nombra el almacén intermedio más bajo cuando está peor que el conjunto.
+- Elegir una fila de Pedidos, Flota o Almacenes ya no acerca el mapa: solo lo desplaza si el objeto quedó
+  fuera de la vista. "Centrar en el mapa" sigue acercando.
+- La leyenda muestra completas sus explicaciones.
+
 ### Operación: revisión de diseño, tanda 2 — visibilidad y accesibilidad (web)
 
 - Bajo 1280 px, con el panel abierto, el mapa, sus controles y sus avisos usan la parte libre: ya no quedan

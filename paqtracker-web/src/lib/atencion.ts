@@ -99,6 +99,30 @@ const alertasDeBloqueos = (datos: DatosOperacion): AlertaOperacion[] => {
   });
 };
 
+export interface BloqueoActivo {
+  id: number;
+  titulo: string;
+  detalle: string;
+  /** Punto medio del tramo, para ubicarlo en el mapa. */
+  punto: { x: number; y: number };
+}
+
+/** Bloqueos vigentes, uno por polilínea, afecten o no una ruta. */
+export function bloqueosActivos(datos: DatosOperacion): BloqueoActivo[] {
+  const porBloqueo = new Map<number, DatosOperacion['bloqueos']>();
+  for (const tramo of datos.bloqueos) porBloqueo.set(tramo.idOriginal, [...(porBloqueo.get(tramo.idOriginal) ?? []), tramo]);
+  return [...porBloqueo.entries()].map(([id, tramos]) => {
+    const desde = tramos[0].desde;
+    const hasta = tramos[tramos.length - 1].hasta;
+    return {
+      id,
+      titulo: `Bloqueo ${enteros(desde)}–${enteros(hasta)}`,
+      detalle: `hasta ${tramos[0].fin}`,
+      punto: { x: (desde.x + hasta.x) / 2, y: (desde.y + hasta.y) / 2 },
+    };
+  });
+}
+
 /** Qué suma la cifra de urgentes: "4 urgentes: 1 avería · 1 almacén con stock bajo · 2 pedidos críticos". */
 export function desgloseUrgentes(alertas: AlertaOperacion[]): string {
   const urgentes = alertas.filter((a) => a.gravedad === 'critica');

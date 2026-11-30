@@ -64,6 +64,21 @@ export function ocupacionAlmacenes(almacenes: AlmacenOperacion[]): OcupacionGlob
   );
 }
 
+/**
+ * El almacén intermedio en peor estado, cuando está peor que el conjunto: el total puede verse en ámbar
+ * mientras uno ya está casi vacío. null si ninguno desentona.
+ */
+export function peorAlmacen(almacenes: AlmacenOperacion[]): { id: AlmacenOperacion['id']; porcentaje: number; nivel: NivelCarga } | null {
+  const global = ocupacionAlmacenes(almacenes).nivel;
+  const conTope = almacenes.filter((a) => a.stock !== null && a.capacidad);
+  if (!global || conTope.length === 0) return null;
+  const fraccion = (a: AlmacenOperacion) => (a.stock as number) / (a.capacidad as number);
+  const peor = conTope.reduce((p, a) => (fraccion(a) < fraccion(p) ? a : p));
+  const nivel = nivelDeStock(peor.stock as number, peor.capacidad as number);
+  const gravedad: Record<NivelCarga, number> = { VERDE: 0, AMBAR: 1, ROJO: 2, VACIO: 3 };
+  return gravedad[nivel] > gravedad[global] ? { id: peor.id, porcentaje: Math.round(fraccion(peor) * 100), nivel } : null;
+}
+
 export function estadoFlota(datos: DatosOperacion) {
   const { flota } = datos;
   const porEstado = (estado: UnidadOperacion['estado']) => flota.filter((u) => u.estado === estado);

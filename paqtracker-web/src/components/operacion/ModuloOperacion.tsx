@@ -353,6 +353,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
               onSeleccionar={nav.seleccionar}
               onCerrar={cerrarPanel}
               onCentrar={(punto) => mapaRef.current?.centrarEn(punto)}
+              onMostrar={(punto) => mapaRef.current?.mostrar(punto)}
               onVolver={nav.volver}
               etiquetaVolver={nav.etiquetaVolver}
               resaltado={nav.resaltado}
