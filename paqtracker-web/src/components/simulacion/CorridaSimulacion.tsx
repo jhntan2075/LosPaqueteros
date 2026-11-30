@@ -2,18 +2,20 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ContextoDatosOperacion, useDatosOperacion, useEjecucionEnVivo } from '../../hooks/useDatosOperacion';
 import { useConexionStomp } from '../../hooks/useConexionStomp';
 import { useControlEjecucion } from '../../hooks/useEjecuciones';
+import { TITULO_OPERACION, useNavegacionPanel } from '../../hooks/useNavegacionPanel';
+import { usePanelDeTrabajo } from '../../hooks/usePanelDeTrabajo';
 import { useSegundosDesde } from '../../hooks/useSegundosDesde';
-import { cantidadBloqueos, estadoFlota, fueraDelAlmacen, pedidosEnRiesgo, resumenRiesgo } from '../../lib/operacion';
+import { AvisoDatoAtrasado } from '../operacion/AvisoDatoAtrasado';
+import type { SeleccionResaltable } from '../../lib/envios';
+import { fueraDelAlmacen, resumenRiesgo } from '../../lib/operacion';
 import type { EjecucionApi } from '../../types/api';
-import type { Coordenada } from '../../types/domain';
 import type { PestanaPanel } from '../../types/operacion';
 import type { EscenarioSimulacion, EstadoCorrida, MarcaAvance } from '../../types/simulacion';
 import { EstadoConexion } from '../layout/EstadoConexion';
-import { FooterBar } from '../layout/FooterBar';
 import { GridMap, type DestinoMapa, type GridMapHandle } from '../map/GridMap';
-import { BarraPaneles } from '../operacion/BarraPaneles';
+import { AreaMapaPanel } from '../operacion/AreaMapaPanel';
+import { ColumnaAvisos, PildoraResaltado, PildoraSiguiendo } from '../operacion/AvisosMapa';
 import { PanelLateral } from '../operacion/PanelLateral';
-import { useNavegacionPanel } from '../../hooks/useNavegacionPanel';
 import { Boton } from '../ui';
 import { DiagnosticoColapso } from './DiagnosticoColapso';
 import { EncabezadoCorrida } from './EncabezadoCorrida';
@@ -21,9 +23,9 @@ import { InformeCorrida } from './InformeCorrida';
 
 // Corrida de simulación (Figma "Corrida de Simulación" y variantes con panel de incidencias, flota,
 // bitácora, detalle de pedido o vehículo, y "· Hasta el colapso"). Muestra en vivo la ejecución que
-// corre en paqtracker-api: cualquier dispositivo que la abra ve lo mismo.
+// corre en paqtracker-api: cualquier dispositivo que la abra ve lo mismo. El mapa y el panel son los de
+// Operación; la franja de arriba, con los dos pares de tiempos, deja claro que es una simulación.
 
-const ANCHO_PANEL_PX = 340 + 12;
 const DIA_MS = 24 * 3600 * 1000;
 /** Margen para no confundir una corrida que llegó a su horizonte con una detenida a mano. */
 const TOLERANCIA_HORIZONTE_MS = 60_000;
@@ -53,13 +55,17 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
   // Pestaña abierta del panel (null: cerrado). El detalle, lo resaltado y la pila de "Volver" los lleva la
   // navegación del panel, la misma que en Operación.
   const [pestana, setPestana] = useState<PestanaPanel | null>(null);
-  const nav = useNavegacionPanel({ pestana, abrirPestana: setPestana, cerrarPanel: () => setPestana(null) });
-  const seleccionar = nav.seleccionar;
-  const panelAbierto = nav.panelAbierto;
+  const nav = useNavegacionPanel({
+    pestana,
+    abrirPestana: setPestana,
+    cerrarPanel: () => setPestana(null),
+    pestanaInicial: 'resumen',
+    titulos: TITULO_OPERACION,
+  });
+  const trabajo = usePanelDeTrabajo(datos, mapaRef, nav);
   const [verInforme, setVerInforme] = useState(false);
   // El diagnóstico se abre solo al detectar el colapso; el usuario puede cerrarlo y reabrirlo.
   const [diagnosticoCerrado, setDiagnosticoCerrado] = useState(false);
-  const [nodo, setNodo] = useState<Coordenada>({ x: 19, y: 9 });
 
   // El servidor marca FINALIZADA tanto al llegar al horizonte como al detenerla: se distingue por el avance.
   const llegoAlHorizonte = datos.transcurridoSimuladoMs >= ejecucion.dias * DIA_MS - TOLERANCIA_HORIZONTE_MS;
@@ -72,9 +78,7 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
           : 'DETENIDA'
         : 'EJECUCION';
   const colapso = estado === 'COLAPSO';
-  const verDiagnostico = colapso && !diagnosticoCerrado && !panelAbierto;
-  const flota = estadoFlota(datos);
-  const riesgo = pedidosEnRiesgo(datos);
+  const verDiagnostico = colapso && !diagnosticoCerrado && !nav.panelAbierto;
   const dia = `${datos.reloj.getDate()} ${MESES[datos.reloj.getMonth()]}`;
   const destinos: DestinoMapa[] = useMemo(
     () => datos.flota.flatMap((u) => u.paradas.map((p) => ({ pedido: p.pedido, destino: p.destino, nivel: p.nivel, holgura: p.holgura, unidad: u.codigo }))),
@@ -89,12 +93,30 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
     [datos.eventos, datos.relojInicio],
   );
 
+  // Pasar del diagnóstico a una pestaña o a un objeto lo cierra: al ocultar el panel no reaparece solo.
+  const dejarDiagnostico = () => {
+    if (colapso) setDiagnosticoCerrado(true);
+  };
+  const abrirPestana = (tipo: PestanaPanel) => {
+    dejarDiagnostico();
+    trabajo.abrirPestana(tipo);
+  };
+  const elegirEnMapa = (objeto: SeleccionResaltable) => {
+    dejarDiagnostico();
+    nav.elegirEnMapa(objeto);
+  };
+  const reabrirDiagnostico = () => {
+    trabajo.cerrarPanel();
+    setDiagnosticoCerrado(false);
+  };
+
   if (verInforme) {
     return <InformeCorrida ejecucion={ejecucion} estado={estado} onVolverACorrida={() => setVerInforme(false)} onNuevaCorrida={onSalir} />;
   }
 
   return (
-    <div className="flex-1 flex flex-col min-h-0">
+    // En pantallas bajas las franjas no dejan sitio al mapa: este conserva un mínimo y la pantalla se desplaza.
+    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
       <EncabezadoCorrida
         escenario={ejecucion.tipoEscenario as EscenarioSimulacion}
         estado={estado}
@@ -111,82 +133,82 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
         onVerInforme={() => setVerInforme(true)}
         conectado={conectado}
       />
-      <main className="relative flex min-h-0 flex-1 bg-superficie">
-        <GridMap
-          ref={mapaRef}
-          variante="simulacion"
-          unidades={datos.flota.filter(fueraDelAlmacen)}
-          destinos={destinos}
-          bloqueos={datos.bloqueos}
-          almacenes={datos.almacenes}
-          seleccion={nav.seleccionMapa}
-          anchoPanelDerecho={panelAbierto || verDiagnostico ? ANCHO_PANEL_PX : 0}
-          riesgo={resumenRiesgo(datos)}
-          onSeleccionar={nav.elegirEnMapa}
-          onAbrirIncidencias={() => seleccionar({ tipo: 'incidencias' })}
-          onAbrirAverias={() => seleccionar({ tipo: 'flota' })}
-          onAbrirFlota={() => seleccionar({ tipo: 'flota' })}
-          onAbrirAlmacenes={() => seleccionar({ tipo: 'almacenes' })}
-          onHoverCoordenada={setNodo}
-        >
-          {panelAbierto && (
+      <div className="flex min-h-[320px] flex-1 flex-col max-sm:min-h-[480px]">
+      <AreaMapaPanel
+        panelAbierto={nav.panelAbierto || verDiagnostico}
+        pestanaActiva={nav.pestanaActiva}
+        marcada={verDiagnostico ? null : nav.pestanaActiva}
+        onAbrirPestana={abrirPestana}
+        onCerrarPanel={verDiagnostico ? () => setDiagnosticoCerrado(true) : trabajo.cerrarPanel}
+        conAtajos={false}
+        mapa={({ solape, celular }) => (
+          <>
+            <GridMap
+              ref={mapaRef}
+              unidades={datos.flota.filter(fueraDelAlmacen)}
+              destinos={destinos}
+              bloqueos={datos.bloqueos}
+              almacenes={datos.almacenes}
+              seleccion={nav.seleccionMapa}
+              riesgo={resumenRiesgo(datos)}
+              acotada
+              indicadoresEnMapa={false}
+              anchoPanelDerecho={solape}
+              controlesAlMargen
+              reservaControles={celular}
+              mostrarCoordenadas
+              foco={trabajo.focoDelMapa}
+              onSeleccionar={elegirEnMapa}
+              onAbrirIncidencias={() => abrirPestana('resumen')}
+              onVistaMovida={() => trabajo.setSiguiendo(null)}
+            />
+            <ColumnaAvisos solape={solape}>
+              {/* Terminada la corrida el servidor deja de difundir: la antigüedad del dato ya no indica un problema. */}
+              {estado === 'EJECUCION' && <AvisoDatoAtrasado conectado={conectado} segundos={segundosActualizado} />}
+              {/* El diagnóstico se puede cerrar para ver el mapa completo; este acceso lo reabre. */}
+              {colapso && !verDiagnostico && (
+                <Boton
+                  variante="peligro-secundario"
+                  tamano="sm"
+                  onClick={reabrirDiagnostico}
+                  className="pointer-events-auto rounded-full border-critical-600 px-3.5 shadow-xs"
+                >
+                  Ver diagnóstico del colapso
+                </Boton>
+              )}
+              {trabajo.objetos && <PildoraResaltado etiqueta={trabajo.objetos.etiqueta} conEsc={false} onQuitar={() => trabajo.setFoco(null)} />}
+              {trabajo.siguiendo && <PildoraSiguiendo codigo={trabajo.siguiendo} onDejar={() => trabajo.setSiguiendo(null)} />}
+            </ColumnaAvisos>
+          </>
+        )}
+        panel={
+          verDiagnostico ? (
+            <DiagnosticoColapso
+              diaColapso={dia}
+              onCerrar={() => setDiagnosticoCerrado(true)}
+              onEstadoCompleto={() => abrirPestana('resumen')}
+              onVerInforme={() => setVerInforme(true)}
+            />
+          ) : (
             <PanelLateral
+              variante="columna"
+              etiqueta="Panel de la simulación"
+              resumenDeFlota
+              {...trabajo.propsDelPanel}
               seleccion={nav.seleccionPanel}
-              onSeleccionar={seleccionar}
-              onCerrar={nav.cerrar}
+              onSeleccionar={nav.seleccionar}
+              onCerrar={trabajo.cerrarPanel}
               onCentrar={(punto) => mapaRef.current?.centrarEn(punto)}
+              onMostrar={(punto) => mapaRef.current?.mostrar(punto)}
               onVolver={nav.volver}
               etiquetaVolver={nav.etiquetaVolver}
               resaltado={nav.resaltado}
               onResaltar={nav.resaltar}
             />
-          )}
-          {verDiagnostico && (
-            <DiagnosticoColapso
-              diaColapso={dia}
-              onCerrar={() => setDiagnosticoCerrado(true)}
-              onEstadoCompleto={() => seleccionar({ tipo: 'incidencias' })}
-              onVerInforme={() => setVerInforme(true)}
-            />
-          )}
-          {/* El diagnóstico se puede cerrar para ver el mapa completo; este acceso lo reabre. */}
-          {colapso && diagnosticoCerrado && !panelAbierto && (
-            <Boton
-              variante="peligro-secundario"
-              onClick={() => setDiagnosticoCerrado(false)}
-              className="absolute right-4 top-3 z-10 rounded-full border-critical-600 px-3.5 text-body-sm shadow-xs"
-            >
-              Ver diagnóstico del colapso
-            </Boton>
-          )}
-        </GridMap>
-        <BarraPaneles
-          activa={panelAbierto || verDiagnostico ? nav.pestanaActiva : null}
-          onSeleccionar={(tipo) => seleccionar({ tipo })}
-          conteos={{ incidencias: riesgo.length, flota: flota.averiadas.length }}
-        />
-      </main>
-      {/* Terminada la corrida el servidor deja de difundir: la antigüedad del dato ya no indica un problema. */}
-      <FooterBar
-        nodoSeleccionado={nodo}
-        totalPedidos={datos.resumen.total}
-        entregados={datos.resumen.entregados}
-        enRuta={datos.resumen.enRuta}
-        criticos={riesgo.filter((p) => p.nivel === 'ROJO').length}
-        bloqueosActivos={cantidadBloqueos(datos)}
-        averiasActivas={flota.averiadas.length}
-        segundosDesdeActualizacion={segundosActualizado}
-        conectado={conectado}
-        estadoAlerta={
-          colapso
-            ? 'mapa congelado al detectar el colapso'
-            : estado === 'COMPLETADA'
-              ? 'simulación completada · estado final'
-              : estado === 'DETENIDA'
-                ? 'simulación detenida · estado al detenerla'
-                : undefined
+          )
         }
       />
+      </div>
     </div>
   );
 };

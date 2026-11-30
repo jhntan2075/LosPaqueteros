@@ -15,7 +15,7 @@ import type { PestanaPanel } from '../../types/operacion';
 import { MarcaSemaforo } from '../map/simbolos';
 import { Anillo, type Arco } from './AnilloPanel';
 
-// Barra de pestañas de Operación: cada pestaña muestra su dato sin abrir nada (G01–G04: ocupación global de la
+// Barra de pestañas de Operación y de la corrida: cada pestaña muestra su dato sin abrir nada (G01–G04: ocupación global de la
 // flota y de los almacenes, en número y semáforo). Cerrada es vertical, junto al mapa; abierta va arriba del
 // panel. Es la misma lista, en el mismo orden y con las mismas cifras. Todas tienen la misma anatomía: anillo
 // con el ícono del sistema, cifra, una línea que la explica (solo cerrada) y nombre. Eventos va aparte porque
@@ -31,6 +31,8 @@ interface BarraInstrumentosProps {
   onSeleccionar: (pestana: PestanaPanel) => void;
   /** En celular el panel abierto ocupa todo: el botón para cerrarlo va aquí. */
   onOcultar?: () => void;
+  /** La pantalla tiene los atajos 1–5: la descripción emergente los nombra. */
+  conAtajos?: boolean;
   className?: string;
 }
 
@@ -161,7 +163,7 @@ function useInstrumentos(): Record<string, Instrumento> {
     },
     bitacora: {
       lectura: ultimo ? `Eventos, el último a las ${ultimo}` : 'Eventos',
-      descripcion: 'Bitácora de la operación',
+      descripcion: datos.tipoEscenario === 'DIA_A_DIA' ? 'Bitácora de la operación' : 'Bitácora de la corrida',
       dibujo: (tam) => anillo(tam, ScrollText),
       // Hasta el minuto: los segundos no ayudan a leer cuándo fue.
       valor: <span className="text-neutral-600">{ultimo?.slice(0, 5) ?? '—'}</span>,
@@ -186,7 +188,7 @@ const CLASE_PESTANA: Record<FormaBarra, string> = {
   fila: 'mx-px min-w-0 flex-1 py-0.5',
 };
 
-export const BarraInstrumentos: React.FC<BarraInstrumentosProps> = ({ forma, activa, onSeleccionar, onOcultar, className }) => {
+export const BarraInstrumentos: React.FC<BarraInstrumentosProps> = ({ forma, activa, onSeleccionar, onOcultar, conAtajos = true, className }) => {
   const instrumentos = useInstrumentos();
   const teclado = useFlechasPestanas(PESTANAS_OPERACION, activa, onSeleccionar);
   // En una pantalla baja la barra cerrada achica los anillos y deja solo la cifra y el nombre.
@@ -217,7 +219,7 @@ export const BarraInstrumentos: React.FC<BarraInstrumentosProps> = ({ forma, act
               data-pestana={tipo}
               aria-selected={esActiva}
               aria-label={lectura}
-              title={`${descripcion} (${indice + 1})`}
+              title={conAtajos ? `${descripcion} (${indice + 1})` : descripcion}
               onClick={() => onSeleccionar(tipo)}
               className={cn(
                 'group relative flex flex-col items-center rounded-card outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600',

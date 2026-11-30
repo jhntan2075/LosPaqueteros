@@ -44,13 +44,13 @@ export const DiagnosticoColapso: React.FC<DiagnosticoColapsoProps> = ({ diaColap
       : { titulo: 'Plazo inalcanzable con la flota libre', detalle: `${flota.disponibles} unidades libres` };
   const intermedios = datos.almacenes.filter((a) => a.capacidad !== null && a.stock !== null);
 
-  // Ancho de 340 px: el mismo que PanelLateral (ANCHO_PANEL_PX en CorridaSimulacion reserva ese espacio en el mapa).
+  // Ocupa la zona del panel lateral, bajo sus pestañas.
   return (
     <aside
       aria-label="Diagnóstico del colapso"
       data-sin-zoom
       onPointerDown={(e) => e.stopPropagation()}
-      className="absolute bottom-0 right-3 top-0 z-20 flex w-[340px] flex-col overflow-hidden rounded-card border border-neutral-200 bg-superficie shadow-overlay"
+      className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-superficie"
     >
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-neutral-200 pl-3 pr-1.5">
         <span aria-hidden="true" className="size-2 rounded-full bg-critical-600" />
@@ -58,7 +58,7 @@ export const DiagnosticoColapso: React.FC<DiagnosticoColapsoProps> = ({ diaColap
         <Boton variante="fantasma" tamano="sm" icono={X} onClick={onCerrar} aria-label="Cerrar diagnóstico" title="Cerrar diagnóstico" className="ml-auto text-neutral-600" />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div role="region" aria-label="Detalle del diagnóstico" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto">
         <section className="flex flex-col gap-2 border-b border-neutral-200 p-3">
           <TituloGrupo derecha="últimos eventos">01 · Antes — deterioro previo</TituloGrupo>
           {previos.length === 0 && <p className="text-body-sm text-neutral-600">Sin eventos registrados en esta vista.</p>}

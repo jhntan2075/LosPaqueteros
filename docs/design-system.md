@@ -68,7 +68,8 @@ de la interfaz, para no confundirlo con una alerta.
 | Almacén intermedio | semáforo del stock: verde abastecido, ámbar medio, rojo bajo; vacío, rojo y hueco |
 | Bloqueo | magenta `#BE185D`, línea translúcida y aspa (D02, D03) |
 | Rutas | recorrido gris sólido `#7B8AA1`, pendiente gris punteado `#5B6B84` (≥ 3:1), destacada azul `#1E40AF` |
-| Almacén central, red vial, cuadrícula | neutros |
+| Almacén central, red vial | neutros |
+| Cuadrícula de Operación | azul muy claro `calle-mapa` `#E4EBF7`, todas las calles iguales |
 
 ## Pantalla de Operación
 
@@ -87,14 +88,17 @@ arriba a la izquierda, "Capas y leyenda", "Filtros" y la escala apilados abajo, 
 216 px a la izquierda; si al centrar la ciudad no los hay pero sobra ancho, esta se corre lo justo sin achicarse. Con
 menos espacio quedan como íconos en un carril de 56 px por lado, y el buscador se abre al recibir el foco (clic o
 `/`). Al acercar, el mapa usa toda la columna y los controles quedan sobre él; las ventanas y los avisos también,
-mientras estén abiertos. Operación no muestra la versión: está en la barra inferior de las otras pantallas (A01).
+mientras estén abiertos. Ninguna pantalla lleva barra inferior; la versión se ve en el login (A01).
 
-**Mapa.** Muestra solo la ciudad (70 × 50 km): territorio con borde, cuadrícula recortada a él y un marco liso
-(`fuera-mapa`) de 28 px a su alrededor, el mínimo para que ningún símbolo del borde se corte. Fuera del marco va el
-margen del tema (`margen-mapa`: en claro igual al marco, en oscuro el fondo). Sin rótulos de ejes. No se
-aleja más que la vista completa; con zoom se arrastra 72 px más allá del borde, para descubrir lo que quede
-bajo un control. Usa lienzo claro en los dos temas. Simulación conserva el desplazamiento libre y los
-ajustes oscuros del lienzo (`lienzo-mapa`).
+**Mapa.** Muestra solo la ciudad (70 × 50 km) como una hoja blanca sobre azul muy claro, sin contorno oscuro ni
+fondo gris: filete de 1 px `borde-mapa` `#BFD0F2`, esquinas de 8 px, sin sombra, y la cuadrícula recortada a ella.
+La rodea un marco de 28 px (`fuera-mapa`), el mínimo para que ningún símbolo del borde se corte: en claro se funde
+con el margen (`margen-mapa` `#E9F0FF`) y en oscuro forma una sola hoja blanca sobre el fondo. El azul pálido es
+solo del mapa; no es el azul de las acciones. Sin rótulos de ejes ni guías cada tantos kilómetros: todas las calles
+valen lo mismo. No se aleja más que la vista completa; con zoom se arrastra 72 px más allá del borde, para
+descubrir lo que quede bajo un control. Usa lienzo claro en los dos temas. La corrida de simulación usa este mismo
+mapa; los ajustes oscuros (`lienzo-mapa`) quedan para los minimapas y la leyenda. Prototipo:
+`docs/prototipos/mapa-malla-variantes.html`.
 
 **Barra de pestañas.** Estado, Pedidos, Flota, Almacenes y Eventos, siempre en ese orden (de lo general a lo
 particular; atajos `1`–`5`, que la descripción emergente nombra). Todas tienen la misma anatomía: anillo (44 px
@@ -111,14 +115,16 @@ llegan a 4,5:1).
 críticos. Después los totales (pedidos por holgura y por estado, unidades y cumplimiento), que filtran la lista y
 resaltan en el mapa, con "‹ Estado" para volver. Al final, los bloqueos activos y los avisos, plegados.
 
-**Ocultar el panel.** Solapa de 26 × 100 px en el borde que da al mapa, con doble flecha y la palabra "Ocultar"
-(`]`); es el único control para cerrarlo. Queda entre el buscador y los controles de zoom; si el mapa es bajo, sube para no taparlos (con el panel flotante y menos de 387 px, es el zoom el que se aparta). En celular el panel ocupa
-todo el ancho y el botón va al final de las pestañas.
+**Ocultar el panel.** Botón de 24 × 48 px pegado al borde del panel que da al mapa: la misma superficie, línea,
+radio y sombra que los demás controles, y una sola flecha hacia donde se va el panel. Sin texto a la vista; se
+llama "Ocultar panel" para el lector y en la descripción emergente (en Operación suma la tecla `]`). Va a media
+altura y, si el mapa es bajo, sube para no tapar el zoom (con el panel flotante y menos de 335 px, es el zoom el
+que se aparta). En celular el panel ocupa todo el ancho y el botón va al final de las pestañas.
 
 **Panel de trabajo compacto.** Los filtros de Flota y Pedidos van plegados tras "Filtrar lista" (no
 "Filtros", que ya es el control del mapa); plegados, dicen cuáles están activos y permiten quitarlos. El
 orden, el buscador, los rangos de km (filtro permanente, E11), la carga por tipo y la saturación quedan a la vista; las averías no se repiten en Flota. Las
-segundas líneas bajan de renglón en vez de recortarse. Simulación no cambia.
+segundas líneas bajan de renglón en vez de recortarse. La corrida usa el mismo panel.
 
 **Rótulos del mapa.** La carga de cada unidad y el nombre con stock de cada almacén eligen una posición libre
 (a un lado, debajo o encima); si no hay ninguna, la menos encimada. Nunca se ocultan (`lib/rotulosMapa.ts`).
@@ -132,6 +138,24 @@ pendientes, resaltado, seguimiento. En celular, "sin pedidos pendientes" va en l
 
 **Atajos.** `/` buscar · `]` panel · `1`–`5` pestañas · `F` solo mapa · `L` capas ·
 `?` ayuda · `Esc` cierra lo de arriba. Los de una tecla se desactivan en la ayuda (WCAG 2.1.4).
+
+## Pantalla de la corrida (Simulación)
+
+Usa el mismo espacio de trabajo que Operación (`AreaMapaPanel`): mapa, controles en los márgenes, barra de pestañas
+con anillos, panel y botón de ocultar. Un cambio en ese componente vale para las dos pantallas. Lo que la distingue:
+
+- **Franja de modo** (36 px; azul, roja en el colapso): título (`h1`), fechas, estado, aceleración, duración
+  estimada frente a la ventana de 30–60 min y las acciones ("Otras simulaciones", "Detener simulación" o "Ver
+  informe"). En celular las acciones quedan como íconos con nombre. Dice siempre que no es la operación real.
+- **Tiempos y avance** (C12–C16): los pares simulado y real y, al lado, el avance de la corrida; si no cabe, baja
+  a otra línea. La leyenda de las marcas se muestra desde 1536 px (cada marca la dice también al pasar el mouse).
+- **Sin barra inferior.** El estado de la corrida está en la franja; el dato atrasado o sin conexión se avisa sobre
+  el mapa mientras la corrida avanza (el mismo aviso que Operación). Los totales no se repiten y la versión no se
+  muestra aquí: está en el login (A01).
+- **Flota** abre además con su resumen en número y porcentaje.
+- **Colapso:** el diagnóstico ocupa la zona del panel; cerrado, un botón sobre el mapa lo reabre.
+- No tiene atajos de teclado de pantalla, "Solo mapa" ni ayuda: la barra no anuncia teclas.
+- En pantallas bajas el mapa conserva un alto mínimo y la pantalla se desplaza.
 
 ## Barra superior
 
@@ -204,7 +228,7 @@ tokens propios. Reglas: un `Boton primario` por vista; lo destructivo usa `pelig
 `lucide-react` con trazo por defecto. La referencia son los íconos de Operación (tabla en
 `propuesta-unificacion-ui.md` §2.4): mismo concepto, mismo ícono en todas las pestañas. Tamaños:
 12 px (`size-3`, en chips), 14 px (`size-3.5`, por defecto), 16 px (`size-4`, botones `lg`, barra
-superior, controles del mapa, barra de paneles). Los símbolos del mapa
+superior, controles del mapa). Los símbolos del mapa
 (`map/simbolos.tsx`, `map/iconosVehiculo.ts`) se usan en todo mapa o minimapa. Las unidades se ven desde arriba (28 × 20 px, el mismo
 tamaño en mapa, leyenda y listas) y giran con la calle. En el mapa, pedidos y almacenes se dibujan al 75 %
 (`ESCALA_ICONO`); todo objeto tiene un área de clic de 24 px; el bloqueo lleva línea de 2 px y aspa fina.

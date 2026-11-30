@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONSULTA_CELULAR, CONSULTA_PANELES_FLOTANTES } from '../../hooks/useConsultaMedios';
 import { prepararEntornoMapa } from '../../test/rubrica/escenario';
 import { renderConDatos } from '../../test/rubrica/montaje';
+import { semanticos } from '../../../tailwind.config.js';
+import { COLOR_AVERIA } from '../map/iconosVehiculo';
+import { COLOR_BLOQUEO, OPACIDAD_LINEA_BLOQUEO } from '../map/simbolos';
 import { ModuloOperacion } from './ModuloOperacion';
 
 // El mapa de Operación es un solo recuadro que llena su columna; los controles van en los márgenes que deja la
@@ -68,6 +71,56 @@ describe('Mapa en un solo recuadro', () => {
   });
 });
 
+const canales = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const luminancia = (hex: string) => {
+  const [r, g, b] = canales(hex).map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contraste = (a: string, b: string) => {
+  const [x, y] = [luminancia(a), luminancia(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+/** Color que se ve al pintar `color` con opacidad `alfa` sobre `fondo`. */
+const mezcla = (color: string, fondo: string, alfa: number) =>
+  `#${canales(color).map((c, i) => Math.round(c * alfa + canales(fondo)[i] * (1 - alfa)).toString(16).padStart(2, '0')).join('')}`;
+
+describe('Hoja blanca sobre azul', () => {
+  it('la ciudad es una hoja con un filete claro y esquinas redondeadas, sin contorno oscuro', () => {
+    const { container } = operacion(1600, 716);
+    const ciudad = container.querySelector('rect[data-territorio]')!;
+    expect(ciudad.getAttribute('stroke')).toBeNull();
+    expect(ciudad.getAttribute('class')).toContain('fill-lienzo-mapa');
+    expect(ciudad.getAttribute('class')).toContain('stroke-borde-mapa');
+    expect(ciudad.getAttribute('stroke-width')).toBe('1');
+    expect(ciudad.getAttribute('rx')).toBe('8');
+    expect(container.querySelector('rect[data-marco]')!.getAttribute('rx')).toBe('14');
+  });
+
+  it('todas las calles usan el mismo azul claro', () => {
+    const { container } = operacion(1600, 716);
+    const calles = [...container.querySelectorAll('line[stroke="#E2E8F0"]')];
+    expect(calles.length).toBeGreaterThan(100);
+    expect(calles.every((c) => c.getAttribute('class') === 'stroke-calle-mapa')).toBe(true);
+  });
+
+  it('el fondo es azul muy claro y no gris; en tema oscuro la ciudad y su marco son una sola hoja blanca', () => {
+    expect(semanticos.claro['margen-mapa']).toBe('#E9F0FF');
+    expect(semanticos.claro['fuera-mapa']).toBe('#E9F0FF');
+    expect(semanticos.oscuro['fuera-mapa']).toBe('#FFFFFF');
+    for (const tema of ['claro', 'oscuro'] as const) {
+      expect(semanticos[tema]['lienzo-mapa']).toBe('#FFFFFF');
+      expect(semanticos[tema]['borde-mapa']).toBe('#BFD0F2');
+      expect(semanticos[tema]['calle-mapa']).toBe('#E4EBF7');
+    }
+  });
+
+  it('bloqueos y averías llegan a 3:1 sobre las calles (D03, D12)', () => {
+    const calle = semanticos.claro['calle-mapa'];
+    expect(contraste(mezcla(COLOR_BLOQUEO, calle, OPACIDAD_LINEA_BLOQUEO), calle)).toBeGreaterThanOrEqual(3.6);
+    for (const color of Object.values(COLOR_AVERIA)) expect(contraste(color, calle)).toBeGreaterThanOrEqual(4.8);
+  });
+});
+
 describe('Controles en los márgenes', () => {
   it('con márgenes amplios los controles van con su nombre, apilados, y la ciudad queda centrada', () => {
     const { container } = operacion(1600, 716);
@@ -119,21 +172,21 @@ describe('Controles en los márgenes', () => {
     expect(caja(container, 'rect[data-territorio]').derecha).toBeLessThanOrEqual(1195 - 276 - 56);
   });
 
-  it('en pantalla baja con el panel flotante, el zoom se aparta de la solapa "Ocultar"', () => {
+  it('en pantalla baja con el panel flotante, el zoom se aparta del botón de ocultar', () => {
     vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta === CONSULTA_PANELES_FLOTANTES, addEventListener() {}, removeEventListener() {} }));
     mapaDe(599, 332);
     renderConDatos(<ModuloOperacion subvista="resumen" onCambiarSubvista={nada} />);
-    // 276 tapados por el panel, 8 de aire y los 26 que la solapa asoma sobre el mapa.
-    expect(zoom().style.right).toBe('310px');
+    // 276 tapados por el panel, 8 de aire y los 24 que el botón asoma sobre el mapa.
+    expect(zoom().style.right).toBe('308px');
   });
 
-  it('desde 387 px de alto no hace falta apartarlo: es la solapa la que sube por encima del zoom', () => {
+  it('desde 335 px de alto no hace falta apartarlo: va a media altura o sube por encima del zoom', () => {
     vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta === CONSULTA_PANELES_FLOTANTES, addEventListener() {}, removeEventListener() {} }));
     mapaDe(599, 448);
     renderConDatos(<ModuloOperacion subvista="resumen" onCambiarSubvista={nada} />);
     expect(zoom().style.right).toBe('284px');
-    // 387 = 279 que ocupa la columna de zoom desde abajo, 8 de aire y 100 de la solapa.
-    expect(screen.getByRole('button', { name: 'Ocultar panel' }).className).toContain('top-[max(0px,min(30%,calc(100%_-_387px)))]');
+    // 335 = 279 que ocupa la columna de zoom desde abajo, 8 de aire y 48 del botón.
+    expect(screen.getByRole('button', { name: 'Ocultar panel' }).className).toContain('top-[max(0px,min(calc(50%_-_24px),calc(100%_-_335px)))]');
   });
 
   it('en celular no cambia: buscador completo y controles en fila', () => {

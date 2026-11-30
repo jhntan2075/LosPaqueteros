@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Square } from 'lucide-react';
+import { ArrowLeft, FileText, Square } from 'lucide-react';
 import { RelojReal } from '../layout/RelojReal';
 import { DialogoConfirmacion } from '../modals/DialogoConfirmacion';
 import { Boton, Insignia } from '../ui';
@@ -8,8 +8,9 @@ import { ESTADO_CORRIDA } from './estadoCorrida';
 import { formatearCronometro, formatearDiasHoras, formatearFechaLarga, formatearHora } from '../../lib/formato';
 import type { EscenarioSimulacion, EstadoCorrida, MarcaAvance } from '../../types/simulacion';
 
-// Franjas superiores de la corrida (Figma "Corrida de Simulación" y "· Hasta el colapso"):
-// banda de modo (24 px), encabezado de corrida (56 px) y avance de la corrida (44 px).
+// Franjas superiores de la corrida (Figma "Corrida de Simulación" y "· Hasta el colapso"), compactadas para
+// dejar el alto al mapa: la franja de modo (título, estado y acciones; 36 px) y, debajo, los dos pares de tiempos
+// con el avance al lado (58 px; si no caben, el avance baja a otra línea).
 // No hay controles de velocidad: el factor k lo fija el servidor para todos los que observan.
 
 const DIA_MS = 24 * 3600 * 1000;
@@ -43,22 +44,25 @@ interface EncabezadoCorridaProps {
 // `text-caption` y `text-title-sm`; 16 y 20 px no existen en la escala (es el único reloj de ese tamaño).
 const ETIQUETA_TIEMPO = 'text-[11px] leading-4 font-medium text-neutral-600';
 const VALOR_TRANSCURRIDO = 'tabular-nums font-medium text-[14px] leading-5 text-neutral-900';
+/** Botones sobre la franja de color: el foco se dibuja en el color del texto de la franja. */
+const BOTON_FRANJA = 'focus-visible:outline-sobre-color';
 
 const Bloque: React.FC<{ etiqueta: string; children: React.ReactNode }> = ({ etiqueta, children }) => (
-  <div className="flex flex-col gap-px whitespace-nowrap">
+  <div className="flex min-w-0 flex-col gap-px whitespace-nowrap max-sm:whitespace-normal">
     <span className={ETIQUETA_TIEMPO}>{etiqueta}</span>
     {children}
   </div>
 );
-
-const Separador = () => <div className="h-9 w-px shrink-0 bg-neutral-200" />;
 
 /**
  * Par de tiempos (C12–C16): fecha-hora y transcurrido juntos, del momento simulado o del real. Las dos
  * tarjetas tienen la misma estructura para leerse como pares; la simulada va más destacada.
  */
 const TarjetaTiempo: React.FC<{ titulo: string; children: React.ReactNode }> = ({ titulo, children }) => (
-  <section aria-label={titulo} className="flex items-center gap-x-4 rounded-control border border-neutral-200 bg-neutral-50 px-3 py-1">
+  <section
+    aria-label={titulo}
+    className="flex flex-wrap items-center gap-x-4 gap-y-0.5 rounded-control border border-neutral-200 bg-neutral-50 px-3 py-1 max-sm:px-2"
+  >
     {children}
   </section>
 );
@@ -100,37 +104,72 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
   const estadoCorrida = ESTADO_CORRIDA[estado];
   /** Color del avance: primario en curso, crítico en el colapso. */
   const rellenoAvance = colapso ? 'bg-critical-600' : 'bg-primary-600';
+  /** Lo que acompaña al estado en la franja de modo. */
+  const detalleEstado = colapso
+    ? 'simulación finalizada por colapso logístico'
+    : estado === 'COMPLETADA'
+      ? 'llegó al final del periodo'
+      : estado === 'DETENIDA'
+        ? 'antes de terminar'
+        : `reloj acelerado ×${factorAceleracion}`;
+  const ventana = `${VENTANA_EJECUCION_MIN.minima}–${VENTANA_EJECUCION_MIN.maxima} min`;
+  const duracion = `Duración estimada ${formatearCronometro(estimadoTotalRealMs)}${enVentana ? '' : `, fuera de ${ventana}`}`;
 
   return (
     <div className="shrink-0">
-      {/* Banda de modo */}
-      <div className={cn('flex h-6 items-center gap-2 px-4 text-body-sm text-sobre-color', colapso ? 'bg-critical-600' : 'bg-primary-600')}>
-        <span aria-hidden="true" className="size-1.5 rounded-full bg-sobre-color" />
-        <span className="font-semibold">{titulo}</span>
-        <span className="tabular-nums opacity-80">
+      {/* Franja de modo: dice que es una simulación y en qué estado está, y reúne sus acciones. */}
+      <div
+        data-franja="modo"
+        className={cn('flex min-h-9 items-center gap-2 px-4 py-1 text-body-sm text-sobre-color max-sm:px-2', colapso ? 'bg-critical-600' : 'bg-primary-600')}
+      >
+        <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-sobre-color" />
+        <h1 className="truncate text-body-sm font-semibold">{titulo}</h1>
+        <span className="truncate tabular-nums max-lg:hidden">
           · {formatearFechaLarga(inicio, false)} → {colapso ? `Colapso ${formatearFechaLarga(relojSimulado, false)}` : formatearFechaLarga(fin, false)}
         </span>
-        <span className="ml-auto opacity-90">
-          {colapso
-            ? 'Simulación finalizada por colapso logístico'
-            : estado === 'COMPLETADA'
-              ? 'Simulación completada'
-              : estado === 'DETENIDA'
-                ? 'Simulación detenida antes de terminar'
-                : `Reloj acelerado ×${factorAceleracion}`}
+        <span className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+          <span className="font-semibold">{estadoCorrida.texto}</span>
+          <span className="max-md:hidden">· {detalleEstado}</span>
+          {escenario === 'SIMULACION_PERIODO' && !colapso && (
+            <span className="flex items-center gap-1.5 max-xl:hidden" title={`La simulación de periodo debe durar entre ${ventana}`}>
+              <span aria-hidden="true">{enVentana ? '·' : '▲'}</span>
+              <span className="tabular-nums">{duracion}</span>
+            </span>
+          )}
         </span>
+        <Boton variante="secundario" tamano="sm" icono={ArrowLeft} onClick={onSalir} aria-label="Otras simulaciones" title="Otras simulaciones" className={cn('ml-2', BOTON_FRANJA)}>
+          <span className="max-sm:sr-only">Otras simulaciones</span>
+        </Boton>
+        {estado === 'EJECUCION' ? (
+          // Con confirmación: detener afecta a todos los que observan.
+          <Boton
+            variante="peligro-secundario"
+            tamano="sm"
+            icono={Square}
+            onClick={() => setConfirmandoDetener(true)}
+            disabled={!conectado}
+            aria-label="Detener simulación"
+            title={conectado ? 'Detener simulación' : 'Sin conexión con el servidor: espera a reconectar'}
+            className={BOTON_FRANJA}
+          >
+            <span className="max-sm:sr-only">Detener simulación</span>
+          </Boton>
+        ) : (
+          <Boton variante="secundario" tamano="sm" icono={FileText} onClick={onVerInforme} aria-label="Ver informe de la corrida" title="Ver informe de la corrida" className={cn('font-semibold', BOTON_FRANJA)}>
+            <span className="max-sm:sr-only">Ver informe</span>
+          </Boton>
+        )}
       </div>
 
-      {/* Encabezado de corrida. flex-wrap: a lo ancho justo (~1366 px con "Detener simulación" visible)
-          pasa a una segunda línea en vez de cortar los botones de la derecha. */}
-      <header className="flex min-h-14 flex-wrap items-center gap-x-5 gap-y-2.5 border-b border-neutral-200 bg-superficie px-4 py-2.5">
+      {/* Tiempos (C12–C16) y avance de la corrida. */}
+      <header className="flex flex-wrap items-stretch gap-x-3 gap-y-1 border-b border-neutral-200 bg-superficie px-4 py-1 max-[899px]:grid max-[899px]:grid-cols-2 max-sm:gap-x-2 max-sm:px-2">
         <TarjetaTiempo titulo="Simulado">
           <Bloque etiqueta={colapso ? 'Instante del colapso' : 'Fecha y hora simulada'}>
             <span className="flex items-center gap-2">
               <span className={cn('text-[20px] font-semibold leading-6 tabular-nums', colapso ? 'text-critical-600' : 'text-neutral-900')}>
                 {formatearFechaLarga(relojSimulado)}
               </span>
-              <Insignia tono={colapso ? 'critical' : 'primary'} contorno={colapso} className="tabular-nums">
+              <Insignia tono={colapso ? 'critical' : 'primary'} contorno={colapso} className="tabular-nums max-sm:hidden">
                 {colapso ? `Día simulado ${dia}` : `Día ${dia} de ${diasTotales}`}
               </Insignia>
             </span>
@@ -150,44 +189,73 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
             </span>
           </Bloque>
         </TarjetaTiempo>
-        {escenario === 'SIMULACION_PERIODO' && !colapso && (
-          <>
-            <Separador />
-            <Bloque etiqueta={`Ventana de ejecución ${VENTANA_EJECUCION_MIN.minima}–${VENTANA_EJECUCION_MIN.maxima} min`}>
-              <span className={cn('text-body-sm tabular-nums', enVentana ? 'text-ok-700' : 'text-warn-700')}>
-                {formatearCronometro(estimadoTotalRealMs)} estimado {enVentana ? '✓' : '· fuera de la ventana'}
+
+        {/* Avance, al lado de los tiempos. Geometría del eje (44 px de alto): pista a 20 px, rótulos de día debajo
+            y marcas encima. */}
+        <div className="flex h-[50px] min-w-0 flex-1 basis-[360px] items-center gap-3 text-body-sm max-[899px]:col-span-2">
+          {sinHorizonteFijo ? (
+            <>
+              <div className="relative flex h-11 flex-1 items-center" role="status" aria-label="Avance de la corrida: sin horizonte fijo, corre hasta el colapso">
+                <div className="absolute inset-x-0 h-1 rounded-full bg-neutral-200" />
+                <div
+                  className={cn(
+                    'absolute h-1 rounded-full',
+                    colapso ? 'inset-x-0 bg-critical-600' : terminada ? 'inset-x-0 bg-neutral-400' : 'left-0 w-1/3 bg-primary-600 motion-safe:animate-pulse',
+                  )}
+                />
+              </div>
+              <span className="whitespace-nowrap font-medium tabular-nums text-neutral-900 max-sm:whitespace-normal">
+                {colapso ? `Colapsó en el día simulado ${dia}` : estado === 'DETENIDA' ? `Detenida en el día simulado ${dia}` : `Día simulado ${dia} · sin horizonte fijo`}
               </span>
-            </Bloque>
-          </>
-        )}
-        <div className="flex-1" />
-        <Boton variante="fantasma" tamano="sm" icono={ArrowLeft} onClick={onSalir} className="text-neutral-600">
-          Otras simulaciones
-        </Boton>
-        {estado === 'EJECUCION' && (
-          <>
-            {/* Separado de la navegación y con confirmación: detener afecta a todos los que observan. */}
-            <Separador />
-            <Boton
-              variante="peligro-secundario"
-              tamano="sm"
-              icono={Square}
-              onClick={() => setConfirmandoDetener(true)}
-              disabled={!conectado}
-              title={conectado ? undefined : 'Sin conexión con el servidor: espera a reconectar'}
-            >
-              Detener simulación
-            </Boton>
-          </>
-        )}
-        <Insignia tamano="md" tono={estadoCorrida.tono} punto={estadoCorrida.punto} contorno={estadoCorrida.contorno}>
-          {estadoCorrida.texto}
-        </Insignia>
-        {estado !== 'EJECUCION' && (
-          <Boton variante="primario" onClick={onVerInforme}>
-            Ver informe de la corrida
-          </Boton>
-        )}
+            </>
+          ) : (
+            <>
+              <div className="relative h-11 min-w-0 flex-1" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={porcentaje} aria-label="Avance de la corrida">
+                <div className="absolute inset-x-0 top-5 h-0.5 bg-neutral-300" />
+                <div className={cn('absolute left-0 top-5 h-1 -translate-y-px', rellenoAvance)} style={{ width: `${progreso * 100}%` }} />
+                {Array.from({ length: diasTotales }, (_, i) => i)
+                  .filter((i) => i % pasoRotulo === 0)
+                  .map((i) => (
+                    <div key={i} className="absolute top-4" style={{ left: `${(i / diasTotales) * 100}%` }}>
+                      <div className="h-2.5 w-px bg-neutral-400" />
+                      <span className="absolute left-0.5 top-3 text-caption tabular-nums text-neutral-600">D{i + 1}</span>
+                    </div>
+                  ))}
+                {/* Marcas de incidencias y del planificador ya ocurridas */}
+                {marcas
+                  .filter((m) => m.minuto * 60_000 <= simuladoMs)
+                  .map((m) => (
+                    <span
+                      key={m.id}
+                      title={m.tipo === 'INCIDENCIA' ? 'Incidencia' : 'Planificador'}
+                      className={cn('absolute top-1.5', m.tipo === 'INCIDENCIA' ? 'size-1 bg-neutral-600' : 'h-2 w-px bg-neutral-400')}
+                      style={{ left: `${Math.min(100, ((m.minuto * 60_000) / duracionMs) * 100)}%` }}
+                    />
+                  ))}
+                <div className="absolute top-2.5" style={{ left: `${progreso * 100}%` }}>
+                  <div className={cn('h-5 w-0.5', rellenoAvance)} />
+                  <span
+                    className={cn(
+                      'absolute -top-2 whitespace-nowrap font-medium tabular-nums',
+                      colapso ? 'text-critical-600' : 'text-primary-700',
+                      // Pasada la mayor parte, el rótulo va a la izquierda del cursor para no salirse del eje.
+                      progreso > 0.7 ? 'right-1.5' : 'left-1.5',
+                    )}
+                  >
+                    D{dia} · {formatearHora(relojSimulado)}
+                    {colapso && ' · Colapso'}
+                  </span>
+                </div>
+              </div>
+              <span className="flex items-center gap-1.5 whitespace-nowrap text-neutral-600 max-2xl:hidden">
+                <span aria-hidden="true" className="size-1 bg-neutral-600" /> Incidencia <span aria-hidden="true" className="h-2 w-px bg-neutral-400" /> Planificador
+              </span>
+              <span className="whitespace-nowrap font-medium tabular-nums text-neutral-900">
+                {colapso || estado === 'DETENIDA' ? `Detenida en ${porcentaje} %` : `${porcentaje} % completado`}
+              </span>
+            </>
+          )}
+        </div>
       </header>
 
       <DialogoConfirmacion
@@ -211,74 +279,6 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
           if (detenida) setConfirmandoDetener(false);
         }}
       />
-
-      {/* Avance de la corrida */}
-      <div className="flex h-11 items-center gap-4 border-b border-neutral-200 bg-superficie px-4 text-body-sm">
-        <span className="w-28 shrink-0 whitespace-nowrap text-neutral-600">Avance de la corrida</span>
-        {sinHorizonteFijo ? (
-          <>
-            <div className="relative flex h-full flex-1 items-center" role="status" aria-label="Avance de la corrida: sin horizonte fijo, corre hasta el colapso">
-              <div className="absolute inset-x-0 h-1 rounded-full bg-neutral-200" />
-              <div
-                className={cn(
-                  'absolute h-1 rounded-full',
-                  colapso ? 'inset-x-0 bg-critical-600' : terminada ? 'inset-x-0 bg-neutral-400' : 'left-0 w-1/3 bg-primary-600 motion-safe:animate-pulse',
-                )}
-              />
-            </div>
-            <span className="whitespace-nowrap font-medium tabular-nums text-neutral-900">
-              {colapso ? `Colapsó en el día simulado ${dia}` : estado === 'DETENIDA' ? `Detenida en el día simulado ${dia}` : `Día simulado ${dia} · sin horizonte fijo`}
-            </span>
-          </>
-        ) : (
-          <>
-            {/* Geometría del eje (44 px de alto): pista a 20 px, rótulos de día debajo y marcas encima. */}
-            <div className="relative h-full flex-1" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={porcentaje} aria-label="Avance de la corrida">
-              <div className="absolute inset-x-0 top-5 h-0.5 bg-neutral-300" />
-              <div className={cn('absolute left-0 top-5 h-1 -translate-y-px', rellenoAvance)} style={{ width: `${progreso * 100}%` }} />
-              {Array.from({ length: diasTotales }, (_, i) => i)
-                .filter((i) => i % pasoRotulo === 0)
-                .map((i) => (
-                  <div key={i} className="absolute top-4" style={{ left: `${(i / diasTotales) * 100}%` }}>
-                    <div className="h-2.5 w-px bg-neutral-400" />
-                    <span className="absolute left-0.5 top-3 text-caption tabular-nums text-neutral-600">D{i + 1}</span>
-                  </div>
-                ))}
-              {/* Marcas de incidencias y del planificador ya ocurridas */}
-              {marcas
-                .filter((m) => m.minuto * 60_000 <= simuladoMs)
-                .map((m) => (
-                  <span
-                    key={m.id}
-                    title={m.tipo === 'INCIDENCIA' ? 'Incidencia' : 'Planificador'}
-                    className={cn('absolute top-1.5', m.tipo === 'INCIDENCIA' ? 'size-1 bg-neutral-600' : 'h-2 w-px bg-neutral-400')}
-                    style={{ left: `${Math.min(100, ((m.minuto * 60_000) / duracionMs) * 100)}%` }}
-                  />
-                ))}
-              <div className="absolute top-2.5" style={{ left: `${progreso * 100}%` }}>
-                <div className={cn('h-5 w-0.5', rellenoAvance)} />
-                <span
-                  className={cn(
-                    'absolute -top-2 whitespace-nowrap font-medium tabular-nums',
-                    colapso ? 'text-critical-600' : 'text-primary-700',
-                    // Cerca del final el rótulo pasa a la izquierda del cursor para no salirse del eje.
-                    progreso > 0.85 ? 'right-1.5' : 'left-1.5',
-                  )}
-                >
-                  D{dia} · {formatearHora(relojSimulado)}
-                  {colapso && ' · Colapso'}
-                </span>
-              </div>
-            </div>
-            <span className="flex items-center gap-1.5 whitespace-nowrap text-neutral-600">
-              <span aria-hidden="true" className="size-1 bg-neutral-600" /> Incidencia <span aria-hidden="true" className="h-2 w-px bg-neutral-400" /> Planificador
-            </span>
-            <span className="whitespace-nowrap font-medium tabular-nums text-neutral-900">
-              {colapso || estado === 'DETENIDA' ? `Detenida en ${porcentaje} %` : `${porcentaje} % completado`}
-            </span>
-          </>
-        )}
-      </div>
     </div>
   );
 };

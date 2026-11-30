@@ -4,6 +4,32 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Sin barras inferiores (web)
+
+- Pedidos y Métricas ya no llevan la barra inferior con totales, antigüedad del dato y versión; la conexión la
+  sigue diciendo la barra superior y la versión se ve en el login.
+
+### Panel del mapa: botón de ocultar sobrio (web)
+
+- La solapa curva con "Ocultar" en vertical pasa a un botón pequeño con una flecha, igual al resto de controles.
+
+### Simulación: el mismo diseño que Operación (web)
+
+- Mapa como hoja blanca sobre azul, limitado a la ciudad y sin ejes, claro en los dos temas y con los controles
+  en los márgenes.
+- Las franjas se compactan: título, estado y acciones arriba; tiempos y avance en una línea. Sin barra inferior ni
+  versión; el dato atrasado o sin conexión se avisa sobre el mapa. A 1366 × 768 la ciudad ocupa un 80 % más.
+- La barra de pestañas y el panel son los de Operación (Estado reúne Resumen e Incidencias); se quitan los
+  indicadores y la píldora de riesgo que repetían sobre el mapa.
+- El diagnóstico del colapso ocupa la zona del panel y su texto se recorre con el teclado.
+- En celular ya no se enciman el encabezado ni los controles.
+
+### Operación: la ciudad como hoja blanca sobre azul (web)
+
+- El mapa ya no tiene contorno oscuro ni fondo gris: la ciudad es una hoja blanca con un filete azul claro sobre un
+  azul muy pálido; en tema oscuro, una sola hoja blanca sobre el fondo.
+- La cuadrícula usa un azul claro; averías (4,95:1) y bloqueos (3,61:1) contrastan un poco más sobre las calles.
+
 ### Operación: buscador completo, ícono de Eventos y versión (web)
 
 - El buscador del mapa muestra entero "Pedido, unidad o almacén"; si hace falta, la ciudad se corre sin achicarse.

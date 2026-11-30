@@ -2,7 +2,6 @@ import { useCallback, useState } from 'react';
 import { TopNavbar, type TabModulo } from './components/layout/TopNavbar';
 import { ProveedorAvisos } from './components/layout/Avisos';
 import { EstadoConexion } from './components/layout/EstadoConexion';
-import { FooterBar } from './components/layout/FooterBar';
 import { ModuloOperacion } from './components/operacion/ModuloOperacion';
 import { ModuloPedidos } from './components/pedidos/ModuloPedidos';
 import { ModuloSimulacion } from './components/simulacion/ModuloSimulacion';
@@ -17,7 +16,6 @@ import { useRangosSemaforoGlobales } from './hooks/useRangosSemaforo';
 import { useParametrosDominioGlobales } from './hooks/useParametrosDominio';
 import { formatearFechaLarga } from './lib/formato';
 import { turnoVigente } from './lib/turnos';
-import { cantidadBloqueos, pedidosEnRiesgo } from './lib/operacion';
 import { ID_DIA_A_DIA } from './services/clienteApi';
 import type { SubvistaOperacion } from './types/operacion';
 import type { VistaPedidos } from './types/pedidos';
@@ -40,8 +38,6 @@ export default function App() {
   const setTabActiva = useCallback((tab: TabModulo) => fijarTabActiva(tab, { empujar: true }), [fijarTabActiva]);
   // Sub-vista del módulo Pedidos (cola, registro y confirmación)
   const [vistaPedidos, setVistaPedidos] = useParametroUrlCerrado('vista', VISTAS_PEDIDOS_VALIDAS, 'cola');
-  // Registro y confirmación traen su propio encabezado y no llevan barra inferior
-  const pantallaCompleta = tabActiva === 'pedidos' && vistaPedidos !== 'cola';
 
   // Panel del mapa de Operación: 'vivo' sin panel, o su pestaña abierta (incidencias, flota, bitácora)
   const [subvistaOperacion, setSubvistaOperacion] = useParametroUrlCerrado('panel', SUBVISTAS_VALIDAS, 'vivo');
@@ -62,11 +58,11 @@ export default function App() {
     setTabActiva('pedidos');
   };
 
-  // Operación día a día: una sola suscripción para Operación, Pedidos, Métricas y barra inferior.
+  // Operación día a día: una sola suscripción para Operación, Pedidos y Métricas.
   const diaADia = useEjecucionEnVivo(ID_DIA_A_DIA);
   const datos = diaADia.datos;
 
-  // Segundos desde la última instantánea recibida, para Operación y la barra inferior.
+  // Segundos desde la última instantánea recibida, para que Operación avise si el dato se atrasa.
   const segundosActualizado = useSegundosDesde(diaADia.recibidoEnMs);
 
   const conectado = useConexionStomp();
@@ -124,20 +120,6 @@ export default function App() {
 
                 {tabActiva === 'configuracion' && <ModuloConfiguracion />}
               </main>
-
-              {/* Operación no lleva barra inferior: repetiría sus totales. */}
-              {datos && !pantallaCompleta && tabActiva !== 'operacion' && tabActiva !== 'simulacion' && tabActiva !== 'configuracion' && (
-                <FooterBar
-                  totalPedidos={datos.resumen.total}
-                  entregados={datos.resumen.entregados}
-                  enRuta={datos.resumen.enRuta}
-                  criticos={pedidosEnRiesgo(datos).filter((p) => p.nivel === 'ROJO').length}
-                  bloqueosActivos={cantidadBloqueos(datos)}
-                  averiasActivas={datos.flota.filter((u) => u.estado === 'AVERIADA').length}
-                  segundosDesdeActualizacion={segundosActualizado}
-                  conectado={conectado}
-                />
-              )}
             </div>
           </ContextoDatosOperacion.Provider>
         </div>

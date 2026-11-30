@@ -70,6 +70,10 @@ interface PanelLateralProps {
   onElegir?: (foco: FocoOperacion) => void;
   /** Con la lista abierta desde un total: vuelve a Estado. */
   volverAEstado?: () => void;
+  /** En columna: nombre del panel para el lector de pantalla. */
+  etiqueta?: string;
+  /** En columna: Flota abre con su resumen en número y porcentaje (la corrida). */
+  resumenDeFlota?: boolean;
 }
 
 /** Mismo punto de 7 px para los cuatro niveles: la forma del semáforo no cambia de una pantalla a otra. */
@@ -564,6 +568,8 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
   onElegir,
   volverAEstado,
   onMostrar,
+  etiqueta = 'Panel de la operación',
+  resumenDeFlota = false,
 }) => {
   const datos = useDatosOperacion();
   // En la columna de Operación los totales viven en la pestaña Estado: la flota va sin resumen.
@@ -587,7 +593,7 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
     <aside
       ref={refPanel}
       {...manejadoresDeFoco}
-      aria-label={enColumna ? 'Panel de la operación' : 'Incidencias, flota y bitácora'}
+      aria-label={enColumna ? etiqueta : 'Incidencias, flota y bitácora'}
       className={cn(
         'bg-superficie flex flex-col overflow-hidden',
         // En columna el borde y la sombra los lleva el bloque que lo contiene (con la franja de pestañas arriba).
@@ -683,7 +689,7 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
         <EstadoFlota
           key={filtros?.version ?? 0}
           filtroInicial={filtros?.flota}
-          conResumen={!enColumna}
+          conResumen={!enColumna || resumenDeFlota}
           compacta={enColumna}
           onSeleccionar={onSeleccionar}
           resaltado={resaltado}

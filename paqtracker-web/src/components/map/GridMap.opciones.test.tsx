@@ -136,7 +136,7 @@ describe('GridMap · encuadre acotado', () => {
     expect(medida('y')).toBeCloseTo(origen.y, 1);
     expect(medida('x') + medida('width')).toBeCloseTo(fin.x, 1);
     expect(medida('y') + medida('height')).toBeCloseTo(fin.y, 1);
-    expect(territorio.getAttribute('stroke')).toBeTruthy();
+    expect(territorio.getAttribute('class')).toContain('stroke-borde-mapa');
     const lineas = cuadricula(container);
     expect(lineas.length).toBeGreaterThan(10);
     for (const [x1, y1, x2, y2] of lineas) {
@@ -151,6 +151,8 @@ describe('GridMap · encuadre acotado', () => {
     expect(container.querySelector('rect[data-territorio]')).toBeNull();
     const verticales = cuadricula(container).filter(([x1, , x2]) => x1 === x2);
     expect(verticales.every(([, y1, , y2]) => y1 === 0 && y2 === ALTO_MAPA)).toBe(true);
+    // Simulación conserva su cuadrícula: el color de las calles es solo del mapa acotado.
+    expect(container.querySelector('line.stroke-calle-mapa')).toBeNull();
   });
   it('sin acotada conserva los rótulos de los ejes', () => {
     const { container } = renderConDatos(<GridMap {...base} />);

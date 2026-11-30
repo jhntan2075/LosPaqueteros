@@ -115,10 +115,16 @@ describe('Operación · distribución: mapa y un solo panel', () => {
     tecla('3');
     expect(within(panel()!).getByRole('heading', { name: 'Flota' }).className).toContain('sr-only');
     expect(screen.queryByRole('button', { name: 'Cerrar panel' })).toBeNull();
-    expect(ocultar().textContent).toBe('Ocultar');
+    // Sobrio: solo una flecha; el nombre lo dan la etiqueta y la descripción emergente.
+    expect(ocultar().textContent).toBe('');
+    expect(ocultar().getAttribute('title')).toBe('Ocultar panel ( ] )');
+    expect(ocultar().querySelectorAll('svg')).toHaveLength(1);
     expect(ocultar().getAttribute('data-lengueta')).toBe('derecho');
     expect(ocultar().className).toContain('right-full');
-    expect(ocultar().className).toContain('w-[26px]');
+    // La misma superficie, línea, radio y sombra que los demás controles del mapa.
+    for (const clase of ['h-12', 'w-6', 'rounded-l-control', 'border-neutral-200', 'bg-superficie', 'shadow-xs']) {
+      expect(ocultar().className.split(' '), clase).toContain(clase);
+    }
     expect(ocultar().closest('[role="tablist"]')).toBeNull();
     fireEvent.click(ocultar());
     expect(panel()).toBeNull();

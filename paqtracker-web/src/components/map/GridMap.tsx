@@ -114,8 +114,6 @@ interface GridMapProps {
   /** Indicador de ocupación de los almacenes; sin valor, el indicador solo informa. */
   onAbrirAlmacenes?: () => void;
   onHoverCoordenada?: (coord: Coordenada) => void;
-  /** 'simulacion': barra reducida (búsqueda y riesgo); tocar un objeto abre su detalle igual que en Operación. */
-  variante?: 'operacion' | 'simulacion';
   /** Píldoras de riesgo, bloqueos y averías e indicadores de ocupación sobre el mapa. Con false solo queda el buscador. */
   indicadoresEnMapa?: boolean;
   /** Muestra el nodo bajo el cursor (x · y en km) en la esquina inferior derecha. */
@@ -175,9 +173,9 @@ const margenesDeControles = (ancho: number, alto: number, anchoPanelDerecho: num
   return { compactos: true, izquierdo: CARRIL_CONTROLES_PX, derecho: CARRIL_CONTROLES_PX };
 };
 
-/** Lo que la solapa "Ocultar" asoma sobre el mapa, y el alto bajo el que ya no cabe encima de la columna de zoom. */
-const ANCHO_SOLAPA_PANEL_PX = 26;
-const ALTO_SOLAPA_SOBRE_ZOOM_PX = 387;
+/** Lo que el botón de ocultar el panel asoma sobre el mapa, y el alto bajo el que ya no cabe encima del zoom. */
+const ANCHO_SOLAPA_PANEL_PX = 24;
+const ALTO_SOLAPA_SOBRE_ZOOM_PX = 335;
 const apartePorSolapa = (alto: number, anchoPanelDerecho: number) =>
   anchoPanelDerecho > 0 && alto < ALTO_SOLAPA_SOBRE_ZOOM_PX ? ANCHO_SOLAPA_PANEL_PX : 0;
 
@@ -281,7 +279,6 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     onAbrirFlota,
     onAbrirAlmacenes,
     onHoverCoordenada,
-    variante = 'operacion',
     indicadoresEnMapa = true,
     mostrarCoordenadas = false,
     acotada = false,
@@ -339,7 +336,6 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     guardarFiltros(nuevos);
   };
   const filtrosActivos = cantidadFiltros(filtros);
-  const enSimulacion = variante === 'simulacion';
   const [capas, setCapas] = useState<Record<Capa, boolean>>({ rutas: true, unidades: true, destinos: true, bloqueos: true, almacenes: true });
 
   // Zoom continuo (C08): botones, "ver todo" y centrar animan la vista; rueda y arrastre la cancelan.
@@ -618,7 +614,6 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           <span className="text-neutral-600 font-sans text-body-sm">en riesgo</span>
         </button>
 
-        {!enSimulacion && (
         <button
           type="button"
           onClick={onAbrirIncidencias}
@@ -629,9 +624,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           <span className="tabular-nums font-medium text-body-sm" style={{ color: COLOR_BLOQUEO }}>{cantidadBloqueos}</span>
           <span className="text-neutral-600 font-sans text-body-sm">bloqueos</span>
         </button>
-        )}
 
-        {!enSimulacion && (
         <button
           type="button"
           onClick={abrirAverias}
@@ -642,7 +635,6 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           <span className="text-critical-600 tabular-nums font-medium text-body-sm">{averiadas}</span>
           <span className="text-neutral-600 font-sans text-body-sm">averías</span>
         </button>
-        )}
 
         <div className="ml-auto">
           <IndicadoresGlobales
@@ -1001,6 +993,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   const territorio = lienzo.acotada
     ? { x: origen.x, y: origen.y, width: MALLA_ANCHO_KM * vista.escala, height: MALLA_ALTO_KM * vista.escala }
     : null;
+  const claseCalle = territorio ? 'stroke-calle-mapa' : undefined;
   // En la ciudad, las líneas de los extremos las dibuja el borde.
   const iMin = territorio ? 1 : Math.floor((0 - origen.x) / pasoPx) - 1;
   const iMax = territorio ? Math.ceil(MALLA_ANCHO_KM / paso) - 1 : Math.ceil((lienzo.ancho - origen.x) / pasoPx) + 1;
@@ -1239,16 +1232,18 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
     <svg ref={svgRef} className={`${lienzo.acotada ? '' : 'lienzo-mapa '}absolute inset-0 w-full h-full`}>
       {territorio && (
         <>
-          {/* Marco liso alrededor de la ciudad: ningún símbolo del borde se corta ni cae sobre el margen del tema. */}
+          {/* La ciudad es una hoja blanca con un filete claro. El marco que la rodea evita que un símbolo del borde
+              caiga sobre el margen oscuro; en tema claro se funde con ese margen. */}
           <rect
             data-marco
             x={territorio.x - MARCO_ACOTADO_PX}
             y={territorio.y - MARCO_ACOTADO_PX}
             width={territorio.width + 2 * MARCO_ACOTADO_PX}
             height={territorio.height + 2 * MARCO_ACOTADO_PX}
+            rx="14"
             className="fill-fuera-mapa"
           />
-          <rect data-territorio {...territorio} className="fill-lienzo-mapa" stroke="#94A3B8" strokeWidth="1.5" />
+          <rect data-territorio {...territorio} rx="8" className="fill-lienzo-mapa stroke-borde-mapa" strokeWidth="1" />
         </>
       )}
 
@@ -1264,6 +1259,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
             x2={x}
             y2={abajo}
             stroke="#E2E8F0"
+            className={claseCalle}
             strokeWidth="1"
           />
         );
@@ -1279,6 +1275,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
             x2={derecha}
             y2={y}
             stroke="#E2E8F0"
+            className={claseCalle}
             strokeWidth="1"
           />
         );

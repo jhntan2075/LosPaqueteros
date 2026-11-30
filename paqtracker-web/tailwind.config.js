@@ -55,9 +55,12 @@ export const paletaOscura = {
 // Colores por función, para lo que no es un tono de la escala:
 //  fondo          lienzo de la aplicación.
 //  superficie     tarjetas, paneles y diálogos (antes `bg-white`).
-//  lienzo-mapa    fondo del mapa; claro en los dos temas porque los símbolos tienen colores fijos.
-//  fuera-mapa     marco que rodea la ciudad en Operación: no es territorio. También claro en los dos temas.
-//  margen-mapa    ancho que sobra junto al mapa de Operación: en claro continúa el marco; en oscuro es el fondo.
+//  lienzo-mapa    fondo del mapa; blanco en los dos temas porque los símbolos tienen colores fijos.
+//  fuera-mapa     marco que rodea la ciudad en Operación: no es territorio. En claro se funde con el margen; en
+//                 oscuro es parte de la misma hoja blanca.
+//  margen-mapa    ancho que sobra junto al mapa de Operación: azul muy claro; en oscuro es el fondo.
+//  borde-mapa     filete que marca dónde termina la ciudad, sin contorno oscuro.
+//  calle-mapa     cuadrícula de Operación.
 //  inverso        avisos y descripciones emergentes: contrastan con la superficie en los dos temas.
 //  sobre-inverso  texto sobre `inverso`.
 //  sobre-color    texto sobre un relleno de color (botón primario, contador, banda de la corrida).
@@ -68,8 +71,10 @@ export const semanticos = {
     fondo: '#FFFFFF',
     superficie: '#FFFFFF',
     'lienzo-mapa': '#FFFFFF',
-    'fuera-mapa': '#E4E8EF',
-    'margen-mapa': '#E4E8EF',
+    'fuera-mapa': '#E9F0FF',
+    'margen-mapa': '#E9F0FF',
+    'borde-mapa': '#BFD0F2',
+    'calle-mapa': '#E4EBF7',
     inverso: '#0D152E',
     'sobre-inverso': '#FFFFFF',
     'sobre-color': '#FFFFFF',
@@ -79,9 +84,11 @@ export const semanticos = {
   oscuro: {
     fondo: '#0B1120',
     superficie: '#111A2C',
-    'lienzo-mapa': '#EEF1F5',
-    'fuera-mapa': '#D2D8E2',
+    'lienzo-mapa': '#FFFFFF',
+    'fuera-mapa': '#FFFFFF',
     'margen-mapa': '#0B1120',
+    'borde-mapa': '#BFD0F2',
+    'calle-mapa': '#E4EBF7',
     inverso: '#E8ECF3',
     'sobre-inverso': '#0D152E',
     'sobre-color': '#0B1120',

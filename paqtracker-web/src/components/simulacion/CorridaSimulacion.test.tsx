@@ -1,0 +1,209 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ContextoAverias } from '../../hooks/useAverias';
+import { ContextoAvisos } from '../../hooks/useAvisos';
+import { CONSULTA_CELULAR } from '../../hooks/useConsultaMedios';
+import { averiasFalsas, datosRubrica, prepararEntornoMapa } from '../../test/rubrica/escenario';
+import type { EjecucionApi, MensajeEstadoApi } from '../../types/api';
+import type { DatosOperacion } from '../../types/operacion';
+import { CorridaSimulacion } from './CorridaSimulacion';
+
+// La corrida usa el mismo espacio de trabajo que Operación (mapa como hoja, controles en los márgenes, barra con
+// anillos y panel a la derecha) y se distingue por su franja y sus dos pares de tiempos.
+
+const vivo = vi.hoisted(() => ({ datos: null as unknown, conectado: true }));
+vi.mock('../../hooks/useDatosOperacion', async (original) => ({
+  ...(await original<typeof import('../../hooks/useDatosOperacion')>()),
+  useEjecucionEnVivo: () => ({ datos: vivo.datos as DatosOperacion, error: null, recibidoEnMs: Date.now() }),
+}));
+vi.mock('../../hooks/useConexionStomp', () => ({ useConexionStomp: () => vivo.conectado }));
+
+const ejecucion: EjecucionApi = {
+  id: 'sim-1',
+  nombre: 'Simulación 5 días',
+  tipoEscenario: 'SIMULACION_PERIODO',
+  estado: 'EN_CURSO',
+  algoritmo: 'GA',
+  fechaInicio: '2026-03-03',
+  horaInicio: '00:00:00',
+  dias: 5,
+  relojSimulado: null,
+  relojReal: null,
+  parametros: { saltoConsumoScSegundos: 1, saltoAlgoritmoSaMinutos: 30, factorAceleracionK: 180, fraccionSemaforoRojo: 0.15, fraccionSemaforoAmbar: 0.4 },
+  indicadores: null,
+  flota: { autos: 10, motos: 15, bicicletas: 12 },
+  historica: false,
+  resultado: null,
+};
+
+const nada = () => {};
+const corrida = (mensaje: Partial<MensajeEstadoApi> = {}) => {
+  vivo.datos = datosRubrica({ tipoEscenario: 'SIMULACION_PERIODO', factorAceleracion: 180, ...mensaje });
+  return render(
+    <ContextoAverias.Provider value={averiasFalsas()}>
+      <ContextoAvisos.Provider value={nada}>
+        <CorridaSimulacion ejecucion={ejecucion} onSalir={nada} />
+      </ContextoAvisos.Provider>
+    </ContextoAverias.Provider>,
+  );
+};
+const pestanas = () => within(screen.getByRole('tablist', { name: 'Paneles del mapa' })).getAllByRole('tab');
+const abrir = (nombre: RegExp) => fireEvent.click(screen.getByRole('tab', { name: nombre }));
+
+beforeEach(() => {
+  prepararEntornoMapa();
+  localStorage.clear();
+  vivo.conectado = true;
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('Simulación · mapa', () => {
+  it('dibuja la ciudad como hoja sobre azul, sin ejes, y con lienzo claro en los dos temas', () => {
+    const { container } = corrida();
+    const mapa = container.querySelector('[aria-roledescription="mapa"]')!;
+    expect(mapa.className).toContain('bg-margen-mapa');
+    expect(container.querySelector('rect[data-territorio]')).toBeTruthy();
+    expect(container.querySelector('svg.absolute')!.textContent).not.toMatch(/\d+k/);
+    expect(container.querySelector('svg.lienzo-mapa.absolute')).toBeNull();
+  });
+
+  it('no repite sobre el mapa los indicadores de la barra', () => {
+    corrida();
+    expect(screen.queryByRole('region', { name: 'Ocupación global' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ver incidencias/ })).toBeNull();
+  });
+});
+
+describe('Simulación · barra y panel', () => {
+  it('la barra es la de Operación: mismas pestañas, con la ocupación de flota y almacenes (G01–G04)', () => {
+    corrida();
+    expect(pestanas().map((t) => t.querySelector('[data-rotulo]')!.textContent)).toEqual(['Estado', 'Pedidos', 'Flota', 'Almacenes', 'Eventos']);
+    expect(screen.getByRole('tab', { name: /^Flota: \d+ %/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /^Almacenes: \d+ %/ })).toBeTruthy();
+    // Habla de la corrida y no anuncia atajos numéricos que aquí no existen.
+    expect(screen.getByRole('tab', { name: /^Eventos/ }).getAttribute('title')).toBe('Bitácora de la corrida');
+    for (const pestana of pestanas()) expect(pestana.getAttribute('title')).not.toMatch(/\(\d\)/);
+  });
+
+  it('arranca con el panel cerrado (C11); Estado lo abre con los totales y la solapa lo oculta', () => {
+    corrida();
+    expect(screen.queryByRole('complementary')).toBeNull();
+    abrir(/^Estado/);
+    const panel = screen.getByRole('complementary', { name: 'Panel de la simulación' });
+    expect(within(panel).getByText(/pedidos activos/)).toBeTruthy();
+    const solapa = screen.getByRole('button', { name: 'Ocultar panel' });
+    expect(solapa.getAttribute('title')).toBe('Ocultar panel');
+    fireEvent.click(solapa);
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('un total abre su lista, resalta en el mapa y permite volver a Estado', () => {
+    corrida();
+    abrir(/^Estado/);
+    fireEvent.click(screen.getByRole('button', { name: /^Críticos:/ }));
+    expect(screen.getByText(/^Resaltado:/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Quitar resaltado' }).getAttribute('title')).toBe('Quitar');
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a Estado' }));
+    expect(screen.getByText(/pedidos activos/)).toBeTruthy();
+  });
+
+  it('Flota conserva el resumen en número y porcentaje de la corrida', () => {
+    corrida();
+    abrir(/^Flota/);
+    expect(screen.getByText(/Estado de la flota · 4 unidades/).parentElement!.textContent).toContain('50 % en ruta');
+  });
+
+  it('en celular la barra va bajo el mapa', () => {
+    vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta === CONSULTA_CELULAR, addEventListener() {}, removeEventListener() {} }));
+    corrida();
+    expect(screen.getByRole('tablist', { name: 'Paneles del mapa' }).getAttribute('aria-orientation')).toBe('horizontal');
+  });
+});
+
+describe('Simulación · colapso', () => {
+  it('el diagnóstico ocupa la zona del panel y, al cerrarlo, queda un acceso para reabrirlo', () => {
+    const { container } = corrida({ estado: 'COLAPSADA' });
+    const trabajo = () => container.querySelector<HTMLElement>('[data-zona="trabajo"]')!;
+    expect(within(trabajo()).getByRole('complementary', { name: 'Diagnóstico del colapso' })).toBeTruthy();
+    // La barra sigue a mano, sin ninguna pestaña marcada.
+    expect(pestanas().filter((t) => t.getAttribute('aria-selected') === 'true')).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar diagnóstico' }));
+    expect(screen.queryByRole('complementary')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver diagnóstico del colapso' }));
+    expect(screen.getByRole('complementary', { name: 'Diagnóstico del colapso' })).toBeTruthy();
+  });
+
+  it('al pasar del diagnóstico a una pestaña y ocultarla, el diagnóstico no vuelve solo', () => {
+    corrida({ estado: 'COLAPSADA' });
+    abrir(/^Estado/);
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar panel' }));
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ver diagnóstico del colapso' })).toBeTruthy();
+  });
+});
+
+describe('Simulación · pantallas bajas', () => {
+  it('el mapa conserva 320 px de alto: si no caben las franjas, la pantalla se desplaza', () => {
+    const { container } = corrida();
+    const area = container.querySelector('[data-area]')!;
+    expect(area.parentElement!.className).toContain('min-h-[320px]');
+    // En celular suma la barra de pestañas y las dos filas de controles.
+    expect(area.parentElement!.className).toContain('max-sm:min-h-[480px]');
+    expect(area.parentElement!.parentElement!.className).toContain('overflow-y-auto');
+  });
+
+  it('el cuerpo del diagnóstico se puede recorrer con el teclado', () => {
+    corrida({ estado: 'COLAPSADA' });
+    expect(screen.getByRole('region', { name: 'Detalle del diagnóstico' }).getAttribute('tabindex')).toBe('0');
+  });
+});
+
+describe('Simulación · franjas', () => {
+  const franja = (contenedor: HTMLElement) => within(contenedor.querySelector<HTMLElement>('[data-franja="modo"]')!);
+
+  it('la franja de modo es el título, dice el estado una sola vez y reúne las acciones', () => {
+    const { container } = corrida();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Simulación 5 días');
+    expect(franja(container).getByRole('button', { name: 'Otras simulaciones' })).toBeTruthy();
+    expect(franja(container).getByRole('button', { name: 'Detener simulación' })).toBeTruthy();
+    expect(screen.getAllByText('En ejecución')).toHaveLength(1);
+    expect(franja(container).getByText('Duración estimada 40:00')).toBeTruthy();
+  });
+
+  it('el avance va junto a los tiempos, en el mismo encabezado', () => {
+    const { container } = corrida();
+    const encabezado = within(container.querySelector('header')!);
+    expect(encabezado.getByRole('progressbar', { name: 'Avance de la corrida' })).toBeTruthy();
+    expect(encabezado.getByRole('region', { name: 'Simulado' })).toBeTruthy();
+    expect(encabezado.getByRole('region', { name: 'Real' })).toBeTruthy();
+  });
+
+  it('avisa si la duración estimada se sale de la ventana de 30 a 60 min', () => {
+    const { container } = corrida({ factorAceleracion: 3600 });
+    expect(franja(container).getByText('Duración estimada 02:00, fuera de 30–60 min')).toBeTruthy();
+  });
+
+  it('no lleva barra inferior ni muestra la versión', () => {
+    const { container } = corrida({ estado: 'FINALIZADA' });
+    expect(container.querySelector('footer')).toBeNull();
+    expect(container.textContent).not.toMatch(/v\d+\.\d+\.\d+|actualizado hace|estado al detenerla/);
+    // El estado de la corrida lo sigue diciendo la franja.
+    expect(franja(container).getByText('Detenida')).toBeTruthy();
+  });
+
+  it('sin conexión se avisa sobre el mapa mientras la corrida avanza', () => {
+    vivo.conectado = false;
+    const { container } = corrida();
+    expect(within(container.querySelector<HTMLElement>('[data-zona="mapa"]')!).getByText('Sin conexión')).toBeTruthy();
+  });
+
+  it('terminada la corrida no avisa del dato: el servidor ya no difunde', () => {
+    vivo.conectado = false;
+    corrida({ estado: 'FINALIZADA' });
+    expect(screen.queryByText('Sin conexión')).toBeNull();
+  });
+});
