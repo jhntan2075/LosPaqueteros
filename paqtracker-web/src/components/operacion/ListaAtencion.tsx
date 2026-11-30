@@ -20,9 +20,11 @@ interface ListaAtencionProps {
   onSeleccionar: (seleccion: SeleccionPanel) => void;
   onCentrar: (punto: Coordenada) => void;
   onRegistrarAveria: AbrirRegistroAveria;
+  /** 'urgente': averías, stock bajo y pedidos críticos; 'resto': bloqueos y avisos. Sin valor, todo. */
+  parte?: 'urgente' | 'resto';
 }
 
-export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onCentrar, onRegistrarAveria }) => {
+export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onCentrar, onRegistrarAveria, parte }) => {
   const datos = useDatosOperacion();
   const admision = admisionDeAverias(datos);
   const { items, propsContenedor } = useListaEstable(alertasOperacion(datos), (a) => a.id);
@@ -89,7 +91,8 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
   );
 
   const seccion = (titulo: string, cuerpo: React.ReactNode, derecha?: React.ReactNode) => (
-    <section aria-label={titulo} className="border-b-4 border-neutral-100 px-3 py-2 last:border-b-0">
+    // Como parte urgente le siguen los totales: la última sección conserva su separación.
+    <section aria-label={titulo} className={`border-b-4 border-neutral-100 px-3 py-2 ${parte === 'urgente' ? '' : 'last:border-b-0'}`}>
       <div className="flex min-h-6 items-center justify-between gap-2">
         <h3 className="text-body font-semibold text-neutral-900">{titulo}</h3>
         {derecha}
@@ -112,6 +115,8 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
 
   return (
     <div {...propsContenedor}>
+      {parte !== 'resto' && (
+        <>
       {items.length === 0 && (
         <p className="flex items-center gap-2 px-3 py-2 text-body-sm text-neutral-600">
           <Check aria-hidden="true" className="size-3 shrink-0" />
@@ -132,6 +137,10 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
       )}
       {stock.length > 0 && seccion('Stock bajo', <ul>{stock.map(fila)}</ul>)}
       {criticos.length > 0 && seccion('Pedidos críticos', <ul>{criticos.map(fila)}</ul>, <span className="text-body-sm text-neutral-600">holgura</span>)}
+        </>
+      )}
+      {parte !== 'urgente' && (
+        <>
       {cortes.length > 0 && (
         <section aria-label="Bloqueos activos" className="border-b-4 border-neutral-100 px-3 py-2 last:border-b-0">
           <button type="button" onClick={() => setVerBloqueos((v) => !v)} aria-expanded={verBloqueos} className="flex min-h-7 w-full items-center justify-between gap-2 text-left">
@@ -177,6 +186,8 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
             <p className="text-body-sm text-neutral-600">{detalleAvisos}</p>
           )}
         </section>
+      )}
+        </>
       )}
     </div>
   );

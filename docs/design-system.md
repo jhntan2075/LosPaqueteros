@@ -9,8 +9,8 @@ verifican en `paqtracker-web/src/config/paleta.test.ts` (`npm test`).
 2. El color significa algo. La saturación se reserva para estados que piden atención.
 3. En el mapa llevan color las unidades (su carga), los almacenes intermedios (su stock), los pedidos y los
    bloqueos; el central, la red vial y la cuadrícula van en neutros.
-4. El color nunca es la única señal: cada estado lleva además ícono y texto (✓ / ⚠ / ✕). El semáforo en
-   listas y mapa usa forma propia: cuadrado (verde), triángulo (ámbar) y círculo o "!" (rojo).
+4. El color nunca es la única señal: cada estado lleva además forma y texto. El semáforo usa en todas partes
+   cuadrado (verde), triángulo (ámbar) y círculo o "!" (rojo).
 
 ## Logo
 
@@ -74,37 +74,45 @@ de la interfaz, para no confundirlo con una alerta.
 
 **Zonas.** El mapa ubica y un solo panel a la derecha cuenta y nombra. Cada lista vive en un solo lugar.
 
-**Reparto del ancho.** El área bajo la barra superior es un contenedor de tamaño. El mapa mide
-`min(ancho libre, (alto − 56 px) × 70/50 + 56 px)`. Cerrado, el panel es una barra de 84 px pegada al borde;
-abierto mide entre 320 y 360 px, según lo que el mapa no use. La única columna flexible es la del mapa, que se
-centra en el espacio que queda (`margen-mapa`: en claro igual a `fuera-mapa`, en oscuro el fondo). Al abrir el
-panel el mapa se corre, sin cambiar de tamaño mientras quepa. Bajo 1280 px el panel flota sobre el mapa, y el
-encuadre, los controles y los avisos se corren a la parte libre (`solapeDelPanel`); bajo
-640 px la barra va en horizontal bajo el mapa y el panel abierto ocupa el área; el recuadro del mapa toma todo
-el alto libre, los controles van en fila abajo (44 px) y la versión arriba. Con menos de 560 px de alto la barra
-cerrada se compacta.
+**Reparto del ancho.** El área bajo la barra superior es un contenedor de tamaño. El mapa es un solo recuadro que
+llena su columna; la ciudad queda al centro, a escala 70:50, y llena el alto. Cerrado, el panel es una barra de 84 px
+pegada al borde; abierto mide entre 320 y 360 px y cede ancho antes de achicar la ciudad: esta pide su ancho a todo el
+alto más 112 px (su marco y un carril por lado para los controles). Bajo 1280 px el panel flota sobre el mapa, y el
+encuadre, los controles y los avisos se corren a la parte libre (`solapeDelPanel`); bajo 640 px la barra va en
+horizontal bajo el mapa, el panel abierto ocupa el área, la ciudad queda entre el buscador y los controles, que van en
+fila abajo (44 px). Con menos de 560 px de alto la barra cerrada se compacta.
 
-**Mapa.** Muestra solo la ciudad (70 × 50 km): territorio con borde, cuadrícula recortada a él y, fuera, un
-marco liso (`fuera-mapa`) de 28 px, el mínimo para que ningún símbolo del borde se corte. El recuadro mide
-la ciudad en 70/50 más ese marco por los cuatro lados. Sin rótulos de ejes. No se
+**Controles del mapa.** Van en los márgenes que deja la ciudad, sin taparla al 100 %: buscador completo (208 px)
+arriba a la izquierda, "Capas y leyenda", "Filtros" y la escala apilados abajo, y el zoom abajo a la derecha. Piden
+216 px a la izquierda; si al centrar la ciudad no los hay pero sobra ancho, esta se corre lo justo sin achicarse. Con
+menos espacio quedan como íconos en un carril de 56 px por lado, y el buscador se abre al recibir el foco (clic o
+`/`). Al acercar, el mapa usa toda la columna y los controles quedan sobre él; las ventanas y los avisos también,
+mientras estén abiertos. Operación no muestra la versión: está en la barra inferior de las otras pantallas (A01).
+
+**Mapa.** Muestra solo la ciudad (70 × 50 km): territorio con borde, cuadrícula recortada a él y un marco liso
+(`fuera-mapa`) de 28 px a su alrededor, el mínimo para que ningún símbolo del borde se corte. Fuera del marco va el
+margen del tema (`margen-mapa`: en claro igual al marco, en oscuro el fondo). Sin rótulos de ejes. No se
 aleja más que la vista completa; con zoom se arrastra 72 px más allá del borde, para descubrir lo que quede
 bajo un control. Usa lienzo claro en los dos temas. Simulación conserva el desplazamiento libre y los
 ajustes oscuros del lienzo (`lienzo-mapa`).
 
-**Barra de pestañas.** Estado, Pedidos, Flota, Almacenes y Eventos. Cada una muestra su dato sin abrir nada:
-un anillo (44 px cerrada, 36 px abierta) con su símbolo, la cifra y el nombre. Estado: asuntos urgentes (rojo; verde
-si no hay), desglosados al abrir la pestaña y en su descripción emergente. Pedidos: reparto por holgura y cuántos críticos. Flota: carga a bordo con su semáforo y, cerrada, las
-disponibles. Almacenes: stock con su semáforo y, cerrada, el intermedio más bajo si está peor que el conjunto. Eventos: hora del último, sin anillo porque no mide nada. La cifra
-siempre va en texto y, en flota y almacenes, con la forma del semáforo: el anillo no es la única señal. Los
-símbolos (caja, moto de reparto, bodega, línea de tiempo) nombran la categoría; el mapa y las filas conservan los
-suyos.
+**Barra de pestañas.** Estado, Pedidos, Flota, Almacenes y Eventos, siempre en ese orden (de lo general a lo
+particular; atajos `1`–`5`, que la descripción emergente nombra). Todas tienen la misma anatomía: anillo (44 px
+cerrada, 36 px abierta) con el ícono de lucide de la categoría (`TriangleAlert` o `Check`, `Package`, `Truck`,
+`Warehouse`, `ScrollText`), la cifra con la marca del semáforo, una sola línea que la explica (solo cerrada) y el
+nombre. Estado: el anillo reparte los asuntos urgentes por tipo (rojo; verde completo y "al día" si no hay). Pedidos:
+reparto por holgura y cuántos críticos. Flota: carga a bordo con su semáforo. Almacenes: stock con su semáforo y, si
+uno está peor que el conjunto, el intermedio más bajo. Eventos: hora del último, sin anillo porque no mide nada, y
+separado de las otras cuatro porque es historial. La cifra siempre va en texto: el anillo no es la única señal. La
+pestaña activa lleva fondo `primary-50`, borde `primary-600` y nombre azul (sobre `primary-100` el verde y el ámbar no
+llegan a 4,5:1).
 
-**Pestaña Estado.** Primero los totales (pedidos por holgura y por estado, unidades y cumplimiento), que filtran la
-lista y resaltan en el mapa, con "‹ Estado" para volver. Debajo, lo que requiere atención: averías activas (con
-registrar avería), stock bajo, pedidos críticos, los bloqueos activos y los avisos, estos dos plegados.
+**Pestaña Estado.** Primero lo que requiere atención: averías activas (con registrar avería), stock bajo y pedidos
+críticos. Después los totales (pedidos por holgura y por estado, unidades y cumplimiento), que filtran la lista y
+resaltan en el mapa, con "‹ Estado" para volver. Al final, los bloqueos activos y los avisos, plegados.
 
 **Ocultar el panel.** Solapa de 26 × 100 px en el borde que da al mapa, con doble flecha y la palabra "Ocultar"
-(`]`); es el único control para cerrarlo. Queda entre el buscador y los controles de zoom. En celular el panel ocupa
+(`]`); es el único control para cerrarlo. Queda entre el buscador y los controles de zoom; si el mapa es bajo, sube para no taparlos (con el panel flotante y menos de 387 px, es el zoom el que se aparta). En celular el panel ocupa
 todo el ancho y el botón va al final de las pestañas.
 
 **Panel de trabajo compacto.** Los filtros de Flota y Pedidos van plegados tras "Filtrar lista" (no
@@ -124,6 +132,14 @@ pendientes, resaltado, seguimiento. En celular, "sin pedidos pendientes" va en l
 
 **Atajos.** `/` buscar · `]` panel · `1`–`5` pestañas · `F` solo mapa · `L` capas ·
 `?` ayuda · `Esc` cierra lo de arriba. Los de una tecla se desactivan en la ayuda (WCAG 2.1.4).
+
+## Barra superior
+
+Los cinco módulos se alcanzan en cualquier ancho. Desde 1280 px llevan ícono y nombre; entre 1024 y 1279 solo el
+activo muestra el nombre; entre 640 y 1023 quedan los íconos (el nombre sigue para el lector de pantalla y en la
+descripción emergente). "Conectado" se lee desde 1280 px y "Salir" desde 1366; el turno, desde 1024. Bajo 640 px
+los módulos, el tema y Salir van en un menú de un solo nivel (`layout/MenuModulos.tsx`); quedan a la vista el reloj
+de operación y la conexión.
 
 ## Validación de daltonismo (simulación Machado, ΔE76)
 

@@ -153,11 +153,12 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
       detalle: `${flota.llenas.map((u) => u.codigo).join(' ')} · no admiten reasignación`,
     },
     flota.enRefrigerio.length > 0 && {
-      color: 'ambar' as const,
+      // Estado normal del turno: no pide atención, así que no va en naranja.
+      color: 'gris' as const,
       titulo: `${unidades(flota.enRefrigerio.length)} en refrigerio`,
       detalle: flota.enRefrigerio.map((u) => `${capitalizar(UNIDADES[u.tipo].nombre)} ${u.codigo}`).join(' · '),
     },
-  ].filter(Boolean) as { color: 'rojo' | 'ambar'; titulo: string; detalle: string }[];
+  ].filter(Boolean) as { color: 'rojo' | 'ambar' | 'gris'; titulo: string; detalle: string }[];
 
   const [filtro, setFiltro] = useState<FiltroUnidad>(filtroInicial ?? 'TODAS');
   // Abierta desde un total, la lista filtrada queda a la vista aunque haya bloques antes.

@@ -96,6 +96,13 @@ interface GridMapProps {
   seleccion: ObjetoMapa | null;
   /** Ancho ocupado por un panel flotante a la derecha; los controles de zoom se corren a su izquierda. */
   anchoPanelDerecho?: number;
+  /** Celular: deja libres de ciudad las franjas del buscador (arriba) y de los controles (abajo). */
+  reservaControles?: boolean;
+  /**
+   * Operación: el mapa llena su columna y los controles van en los márgenes que deja la ciudad. Con margen
+   * amplio llevan su nombre; con margen angosto quedan como íconos en un carril a cada lado.
+   */
+  controlesAlMargen?: boolean;
   /** Pedidos en riesgo por nivel del semáforo de holgura. */
   riesgo: { rojo: number; ambar: number };
   onSeleccionar: (objeto: ObjetoMapa) => void;
@@ -118,8 +125,6 @@ interface GridMapProps {
    * rótulos de ejes. Sin valor, se conserva el desplazamiento libre (Simulación, donde un panel flota encima).
    */
   acotada?: boolean;
-  /** Contenido fijo de la esquina inferior derecha, junto al nodo bajo el cursor. */
-  pie?: React.ReactNode;
   /** Resalta un total: lo que no cuenta se atenúa (el objeto seleccionado nunca). null o sin valor, nada. */
   foco?: { unidades: Set<string>; pedidos: Set<string> } | null;
   /** Controles propios de la pantalla, al final de la pila de zoom. */
@@ -141,9 +146,61 @@ const LIENZO_ACOTADO = { margen: MARCO_ACOTADO_PX, margenSuperior: MARCO_ACOTADO
 /** Tope (px/km) del zoom extra con que se centra un objeto cercano a un borde de la malla acotada. */
 const ESCALA_MAXIMA_AL_CENTRAR = 40;
 
-const lienzoDe = (ancho: number, alto: number, acotada: boolean, anchoPanelDerecho: number): Lienzo => {
+/** Franjas que ocupan en celular el buscador (arriba) y las dos filas de controles (abajo). */
+const FRANJA_BUSCADOR_PX = 56;
+const FRANJA_CONTROLES_CELULAR_PX = 136;
+/** Con menos alto libre que este, la ciudad usa todo el lienzo aunque los controles la cubran en parte. */
+const ALTO_MINIMO_ENTRE_FRANJAS_PX = 150;
+
+/** Margen (px) a la izquierda de la ciudad que piden los controles con nombre: el buscador mide 208 más 8. */
+const MARGEN_CONTROLES_AMPLIOS_PX = 216;
+/** Carril (px) de los controles reducidos a íconos; también el del zoom, a la derecha. */
+const CARRIL_CONTROLES_PX = 56;
+
+/**
+ * Márgenes laterales de la ciudad con los controles al margen. Con la ciudad a todo el alto: si sobra para el
+ * buscador a ambos lados queda centrada; si solo sobra para él y el carril del zoom, se corre a la derecha sin
+ * achicarse; y si no, los controles quedan como íconos en un carril a cada lado.
+ */
+const margenesDeControles = (ancho: number, alto: number, anchoPanelDerecho: number) => {
+  const libre = ancho - anchoPanelDerecho;
+  const marco = 2 * MARCO_ACOTADO_PX;
+  const escala = Math.max(0, Math.min((libre - marco) / MALLA_ANCHO_KM, (alto - marco) / MALLA_ALTO_KM));
+  const sobra = libre - MALLA_ANCHO_KM * escala;
+  if (sobra / 2 >= MARGEN_CONTROLES_AMPLIOS_PX) return { compactos: false, izquierdo: MARCO_ACOTADO_PX, derecho: MARCO_ACOTADO_PX };
+  if (sobra >= MARGEN_CONTROLES_AMPLIOS_PX + CARRIL_CONTROLES_PX) {
+    // Se corre solo lo justo: a la derecha queda todo lo que sobre.
+    return { compactos: false, izquierdo: MARGEN_CONTROLES_AMPLIOS_PX, derecho: sobra - MARGEN_CONTROLES_AMPLIOS_PX };
+  }
+  return { compactos: true, izquierdo: CARRIL_CONTROLES_PX, derecho: CARRIL_CONTROLES_PX };
+};
+
+/** Lo que la solapa "Ocultar" asoma sobre el mapa, y el alto bajo el que ya no cabe encima de la columna de zoom. */
+const ANCHO_SOLAPA_PANEL_PX = 26;
+const ALTO_SOLAPA_SOBRE_ZOOM_PX = 387;
+const apartePorSolapa = (alto: number, anchoPanelDerecho: number) =>
+  anchoPanelDerecho > 0 && alto < ALTO_SOLAPA_SOBRE_ZOOM_PX ? ANCHO_SOLAPA_PANEL_PX : 0;
+
+const lienzoDe = (
+  ancho: number,
+  alto: number,
+  acotada: boolean,
+  anchoPanelDerecho: number,
+  reservaControles: boolean,
+  controlesAlMargen: boolean,
+): Lienzo => {
   const base = acotada ? LIENZO_ACOTADO : LIENZO_BASE;
-  return { ancho, alto, ...base, margenDerecho: anchoPanelDerecho > 0 ? anchoPanelDerecho + 24 : base.margen };
+  const franjas =
+    reservaControles && alto - FRANJA_BUSCADOR_PX - FRANJA_CONTROLES_CELULAR_PX >= ALTO_MINIMO_ENTRE_FRANJAS_PX
+      ? { margenSuperior: FRANJA_BUSCADOR_PX, margenInferior: FRANJA_CONTROLES_CELULAR_PX }
+      : {};
+  // En celular (franjas arriba y abajo) no hay carriles laterales.
+  if (controlesAlMargen && !reservaControles) {
+    const { izquierdo, derecho } = margenesDeControles(ancho, alto, anchoPanelDerecho);
+    const tapado = anchoPanelDerecho + apartePorSolapa(alto, anchoPanelDerecho);
+    return { ancho, alto, ...base, margenIzquierdo: izquierdo, margenDerecho: tapado + derecho };
+  }
+  return { ancho, alto, ...base, ...franjas, margenDerecho: anchoPanelDerecho > 0 ? anchoPanelDerecho + 24 : base.margen };
 };
 /** Ancho medio estimado (px) de una letra del rótulo de un almacén (13 px). */
 const ANCHO_LETRA_ROTULO_PX = 7;
@@ -151,8 +208,6 @@ const ANCHO_LETRA_ROTULO_PX = 7;
 const FRANJA_CONTROLES_PX = 52;
 /** Distancia al borde desde la que un objeto se considera a la vista. */
 const MARGEN_A_LA_VISTA_PX = 24;
-/** Ancho libre desde el que el pie del mapa cabe abajo, junto a las píldoras y la escala. */
-const ANCHO_MINIMO_PIE_ABAJO_PX = 520;
 /** Desplazamiento máximo (px) para considerar un toque como clic y no como arrastre. */
 const TOLERANCIA_CLIC_PX = 4;
 /** Escala mínima (px/km) al centrar en un objeto. */
@@ -181,8 +236,10 @@ const factorDeRueda = (evento: WheelEvent, altoPagina: number) => {
 
 /** Longitudes "redondas" para la barra de escala; se elige la que mide entre 40 y 120 px. */
 const LARGOS_ESCALA_KM = [1, 2, 5, 10, 20, 50];
-const barraEscala = (pxPorKm: number) => {
-  const km = LARGOS_ESCALA_KM.find((largo) => largo * pxPorKm >= 40) ?? LARGOS_ESCALA_KM[LARGOS_ESCALA_KM.length - 1];
+/** Largo mínimo (px) de la barra de escala en el carril angosto. */
+const LARGO_ESCALA_COMPACTA_PX = 20;
+const barraEscala = (pxPorKm: number, minimoPx = 40) => {
+  const km = LARGOS_ESCALA_KM.find((largo) => largo * pxPorKm >= minimoPx) ?? LARGOS_ESCALA_KM[LARGOS_ESCALA_KM.length - 1];
   return { km, px: Math.round(km * pxPorKm) };
 };
 
@@ -215,6 +272,8 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     almacenes = [],
     seleccion,
     anchoPanelDerecho = 0,
+    reservaControles = false,
+    controlesAlMargen = false,
     riesgo,
     onSeleccionar,
     onAbrirIncidencias,
@@ -226,7 +285,6 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     indicadoresEnMapa = true,
     mostrarCoordenadas = false,
     acotada = false,
-    pie,
     foco = null,
     controlesExtra,
     onVistaMovida,
@@ -236,7 +294,10 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { ancho, alto } = useTamanoElemento(containerRef);
-  const lienzo = lienzoDe(ancho, alto, acotada, anchoPanelDerecho);
+  const lienzo = lienzoDe(ancho, alto, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen);
+  // Controles en los márgenes (escritorio y tableta); en celular conservan sus filas.
+  const alMargen = controlesAlMargen && !reservaControles;
+  const compactos = alMargen && margenesDeControles(ancho, alto, anchoPanelDerecho).compactos;
 
   // Vista elegida por el usuario (zoom / desplazamiento). null = vista inicial centrada, que se recalcula
   // sola con el tamaño del contenedor; una vista elegida se reajusta con limitarVista si el contenedor cambia.
@@ -317,6 +378,10 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     animacionRef.current = requestAnimationFrame(paso);
   };
 
+  // Centro vertical del área libre: el del lienzo, salvo que haya franjas de controles distintas arriba y abajo.
+  const centroLibreY =
+    lienzo.margenInferior === undefined ? alto / 2 : ((lienzo.margenSuperior ?? lienzo.margen) + alto - lienzo.margenInferior) / 2;
+
   // Centra el nodo en el área libre (descontando el panel derecho).
   const centrarEn = (punto: Coordenada) => {
     if (!vista) return false;
@@ -325,10 +390,10 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     if (acotada) {
       // Acotada, un objeto cercano a un borde solo queda al centro con más zoom: se acerca lo que haga falta, con tope.
       const kmAlBorde = (valor: number, total: number) => Math.max(1, Math.min(valor, total - valor));
-      const necesaria = Math.max(centroX / kmAlBorde(punto.x, MALLA_ANCHO_KM), alto / 2 / kmAlBorde(punto.y, MALLA_ALTO_KM));
+      const necesaria = Math.max(centroX / kmAlBorde(punto.x, MALLA_ANCHO_KM), centroLibreY / kmAlBorde(punto.y, MALLA_ALTO_KM));
       escala = Math.max(escala, Math.min(necesaria, ESCALA_MAXIMA_AL_CENTRAR));
     }
-    animarA(limitarVista({ escala, x: centroX - punto.x * escala, y: alto / 2 - punto.y * escala }, lienzo));
+    animarA(limitarVista({ escala, x: centroX - punto.x * escala, y: centroLibreY - punto.y * escala }, lienzo));
     return true;
   };
   // Deja el nodo a la vista sin cambiar el zoom: solo desplaza si quedó fuera del área libre.
@@ -336,9 +401,12 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     if (!vista) return;
     const { x, y } = proyectar(vista, punto);
     const libre = ancho - anchoPanelDerecho;
-    const dentro = (valor: number, total: number) => valor >= MARGEN_A_LA_VISTA_PX && valor <= total - MARGEN_A_LA_VISTA_PX;
-    if (dentro(x, libre) && dentro(y, alto)) return;
-    animarA(limitarVista({ ...vista, x: libre / 2 - punto.x * vista.escala, y: alto / 2 - punto.y * vista.escala }, lienzo));
+    const arriba = lienzo.margenInferior === undefined ? MARGEN_A_LA_VISTA_PX : (lienzo.margenSuperior ?? MARGEN_A_LA_VISTA_PX);
+    const abajo = lienzo.margenInferior ?? MARGEN_A_LA_VISTA_PX;
+    // Con carriles de controles, lo que queda bajo ellos no cuenta como a la vista.
+    const izquierda = Math.max(MARGEN_A_LA_VISTA_PX, compactos ? CARRIL_CONTROLES_PX : 0);
+    if (x >= izquierda && x <= libre - izquierda && y >= arriba && y <= alto - abajo) return;
+    animarA(limitarVista({ ...vista, x: libre / 2 - punto.x * vista.escala, y: centroLibreY - punto.y * vista.escala }, lienzo));
   };
   useImperativeHandle(ref, () => ({
     centrarEn,
@@ -356,7 +424,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
       if ((evento.target as HTMLElement).closest('[data-sin-zoom]')) return;
       evento.preventDefault();
       const rect = elemento.getBoundingClientRect();
-      const l = lienzoDe(rect.width, rect.height, acotada, anchoPanelDerecho);
+      const l = lienzoDe(rect.width, rect.height, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen);
       if (animacionRef.current !== null) cancelAnimationFrame(animacionRef.current);
       animacionRef.current = null;
       onVistaMovidaRef.current?.();
@@ -367,7 +435,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     };
     elemento.addEventListener('wheel', alGirar, { passive: false });
     return () => elemento.removeEventListener('wheel', alGirar);
-  }, [anchoPanelDerecho, acotada]);
+  }, [anchoPanelDerecho, acotada, reservaControles, controlesAlMargen]);
 
   // Arrastre con captura de puntero: sigue aunque el cursor salga del mapa, como en un visor de mapas.
   // Con la captura activa el click llega al contenedor, así que un toque sin desplazamiento sobre un
@@ -472,7 +540,11 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   const abrirAverias = onAbrirAverias ?? onAbrirIncidencias;
   // Un bloqueo con una polilínea de varios puntos se parte en varios tramos; se cuenta una sola vez.
   const cantidadBloqueos = new Set(bloqueos.map((b) => b.idOriginal)).size;
-  const derechaControles = anchoPanelDerecho > 0 ? anchoPanelDerecho + 24 : 16;
+  const derechaControles = alMargen
+    ? anchoPanelDerecho + 8 + apartePorSolapa(alto, anchoPanelDerecho)
+    : anchoPanelDerecho > 0
+      ? anchoPanelDerecho + 24
+      : 16;
 
   // Filtros globales: lo seleccionado nunca se oculta, para no perder el contexto de lo que se mira.
   const enMapa = unidades.filter(fueraDelAlmacen);
@@ -515,16 +587,21 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
         setHover(null);
         setCursorEnMapa(false);
       }}
-      className={`relative flex-1 w-full h-full ${acotada ? 'bg-fuera-mapa' : 'bg-superficie'} overflow-hidden select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+      className={`relative flex-1 w-full h-full ${controlesAlMargen ? 'bg-margen-mapa' : acotada ? 'bg-fuera-mapa' : 'bg-superficie'} overflow-hidden select-none touch-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
     >
       {/* 1. Barra flotante: búsqueda, riesgo, bloqueos y averías a la izquierda; ocupación global a la
           derecha. En pantallas angostas los indicadores bajan a una segunda fila en lugar de tapar las
           píldoras. Los huecos de la barra dejan pasar el arrastre del mapa. */}
       <div
-        className="absolute left-3 top-3 z-10 flex flex-wrap items-center gap-2 pointer-events-none [&>*]:pointer-events-auto"
+        className={`absolute ${alMargen ? 'left-2' : 'left-3'} top-3 z-10 flex flex-wrap items-center gap-2 pointer-events-none [&>*]:pointer-events-auto`}
         style={{ right: derechaControles }}
       >
-        <BuscadorMapa opciones={opcionesDeBusqueda} onElegir={elegirOpcion} refEntrada={refBuscador} />
+        <BuscadorMapa
+          opciones={opcionesDeBusqueda}
+          onElegir={elegirOpcion}
+          refEntrada={refBuscador}
+          tamano={compactos ? 'compacto' : 'completo'}
+        />
 
         {indicadoresEnMapa && (
         <>
@@ -617,7 +694,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
       </div>
 
       {/* 3. Capas y leyenda (panel flotante, no modal) y barra de escala */}
-      <div className="absolute left-4 bottom-4 z-20 flex flex-col items-start gap-2 max-sm:left-2">
+      <div className={`absolute ${alMargen ? 'left-2' : 'left-4'} bottom-4 z-20 flex flex-col items-start gap-2 max-sm:left-2`}>
         {filtrosAbiertos && (
           <FiltrosMapa filtros={filtros} conteos={conteosFiltros} onCambiar={cambiarFiltros} onCerrar={() => setFiltrosAbiertos(false)} />
         )}
@@ -629,15 +706,16 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           />
         )}
         {/* En 320 px caben las dos píldoras y la escala con menos aire. */}
-        <div className="flex items-end gap-2 max-sm:gap-1">
+        <div className={alMargen ? 'flex flex-col items-start gap-1.5' : 'flex items-end gap-2 max-sm:gap-1'}>
           <button
             type="button"
             onClick={() => alternarLeyenda(!leyendaAbierta)}
             aria-expanded={leyendaAbierta}
-            className={`${ESTILO_PILDORA} px-3 max-sm:px-2 gap-1.5 hover:bg-neutral-50 ${leyendaAbierta ? 'border-primary-600' : ''}`}
+            title={compactos ? 'Capas y leyenda' : undefined}
+            className={`${ESTILO_PILDORA} gap-1.5 hover:bg-neutral-50 ${compactos ? 'w-11 justify-center' : 'px-3 max-sm:px-2'} ${leyendaAbierta ? 'border-primary-600' : ''}`}
           >
             <MapIcon className="size-3.5 text-neutral-600" />
-            <span className="text-neutral-900 font-sans text-body-sm">Capas y leyenda</span>
+            <span className={compactos ? 'sr-only' : 'text-neutral-900 font-sans text-body-sm'}>Capas y leyenda</span>
           </button>
           <div className={`${ESTILO_PILDORA} ${filtrosActivos > 0 || filtrosAbiertos ? 'border-primary-600' : ''}`}>
             <button
@@ -645,10 +723,13 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
               onClick={() => alternarFiltros(!filtrosAbiertos)}
               aria-expanded={filtrosAbiertos}
               aria-label={filtrosActivos > 0 ? `Filtros, ${filtrosActivos} ${filtrosActivos === 1 ? 'activo' : 'activos'}` : 'Filtros'}
-              className={`h-full pl-3 max-sm:pl-2 gap-1.5 flex items-center rounded-full hover:bg-neutral-50 ${filtrosActivos > 0 ? 'pr-2' : 'pr-3 max-sm:pr-2'}`}
+              title={compactos ? 'Filtros' : undefined}
+              className={`h-full flex items-center rounded-full hover:bg-neutral-50 ${
+                compactos ? 'w-[42px] justify-center gap-0.5' : `pl-3 max-sm:pl-2 gap-1.5 ${filtrosActivos > 0 ? 'pr-2' : 'pr-3 max-sm:pr-2'}`
+              }`}
             >
               <ListFilter className={`size-3.5 ${filtrosActivos > 0 ? 'text-primary-600' : 'text-neutral-600'}`} />
-              <span className="text-neutral-900 font-sans text-body-sm">Filtros</span>
+              <span className={compactos ? 'sr-only' : 'text-neutral-900 font-sans text-body-sm'}>Filtros</span>
               {filtrosActivos > 0 && (
                 <span className="min-w-5 h-5 px-1 rounded-full bg-primary-600 text-sobre-color text-body-sm font-semibold tabular-nums flex items-center justify-center">
                   {filtrosActivos}
@@ -661,16 +742,17 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
                 onClick={() => cambiarFiltros(SIN_FILTROS)}
                 aria-label="Quitar los filtros"
                 title="Quitar los filtros"
-                className="h-full pl-1 pr-2.5 flex items-center rounded-r-full text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50"
+                // En el carril angosto no cabe: se limpia desde la ventana de filtros.
+                className={`h-full pl-1 pr-2.5 items-center rounded-r-full text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50 ${compactos ? 'hidden' : 'flex'}`}
               >
                 <X className="size-3.5" />
               </button>
             )}
           </div>
           {vista && (
-            <div className="bg-superficie/95 backdrop-blur-xs px-2.5 py-1 rounded-control border border-neutral-200 shadow-xs pointer-events-none flex flex-col gap-0.5">
-              <span className="tabular-nums text-body-sm text-neutral-600">{barraEscala(vista.escala).km} km</span>
-              <span className="block h-1.5 border-x-2 border-b-2 border-neutral-600" style={{ width: barraEscala(vista.escala).px }} />
+            <div className={`bg-superficie/95 backdrop-blur-xs ${compactos ? 'px-1.5' : 'px-2.5'} py-1 rounded-control border border-neutral-200 shadow-xs pointer-events-none flex flex-col gap-0.5`}>
+              <span className="tabular-nums whitespace-nowrap text-body-sm text-neutral-600">{barraEscala(vista.escala, compactos ? LARGO_ESCALA_COMPACTA_PX : undefined).km} km</span>
+              <span className="block h-1.5 border-x-2 border-b-2 border-neutral-600" style={{ width: barraEscala(vista.escala, compactos ? LARGO_ESCALA_COMPACTA_PX : undefined).px }} />
             </div>
           )}
         </div>
@@ -699,25 +781,17 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
         <TooltipObjeto objeto={hover} vista={vista} lienzo={lienzo} unidades={unidades} destinos={destinos} bloqueos={bloqueos} almacenes={almacenes} />
       )}
 
-      {/* Esquina inferior derecha: nodo bajo el cursor (aria-live="off": cambia con cada movimiento) y pie propio. */}
-      {(pie || (mostrarCoordenadas && vista && cursorEnMapa)) && (
-        <div
-          // Con poco mapa libre junto al panel flotante, abajo lo taparía la escala: va arriba.
-          className={`absolute right-3 ${anchoPanelDerecho > 0 && ancho - anchoPanelDerecho < ANCHO_MINIMO_PIE_ABAJO_PX ? 'top-3' : 'bottom-3'} z-10 flex items-center gap-2 pointer-events-none`}
+      {/* Esquina inferior derecha: nodo bajo el cursor (aria-live="off": cambia con cada movimiento). */}
+      {mostrarCoordenadas && vista && cursorEnMapa && (
+        <span
+          role="status"
+          aria-live="off"
+          aria-label="Nodo bajo el cursor"
+          className="pointer-events-none absolute bottom-3 right-3 z-10 bg-superficie/95 backdrop-blur-xs px-2.5 py-1 rounded-control border border-neutral-200 shadow-xs tabular-nums text-body-sm text-neutral-600"
           style={anchoPanelDerecho > 0 ? { right: anchoPanelDerecho + 12 } : undefined}
         >
-          {mostrarCoordenadas && vista && cursorEnMapa && (
-            <span
-              role="status"
-              aria-live="off"
-              aria-label="Nodo bajo el cursor"
-              className="bg-superficie/95 backdrop-blur-xs px-2.5 py-1 rounded-control border border-neutral-200 shadow-xs tabular-nums text-body-sm text-neutral-600"
-            >
-              x {nodoActivo.x} · y {nodoActivo.y} km
-            </span>
-          )}
-          {pie}
-        </div>
+          x {nodoActivo.x} · y {nodoActivo.y} km
+        </span>
       )}
 
       {children}
@@ -1163,7 +1237,20 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   // Operación (acotada) usa el lienzo claro en los dos temas; el resto conserva los ajustes oscuros.
   return (
     <svg ref={svgRef} className={`${lienzo.acotada ? '' : 'lienzo-mapa '}absolute inset-0 w-full h-full`}>
-      {territorio && <rect data-territorio {...territorio} className="fill-lienzo-mapa" stroke="#94A3B8" strokeWidth="1.5" />}
+      {territorio && (
+        <>
+          {/* Marco liso alrededor de la ciudad: ningún símbolo del borde se corta ni cae sobre el margen del tema. */}
+          <rect
+            data-marco
+            x={territorio.x - MARCO_ACOTADO_PX}
+            y={territorio.y - MARCO_ACOTADO_PX}
+            width={territorio.width + 2 * MARCO_ACOTADO_PX}
+            height={territorio.height + 2 * MARCO_ACOTADO_PX}
+            className="fill-fuera-mapa"
+          />
+          <rect data-territorio {...territorio} className="fill-lienzo-mapa" stroke="#94A3B8" strokeWidth="1.5" />
+        </>
+      )}
 
       {/* Cuadrícula */}
       {Array.from({ length: Math.max(0, iMax - iMin + 1) }, (_, idx) => {

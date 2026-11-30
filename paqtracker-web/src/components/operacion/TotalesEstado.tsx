@@ -6,17 +6,14 @@ import { mismoFoco, type FocoOperacion } from '../../lib/focoOperacion';
 import { formatearPorcentaje } from '../../lib/formato';
 import { conteoEstados, conteoHolgura, cumplimiento } from '../../lib/indicadoresOperacion';
 import { estadoFlota } from '../../lib/operacion';
+import { MarcaSemaforo } from '../map/simbolos';
 import { BotonReporteCierre } from '../reporte/BotonReporteCierre';
 import { Insignia, type Tono } from '../ui';
 
 // Totales de la pestaña "Estado": solo cuentan. Cada uno es un botón que abre su lista filtrada y resalta en el
 // mapa lo que cuenta; los nombres (qué pedido, qué unidad) están en las listas, así ningún dato se repite.
 
-const NIVEL_GLOBAL: Record<'ROJO' | 'AMBAR' | 'VERDE', { tono: Tono; simbolo: string }> = {
-  ROJO: { tono: 'critical', simbolo: '✕' },
-  AMBAR: { tono: 'warn', simbolo: '⚠' },
-  VERDE: { tono: 'ok', simbolo: '✓' },
-};
+const TONO_GLOBAL: Record<'ROJO' | 'AMBAR' | 'VERDE', Tono> = { ROJO: 'critical', AMBAR: 'warn', VERDE: 'ok' };
 
 interface Total {
   etiqueta: string;
@@ -40,7 +37,6 @@ export const TotalesEstado: React.FC<TotalesEstadoProps> = ({ foco, onElegir }) 
   const estados = conteoEstados(datos);
   const entregas = cumplimiento(datos);
   const flota = estadoFlota(datos);
-  const { tono, simbolo } = NIVEL_GLOBAL[holgura.nivel];
 
   const boton = ({ etiqueta, valor, foco: suyo, titulo }: Total) => {
     const elegido = mismoFoco(foco, suyo);
@@ -107,8 +103,8 @@ export const TotalesEstado: React.FC<TotalesEstadoProps> = ({ foco, onElegir }) 
       <section className="flex flex-col gap-2 border-b-4 border-neutral-100 px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-body font-semibold text-neutral-900">{holgura.activos} pedidos activos</h3>
-          <Insignia tono={tono} title="Peor nivel entre los pedidos activos">
-            <span aria-hidden="true">{simbolo}</span>
+          <Insignia tono={TONO_GLOBAL[holgura.nivel]} title="Peor nivel entre los pedidos activos">
+            <MarcaSemaforo nivel={holgura.nivel} />
             {NOMBRE_HOLGURA[holgura.nivel]}
           </Insignia>
         </div>

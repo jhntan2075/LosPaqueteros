@@ -23,12 +23,13 @@ function montar(foco: FocoOperacion | null = null, conDatos: DatosOperacion = da
 const total = (etiqueta: string) => screen.getByRole('button', { name: new RegExp(`^${etiqueta}:`) });
 
 describe('Estado · totales', () => {
-  it('pedidos por holgura y por estado, unidades y cumplimiento, antes de lo que requiere atención', () => {
+  it('lo que requiere atención va antes de los pedidos por holgura y estado, las unidades y el cumplimiento', () => {
     montar();
-    const titulos = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(titulos[0]).toMatch(/^\d+ pedidos activos$/);
-    expect(titulos[1]).toMatch(/^\d+ unidades$/);
-    expect(titulos[2]).toBe('Averías activas');
+    const titulos = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent!);
+    const posicion = (patron: RegExp) => titulos.findIndex((t) => patron.test(t));
+    expect(titulos[0]).toBe('Averías activas');
+    expect(posicion(/^\d+ pedidos activos$/)).toBeGreaterThan(0);
+    expect(posicion(/^\d+ unidades$/)).toBe(posicion(/^\d+ pedidos activos$/) + 1);
     expect(document.body.textContent).toContain('a tiempo');
   });
 

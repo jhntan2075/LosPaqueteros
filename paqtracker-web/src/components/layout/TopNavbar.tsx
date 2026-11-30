@@ -1,6 +1,8 @@
 import React from 'react';
 import logo from '../../assets/marca/logo.svg';
 import { LayoutGrid, Package, PlayCircle, BarChart3, Radio, Settings, LogOut } from 'lucide-react';
+import { CONSULTA_CELULAR, useConsultaMedios } from '../../hooks/useConsultaMedios';
+import { MenuModulos } from './MenuModulos';
 import { RelojesBarra } from './RelojesBarra';
 import { SelectorTema } from './SelectorTema';
 import { useSesion } from '../sesion/contextoSesion';
@@ -25,6 +27,8 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 }) => {
   // Sin sesión (API sin login o pruebas que montan la barra sola) no hay botón Salir.
   const sesion = useSesion();
+  // En celular los módulos, el tema y Salir van en un menú; en la barra quedan el reloj y la conexión.
+  const celular = useConsultaMedios(CONSULTA_CELULAR);
   const menuItems = [
     { id: 'operacion' as TabModulo, label: 'Operación', icon: LayoutGrid },
     { id: 'pedidos' as TabModulo, label: 'Pedidos', icon: Package },
@@ -33,14 +37,39 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     { id: 'configuracion' as TabModulo, label: 'Configuración', icon: Settings },
   ];
 
+  const botonSalir = (enMenu: boolean) =>
+    sesion && (
+      <Boton
+        tamano="sm"
+        variante="secundario"
+        icono={LogOut}
+        onClick={sesion.cerrarSesion}
+        title={`Cerrar la sesión de ${sesion.usuario}`}
+        aria-label="Cerrar sesión"
+        className={enMenu ? 'h-11 justify-start' : 'px-2.5'}
+      >
+        <span className={enMenu ? undefined : 'sr-only min-[1366px]:not-sr-only'}>Salir</span>
+      </Boton>
+    );
+
   return (
-    <header className="h-[52px] bg-superficie border-b border-neutral-300 px-3 md:px-4 flex items-center justify-between z-30 select-none shadow-xs shrink-0">
+    // En celular la barra va sobre el panel a pantalla completa (z-40) para que su menú no quede debajo.
+    <header className="h-[52px] bg-superficie border-b border-neutral-300 px-3 md:px-4 flex items-center justify-between z-30 max-sm:z-[45] select-none shadow-xs shrink-0">
       {/* 1. Lado Izquierdo: Marca + Pestañas de Módulos */}
-      <div className="flex items-center gap-2 sm:gap-3 overflow-x-auto no-scrollbar">
+      {celular ? (
+        <MenuModulos modulos={menuItems} activo={tabActiva} onElegir={onCambiarTab}>
+          <div className="flex min-h-11 items-center justify-between gap-2 pl-2 text-body font-medium text-neutral-700">
+            Tema
+            <SelectorTema />
+          </div>
+          {botonSalir(true)}
+        </MenuModulos>
+      ) : (
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3 overflow-x-auto no-scrollbar">
         {/* Isotipo y Nombre */}
         <div className="flex items-center gap-2 shrink-0">
           <img src={logo} alt="" aria-hidden="true" className="h-[30px] w-auto" />
-          <span className="font-sans font-semibold text-title-sm text-neutral-900 tracking-tight hidden sm:inline">
+          <span className="font-sans font-semibold text-title-sm text-neutral-900 tracking-tight hidden lg:inline">
             PaqTracker
           </span>
         </div>
@@ -58,22 +87,26 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                 key={item.id}
                 onClick={() => onCambiarTab(item.id)}
                 aria-current={esActivo ? 'page' : undefined}
+                title={item.label}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-control text-body-sm tabular-nums font-medium transition cursor-pointer ${
                   esActivo
-                    ? 'bg-primary-100 text-primary-600 shadow-xs font-semibold'
+                    ? 'bg-primary-100 text-primary-700 shadow-xs font-semibold'
                     : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-100'
                 }`}
               >
                 <Icon
-                  className={`size-4 shrink-0 ${esActivo ? 'text-primary-600' : 'text-neutral-600'}`}
+                  aria-hidden="true"
+                  className={`size-4 shrink-0 ${esActivo ? 'text-primary-700' : 'text-neutral-600'}`}
                   strokeWidth={esActivo ? 2.2 : 1.8}
                 />
-                <span>{item.label}</span>
+                {/* Si falta ancho quedan los íconos: primero se esconden los nombres de los otros módulos. */}
+                <span className={esActivo ? 'sr-only lg:not-sr-only' : 'sr-only xl:not-sr-only'}>{item.label}</span>
               </button>
             );
           })}
         </nav>
       </div>
+      )}
 
       {/* 2. Lado Derecho: Reloj, Turno, Estado de Conexión, Tema y Salir */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-2">
@@ -82,7 +115,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
         {/* Turno */}
         {turno && (
-          <Insignia tono="primary" className="py-1 tabular-nums shrink-0 hidden md:inline-flex">
+          <Insignia tono="primary" className="py-1 tabular-nums shrink-0 hidden lg:inline-flex">
             Turno {turno}
           </Insignia>
         )}
@@ -94,25 +127,15 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
           className="px-2.5 py-1 font-sans font-semibold shrink-0"
         >
           <Radio className={`size-3 ${conectado ? 'text-primary-700 animate-pulse' : 'text-critical-600'}`} />
-          <span className="hidden sm:inline">{conectado ? 'Conectado' : 'Sin conexión'}</span>
+          <span className="sr-only xl:not-sr-only">{conectado ? 'Conectado' : 'Sin conexión'}</span>
         </Insignia>
 
-        {/* Tema: claro, oscuro o automático */}
-        <SelectorTema />
-
-        {/* Cerrar sesión: en el celular solo el ícono */}
-        {sesion && (
-          <Boton
-            tamano="sm"
-            variante="secundario"
-            icono={LogOut}
-            onClick={sesion.cerrarSesion}
-            title={`Cerrar la sesión de ${sesion.usuario}`}
-            aria-label="Cerrar sesión"
-            className="px-2 sm:px-2.5"
-          >
-            <span className="hidden sm:inline">Salir</span>
-          </Boton>
+        {/* Tema (claro, oscuro o automático) y cerrar sesión */}
+        {!celular && (
+          <>
+            <SelectorTema />
+            {botonSalir(false)}
+          </>
         )}
       </div>
     </header>

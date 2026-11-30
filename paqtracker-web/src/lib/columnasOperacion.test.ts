@@ -3,19 +3,20 @@ import { columnasOperacion, solapeDelPanel, type DisposicionOperacion } from './
 
 const columnas = (parcial: Partial<DisposicionOperacion>) =>
   columnasOperacion({ panelAbierto: false, flotantes: false, enfoque: false, ...parcial });
-const MAPA = 'calc((100cqh - 56px) * 70 / 50 + 56px)';
+// La ciudad a todo el alto, con su marco (28 px) y un carril de 28 px más a cada lado para los controles.
+const MAPA = 'calc((100cqh - 56px) * 70 / 50 + 112px)';
 
 describe('Operación · cuánto del mapa tapa el panel flotante', () => {
-  it('es la parte del recuadro que queda bajo el panel', () => {
-    // 1279 × 668: el mapa llena el alto (913 px) y queda centrado en 1195; el panel de 360 empieza en 919.
-    expect(solapeDelPanel(1279, 668)).toBe(135);
-    // 768 × 972: el mapa ocupa los 684 px libres; el panel empieza en 408.
-    expect(solapeDelPanel(768, 972)).toBe(276);
+  it('es lo que el panel sobresale de la barra: el mapa llena su columna', () => {
+    // El panel de 360 px menos los 84 que la columna ya le reserva.
+    expect(solapeDelPanel(1279)).toBe(276);
+    expect(solapeDelPanel(768)).toBe(276);
+    // En un área angosta el panel mide menos: 400 − 72 = 328.
+    expect(solapeDelPanel(400)).toBe(244);
   });
 
-  it('sin medidas todavía, o si el mapa no llega al panel, no hay solape', () => {
-    expect(solapeDelPanel(0, 0)).toBe(0);
-    expect(solapeDelPanel(2000, 400)).toBe(0);
+  it('sin medidas todavía no hay solape', () => {
+    expect(solapeDelPanel(0)).toBe(0);
   });
 });
 

@@ -91,18 +91,14 @@ describe('Operación · distribución: mapa y un solo panel', () => {
     expect(pestana('Flota').getAttribute('aria-label')).toContain('78 %');
     expect(pestana('Almacenes').getAttribute('aria-label')).toContain('25 %');
   });
-  it('el área es un contenedor de tamaño y el mapa pide 70/50 del alto más el marco de 28 px', () => {
+  it('el área es un contenedor de tamaño: el ancho del panel se calcula sobre ella', () => {
     const { container } = montar();
     expect(container.querySelector('[data-area]')!.className).toContain('[container-type:size]');
-    const mapa = container.querySelector('[data-columna="mapa"]')!.className;
-    // El recuadro es la ciudad en 70/50 con el mismo marco por los cuatro lados.
-    expect(mapa).toContain('w-[min(100cqw,calc((100cqh_-_56px)*70/50_+_56px))]');
-    expect(mapa).toContain('h-[min(100cqh,calc((100cqw_-_56px)*50/70_+_56px))]');
   });
   it('cerrado, la rejilla reserva solo la barra y el lienzo del mapa llena lo demás', () => {
     const { container } = montar();
     expect(columnas(container)).toBe('minmax(0,1fr) 84px');
-    expect(container.querySelector('[data-columna="mapa"]')!.parentElement!.className).toContain('bg-margen-mapa');
+    expect(container.querySelector('[aria-roledescription="mapa"]')!.className).toContain('bg-margen-mapa');
     // En claro continúa el marco del mapa; en oscuro es el fondo, para no encender media pantalla.
     expect(semanticos.claro['margen-mapa']).toBe(semanticos.claro['fuera-mapa']);
     expect(semanticos.oscuro['margen-mapa']).toBe(semanticos.oscuro.fondo);
@@ -281,9 +277,9 @@ describe('Operación · avisos sobre el mapa', () => {
     expect(cambios.at(-1)).toBe('resumen');
     expect(screen.queryByText(/Crítico nuevo/)).toBeNull();
   });
-  it('la versión y el commit se ven sobre el mapa al iniciar', () => {
+  it('la pantalla no muestra la versión: queda en la barra inferior de las otras pantallas (A01)', () => {
     const { container } = montar();
-    expect(container.querySelector('[data-columna="mapa"]')!.textContent).toContain(`v${__APP_VERSION__} · ${__APP_COMMIT__}`);
+    expect(container.textContent).not.toContain(__APP_COMMIT__);
   });
 });
 
@@ -319,13 +315,12 @@ describe('Operación · celular', () => {
     const { container } = montar();
     const barra = screen.getByRole('tablist');
     expect(barra.getAttribute('aria-orientation')).toBe('horizontal');
-    expect(sigue(container.querySelector('[data-columna="mapa"]')!, barra)).toBe(true);
+    expect(sigue(container.querySelector('[data-zona="mapa"]')!, barra)).toBe(true);
   });
-  it('la versión va fuera del recuadro del mapa, donde sus controles no la tapan (A01)', () => {
+  it('tampoco en celular muestra la versión', () => {
     celular();
     const { container } = montar();
-    expect(container.querySelector('[data-columna="mapa"]')!.textContent).not.toContain(__APP_VERSION__);
-    expect(screen.getByText(`v${__APP_VERSION__} · ${__APP_COMMIT__}`)).toBeTruthy();
+    expect(container.textContent).not.toContain(__APP_COMMIT__);
   });
   it('el panel abierto ocupa toda el área y se cierra con un botón dentro, sin lengüeta', () => {
     celular();

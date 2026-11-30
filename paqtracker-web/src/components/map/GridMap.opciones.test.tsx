@@ -156,9 +156,8 @@ describe('GridMap · encuadre acotado', () => {
     const { container } = renderConDatos(<GridMap {...base} />);
     expect(rotulos(container)).toContain('70k');
   });
-  it('pie se dibuja aunque el cursor no esté sobre el mapa', () => {
-    renderConDatos(<GridMap {...base} mostrarCoordenadas pie={<span>v1.2.3</span>} />);
-    expect(screen.getByText('v1.2.3')).toBeTruthy();
+  it('con el cursor fuera del mapa no hay nada en la esquina inferior derecha', () => {
+    renderConDatos(<GridMap {...base} mostrarCoordenadas />);
     expect(screen.queryByRole('status', { name: 'Nodo bajo el cursor' })).toBeNull();
   });
 });

@@ -2,8 +2,8 @@ import React from 'react';
 import { ChevronsRight } from 'lucide-react';
 
 // Solapa para ocultar el panel de Operación: sale 26 px de su borde hacia el mapa, se funde con él y dice lo que
-// hace. Así el botón no compite con las pestañas. Va algo por encima de la media altura: queda bajo el buscador y
-// sobre los controles de zoom, aunque el mapa no llene el alto.
+// hace. Así el botón no compite con las pestañas. Va algo por encima de la media altura y, si el mapa es bajo, sube
+// lo justo para quedar sobre la columna de zoom (279 px desde abajo, 8 de aire y sus 100 de alto).
 
 interface LenguetaPanelProps {
   etiqueta: string;
@@ -18,7 +18,7 @@ export const LenguetaPanel: React.FC<LenguetaPanelProps> = ({ etiqueta, titulo, 
     onClick={onClick}
     aria-label={etiqueta}
     title={titulo}
-    className="group absolute right-full top-[30%] z-30 h-[100px] w-[26px] text-neutral-700 outline-none"
+    className="group absolute right-full top-[max(0px,min(30%,calc(100%_-_387px)))] z-30 h-[100px] w-[26px] text-neutral-700 outline-none"
   >
     <svg
       aria-hidden="true"

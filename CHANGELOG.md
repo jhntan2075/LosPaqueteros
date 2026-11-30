@@ -4,6 +4,39 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Operación: buscador completo, ícono de Eventos y versión (web)
+
+- El buscador del mapa muestra entero "Pedido, unidad o almacén"; si hace falta, la ciudad se corre sin achicarse.
+- El ícono de Eventos mide lo mismo que los demás.
+- Operación ya no muestra la versión ni el commit; siguen en Pedidos, Métricas y el login.
+
+### Operación: el mapa llena su columna y los controles no lo tapan (web)
+
+- El mapa es un solo recuadro: al acercar usa todo el ancho libre (un 30 % más con el panel cerrado).
+- Los controles van en los márgenes que deja la ciudad: con su nombre si hay espacio y, si no, como íconos en un
+  carril a cada lado; el buscador se abre al pulsarlo o con `/`. Ninguno tapa la ciudad al 100 %.
+- El panel cede ancho antes de achicar la ciudad (a 1366 px mide 330).
+
+### Operación: barra de pestañas alineada con el sistema (web)
+
+- Íconos de línea del sistema de diseño dentro de los anillos; Estado usa el mismo anillo que las demás pestañas,
+  repartido por tipo de asunto urgente.
+- Una sola línea bajo cada cifra en la barra cerrada, con la hora de Eventos hasta el minuto; Eventos va separado.
+- La pestaña activa se marca con fondo y borde azul; el ámbar del anillo de Pedidos tiene más contraste.
+- En Estado, lo que requiere atención va antes de los totales.
+- Prototipo de las variantes evaluadas en `docs/prototipos/barra-lateral-variantes.html` (se eligió la D).
+
+### Operación y barra superior: pendientes de la revisión de diseño (web)
+
+- Barra superior: bajo 1280 px los módulos quedan como íconos (con nombre para el lector de pantalla y al
+  pasar el mouse); en celular van en un menú junto con el tema y Salir. La pestaña activa se lee también en
+  tema oscuro.
+- Estado muestra la cifra de urgentes como contador, no como un anillo siempre lleno; su insignia usa las
+  mismas marcas del semáforo (cuadrado, triángulo, círculo).
+- El refrigerio va en gris: el naranja queda para lo que pide atención.
+- El buscador del mapa muestra el foco y la pantalla tiene su encabezado de nivel 1.
+- En celular la ciudad queda entre el buscador y los controles, sin que la cubran.
+
 ### Operación: revisión de diseño, tanda 4 — pulido (web)
 
 - Celular: el mapa usa todo el alto libre, los controles van en fila y miden 44 px, igual que la flecha de

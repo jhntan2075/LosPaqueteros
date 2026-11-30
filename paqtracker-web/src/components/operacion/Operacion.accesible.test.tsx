@@ -6,7 +6,6 @@ import { COLOR_SEMAFORO } from '../../lib/semaforo';
 import { datosRubrica, prepararEntornoMapa } from '../../test/rubrica/escenario';
 import { renderConDatos } from '../../test/rubrica/montaje';
 import { PuntoHolgura } from '../pedidos/iconos';
-import { GridMap } from '../map/GridMap';
 import { PinDestino } from '../map/simbolos';
 import { ModuloOperacion } from './ModuloOperacion';
 import { PestanaEstado } from './PestanaEstado';
@@ -90,37 +89,21 @@ describe('Panel flotante (bajo 1280 px)', () => {
   it('cerrado, en pantalla ancha o en celular, quedan en su esquina', () => {
     medios(CONSULTA_PANELES_FLOTANTES);
     operacion('vivo');
-    expect(controles().style.right).toBe('16px');
+    expect(controles().style.right).toBe('8px');
     cleanup();
     medios();
     operacion('resumen');
-    expect(controles().style.right).toBe('16px');
+    expect(controles().style.right).toBe('8px');
     cleanup();
     medios(CONSULTA_PANELES_FLOTANTES, CONSULTA_CELULAR);
     operacion('resumen');
     expect(controles().style.right).toBe('16px');
   });
 
-  it('si queda poco mapa libre, la versión sube a la esquina de arriba para no quedar bajo la escala (A01)', () => {
-    // El mapa de prueba mide 1200 px: con 800 tapados quedan 400 libres; con 276, 924.
-    const pie = (anchoPanelDerecho: number) => {
-      renderConDatos(
-        <GridMap unidades={[]} destinos={[]} bloqueos={[]} seleccion={null} riesgo={{ rojo: 0, ambar: 0 }} onSeleccionar={nada} onAbrirIncidencias={nada} acotada anchoPanelDerecho={anchoPanelDerecho} pie={<span>versión</span>} />,
-      );
-      const clases = screen.getByText('versión').parentElement!.className;
-      cleanup();
-      return clases;
-    };
-    expect(pie(800)).toContain('top-3');
-    expect(pie(800)).not.toContain('bottom-3');
-    expect(pie(276)).toContain('bottom-3');
-    expect(pie(0)).toContain('bottom-3');
-  });
-
   it('abrir y cerrar el panel no deja los controles desplazados', () => {
     medios(CONSULTA_PANELES_FLOTANTES);
     operacion('resumen');
     fireEvent.keyDown(window, { key: 'f' });
-    expect(controles().style.right).toBe('16px');
+    expect(controles().style.right).toBe('8px');
   });
 });

@@ -1,23 +1,25 @@
 import React from 'react';
-import { X } from 'lucide-react';
+import { Check, Package, ScrollText, TriangleAlert, Truck, Warehouse, X, type LucideIcon } from 'lucide-react';
 import { ALMACENES } from '../../config/dominio';
 import { NOMBRE_CARGA, NOMBRE_STOCK } from '../../config/glosario';
 import { CONSULTA_PANTALLA_BAJA, useConsultaMedios } from '../../hooks/useConsultaMedios';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useFlechasPestanas } from '../../hooks/useFlechasPestanas';
 import { PESTANAS_OPERACION, TITULO_OPERACION } from '../../hooks/useNavegacionPanel';
-import { alertasOperacion, desgloseUrgentes } from '../../lib/atencion';
+import { alertasOperacion, desgloseUrgentes, type AlertaOperacion } from '../../lib/atencion';
 import { cn } from '../../lib/clases';
 import { conteoHolgura } from '../../lib/indicadoresOperacion';
 import { estadoFlota, ocupacionAlmacenes, ocupacionFlota, peorAlmacen, type OcupacionGlobal } from '../../lib/operacion';
 import { COLOR_SEMAFORO, COLOR_STOCK, TEXTO_SEMAFORO, TEXTO_STOCK } from '../../lib/semaforo';
 import type { PestanaPanel } from '../../types/operacion';
 import { MarcaSemaforo } from '../map/simbolos';
-import { Anillo, GlifoBodega, GlifoCaja, GlifoEventos, GlifoMoto } from './glifosPanel';
+import { Anillo, type Arco } from './AnilloPanel';
 
 // Barra de pestañas de Operación: cada pestaña muestra su dato sin abrir nada (G01–G04: ocupación global de la
 // flota y de los almacenes, en número y semáforo). Cerrada es vertical, junto al mapa; abierta va arriba del
-// panel. Es la misma lista, en el mismo orden y con las mismas cifras.
+// panel. Es la misma lista, en el mismo orden y con las mismas cifras. Todas tienen la misma anatomía: anillo
+// con el ícono del sistema, cifra, una línea que la explica (solo cerrada) y nombre. Eventos va aparte porque
+// no dice cómo está la operación sino qué pasó.
 
 /** 'riel': vertical, cerrada. 'tablero': arriba del panel abierto. 'fila': cerrada, bajo el mapa en celular. */
 export type FormaBarra = 'riel' | 'tablero' | 'fila';
@@ -37,11 +39,30 @@ interface Instrumento {
   descripcion: string;
   dibujo: (tam: number) => React.ReactNode;
   valor: React.ReactNode;
-  /** Líneas bajo la cifra, solo en la barra cerrada. */
-  extra?: React.ReactNode[];
+  /** Línea que explica la cifra, solo en la barra cerrada. */
+  linea: React.ReactNode;
 }
 
 const plural = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios);
+
+/** Lado del ícono, en unidades del anillo (44). Eventos usa el mismo aunque no tenga anillo. */
+const LADO_ICONO = 18;
+
+/** Anillo con el ícono de la categoría al centro (los íconos de lucide que fija el sistema de diseño). */
+const anillo = (tam: number, Icono: LucideIcon, arcos?: Arco[]) => (
+  <Anillo tam={tam} arcos={arcos}>
+    <Icono x={-LADO_ICONO / 2} y={-LADO_ICONO / 2} width={LADO_ICONO} height={LADO_ICONO} aria-hidden="true" />
+  </Anillo>
+);
+
+/** El anillo de Estado reparte los asuntos urgentes por tipo: avería, stock bajo y pedidos críticos. */
+const arcosDeUrgentes = (urgentes: AlertaOperacion[]): Arco[] =>
+  urgentes.length === 0
+    ? [{ fraccion: 1, clase: 'stroke-ok-600' }]
+    : (['flota', 'almacenes', 'pedidos'] as const).map((grupo) => ({
+        fraccion: urgentes.filter((a) => a.grupo === grupo).length / urgentes.length,
+        clase: 'stroke-critical-600',
+      }));
 
 /** Flota y almacenes: porcentaje con su semáforo en color y forma, y el anillo con el mismo dato. */
 const ocupacion = (nombre: string, { nivel, fraccion, cantidad, capacidad }: OcupacionGlobal, stock: boolean, sinDatos: string) => {
@@ -65,7 +86,8 @@ const ocupacion = (nombre: string, { nivel, fraccion, cantidad, capacidad }: Ocu
 function useInstrumentos(): Record<string, Instrumento> {
   const datos = useDatosOperacion();
   const alertas = alertasOperacion(datos);
-  const urgentes = alertas.filter((a) => a.gravedad === 'critica').length;
+  const criticas = alertas.filter((a) => a.gravedad === 'critica');
+  const urgentes = criticas.length;
   const holgura = conteoHolgura(datos);
   const { disponibles } = estadoFlota(datos);
   const flota = ocupacion('Flota', ocupacionFlota(datos.flota), false, 'sin unidades fuera');
@@ -80,35 +102,31 @@ function useInstrumentos(): Record<string, Instrumento> {
     resumen: {
       lectura: urgentes === 0 ? 'Estado, nada urgente' : `Estado, ${urgentes} ${plural(urgentes, 'asunto urgente', 'asuntos urgentes')}`,
       descripcion: urgentes === 0 ? 'Totales y lo que requiere atención' : desgloseUrgentes(alertas),
-      dibujo: (tam) => (
-        <Anillo tam={tam} arcos={[{ fraccion: 1, clase: urgentes > 0 ? 'stroke-critical-600' : 'stroke-ok-600' }]}>
-          <text y="5.5" textAnchor="middle" fontSize="16" fontWeight="600" fill="currentColor">
-            {urgentes}
-          </text>
-        </Anillo>
-      ),
+      dibujo: (tam) => anillo(tam, urgentes === 0 ? Check : TriangleAlert, arcosDeUrgentes(criticas)),
       valor:
         urgentes > 0 ? (
-          <span className="text-critical-600">{plural(urgentes, 'urgente', 'urgentes')}</span>
+          <>
+            <MarcaSemaforo nivel="ROJO" />
+            <span className="text-critical-600">{urgentes}</span>
+          </>
         ) : (
-          <span className="text-ok-700">al día</span>
+          <>
+            <MarcaSemaforo nivel="VERDE" />
+            <span className="text-ok-700">al día</span>
+          </>
         ),
+      linea: urgentes === 0 ? 'sin urgentes' : plural(urgentes, 'urgente', 'urgentes'),
     },
     pedidos: {
       lectura: `Pedidos, ${holgura.rojo} ${plural(holgura.rojo, 'crítico', 'críticos')} de ${holgura.activos} activos`,
       descripcion: 'Pedidos activos repartidos por holgura',
-      dibujo: (tam) => (
-        <Anillo
-          tam={tam}
-          arcos={[
-            { fraccion: parte(holgura.rojo), clase: 'stroke-critical-600' },
-            { fraccion: parte(holgura.ambar), clase: 'stroke-warn-500' },
-            { fraccion: parte(holgura.verde), clase: 'stroke-ok-600' },
-          ]}
-        >
-          <GlifoCaja />
-        </Anillo>
-      ),
+      dibujo: (tam) =>
+        anillo(tam, Package, [
+          { fraccion: parte(holgura.rojo), clase: 'stroke-critical-600' },
+          // Ámbar oscuro: el claro no llega a 3:1 sobre la superficie.
+          { fraccion: parte(holgura.ambar), clase: 'stroke-warn-700' },
+          { fraccion: parte(holgura.verde), clase: 'stroke-ok-600' },
+        ]),
       valor:
         holgura.rojo > 0 ? (
           <>
@@ -118,48 +136,36 @@ function useInstrumentos(): Record<string, Instrumento> {
         ) : (
           <span className="text-neutral-600">0</span>
         ),
-      extra: [plural(holgura.rojo, 'crítico', 'críticos')],
+      linea: plural(holgura.rojo, 'crítico', 'críticos'),
     },
     flota: {
       lectura: `${flota.lectura}, ${libres}`,
       descripcion: 'Paquetes a bordo sobre la capacidad de las unidades fuera del almacén',
-      dibujo: (tam) => (
-        <Anillo tam={tam} arcos={flota.arcos}>
-          <GlifoMoto />
-        </Anillo>
-      ),
+      dibujo: (tam) => anillo(tam, Truck, flota.arcos),
       valor: flota.valor,
       // El porcentaje es la carga a bordo: se dice, para no leerlo como unidades disponibles.
-      extra: ['de carga', libres],
+      linea: flota.arcos.length > 0 ? 'de carga' : 'sin salidas',
     },
     almacenes: {
       lectura: peor ? `${almacenes.lectura}; el más bajo, ${almacenPeor!.nombre} con ${peor.porcentaje} %` : almacenes.lectura,
       descripcion: 'Stock total de los almacenes intermedios sobre su capacidad total',
-      extra: peor
-        ? [
-            <span key="peor" className={cn('font-semibold', TEXTO_STOCK[peor.nivel])}>
-              {almacenPeor!.nombreCorto}: {peor.porcentaje} %
-            </span>,
-          ]
-        : undefined,
-      dibujo: (tam) => (
-        <Anillo tam={tam} arcos={almacenes.arcos}>
-          <GlifoBodega />
-        </Anillo>
-      ),
+      dibujo: (tam) => anillo(tam, Warehouse, almacenes.arcos),
       valor: almacenes.valor,
+      linea: peor ? (
+        <span className={cn('font-semibold', TEXTO_STOCK[peor.nivel])}>
+          {almacenPeor!.nombreCorto}: {peor.porcentaje} %
+        </span>
+      ) : (
+        'de stock'
+      ),
     },
     bitacora: {
       lectura: ultimo ? `Eventos, el último a las ${ultimo}` : 'Eventos',
       descripcion: 'Bitácora de la operación',
-      dibujo: (tam) => (
-        <Anillo tam={tam}>
-          <g transform="scale(1.15)">
-            <GlifoEventos />
-          </g>
-        </Anillo>
-      ),
-      valor: <span className="text-neutral-600">{ultimo ?? '—'}</span>,
+      dibujo: (tam) => anillo(tam, ScrollText),
+      // Hasta el minuto: los segundos no ayudan a leer cuándo fue.
+      valor: <span className="text-neutral-600">{ultimo?.slice(0, 5) ?? '—'}</span>,
+      linea: ultimo ? 'último' : 'sin eventos',
     },
   };
 }
@@ -169,14 +175,15 @@ const TAM_COMPACTO = 26;
 
 const CLASE_BARRA: Record<FormaBarra, string> = {
   riel: 'h-full w-full flex-col gap-1 overflow-y-auto border-l border-neutral-200 py-1.5',
-  tablero: 'min-w-0 flex-1 items-stretch px-1 pt-1.5',
+  tablero: 'min-w-0 flex-1 items-stretch px-1 py-1.5',
   fila: 'w-full items-stretch border-t border-neutral-200 py-1',
 };
 
 const CLASE_PESTANA: Record<FormaBarra, string> = {
-  riel: "shrink-0 py-1.5 before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-r before:content-[''] hover:before:bg-info-600",
-  tablero: 'min-w-0 flex-1 rounded-t-card pb-2 pt-1',
-  fila: 'min-w-0 flex-1 py-0.5',
+  riel: 'mx-0.5 shrink-0 py-1.5',
+  // A 320 px cada pestaña toma el ancho de su nombre: repartido por igual, "Almacenes" no cabe.
+  tablero: 'min-w-0 flex-1 py-1 max-[359px]:flex-auto',
+  fila: 'mx-px min-w-0 flex-1 py-0.5',
 };
 
 export const BarraInstrumentos: React.FC<BarraInstrumentosProps> = ({ forma, activa, onSeleccionar, onOcultar, className }) => {
@@ -192,42 +199,49 @@ export const BarraInstrumentos: React.FC<BarraInstrumentosProps> = ({ forma, act
       className={cn('flex bg-superficie', CLASE_BARRA[forma], compacta && 'gap-0 py-0', forma !== 'tablero' && className)}
     >
       {PESTANAS_OPERACION.map((tipo, indice) => {
-        const { lectura, descripcion, dibujo, valor, extra } = instrumentos[tipo];
+        const { lectura, descripcion, dibujo, valor, linea } = instrumentos[tipo];
         const esActiva = activa === tipo;
         return (
-          <button
-            key={tipo}
-            {...teclado(indice)}
-            type="button"
-            role="tab"
-            data-pestana={tipo}
-            aria-selected={esActiva}
-            aria-label={lectura}
-            title={descripcion}
-            onClick={() => onSeleccionar(tipo)}
-            className={cn(
-              'relative flex flex-col items-center outline-none hover:bg-primary-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600',
-              CLASE_PESTANA[forma],
-              compacta && 'py-0.5',
-              esActiva && "bg-primary-50 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t after:bg-primary-600 after:content-['']",
+          <React.Fragment key={tipo}>
+            {tipo === 'bitacora' && (
+              <span
+                data-separador
+                aria-hidden="true"
+                className={cn('shrink-0 bg-neutral-200', forma === 'riel' ? 'mx-3 h-px' : 'mx-0.5 my-1.5 w-px self-stretch')}
+              />
             )}
-          >
-            {dibujo(compacta ? TAM_COMPACTO : TAM[forma])}
-            <span className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-body font-semibold leading-4 tabular-nums">{valor}</span>
-            {forma === 'riel' &&
-              !compacta &&
-              extra?.map((linea, i) => (
-                <span key={i} className="whitespace-nowrap text-body-sm leading-[14px] text-neutral-600">
+            <button
+              {...teclado(indice)}
+              type="button"
+              role="tab"
+              data-pestana={tipo}
+              aria-selected={esActiva}
+              aria-label={lectura}
+              title={`${descripcion} (${indice + 1})`}
+              onClick={() => onSeleccionar(tipo)}
+              className={cn(
+                'group relative flex flex-col items-center rounded-card outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600',
+                CLASE_PESTANA[forma],
+                compacta && 'py-0.5',
+                // Azul 50 y borde: sobre el azul 100 de la barra superior, el verde y el ámbar no llegan a 4,5:1.
+                esActiva && 'bg-primary-50 ring-1 ring-inset ring-primary-600 hover:bg-primary-50',
+              )}
+            >
+              {dibujo(compacta ? TAM_COMPACTO : TAM[forma])}
+              <span className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-body font-semibold leading-4 tabular-nums">{valor}</span>
+              {forma === 'riel' && !compacta && (
+                <span data-linea className="whitespace-nowrap text-body-sm leading-[14px] text-neutral-600">
                   {linea}
                 </span>
-              ))}
-            <span
-              data-rotulo
-              className={cn('whitespace-nowrap text-body-sm leading-[14px]', esActiva ? 'font-semibold text-neutral-900' : 'text-neutral-600')}
-            >
-              {TITULO_OPERACION[tipo]}
-            </span>
-          </button>
+              )}
+              <span
+                data-rotulo
+                className={cn('whitespace-nowrap text-body-sm leading-[14px]', esActiva ? 'font-semibold text-primary-700' : 'text-neutral-600')}
+              >
+                {TITULO_OPERACION[tipo]}
+              </span>
+            </button>
+          </React.Fragment>
         );
       })}
     </nav>

@@ -48,17 +48,11 @@ describe('Rutas legibles (WCAG 1.4.11)', () => {
 describe('Celular', () => {
   const operacion = () => renderConDatos(<ModuloOperacion subvista="vivo" onCambiarSubvista={nada} />);
 
-  it('el mapa ocupa todo el alto libre, sin franjas fuera del recuadro', () => {
+  it('el mapa ocupa todo el alto libre', () => {
     medios(CONSULTA_CELULAR, CONSULTA_PANELES_FLOTANTES);
     const { container } = operacion();
-    const recuadro = container.querySelector('[data-columna="mapa"]')!;
-    expect(recuadro.className).toContain('h-full w-full');
-  });
-
-  it('en pantalla ancha el recuadro conserva la proporción de la malla', () => {
-    medios();
-    const { container } = operacion();
-    expect(container.querySelector('[data-columna="mapa"]')!.className).toContain('70/50');
+    expect(container.querySelector('[data-zona="mapa"]')!.className).toContain('flex-1');
+    expect(container.querySelector('[aria-roledescription="mapa"]')!.className).toContain('h-full');
   });
 
   it('los controles del mapa van en fila y miden 44 px', () => {
@@ -91,7 +85,7 @@ describe('Pantalla baja (celular apaisado)', () => {
     medios(CONSULTA_PANTALLA_BAJA);
     const flota = riel();
     expect(flota.querySelector('svg[width="26"]')).toBeTruthy();
-    expect(flota.textContent).not.toContain('disponible');
+    expect(flota.textContent).not.toContain('de carga');
     expect(flota.textContent).toContain('Flota');
   });
 
@@ -99,6 +93,6 @@ describe('Pantalla baja (celular apaisado)', () => {
     medios();
     const flota = riel();
     expect(flota.querySelector('svg[width="44"]')).toBeTruthy();
-    expect(flota.textContent).toContain('disponible');
+    expect(flota.textContent).toContain('de carga');
   });
 });

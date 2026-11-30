@@ -20,6 +20,10 @@ export interface Lienzo {
   margenSuperior?: number;
   /** px reservados a la derecha, si un panel lateral está abierto. */
   margenDerecho?: number;
+  /** px reservados abajo, si los controles del mapa ocupan una franja (celular). */
+  margenInferior?: number;
+  /** px reservados a la izquierda, si los controles del mapa ocupan un carril. */
+  margenIzquierdo?: number;
   /**
    * 'contener' (por defecto): la escala mínima muestra la malla completa, con franjas libres si sobra espacio.
    * 'cubrir': la escala mínima llena todo el lienzo; la malla sobresale en un eje y se recorre arrastrando.
@@ -39,12 +43,14 @@ export const HOLGURA_ARRASTRE_PX = 72;
 
 const superior = (lienzo: Lienzo) => lienzo.margenSuperior ?? lienzo.margen;
 const derecho = (lienzo: Lienzo) => lienzo.margenDerecho ?? lienzo.margen;
+const inferior = (lienzo: Lienzo) => lienzo.margenInferior ?? lienzo.margen;
+const izquierdo = (lienzo: Lienzo) => lienzo.margenIzquierdo ?? lienzo.margen;
 
 /** Escala mínima permitida para encuadrar la malla completa (70 × 50 km) dentro del área visible. */
 export const escalaDeEncuadre = (lienzo: Lienzo) => {
   const d = derecho(lienzo);
-  const porAncho = Math.max(10, lienzo.ancho - lienzo.margen - d) / MALLA_ANCHO_KM;
-  const porAlto = Math.max(10, lienzo.alto - superior(lienzo) - lienzo.margen) / MALLA_ALTO_KM;
+  const porAncho = Math.max(10, lienzo.ancho - izquierdo(lienzo) - d) / MALLA_ANCHO_KM;
+  const porAlto = Math.max(10, lienzo.alto - superior(lienzo) - inferior(lienzo)) / MALLA_ALTO_KM;
   return Math.max(0.01, lienzo.ajuste === 'cubrir' ? Math.max(porAncho, porAlto) : Math.min(porAncho, porAlto));
 };
 
@@ -76,8 +82,8 @@ export function limitarVista(vista: Vista, lienzo: Lienzo): Vista {
   const limitar = lienzo.acotada ? limitarEjeAcotado : limitarEje;
   return {
     escala,
-    x: limitar(vista.x, MALLA_ANCHO_KM * escala, lienzo.ancho, lienzo.margen, derecho(lienzo)),
-    y: limitar(vista.y, MALLA_ALTO_KM * escala, lienzo.alto, superior(lienzo), lienzo.margen),
+    x: limitar(vista.x, MALLA_ANCHO_KM * escala, lienzo.ancho, izquierdo(lienzo), derecho(lienzo)),
+    y: limitar(vista.y, MALLA_ALTO_KM * escala, lienzo.alto, superior(lienzo), inferior(lienzo)),
   };
 }
 
@@ -85,12 +91,12 @@ export function limitarVista(vista: Vista, lienzo: Lienzo): Vista {
 export const vistaCompleta = (lienzo: Lienzo): Vista => {
   const d = derecho(lienzo);
   const escala = escalaDeEncuadre(lienzo);
-  const anchoUtil = lienzo.ancho - lienzo.margen - d;
-  const altoUtil = lienzo.alto - superior(lienzo) - lienzo.margen;
+  const anchoUtil = lienzo.ancho - izquierdo(lienzo) - d;
+  const altoUtil = lienzo.alto - superior(lienzo) - inferior(lienzo);
   return limitarVista(
     {
       escala,
-      x: lienzo.margen + (anchoUtil - MALLA_ANCHO_KM * escala) / 2,
+      x: izquierdo(lienzo) + (anchoUtil - MALLA_ANCHO_KM * escala) / 2,
       y: superior(lienzo) + (altoUtil - MALLA_ALTO_KM * escala) / 2,
     },
     lienzo,
@@ -103,8 +109,8 @@ export const vistaCompleta = (lienzo: Lienzo): Vista => {
  */
 export function vistaDeLimites(puntos: Coordenada[], lienzo: Lienzo, extensionMinimaKm = 16): Vista {
   const d = derecho(lienzo);
-  const anchoUtil = lienzo.ancho - lienzo.margen - d;
-  const altoUtil = lienzo.alto - superior(lienzo) - lienzo.margen;
+  const anchoUtil = lienzo.ancho - izquierdo(lienzo) - d;
+  const altoUtil = lienzo.alto - superior(lienzo) - inferior(lienzo);
   const xs = puntos.map((p) => p.x);
   const ys = puntos.map((p) => p.y);
   const anchoKm = Math.max(Math.max(...xs) - Math.min(...xs), extensionMinimaKm);
@@ -115,7 +121,7 @@ export function vistaDeLimites(puntos: Coordenada[], lienzo: Lienzo, extensionMi
   return limitarVista(
     {
       escala,
-      x: lienzo.margen + anchoUtil / 2 - centroX * escala,
+      x: izquierdo(lienzo) + anchoUtil / 2 - centroX * escala,
       y: superior(lienzo) + altoUtil / 2 - centroY * escala,
     },
     lienzo,

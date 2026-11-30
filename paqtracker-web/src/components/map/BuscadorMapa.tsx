@@ -8,7 +8,14 @@ interface BuscadorMapaProps {
   onElegir: (opcion: OpcionBusqueda) => void;
   /** Para enfocar el campo desde fuera (atajos de teclado). */
   refEntrada?: React.Ref<HTMLInputElement>;
+  /**
+   * Ancho de la píldora. 'compacto' deja solo la lupa y se abre al recibir el foco (clic o atajo "/"), para no
+   * tapar el mapa cuando el margen es angosto.
+   */
+  tamano?: 'completo' | 'compacto';
 }
+
+const ANCHO_PILDORA = { completo: 'w-52 px-3', compacto: 'w-11 px-3.5 focus-within:w-52 focus-within:px-3 cursor-text' };
 
 const ESTILO_PILDORA = 'h-8 bg-superficie shadow-xs rounded-full border border-neutral-200 flex items-center';
 
@@ -17,7 +24,7 @@ const ESTILO_PILDORA = 'h-8 bg-superficie shadow-xs rounded-full border border-n
  * las flechas recorren las sugerencias, Enter elige la activa (sin activa, busca la coincidencia exacta de lo
  * escrito) y Esc las cierra.
  */
-export const BuscadorMapa: React.FC<BuscadorMapaProps> = ({ opciones, onElegir, refEntrada }) => {
+export const BuscadorMapa: React.FC<BuscadorMapaProps> = ({ opciones, onElegir, refEntrada, tamano = 'completo' }) => {
   const idBase = useId();
   const idLista = `${idBase}-sugerencias`;
   const idOpcion = (indice: number) => `${idBase}-opcion-${indice}`;
@@ -73,7 +80,15 @@ export const BuscadorMapa: React.FC<BuscadorMapaProps> = ({ opciones, onElegir, 
   };
 
   return (
-    <form onSubmit={enviar} className={`${ESTILO_PILDORA} relative w-52 px-3 gap-2`} role="search">
+    <form
+      onSubmit={enviar}
+      className={`group ${ESTILO_PILDORA} relative gap-2 focus-within:ring-2 focus-within:ring-primary-600 ${ANCHO_PILDORA[tamano]}`}
+      role="search"
+      data-sin-zoom
+      title={tamano === 'compacto' ? 'Buscar en el mapa (/)' : undefined}
+      // En compacto, un clic sobre la lupa lleva el foco al campo y lo abre.
+      onClick={(e) => e.currentTarget.querySelector('input')?.focus()}
+    >
       <Search className="size-3.5 text-neutral-600 shrink-0" aria-hidden="true" />
       <input
         ref={refEntrada}
@@ -95,9 +110,9 @@ export const BuscadorMapa: React.FC<BuscadorMapaProps> = ({ opciones, onElegir, 
         }}
         onBlur={() => setAbierta(false)}
         onKeyDown={alPresionarTecla}
-        className={`w-full text-body-sm font-sans bg-transparent focus:outline-none ${
+        className={`w-full min-w-0 text-body-sm font-sans bg-transparent focus:outline-none ${
           sinResultados ? 'text-critical-600' : 'text-neutral-900'
-        } placeholder-neutral-400`}
+        } placeholder-neutral-400 ${tamano === 'compacto' ? 'w-0 opacity-0 group-focus-within:w-full group-focus-within:opacity-100' : ''}`}
       />
       <span role="status" className="absolute left-0 top-9 whitespace-nowrap">
         {sinResultados && (

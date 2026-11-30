@@ -168,7 +168,7 @@ describe('Operación sin pedidos en celular', () => {
     }));
     modulo(sinPedidos());
     const texto = screen.getByText('No hay pedidos pendientes');
-    expect(texto.closest('[data-columna="mapa"]')).toBeNull();
+    expect(texto.closest('[aria-roledescription="mapa"]')).toBeNull();
     expect(texto.closest('[data-zona="mapa"]')).toBeTruthy();
   });
 });

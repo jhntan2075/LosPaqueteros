@@ -82,12 +82,10 @@ describe('Textos de Operación', () => {
     expect(texto()).toContain('2 de 3 unidades en el mapa');
   });
 
-  it('Estado desglosa los urgentes', () => {
+  it('Estado desglosa los urgentes en su descripción emergente', () => {
     renderConDatos(<ModuloOperacion subvista="resumen" onCambiarSubvista={nada} />);
-    const desglose = screen.getByRole('note', { name: 'Detalle de urgentes' });
-    expect(desglose.textContent).toMatch(/^\d+ urgentes?: .*avería.*pedidos? críticos?/);
     const pestana = screen.getByRole('tab', { name: /^Estado,/ });
-    expect(pestana.getAttribute('title')).toBe(desglose.textContent);
+    expect(pestana.getAttribute('title')).toMatch(/^\d+ urgentes?: .*avería.*pedidos? críticos? \(1\)$/);
   });
 
   it('la barra cerrada dice que el porcentaje de Flota es carga', () => {

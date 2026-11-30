@@ -21,7 +21,6 @@ import { BarraInstrumentos } from './BarraInstrumentos';
 import { DialogoAyudaOperacion } from './DialogoAyudaOperacion';
 import { LenguetaPanel } from './LenguetaPanel';
 import { PanelLateral } from './PanelLateral';
-import { VersionApp } from './VersionApp';
 
 // Operación día a día: el mapa de la ejecución que difunde paqtracker-api (dónde) y un solo panel a la derecha,
 // con Estado, Pedidos, Flota, Almacenes y Eventos. La barra cerrada ya dice cuánto; Estado reúne los totales y lo
@@ -218,17 +217,11 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
   const columnas = columnasOperacion({ panelAbierto: Boolean(panelAbierto), flotantes, enfoque });
   // Bajo 1280 px el panel flota sobre el mapa: el encuadre, sus controles y sus avisos usan lo que queda libre.
   const tamanoArea = useTamanoElemento(refArea);
-  const solape = flotantes && !celular && panelAbierto && !enfoque ? solapeDelPanel(tamanoArea.ancho, tamanoArea.alto) : 0;
+  const solape = flotantes && !celular && panelAbierto && !enfoque ? solapeDelPanel(tamanoArea.ancho) : 0;
 
   const zonaMapa = (
-    <div key="mapa" data-zona="mapa" onFocus={() => (zonaConFoco.current = 'mapa')} className={`relative grid min-h-0 min-w-0 place-items-center overflow-hidden bg-margen-mapa [container-type:size] ${celular ? 'flex-1' : ''}`}>
-      <div
-        data-columna="mapa"
-        // En celular el recuadro ocupa todo el alto libre: la ciudad queda al centro y los controles, en las franjas.
-        className={`relative flex overflow-hidden bg-fuera-mapa ${
-          celular ? 'h-full w-full' : 'h-[min(100cqh,calc((100cqw_-_56px)*50/70_+_56px))] w-[min(100cqw,calc((100cqh_-_56px)*70/50_+_56px))]'
-        }`}
-      >
+    // El mapa llena toda su columna: la ciudad queda al centro, sin deformarse, y los controles en los márgenes.
+    <div key="mapa" data-zona="mapa" onFocus={() => (zonaConFoco.current = 'mapa')} className={`relative flex min-h-0 min-w-0 overflow-hidden ${celular ? 'flex-1' : ''}`}>
         <GridMap
           ref={mapaRef}
           unidades={unidadesEnMapa}
@@ -240,11 +233,11 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
           acotada
           indicadoresEnMapa={false}
           anchoPanelDerecho={solape}
+          controlesAlMargen
+          reservaControles={celular}
           mostrarCoordenadas
           // Sin nada que dibujar, el mapa no se atenúa.
           foco={objetos && objetos.dibujados > 0 ? objetos : null}
-          // En celular los controles ocupan la franja de abajo: la versión va arriba.
-          pie={celular ? undefined : <VersionApp />}
           onSeleccionar={nav.elegirEnMapa}
           onAbrirIncidencias={() => abrirPestana('resumen')}
           onHoverCoordenada={onHoverCoordenada}
@@ -315,15 +308,11 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
             </div>
           )}
         </div>
-      </div>
       {celular && (
         <>
           {/* El aviso va en la franja libre de arriba, bajo el buscador, para no tapar los almacenes. */}
           <div className="pointer-events-none absolute inset-x-2 top-14 z-10 flex justify-center">
             <AvisoSinPedidos onRegistrar={onRegistrarPedido} />
-          </div>
-          <div className="absolute right-1 top-1">
-            <VersionApp />
           </div>
         </>
       )}
@@ -371,6 +360,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
 
   return (
     <div ref={refArea} data-area className="relative flex-1 min-h-0 min-w-0 bg-fondo [container-type:size]">
+      <h1 className="sr-only">Operación día a día</h1>
       {/* 100cqh es el alto del área, que ya descuenta la barra superior. Las claves conservan el mapa al reordenar. */}
       <div
         className={celular ? 'flex h-full flex-col' : 'grid h-full'}
