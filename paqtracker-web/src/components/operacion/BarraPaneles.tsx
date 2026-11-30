@@ -70,11 +70,11 @@ export const BarraPaneles: React.FC<BarraPanelesProps> = ({
             )}
           >
             <Icono className="size-4" />
-            <span className="font-sans text-caption leading-none">{etiqueta}</span>
+            <span className="font-sans text-body-sm leading-none">{etiqueta}</span>
             {conteo !== undefined && conteo > 0 && (
               <span
                 aria-hidden="true"
-                className="absolute top-0.5 right-1 min-w-4 h-4 px-1 rounded-full bg-critical-600 text-sobre-color text-caption font-semibold tabular-nums flex items-center justify-center"
+                className="absolute top-0.5 right-1 min-w-4 h-4 px-1 rounded-full bg-critical-600 text-sobre-color text-body-sm font-semibold tabular-nums flex items-center justify-center"
               >
                 {conteo > 99 ? '99+' : conteo}
               </span>

@@ -136,7 +136,7 @@ export const DialogoRangosSemaforo: React.FC<DialogoRangosSemaforoProps> = ({ on
         {GRUPOS.map(({ grupo, mide, campos }, indiceGrupo) => (
           <fieldset key={grupo} className="border border-neutral-200 rounded-card px-3 pt-1.5 pb-2.5">
             <legend className="px-1 font-semibold text-body text-neutral-900">{NOMBRE_RANGO[grupo]}</legend>
-            <p className="text-caption text-neutral-600 mb-1.5">{mide}</p>
+            <p className="text-body-sm text-neutral-600 mb-1.5">{mide}</p>
             <div className="grid grid-cols-3 gap-2">
               {campos.map(({ umbral, etiqueta }, indiceCampo) => (
                 <label key={umbral} className="flex flex-col gap-0.5 text-body-sm font-medium text-neutral-700">

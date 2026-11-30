@@ -29,7 +29,7 @@ export const LenguetaPanel: React.FC<LenguetaPanelProps> = ({ etiqueta, titulo, 
     </svg>
     <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5">
       <ChevronsRight className="size-3.5" aria-hidden="true" />
-      <span className="rotate-180 text-caption font-semibold leading-3 [writing-mode:vertical-rl]">Ocultar</span>
+      <span className="rotate-180 text-body-sm font-semibold leading-3 [writing-mode:vertical-rl]">Ocultar</span>
     </span>
   </button>
 );

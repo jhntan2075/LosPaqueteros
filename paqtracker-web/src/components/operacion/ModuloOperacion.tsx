@@ -32,7 +32,7 @@ const CLAVE_SIN_ATAJOS = 'paqtracker.atajosDesactivados';
 
 
 const claseBotonMapa =
-  'w-8 h-8 flex items-center justify-center rounded-control transition cursor-pointer hover:bg-neutral-100 hover:text-neutral-900';
+  'w-8 h-8 max-sm:size-11 flex items-center justify-center rounded-control transition cursor-pointer hover:bg-neutral-100 hover:text-neutral-900';
 const clasePildora =
   'pointer-events-auto flex h-7 items-center gap-1.5 rounded-full border border-neutral-200 bg-superficie pl-3 pr-1 text-body-sm text-neutral-900 shadow-xs whitespace-nowrap';
 const claseCerrarPildora = 'size-6 rounded-full text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900';
@@ -224,7 +224,10 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
     <div key="mapa" data-zona="mapa" onFocus={() => (zonaConFoco.current = 'mapa')} className={`relative grid min-h-0 min-w-0 place-items-center overflow-hidden bg-margen-mapa [container-type:size] ${celular ? 'flex-1' : ''}`}>
       <div
         data-columna="mapa"
-        className="relative flex h-[min(100cqh,calc((100cqw_-_56px)*50/70_+_56px))] w-[min(100cqw,calc((100cqh_-_56px)*70/50_+_56px))] overflow-hidden bg-fuera-mapa"
+        // En celular el recuadro ocupa todo el alto libre: la ciudad queda al centro y los controles, en las franjas.
+        className={`relative flex overflow-hidden bg-fuera-mapa ${
+          celular ? 'h-full w-full' : 'h-[min(100cqh,calc((100cqw_-_56px)*50/70_+_56px))] w-[min(100cqw,calc((100cqh_-_56px)*70/50_+_56px))]'
+        }`}
       >
         <GridMap
           ref={mapaRef}
@@ -240,7 +243,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
           mostrarCoordenadas
           // Sin nada que dibujar, el mapa no se atenúa.
           foco={objetos && objetos.dibujados > 0 ? objetos : null}
-          // En celular el recuadro es bajo y sus controles taparían la versión: va debajo del mapa.
+          // En celular los controles ocupan la franja de abajo: la versión va arriba.
           pie={celular ? undefined : <VersionApp />}
           onSeleccionar={nav.elegirEnMapa}
           onAbrirIncidencias={() => abrirPestana('resumen')}
@@ -315,11 +318,11 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
       </div>
       {celular && (
         <>
-          {/* El recuadro es bajo: el aviso va en la franja libre de arriba para no tapar los almacenes. */}
-          <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex justify-center">
+          {/* El aviso va en la franja libre de arriba, bajo el buscador, para no tapar los almacenes. */}
+          <div className="pointer-events-none absolute inset-x-2 top-14 z-10 flex justify-center">
             <AvisoSinPedidos onRegistrar={onRegistrarPedido} />
           </div>
-          <div className="absolute bottom-1 right-1">
+          <div className="absolute right-1 top-1">
             <VersionApp />
           </div>
         </>

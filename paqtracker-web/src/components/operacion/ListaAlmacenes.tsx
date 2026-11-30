@@ -24,7 +24,7 @@ interface ListaAlmacenesProps {
 
 /** Contadores compactos de una fila: lo que va en camino, lo que sale pronto y lo entregado. */
 const Contadores: React.FC<{ enCamino: number; porSalir: number; entregadas: number }> = ({ enCamino, porSalir, entregadas }) => (
-  <span className="text-caption text-neutral-600 tabular-nums">
+  <span className="text-body-sm text-neutral-600 tabular-nums">
     ↗ {enCamino} en camino · ⏱ {porSalir} por salir · ✓ {entregadas} entregados
   </span>
 );
@@ -91,19 +91,19 @@ export const ListaAlmacenes: React.FC<ListaAlmacenesProps> = ({ resaltado, onRes
                       <span className={`block h-full rounded-full ${FONDO_STOCK[nivel]}`} style={{ width: `${Math.min(100, porcentaje ?? 0)}%` }} />
                     </span>
                   ) : (
-                    central && <span className="text-caption text-neutral-600">{STOCK_CENTRAL}</span>
+                    central && <span className="text-body-sm text-neutral-600">{STOCK_CENTRAL}</span>
                   )}
                   {/* La alerta baja de renglón entera si no cabe junto a los contadores. */}
                   <span className="flex flex-wrap items-center gap-x-2">
                     <Contadores enCamino={enCamino.length} porSalir={porSalir.length} entregadas={entregadas.length} />
-                    {estado?.stockBajo && <span className="ml-auto whitespace-nowrap text-caption font-medium text-neutral-900">! {alertaStockBajo()}</span>}
+                    {estado?.stockBajo && <span className="ml-auto whitespace-nowrap text-body-sm font-medium text-neutral-900">! {alertaStockBajo()}</span>}
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onSeleccionar(objeto)}
                   aria-label={`Ver detalle del almacén ${almacen.nombre}`}
-                  className="w-7 shrink-0 flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50 rounded-r-control border-l border-neutral-200"
+                  className="w-7 max-sm:w-11 shrink-0 flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50 rounded-r-control border-l border-neutral-200"
                 >
                   ›
                 </button>
@@ -111,7 +111,7 @@ export const ListaAlmacenes: React.FC<ListaAlmacenesProps> = ({ resaltado, onRes
             );
           })}
         </ul>
-        <p className="text-caption text-neutral-600">Un clic marca el almacén en el mapa; otro clic, o ›, abre su detalle.</p>
+        <p className="text-body-sm text-neutral-600">Un clic marca el almacén en el mapa; otro clic, o ›, abre su detalle.</p>
       </section>
     </div>
   );

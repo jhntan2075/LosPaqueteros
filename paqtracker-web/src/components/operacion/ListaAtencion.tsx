@@ -78,7 +78,7 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="sr-only">{`${GRAVEDAD[a.gravedad]}: `}</span>
           <span className="font-sans text-body-sm font-semibold text-neutral-900">{a.titulo}</span>
-          <span className="font-sans text-caption text-neutral-600">{a.detalle}</span>
+          <span className="font-sans text-body-sm text-neutral-600">{a.detalle}</span>
         </span>
         {a.momento && <span className="shrink-0 text-body-sm font-semibold tabular-nums text-critical-600">{a.momento}</span>}
         <span aria-hidden="true" className="shrink-0 text-neutral-400">
@@ -121,7 +121,7 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
       {seccion(
         'Averías activas',
         <>
-          {!admision.admite && <p className="text-caption text-neutral-600">{admision.motivo}</p>}
+          {!admision.admite && <p className="text-body-sm text-neutral-600">{admision.motivo}</p>}
           {averias.length === 0 ? <p className="text-body-sm text-neutral-600">Ninguna unidad averiada.</p> : <ul>{averias.map(fila)}</ul>}
         </>,
         admision.admite && (
@@ -131,7 +131,7 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
         ),
       )}
       {stock.length > 0 && seccion('Stock bajo', <ul>{stock.map(fila)}</ul>)}
-      {criticos.length > 0 && seccion('Pedidos críticos', <ul>{criticos.map(fila)}</ul>, <span className="text-caption text-neutral-600">holgura</span>)}
+      {criticos.length > 0 && seccion('Pedidos críticos', <ul>{criticos.map(fila)}</ul>, <span className="text-body-sm text-neutral-600">holgura</span>)}
       {cortes.length > 0 && (
         <section aria-label="Bloqueos activos" className="border-b-4 border-neutral-100 px-3 py-2 last:border-b-0">
           <button type="button" onClick={() => setVerBloqueos((v) => !v)} aria-expanded={verBloqueos} className="flex min-h-7 w-full items-center justify-between gap-2 text-left">
@@ -153,7 +153,7 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="text-body-sm font-semibold tabular-nums text-neutral-900">{b.titulo}</span>
-                      <span className="text-caption tabular-nums text-neutral-600">{b.detalle}</span>
+                      <span className="text-body-sm tabular-nums text-neutral-600">{b.detalle}</span>
                     </span>
                   </button>
                 </li>
@@ -174,7 +174,7 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
           {verAvisos ? (
             <ul>{avisos.map(fila)}</ul>
           ) : (
-            <p className="text-caption text-neutral-600">{detalleAvisos}</p>
+            <p className="text-body-sm text-neutral-600">{detalleAvisos}</p>
           )}
         </section>
       )}

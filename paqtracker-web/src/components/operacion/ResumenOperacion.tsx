@@ -25,12 +25,12 @@ const Ficha: React.FC<FichaProps> = ({ titulo, valor, linea1, linea2, onClick, e
   const contenido = (
     <>
       <div className="flex items-center justify-between w-full">
-        <span className="font-sans text-caption font-medium text-neutral-600 tracking-tight truncate">{titulo}</span>
+        <span className="font-sans text-body-sm font-medium text-neutral-600 tracking-tight truncate">{titulo}</span>
         {onClick && <ArrowRight className="size-3 text-neutral-600 group-hover:text-primary-600 transition shrink-0" />}
       </div>
       <span className="flex items-center gap-1.5 tabular-nums text-title text-neutral-900">{valor}</span>
-      <span className="font-sans text-caption text-neutral-600 truncate w-full">{linea1}</span>
-      <span className="font-sans text-caption text-neutral-600 truncate w-full">{linea2}</span>
+      <span className="font-sans text-body-sm text-neutral-600 truncate w-full">{linea1}</span>
+      <span className="font-sans text-body-sm text-neutral-600 truncate w-full">{linea2}</span>
     </>
   );
   const base = 'w-full bg-superficie border rounded-card px-2.5 py-2 flex flex-col gap-0.5 items-start text-left overflow-hidden transition';
@@ -64,7 +64,7 @@ export const ResumenOperacion: React.FC<{ onSeleccionar: (seleccion: SeleccionPa
       {/* G09: la última planificación estable como reporte de cierre; no detiene la operación. */}
       <div className="px-3 pt-3">
         <BotonReporteCierre />
-        <p className="mt-1 text-caption text-neutral-600">
+        <p className="mt-1 text-body-sm text-neutral-600">
           Rutas y paradas de la última planificación estable. {diaADia ? 'No detiene la operación.' : 'No detiene la simulación.'}
         </p>
       </div>
@@ -119,7 +119,7 @@ export const ResumenOperacion: React.FC<{ onSeleccionar: (seleccion: SeleccionPa
           titulo="Saturación de la flota"
           valor={
             <>
-              {quiebre ? <span className="text-critical-600 text-caption">▲</span> : <img src={trianguloAmbar} alt="" className="block" />}
+              {quiebre ? <span className="text-critical-600 text-body-sm">▲</span> : <img src={trianguloAmbar} alt="" className="block" />}
               <span className={quiebre ? 'text-critical-600' : 'text-warn-700'}>{Math.round(resumen.saturacion * 100)} %</span>
             </>
           }

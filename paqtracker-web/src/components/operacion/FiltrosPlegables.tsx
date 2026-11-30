@@ -40,7 +40,7 @@ export const FiltrosPlegables: React.FC<FiltrosPlegablesProps> = ({ activos, onQ
         </button>
       </div>
       {n > 0 && (
-        <div className="flex flex-wrap items-center gap-x-2 text-caption text-neutral-600">
+        <div className="flex flex-wrap items-center gap-x-2 text-body-sm text-neutral-600">
           <span role="status" aria-label="Filtros activos">
             {activos.join(' · ')}
           </span>

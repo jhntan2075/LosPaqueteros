@@ -129,7 +129,7 @@ export const BuscadorMapa: React.FC<BuscadorMapaProps> = ({ opciones, onElegir, 
               className={`flex flex-col px-3 py-1.5 cursor-pointer font-sans ${indice === opcionActiva ? 'bg-neutral-100' : 'hover:bg-neutral-50'}`}
             >
               <span className="text-body-sm font-medium text-neutral-900">{opcion.etiqueta}</span>
-              <span className="text-caption text-neutral-600">{opcion.detalle}</span>
+              <span className="text-body-sm text-neutral-600">{opcion.detalle}</span>
             </li>
           ))}
       </ul>

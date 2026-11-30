@@ -228,7 +228,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
         className="h-7 px-2 rounded-control border border-neutral-300 bg-superficie text-neutral-900 hover:bg-neutral-50 flex items-center gap-1"
       >
         {sentido === 'ASC' ? <ArrowUpNarrowWide className="size-3.5" /> : <ArrowDownWideNarrow className="size-3.5" />}
-        <span className="text-caption">{sentido === 'ASC' ? 'Asc.' : 'Desc.'}</span>
+        <span className="text-body-sm">{sentido === 'ASC' ? 'Asc.' : 'Desc.'}</span>
       </button>
     </div>
   );
@@ -264,7 +264,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
               aria-checked={magnitud === valor}
               aria-label={valor === 'MIN' ? 'Minutos' : 'Kilómetros'}
               onClick={() => setMagnitud(valor)}
-              className={`h-6 px-2 text-caption font-sans ${
+              className={`h-6 px-2 text-body-sm font-sans ${
                 magnitud === valor ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie text-neutral-600 hover:bg-neutral-50'
               }`}
             >
@@ -286,7 +286,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
               role="radio"
               aria-checked={referencia === valor}
               onClick={() => setReferencia(valor)}
-              className={`h-6 px-2 text-caption font-sans ${
+              className={`h-6 px-2 text-body-sm font-sans ${
                 referencia === valor ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie text-neutral-600 hover:bg-neutral-50'
               }`}
             >
@@ -295,7 +295,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
           ))}
         </div>
         {limite !== null && (
-          <button type="button" onClick={() => setMinutos('')} className="text-caption text-primary-600 hover:underline">
+          <button type="button" onClick={() => setMinutos('')} className="text-body-sm text-primary-600 hover:underline">
             Quitar
           </button>
         )}
@@ -318,7 +318,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
           </button>
         ))}
         {rangosKm.size > 0 && (
-          <button type="button" onClick={() => cambiarRangosKm(new Set())} className="text-caption text-primary-600 hover:underline">
+          <button type="button" onClick={() => cambiarRangosKm(new Set())} className="text-body-sm text-primary-600 hover:underline">
             Todas las distancias
           </button>
         )}
@@ -405,7 +405,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
               </div>
             );
           })}
-          <p className="text-caption text-neutral-600">
+          <p className="text-body-sm text-neutral-600">
             Carga: {NIVELES_CARGA.map((n) => `${NOMBRE_CARGA[n].toLowerCase()} ${RANGO_OCUPACION[n]}`).join(' · ')}
           </p>
         </section>
@@ -501,7 +501,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
                         )}
                       </span>
                     </span>
-                    <span className={`pl-10 text-caption text-neutral-600 tabular-nums ${compacta ? '' : 'truncate'}`}>
+                    <span className={`pl-10 text-body-sm text-neutral-600 tabular-nums ${compacta ? '' : 'truncate'}`}>
                       {u.tramo && paraLlegar !== null && desdeSalida !== null ? (
                         <>
                           → ({Math.round(u.tramo.destino.x)},{Math.round(u.tramo.destino.y)}) ·{' '}
@@ -520,7 +520,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
                       )}
                     </span>
                     {(u.kmPorRecorrer > 0 || u.distanciaRecorridaKm > 0) && (
-                      <span className={`pl-10 text-caption text-neutral-600 tabular-nums ${compacta ? '' : 'truncate'}`}>
+                      <span className={`pl-10 text-body-sm text-neutral-600 tabular-nums ${compacta ? '' : 'truncate'}`}>
                         Ruta: <span className={orden === 'KM_RECORRIDOS' ? 'text-neutral-900 font-medium' : undefined}>recorrió {formatoKm(u.distanciaRecorridaKm)}</span>
                         {' · '}
                         <span className={orden === 'KM_POR_RECORRER' ? 'text-neutral-900 font-medium' : undefined}>faltan {formatoKm(u.kmPorRecorrer)}</span>
@@ -531,7 +531,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
                     type="button"
                     onClick={() => onSeleccionar(objeto)}
                     aria-label={`Ver detalle de ${u.codigo}`}
-                    className="w-6 shrink-0 text-neutral-600 hover:text-neutral-900"
+                    className="w-6 max-sm:w-11 shrink-0 text-neutral-600 hover:text-neutral-900"
                   >
                     ›
                   </button>

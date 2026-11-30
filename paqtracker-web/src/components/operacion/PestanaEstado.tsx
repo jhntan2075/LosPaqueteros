@@ -23,7 +23,7 @@ export const PestanaEstado: React.FC<PestanaEstadoProps> = ({ foco, onElegir, ..
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       {alertas.some((a) => a.gravedad === 'critica') && (
-        <p role="note" aria-label="Detalle de urgentes" className="border-b border-neutral-100 px-3 py-1 text-caption text-neutral-600">
+        <p role="note" aria-label="Detalle de urgentes" className="border-b border-neutral-100 px-3 py-1 text-body-sm text-neutral-600">
           {desgloseUrgentes(alertas)}
         </p>
       )}

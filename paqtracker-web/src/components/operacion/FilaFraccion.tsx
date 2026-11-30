@@ -63,7 +63,7 @@ export const FilaFraccion: React.FC<FilaFraccionProps> = ({ fraccion: f, total, 
         </span>
         <span className={`ml-auto whitespace-nowrap ${COLOR_ESTADO[f.estado]}`}>{NOMBRE_ESTADO_FRACCION[f.estado]}</span>
       </span>
-      <span className={`pl-5 text-caption text-neutral-600 tabular-nums ${completa ? '' : 'truncate'}`}>{segundaLinea(f, contexto, ahora, destino)}</span>
+      <span className={`pl-5 text-body-sm text-neutral-600 tabular-nums ${completa ? '' : 'truncate'}`}>{segundaLinea(f, contexto, ahora, destino)}</span>
     </>
   );
   const base = 'w-full py-1 -mx-1 px-1 rounded flex flex-col gap-px text-left text-body-sm';

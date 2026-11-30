@@ -36,6 +36,8 @@ import {
   AlmacenCentral,
   AlmacenIntermedio,
   AreaClic,
+  COLOR_RUTA_PENDIENTE,
+  COLOR_RUTA_RECORRIDA,
   ESCALA_ICONO,
   GROSOR_LINEA_BLOQUEO,
   CENTRO_CABEZA_PIN,
@@ -203,7 +205,7 @@ const guardarLeyendaAbierta = (abierta: boolean) => {
 
 const COLOR_NIVEL: Record<NivelHolgura, string> = { ROJO: '#B91C1C', AMBAR: '#B45309', VERDE: '#15803D', CERRADO: '#94A3B8' };
 
-const ESTILO_PILDORA = 'h-8 bg-superficie shadow-xs rounded-full border border-neutral-200 flex items-center';
+const ESTILO_PILDORA = 'h-8 max-sm:h-11 whitespace-nowrap bg-superficie shadow-xs rounded-full border border-neutral-200 flex items-center';
 
 export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   {
@@ -534,7 +536,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
         >
           <span className="size-2 bg-critical-600 rounded-full"></span>
           <span className="text-critical-600 tabular-nums font-medium text-body-sm">{riesgo.rojo}</span>
-          <span className="text-warn-700 text-caption leading-none" aria-hidden="true">▲</span>
+          <span className="text-warn-700 text-body-sm leading-none" aria-hidden="true">▲</span>
           <span className="text-warn-700 tabular-nums font-medium text-body-sm">{riesgo.ambar}</span>
           <span className="text-neutral-600 font-sans text-body-sm">en riesgo</span>
         </button>
@@ -579,12 +581,12 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
 
       {/* 2. Controles de zoom (a la izquierda del panel derecho si está abierto) */}
       <div
-        className="absolute bottom-12 z-10 flex flex-col gap-1.5 bg-superficie p-1.5 rounded-card shadow-xs border border-neutral-200"
+        className="absolute bottom-12 z-10 flex flex-col gap-1.5 bg-superficie p-1.5 rounded-card shadow-xs border border-neutral-200 max-sm:bottom-[72px] max-sm:flex-row max-sm:items-center max-sm:gap-0.5"
         style={{ right: derechaControles }}
       >
         <button
           onClick={() => acercarAlCentro(FACTOR_BOTON)}
-          className="w-8 h-8 flex items-center justify-center hover:bg-neutral-100 rounded-control text-neutral-600 hover:text-neutral-900 transition cursor-pointer"
+          className="w-8 h-8 max-sm:size-11 flex items-center justify-center hover:bg-neutral-100 rounded-control text-neutral-600 hover:text-neutral-900 transition cursor-pointer"
           title="Acercar (+)"
           aria-label="Acercar"
         >
@@ -593,29 +595,29 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
         <button
           onClick={() => acercarAlCentro(1 / FACTOR_BOTON)}
           disabled={enEscalaMinima}
-          className="w-8 h-8 flex items-center justify-center hover:bg-neutral-100 rounded-control text-neutral-600 hover:text-neutral-900 transition cursor-pointer disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent"
+          className="w-8 h-8 max-sm:size-11 flex items-center justify-center hover:bg-neutral-100 rounded-control text-neutral-600 hover:text-neutral-900 transition cursor-pointer disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent"
           title="Alejar (-)"
           aria-label="Alejar"
         >
           <ZoomOut className="size-4" />
         </button>
-        <div className="w-full h-px bg-neutral-200 my-0.5"></div>
+        <div className="w-full h-px bg-neutral-200 my-0.5 max-sm:h-6 max-sm:w-px max-sm:my-0"></div>
         <button
           onClick={verTodo}
-          className="w-8 h-8 flex items-center justify-center hover:bg-neutral-100 rounded-control text-neutral-600 hover:text-neutral-900 transition cursor-pointer"
+          className="w-8 h-8 max-sm:size-11 flex items-center justify-center hover:bg-neutral-100 rounded-control text-neutral-600 hover:text-neutral-900 transition cursor-pointer"
           title="Ver la malla completa (0)"
           aria-label="Ver la malla completa"
         >
           <Maximize2 className="size-3.5" />
         </button>
-        <span className="text-caption tabular-nums text-center text-neutral-600 font-semibold block">
+        <span className="text-body-sm tabular-nums text-center text-neutral-600 font-semibold block">
           {vista ? Math.round((vista.escala / escalaBase) * 100) : 100}%
         </span>
         {controlesExtra}
       </div>
 
       {/* 3. Capas y leyenda (panel flotante, no modal) y barra de escala */}
-      <div className="absolute left-4 bottom-4 z-20 flex flex-col items-start gap-2">
+      <div className="absolute left-4 bottom-4 z-20 flex flex-col items-start gap-2 max-sm:left-2">
         {filtrosAbiertos && (
           <FiltrosMapa filtros={filtros} conteos={conteosFiltros} onCambiar={cambiarFiltros} onCerrar={() => setFiltrosAbiertos(false)} />
         )}
@@ -626,12 +628,13 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
             onCambiarCapa={(clave) => setCapas({ ...capas, [clave]: !capas[clave] })}
           />
         )}
-        <div className="flex items-end gap-2">
+        {/* En 320 px caben las dos píldoras y la escala con menos aire. */}
+        <div className="flex items-end gap-2 max-sm:gap-1">
           <button
             type="button"
             onClick={() => alternarLeyenda(!leyendaAbierta)}
             aria-expanded={leyendaAbierta}
-            className={`${ESTILO_PILDORA} px-3 gap-1.5 hover:bg-neutral-50 ${leyendaAbierta ? 'border-primary-600' : ''}`}
+            className={`${ESTILO_PILDORA} px-3 max-sm:px-2 gap-1.5 hover:bg-neutral-50 ${leyendaAbierta ? 'border-primary-600' : ''}`}
           >
             <MapIcon className="size-3.5 text-neutral-600" />
             <span className="text-neutral-900 font-sans text-body-sm">Capas y leyenda</span>
@@ -642,12 +645,12 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
               onClick={() => alternarFiltros(!filtrosAbiertos)}
               aria-expanded={filtrosAbiertos}
               aria-label={filtrosActivos > 0 ? `Filtros, ${filtrosActivos} ${filtrosActivos === 1 ? 'activo' : 'activos'}` : 'Filtros'}
-              className={`h-full pl-3 gap-1.5 flex items-center rounded-full hover:bg-neutral-50 ${filtrosActivos > 0 ? 'pr-2' : 'pr-3'}`}
+              className={`h-full pl-3 max-sm:pl-2 gap-1.5 flex items-center rounded-full hover:bg-neutral-50 ${filtrosActivos > 0 ? 'pr-2' : 'pr-3 max-sm:pr-2'}`}
             >
               <ListFilter className={`size-3.5 ${filtrosActivos > 0 ? 'text-primary-600' : 'text-neutral-600'}`} />
               <span className="text-neutral-900 font-sans text-body-sm">Filtros</span>
               {filtrosActivos > 0 && (
-                <span className="min-w-5 h-5 px-1 rounded-full bg-primary-600 text-sobre-color text-caption font-semibold tabular-nums flex items-center justify-center">
+                <span className="min-w-5 h-5 px-1 rounded-full bg-primary-600 text-sobre-color text-body-sm font-semibold tabular-nums flex items-center justify-center">
                   {filtrosActivos}
                 </span>
               )}
@@ -666,7 +669,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           </div>
           {vista && (
             <div className="bg-superficie/95 backdrop-blur-xs px-2.5 py-1 rounded-control border border-neutral-200 shadow-xs pointer-events-none flex flex-col gap-0.5">
-              <span className="tabular-nums text-caption text-neutral-600">{barraEscala(vista.escala).km} km</span>
+              <span className="tabular-nums text-body-sm text-neutral-600">{barraEscala(vista.escala).km} km</span>
               <span className="block h-1.5 border-x-2 border-b-2 border-neutral-600" style={{ width: barraEscala(vista.escala).px }} />
             </div>
           )}
@@ -708,7 +711,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
               role="status"
               aria-live="off"
               aria-label="Nodo bajo el cursor"
-              className="bg-superficie/95 backdrop-blur-xs px-2.5 py-1 rounded-control border border-neutral-200 shadow-xs tabular-nums text-caption text-neutral-600"
+              className="bg-superficie/95 backdrop-blur-xs px-2.5 py-1 rounded-control border border-neutral-200 shadow-xs tabular-nums text-body-sm text-neutral-600"
             >
               x {nodoActivo.x} · y {nodoActivo.y} km
             </span>
@@ -1133,7 +1136,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
                 <text x={lado * (rotuloX + 23)} textAnchor={anclaje} y="-1" fill={color} fontSize="12" fontWeight="600" {...halo}>
                   {u.codigo}
                 </text>
-                <text x={lado * (rotuloX + 23)} textAnchor={anclaje} y="11" fill="#475569" fontSize="11" {...halo}>
+                <text x={lado * (rotuloX + 23)} textAnchor={anclaje} y="11" fill="#475569" fontSize="12" {...halo}>
                   {vuelve}
                 </text>
               </>
@@ -1199,7 +1202,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
         const x = origen.x + i * 10 * vista.escala;
         if (x < 14 || x > lienzo.ancho - 16) return null;
         return (
-          <text key={`rx${i}`} x={x} y={yRotulosX} fill="#94A3B8" fontSize="11" textAnchor="middle" {...halo}>
+          <text key={`rx${i}`} x={x} y={yRotulosX} fill="#94A3B8" fontSize="12" textAnchor="middle" {...halo}>
             {i * 10}k
           </text>
         );
@@ -1209,7 +1212,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
         const topeSuperior = hayEspacioSuperior ? 14 : yRotulosX + 16;
         if (y < topeSuperior || y > lienzo.alto - 6) return null;
         return (
-          <text key={`ry${i}`} x={xRotulosY} y={y} fill="#94A3B8" fontSize="11" textAnchor={anchorY} {...halo}>
+          <text key={`ry${i}`} x={xRotulosY} y={y} fill="#94A3B8" fontSize="12" textAnchor={anchorY} {...halo}>
             {i * 10}k
           </text>
         );
@@ -1224,11 +1227,11 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           const atenuada = unidadesDestacadas.size > 0 && !destacada;
           return (
             <g key={`ruta-${unidad.codigo}`} opacity={foco && !foco.unidades.has(unidad.codigo) && !destacada ? 0.15 : atenuada ? 0.35 : 1}>
-              {recorrido.length > 1 && <path d={trazado(vista, recorrido)} fill="none" stroke="#9EABBA" strokeWidth="2" />}
+              {recorrido.length > 1 && <path d={trazado(vista, recorrido)} fill="none" stroke={COLOR_RUTA_RECORRIDA} strokeWidth="2" />}
               <path
                 d={trazado(vista, pendiente)}
                 fill="none"
-                stroke={destacada ? '#1E40AF' : '#94A3B8'}
+                stroke={destacada ? '#1E40AF' : COLOR_RUTA_PENDIENTE}
                 strokeWidth={destacada ? 3 : 2.5}
                 strokeDasharray={destacada ? '7 5' : '6 4'}
               />

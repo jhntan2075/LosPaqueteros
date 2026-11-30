@@ -33,7 +33,7 @@ const Indicador: React.FC<IndicadorProps> = ({ etiqueta, ocupacion, descripcion,
       : `${etiqueta}: ${porcentaje} %, ${nombres[nivel].toLowerCase()} (${ocupacion.cantidad} de ${ocupacion.capacidad})`;
   const contenido = (
     <>
-      <span className="text-caption text-neutral-600 font-sans">{etiqueta}</span>
+      <span className="text-body-sm text-neutral-600 font-sans">{etiqueta}</span>
       {porcentaje === null || !nivel ? (
         <span className="text-body-sm text-neutral-600">—</span>
       ) : (

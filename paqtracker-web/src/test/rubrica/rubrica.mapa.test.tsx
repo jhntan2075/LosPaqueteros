@@ -294,7 +294,7 @@ describe('Rúbrica · MAPA · línea de la ruta', () => {
     expect(leyenda.textContent).toContain('Tramo recorrido');
     expect(leyenda.textContent).toContain('Tramo pendiente');
     const pendiente = leyenda.querySelector('line[stroke-dasharray]')!;
-    expect(pendiente.getAttribute('stroke')).toBe('#94A3B8');
+    expect(pendiente.getAttribute('stroke')).toBe('#5B6B84');
     expect(pendiente.getAttribute('stroke-dasharray')).toBe('6 4');
   });
 
@@ -312,7 +312,7 @@ describe('Rúbrica · MAPA · línea de la ruta', () => {
     const ruta = rutas(container).find((r) => (r.getAttribute('d') ?? '').startsWith(`M ${unidad.x} ${unidad.y}`));
     expect(ruta, 'la ruta de A-01 debe empezar en la posición de la unidad').toBeTruthy();
     // El trazo sólido de lo recorrido queda de longitud cero: todos sus puntos son la posición actual.
-    container.querySelectorAll('path[stroke="#9EABBA"]').forEach((recorrido) => {
+    container.querySelectorAll('path[stroke="#7B8AA1"]').forEach((recorrido) => {
       const puntos = (recorrido.getAttribute('d') ?? '').split(/[ML]/).map((p) => p.trim()).filter(Boolean);
       expect(new Set(puntos).size).toBe(1);
     });

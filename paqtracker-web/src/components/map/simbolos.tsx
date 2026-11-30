@@ -37,6 +37,9 @@ export const COLOR_BLOQUEO = '#BE185D';
 /** Fondo del aspa: claro del mismo tono; el aspa contrasta 5,14:1 sobre él. */
 export const FONDO_BLOQUEO = '#FCE7F3';
 export const OPACIDAD_LINEA_BLOQUEO = 0.75;
+/** Rutas (C34): lo recorrido en gris sólido y lo pendiente punteado, ambos a 3:1 o más sobre el lienzo. */
+export const COLOR_RUTA_RECORRIDA = '#7B8AA1';
+export const COLOR_RUTA_PENDIENTE = '#5B6B84';
 /** Grosor (px) de la línea del tramo bloqueado. */
 export const GROSOR_LINEA_BLOQUEO = 2;
 
@@ -142,7 +145,7 @@ export const InsigniaAveria: React.FC<{ tipo: 1 | 2 | 3; restante?: number }> = 
       {tipo === 1 && <circle r="6.5" fill={color} />}
       {tipo === 2 && <path d="M0 -7.5L7.5 0L0 7.5L-7.5 0Z" fill={color} />}
       {tipo === 3 && <path d={OCTAGONO} fill={color} />}
-      <text y="3.2" textAnchor="middle" fontSize="9" fontWeight="700" fill="#FFFFFF">
+      <text y="3.9" textAnchor="middle" fontSize="11" fontWeight="600" fill="#FFFFFF">
         {tipo}
       </text>
     </g>

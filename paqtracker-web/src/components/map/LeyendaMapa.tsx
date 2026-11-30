@@ -20,6 +20,8 @@ import {
   AlmacenCentral,
   AlmacenIntermedio,
   COLOR_EN_ENTREGA,
+  COLOR_RUTA_PENDIENTE,
+  COLOR_RUTA_RECORRIDA,
   InsigniaAveria,
   InsigniaStockBajo,
   LineaBloqueo,
@@ -147,13 +149,13 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
       <Fila simbolo={<Simbolo caja="-14 -27 28 29"><PinDestino color={ROJO} critico /></Simbolo>} nombre="Destino crítico" />
       <Fila simbolo={<Simbolo caja="-14 -27 28 29"><PinDestino color={COLOR_EN_ENTREGA} /></Simbolo>} nombre="Entregando ahora" detalle="la unidad está en el destino" />
       <Fila
-        simbolo={<Simbolo caja="-14 -11 28 22"><line x1="-12" y1="0" x2="12" y2="0" stroke="#9EABBA" strokeWidth="2" /></Simbolo>}
+        simbolo={<Simbolo caja="-14 -11 28 22"><line x1="-12" y1="0" x2="12" y2="0" stroke={COLOR_RUTA_RECORRIDA} strokeWidth="2" /></Simbolo>}
         nombre="Tramo recorrido"
       />
       <Fila
         simbolo={
           <Simbolo caja="-14 -11 28 22">
-            <line x1="-12" y1="0" x2="12" y2="0" stroke="#94A3B8" strokeWidth="2.5" strokeDasharray="6 4" />
+            <line x1="-12" y1="0" x2="12" y2="0" stroke={COLOR_RUTA_PENDIENTE} strokeWidth="2.5" strokeDasharray="6 4" />
           </Simbolo>
         }
         nombre="Tramo pendiente"
@@ -174,7 +176,7 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
       <table className="w-full text-body-sm tabular-nums">
         <caption className="text-left font-semibold text-body-sm text-neutral-900 pb-1">Semáforo de carga y stock</caption>
         <thead>
-          <tr className="text-caption text-neutral-600">
+          <tr className="text-body-sm text-neutral-600">
             <th scope="col" className="text-left font-normal pb-0.5">Color</th>
             <th scope="col" className="text-right font-normal pb-0.5">Unidad</th>
             <th scope="col" className="text-right font-normal pb-0.5">Almacén</th>
@@ -209,7 +211,7 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
           </span>
         ))}
       </div>
-      <p className="text-caption text-neutral-600">La forma también indica el nivel, no solo el color.</p>
+      <p className="text-body-sm text-neutral-600">La forma también indica el nivel, no solo el color.</p>
       <Boton tamano="sm" variante="secundario" onClick={() => setConfigurando(true)} className="self-start">
         Configurar rangos
       </Boton>

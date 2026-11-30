@@ -60,13 +60,14 @@ de la interfaz, para no confundirlo con una alerta.
 
 ### Mapa
 
-| Estado de la unidad | Color |
+| Elemento | Color y forma |
 |---|---|
-| Operando con normalidad | `info-600` |
-| Con retraso | `warn-500` |
-| Averiada | `critical-600`, con ícono y pulso |
-| Entrega completada | `ok-600` |
+| Unidad | semáforo + vacío de su **carga** (rúbrica C27): gris y hueca si va vacía, verde, ámbar o rojo; la carga en número |
+| Unidad averiada | color del tipo de avería, con insignia numerada (círculo, rombo, octágono; D10–D12) |
+| Destino | semáforo de holgura en color y marca (cuadrado, triángulo, "!"); violeta mientras se entrega |
 | Almacén intermedio | semáforo del stock: verde abastecido, ámbar medio, rojo bajo; vacío, rojo y hueco |
+| Bloqueo | magenta `#BE185D`, línea translúcida y aspa (D02, D03) |
+| Rutas | recorrido gris sólido `#7B8AA1`, pendiente gris punteado `#5B6B84` (≥ 3:1), destacada azul `#1E40AF` |
 | Almacén central, red vial, cuadrícula | neutros |
 
 ## Pantalla de Operación
@@ -79,7 +80,9 @@ abierto mide entre 320 y 360 px, según lo que el mapa no use. La única columna
 centra en el espacio que queda (`margen-mapa`: en claro igual a `fuera-mapa`, en oscuro el fondo). Al abrir el
 panel el mapa se corre, sin cambiar de tamaño mientras quepa. Bajo 1280 px el panel flota sobre el mapa, y el
 encuadre, los controles y los avisos se corren a la parte libre (`solapeDelPanel`); bajo
-640 px la barra va en horizontal bajo el mapa y el panel abierto ocupa el área.
+640 px la barra va en horizontal bajo el mapa y el panel abierto ocupa el área; el recuadro del mapa toma todo
+el alto libre, los controles van en fila abajo (44 px) y la versión arriba. Con menos de 560 px de alto la barra
+cerrada se compacta.
 
 **Mapa.** Muestra solo la ciudad (70 × 50 km): territorio con borde, cuadrícula recortada a él y, fuera, un
 marco liso (`fuera-mapa`) de 28 px, el mínimo para que ningún símbolo del borde se corte. El recuadro mide
@@ -145,7 +148,7 @@ Escala única definida en `tailwind.config.js` (`theme.extend.fontSize`); no se 
 
 | Clase | Tamaño / interlínea | Uso |
 |---|---|---|
-| `text-caption` | 11 / 16 | Ayudas de campo, sufijos, marcas de eje |
+| `text-caption` | 11 / 16 | Ayudas de campo, sufijos, marcas de eje. **No en Operación ni en el mapa** |
 | `text-overline` + `uppercase` | 11 / 16, 600, tracking 0.06em | Título de grupo (único uso de mayúsculas sostenidas) |
 | `text-body-sm` | 12 / 16 | Tablas, listas densas, filas etiqueta/valor |
 | `text-body` | 13 / 20 | Texto corriente, botones, inputs |
@@ -165,7 +168,11 @@ Escala única definida en `tailwind.config.js` (`theme.extend.fontSize`); no se 
 | `shadow-overlay` | sombra de capa | Cajón, popover, diálogo |
 | `motion-safe:animate-entrar-derecha` | 200 ms | Entrada de cajones laterales |
 
-Espaciado solo en la escala de 4 px de Tailwind.
+Espaciado en la escala de Tailwind: múltiplos de 4 px entre bloques; los medios pasos (2, 6, 10 y 14 px) se
+admiten dentro de filas y controles de los paneles densos.
+
+En Operación y en el mapa el texto no baja de 12 px (`text-body-sm`); la única excepción es el número de la
+insignia de avería (11 px) (`src/config/tipografiaOperacion.test.ts`).
 
 ## Componentes base
 

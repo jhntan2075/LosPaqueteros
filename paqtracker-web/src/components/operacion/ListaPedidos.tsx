@@ -191,13 +191,13 @@ export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResalta
                       </span>
                       <span className="ml-auto text-neutral-600 whitespace-nowrap">{p.estado}</span>
                     </span>
-                    <span className={`pl-3.5 text-caption text-neutral-600 tabular-nums ${compacta ? '' : 'truncate'}`}>{resumenRuta(p, datos.reloj)}</span>
+                    <span className={`pl-3.5 text-body-sm text-neutral-600 tabular-nums ${compacta ? '' : 'truncate'}`}>{resumenRuta(p, datos.reloj)}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => onSeleccionar(objeto)}
                     aria-label={`Ver detalle del pedido ${p.codigo}`}
-                    className="w-6 shrink-0 text-neutral-600 hover:text-neutral-900"
+                    className="w-6 max-sm:w-11 shrink-0 text-neutral-600 hover:text-neutral-900"
                   >
                     ›
                   </button>
@@ -222,7 +222,7 @@ export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResalta
             );
           })}
         </ul>
-        <p className="text-caption text-neutral-600">
+        <p className="text-body-sm text-neutral-600">
           Un clic resalta en el mapa las rutas del pedido; en un pedido fraccionado, cada fracción resalta solo la ruta de su unidad. Otro clic, o ›,
           abre el detalle.
         </p>

@@ -4,6 +4,14 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Operación: revisión de diseño, tanda 4 — pulido (web)
+
+- Celular: el mapa usa todo el alto libre, los controles van en fila y miden 44 px, igual que la flecha de
+  cada fila de las listas. Con pantalla baja (apaisado) la barra cerrada se compacta y muestra sus 5 pestañas.
+- Rutas con más contraste: recorrido `#7B8AA1` y pendiente `#5B6B84` (3:1 o más). Vale también en Simulación.
+- Operación y el mapa no usan letra menor de 12 px; el número de avería pasa a 11 px, peso 600.
+- `docs/design-system.md` al día: color de las unidades por carga, rutas, espaciado y tipografía.
+
 ### Operación: revisión de diseño, tanda 3 — usabilidad (web)
 
 - Al abrir un detalle con el teclado el foco va a su título, y al volver (o con `Esc`) regresa a la fila.

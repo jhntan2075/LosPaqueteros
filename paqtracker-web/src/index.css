@@ -55,7 +55,7 @@ body {
 :root.oscuro .lienzo-mapa text[stroke="#FFFFFF"] { stroke: #0F1729; }
 :root.oscuro .lienzo-mapa [stroke="#1E40AF"] { stroke: #6F96FF; }
 :root.oscuro .lienzo-mapa [fill="#1E40AF"] { fill: #6F96FF; }
-:root.oscuro .lienzo-mapa [stroke="#9EABBA"] { stroke: #4B5A76; }
+:root.oscuro .lienzo-mapa [stroke="#7B8AA1"] { stroke: #647490; }
 :root.oscuro .lienzo-mapa rect[fill="#CBD5E1"] { fill: #3C4A64; }
 
 /* Impresión del reporte de planificación (G08–G10): solo se imprime lo marcado con data-imprimible, sin

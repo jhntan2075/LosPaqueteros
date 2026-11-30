@@ -2,6 +2,7 @@ import React from 'react';
 import { X } from 'lucide-react';
 import { ALMACENES } from '../../config/dominio';
 import { NOMBRE_CARGA, NOMBRE_STOCK } from '../../config/glosario';
+import { CONSULTA_PANTALLA_BAJA, useConsultaMedios } from '../../hooks/useConsultaMedios';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useFlechasPestanas } from '../../hooks/useFlechasPestanas';
 import { PESTANAS_OPERACION, TITULO_OPERACION } from '../../hooks/useNavegacionPanel';
@@ -164,6 +165,7 @@ function useInstrumentos(): Record<string, Instrumento> {
 }
 
 const TAM: Record<FormaBarra, number> = { riel: 44, tablero: 36, fila: 32 };
+const TAM_COMPACTO = 26;
 
 const CLASE_BARRA: Record<FormaBarra, string> = {
   riel: 'h-full w-full flex-col gap-1 overflow-y-auto border-l border-neutral-200 py-1.5',
@@ -180,12 +182,14 @@ const CLASE_PESTANA: Record<FormaBarra, string> = {
 export const BarraInstrumentos: React.FC<BarraInstrumentosProps> = ({ forma, activa, onSeleccionar, onOcultar, className }) => {
   const instrumentos = useInstrumentos();
   const teclado = useFlechasPestanas(PESTANAS_OPERACION, activa, onSeleccionar);
+  // En una pantalla baja la barra cerrada achica los anillos y deja solo la cifra y el nombre.
+  const compacta = useConsultaMedios(CONSULTA_PANTALLA_BAJA) && forma === 'riel';
   const lista = (
     <nav
       aria-label="Paneles del mapa"
       role="tablist"
       aria-orientation={forma === 'riel' ? 'vertical' : 'horizontal'}
-      className={cn('flex bg-superficie', CLASE_BARRA[forma], forma !== 'tablero' && className)}
+      className={cn('flex bg-superficie', CLASE_BARRA[forma], compacta && 'gap-0 py-0', forma !== 'tablero' && className)}
     >
       {PESTANAS_OPERACION.map((tipo, indice) => {
         const { lectura, descripcion, dibujo, valor, extra } = instrumentos[tipo];
@@ -204,20 +208,22 @@ export const BarraInstrumentos: React.FC<BarraInstrumentosProps> = ({ forma, act
             className={cn(
               'relative flex flex-col items-center outline-none hover:bg-primary-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600',
               CLASE_PESTANA[forma],
+              compacta && 'py-0.5',
               esActiva && "bg-primary-50 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t after:bg-primary-600 after:content-['']",
             )}
           >
-            {dibujo(TAM[forma])}
+            {dibujo(compacta ? TAM_COMPACTO : TAM[forma])}
             <span className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-body font-semibold leading-4 tabular-nums">{valor}</span>
             {forma === 'riel' &&
+              !compacta &&
               extra?.map((linea, i) => (
-                <span key={i} className="whitespace-nowrap text-caption leading-[14px] text-neutral-600">
+                <span key={i} className="whitespace-nowrap text-body-sm leading-[14px] text-neutral-600">
                   {linea}
                 </span>
               ))}
             <span
               data-rotulo
-              className={cn('whitespace-nowrap text-caption leading-[14px]', esActiva ? 'font-semibold text-neutral-900' : 'text-neutral-600')}
+              className={cn('whitespace-nowrap text-body-sm leading-[14px]', esActiva ? 'font-semibold text-neutral-900' : 'text-neutral-600')}
             >
               {TITULO_OPERACION[tipo]}
             </span>

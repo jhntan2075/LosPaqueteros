@@ -265,7 +265,7 @@ const FraccionesDelPedido: React.FC<{ pedido: PedidoOperacion; resaltada?: strin
           />
         ))}
       </ul>
-      {resaltada && <p className="text-caption text-primary-600">En el mapa se resalta solo la ruta de la fracción {resaltada}.</p>}
+      {resaltada && <p className="text-body-sm text-primary-600">En el mapa se resalta solo la ruta de la fracción {resaltada}.</p>}
     </div>
   );
 };

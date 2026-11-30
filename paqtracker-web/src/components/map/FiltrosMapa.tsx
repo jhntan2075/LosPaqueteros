@@ -46,7 +46,7 @@ const Grupo: React.FC<{ titulo: string; nota?: string; children: React.ReactNode
       <span className="block font-semibold text-body-sm text-neutral-900 mb-1.5">{titulo}</span>
     </legend>
     <div className="flex flex-wrap gap-1.5">{children}</div>
-    {nota && <p className="mt-1.5 text-caption text-neutral-600">{nota}</p>}
+    {nota && <p className="mt-1.5 text-body-sm text-neutral-600">{nota}</p>}
   </fieldset>
 );
 
@@ -117,7 +117,7 @@ export const FiltrosMapa: React.FC<FiltrosMapaProps> = ({ filtros, conteos, onCa
       </Grupo>
 
       <footer className="px-3 py-2.5 flex items-center gap-2">
-        <p role="status" className="text-caption text-neutral-600 tabular-nums">
+        <p role="status" className="text-body-sm text-neutral-600 tabular-nums">
           {conteos.unidades.visibles} de {conteos.unidades.total} unidades en el mapa · {conteos.almacenes.visibles} de{' '}
           {conteos.almacenes.total} almacenes
         </p>

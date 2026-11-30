@@ -90,7 +90,7 @@ export const TotalesEstado: React.FC<TotalesEstadoProps> = ({ foco, onElegir }) 
           key={t.etiqueta}
           {...boton(t)}
           className={cn(
-            'min-h-6 border-l-[3px] pl-2 text-left text-caption leading-[14px] outline-none focus-visible:ring-2 focus-visible:ring-primary-600',
+            'min-h-6 border-l-[3px] pl-2 text-left text-body-sm leading-[14px] outline-none focus-visible:ring-2 focus-visible:ring-primary-600',
             t.clase,
             mismoFoco(foco, t.foco) ? 'bg-primary-100 text-primary-700' : 'text-neutral-600 hover:bg-neutral-50',
           )}
@@ -119,7 +119,7 @@ export const TotalesEstado: React.FC<TotalesEstadoProps> = ({ foco, onElegir }) 
               key={t.etiqueta}
               {...boton(t)}
               className={cn(
-                'min-h-6 rounded-control px-2 py-1 text-left text-caption leading-4 outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1',
+                'min-h-6 rounded-control px-2 py-1 text-left text-body-sm leading-4 outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1',
                 t.valor > 0 ? cn(t.clase, 'text-sobre-color') : 'bg-neutral-100 text-neutral-700',
                 mismoFoco(foco, t.foco) && 'ring-2 ring-neutral-900 ring-offset-1',
               )}
@@ -135,7 +135,7 @@ export const TotalesEstado: React.FC<TotalesEstadoProps> = ({ foco, onElegir }) 
         <h3 className="text-body font-semibold text-neutral-900">{flota.total} unidades</h3>
         {celdas(unidades)}
         <div className="flex flex-wrap items-center justify-between gap-x-2">
-          <p className="text-caption tabular-nums text-neutral-600">
+          <p className="text-body-sm tabular-nums text-neutral-600">
             {entregas.porcentaje === null
               ? 'Cumplimiento —'
               : `Cumplimiento ${formatearPorcentaje(entregas.porcentaje)}: ${entregas.aTiempo} a tiempo, ${entregas.conRetraso} con retraso`}

@@ -63,7 +63,7 @@ export const DialogoAyudaOperacion: React.FC<DialogoAyudaProps> = ({ onCerrar, a
           <input type="checkbox" checked={atajosActivos} onChange={(e) => onCambiarAtajos(e.target.checked)} />
           Atajos de teclado
         </label>
-        <p className="-mt-2 text-caption text-neutral-600">Al desactivarlos, Esc sigue funcionando.</p>
+        <p className="-mt-2 text-body-sm text-neutral-600">Al desactivarlos, Esc sigue funcionando.</p>
         <table className="w-full text-body-sm">
           <caption className="sr-only">Atajos de teclado</caption>
           <thead>
