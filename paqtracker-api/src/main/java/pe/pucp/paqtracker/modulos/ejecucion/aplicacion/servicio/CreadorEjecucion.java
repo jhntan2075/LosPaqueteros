@@ -51,12 +51,27 @@ public class CreadorEjecucion {
      * @param flota             composicion de la flota
      * @return motor registrado y preparado, en estado CONFIGURADA
      * @throws OperacionNoPermitidaException si ya se alcanzo el maximo de simulaciones simultaneas
-     * @throws SolicitudInvalidaException    si la flota esta vacia o excede el tope por tipo
+     * @throws SolicitudInvalidaException    si la flota esta vacia
      */
     public MotorEjecucion crear(String id, String nombre, TipoEscenario tipo, AlgoritmoPlanificacion algoritmo,
                                 LocalDate fechaInicio, LocalTime horaInicio, int dias, double factorAceleracion,
                                 DatosEscenario datos,
                                 ComposicionFlota flota) {
+        return crear(id, nombre, tipo, algoritmo, fechaInicio, horaInicio, dias, factorAceleracion, datos, flota, null);
+    }
+
+    /**
+     * Igual que el alta comun, pero sin horizonte fijo si se da de donde salen los tramos siguientes: la
+     * ejecucion carga un tramo de {@code dias} dias cada vez que se acerca a su fin.
+     *
+     * @param tramos de donde salen los tramos siguientes; null para un horizonte fijo
+     * @return motor registrado y preparado, en estado CONFIGURADA
+     * @see #crear(String, String, TipoEscenario, AlgoritmoPlanificacion, LocalDate, LocalTime, int, double,
+     *      DatosEscenario, ComposicionFlota)
+     */
+    public MotorEjecucion crear(String id, String nombre, TipoEscenario tipo, AlgoritmoPlanificacion algoritmo,
+                                LocalDate fechaInicio, LocalTime horaInicio, int dias, double factorAceleracion,
+                                DatosEscenario datos, ComposicionFlota flota, FuenteTramos tramos) {
         validarFlota(flota);
         if (tipo != TipoEscenario.DIA_A_DIA && registro.contarSimulacionesActivas() >= parametros.maxSimultaneas()) {
             throw new OperacionNoPermitidaException("Ya hay " + parametros.maxSimultaneas()
@@ -65,18 +80,16 @@ public class CreadorEjecucion {
         ConfiguracionMotor configuracion = new ConfiguracionMotor(id, nombre, tipo, algoritmo, fechaInicio, horaInicio, dias,
                 factorAceleracion, parametros.scSegundos(), parametros.saMinutos(), parametros.maxPasosPorTick(),
                 relojPared.instant(), flota);
-        MotorEjecucion motor = fabrica.crear(configuracion, datos, tipo == TipoEscenario.COLAPSO_LOGISTICO);
+        MotorEjecucion motor = fabrica.crear(configuracion, datos, tipo == TipoEscenario.COLAPSO_LOGISTICO, tramos);
         motor.preparar();
         registro.agregar(motor);
         return motor;
     }
 
     private void validarFlota(ComposicionFlota flota) {
-        int tope = parametros.maxUnidadesPorTipo();
-        if (flota.total() == 0 || flota.autos() > tope || flota.motos() > tope || flota.bicicletas() > tope) {
-            throw new SolicitudInvalidaException("La flota debe tener al menos una unidad y hasta " + tope
-                    + " por tipo: autos=" + flota.autos() + ", motos=" + flota.motos()
-                    + ", bicicletas=" + flota.bicicletas());
+        if (flota.total() == 0) {
+            throw new SolicitudInvalidaException("La flota debe tener al menos una unidad: autos=" + flota.autos()
+                    + ", motos=" + flota.motos() + ", bicicletas=" + flota.bicicletas());
         }
     }
 }

@@ -5,13 +5,14 @@ import { DialogoConfirmacion } from '../modals/DialogoConfirmacion';
 import { Boton, Insignia } from '../ui';
 import { cn } from '../../lib/clases';
 import { ESTADO_CORRIDA } from './estadoCorrida';
+import { SelectorVelocidad } from './SelectorVelocidad';
 import { formatearCronometro, formatearDiasHoras, formatearFechaLarga, formatearHora } from '../../lib/formato';
 import type { EscenarioSimulacion, EstadoCorrida, MarcaAvance } from '../../types/simulacion';
 
 // Franjas superiores de la corrida (Figma "Corrida de Simulación" y "· Hasta el colapso"), compactadas para
-// dejar el alto al mapa: la franja de modo (título, estado y acciones; 36 px) y, debajo, los dos pares de tiempos
-// con el avance al lado (58 px; si no caben, el avance baja a otra línea).
-// No hay controles de velocidad: el factor k lo fija el servidor para todos los que observan.
+// dejar el alto al mapa: la franja de modo (título, estado, velocidad y acciones; 36 px) y, debajo, los dos pares
+// de tiempos con el avance al lado (58 px; si no caben, el avance baja a otra línea).
+// La velocidad (factor k) se cambia en el servidor y vale para todos los que observan la corrida.
 
 const DIA_MS = 24 * 3600 * 1000;
 /** La simulación de periodo debe correr en 30–60 min reales (DA-08). */
@@ -37,6 +38,8 @@ interface EncabezadoCorridaProps {
   onVerInforme: () => void;
   /** Sin conexión con el servidor, detener la corrida no tiene efecto: el botón se deshabilita. */
   conectado?: boolean;
+  /** Cambia la velocidad k en el servidor; sin él no se muestra el control. */
+  onCambiarVelocidad?: (factor: number) => Promise<void>;
 }
 
 // Jerarquía de los tiempos (C16, la verifica rubrica.tiempos-flota.test.tsx por clase): etiquetas 11 px <
@@ -82,9 +85,11 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
   onSalir,
   onVerInforme,
   conectado = true,
+  onCambiarVelocidad,
 }) => {
   const [confirmandoDetener, setConfirmandoDetener] = useState(false);
   const [deteniendo, setDeteniendo] = useState(false);
+  const [cambiandoVelocidad, setCambiandoVelocidad] = useState(false);
   const colapso = estado === 'COLAPSO';
   /** Completada o detenida: la corrida ya no avanza. */
   const terminada = estado === 'COMPLETADA' || estado === 'DETENIDA';
@@ -98,7 +103,9 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
   const estimadoMin = estimadoTotalRealMs / 60_000;
   const enVentana = estimadoMin >= VENTANA_EJECUCION_MIN.minima && estimadoMin <= VENTANA_EJECUCION_MIN.maxima;
   const porcentaje = Math.round(progreso * 100);
-  const dia = Math.min(diasTotales, Math.floor(simuladoMs / DIA_MS) + 1);
+  // Sin horizonte fijo el día no se acota a los días cargados al inicio: la corrida sigue cargando datos.
+  const diaSimulado = Math.floor(simuladoMs / DIA_MS) + 1;
+  const dia = sinHorizonteFijo ? diaSimulado : Math.min(diasTotales, diaSimulado);
   const pasoRotulo = Math.max(1, Math.ceil(diasTotales / ROTULOS_MAXIMOS));
   const titulo = colapso ? 'Simulación — colapso' : escenario === 'COLAPSO_LOGISTICO' ? 'Simulación — hasta el colapso' : `Simulación ${diasTotales} días`;
   const estadoCorrida = ESTADO_CORRIDA[estado];
@@ -112,31 +119,61 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
       : estado === 'DETENIDA'
         ? 'antes de terminar'
         : `reloj acelerado ×${factorAceleracion}`;
+  /** Mientras corre, quien observa puede cambiar la velocidad. */
+  const conVelocidad = estado === 'EJECUCION' && onCambiarVelocidad !== undefined;
   const ventana = `${VENTANA_EJECUCION_MIN.minima}–${VENTANA_EJECUCION_MIN.maxima} min`;
   const duracion = `Duración estimada ${formatearCronometro(estimadoTotalRealMs)}${enVentana ? '' : `, fuera de ${ventana}`}`;
 
   return (
     <div className="shrink-0">
-      {/* Franja de modo: dice que es una simulación y en qué estado está, y reúne sus acciones. */}
+      {/* Franja de modo: dice que es una simulación y en qué estado está, y reúne su velocidad y sus acciones. */}
       <div
         data-franja="modo"
-        className={cn('flex min-h-9 items-center gap-2 px-4 py-1 text-body-sm text-sobre-color max-sm:px-2', colapso ? 'bg-critical-600' : 'bg-primary-600')}
+        className={cn('flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-1 text-body-sm text-sobre-color max-sm:px-2', colapso ? 'bg-critical-600' : 'bg-primary-600')}
       >
         <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-sobre-color" />
         <h1 className="truncate text-body-sm font-semibold">{titulo}</h1>
-        <span className="truncate tabular-nums max-lg:hidden">
-          · {formatearFechaLarga(inicio, false)} → {colapso ? `Colapso ${formatearFechaLarga(relojSimulado, false)}` : formatearFechaLarga(fin, false)}
+        <span className="truncate tabular-nums max-xl:hidden">
+          · {formatearFechaLarga(inicio, false)} →{' '}
+          {colapso
+            ? `Colapso ${formatearFechaLarga(relojSimulado, false)}`
+            : sinHorizonteFijo
+              ? terminada
+                ? formatearFechaLarga(relojSimulado, false)
+                : 'sin fecha de fin'
+              : formatearFechaLarga(fin, false)}
         </span>
         <span className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap">
           <span className="font-semibold">{estadoCorrida.texto}</span>
-          <span className="max-md:hidden">· {detalleEstado}</span>
+          {!conVelocidad && <span className="max-md:hidden">· {detalleEstado}</span>}
           {escenario === 'SIMULACION_PERIODO' && !colapso && (
-            <span className="flex items-center gap-1.5 max-xl:hidden" title={`La simulación de periodo debe durar entre ${ventana}`}>
+            <span className="flex items-center gap-1.5 max-2xl:hidden" title={`La simulación de periodo debe durar entre ${ventana}`}>
               <span aria-hidden="true">{enVentana ? '·' : '▲'}</span>
               <span className="tabular-nums">{duracion}</span>
             </span>
           )}
         </span>
+        {conVelocidad && (
+          <span className="flex items-center gap-1.5 whitespace-nowrap max-md:order-last max-md:basis-full max-md:justify-center">
+            <span title="Vale para todos los que observan la corrida">Velocidad</span>
+            <SelectorVelocidad
+              compacto
+              valor={factorAceleracion}
+              etiqueta="Velocidad de la simulación, para todos los que observan"
+              deshabilitado={!conectado || cambiandoVelocidad}
+              onCambiar={async (factor) => {
+                setCambiandoVelocidad(true);
+                await onCambiarVelocidad?.(factor);
+                setCambiandoVelocidad(false);
+              }}
+            />
+          </span>
+        )}
+        {estado === 'EJECUCION' && errorDetener && !confirmandoDetener && (
+          <span role="alert" className="font-semibold max-md:order-last max-md:basis-full">
+            {errorDetener}
+          </span>
+        )}
         <Boton variante="secundario" tamano="sm" icono={ArrowLeft} onClick={onSalir} aria-label="Otras simulaciones" title="Otras simulaciones" className={cn('ml-2', BOTON_FRANJA)}>
           <span className="max-sm:sr-only">Otras simulaciones</span>
         </Boton>
@@ -170,7 +207,7 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
                 {formatearFechaLarga(relojSimulado)}
               </span>
               <Insignia tono={colapso ? 'critical' : 'primary'} contorno={colapso} className="tabular-nums max-sm:hidden">
-                {colapso ? `Día simulado ${dia}` : `Día ${dia} de ${diasTotales}`}
+                {colapso || sinHorizonteFijo ? `Día simulado ${dia}` : `Día ${dia} de ${diasTotales}`}
               </Insignia>
             </span>
           </Bloque>
@@ -182,10 +219,15 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
           <Bloque etiqueta="Fecha y hora real">
             <RelojReal className="text-[16px] font-semibold leading-6 tabular-nums text-neutral-900" />
           </Bloque>
-          <Bloque etiqueta={colapso || terminada ? 'Tiempo real / Estado' : 'Tiempo real transcurrido / Restante'}>
+          <Bloque
+            etiqueta={colapso || terminada ? 'Tiempo real / Estado' : sinHorizonteFijo ? 'Tiempo real transcurrido' : 'Tiempo real transcurrido / Restante'}
+          >
             <span className={VALOR_TRANSCURRIDO}>
               {formatearCronometro(transcurridoRealMs)}
-              <span className="font-normal text-neutral-600"> · {colapso || terminada ? 'terminada' : `~${formatearCronometro(restanteRealMs)} restante`}</span>
+              <span className="font-normal text-neutral-600">
+                {' · '}
+                {colapso || terminada ? 'terminada' : sinHorizonteFijo ? 'hasta el colapso' : `~${formatearCronometro(restanteRealMs)} restante`}
+              </span>
             </span>
           </Bloque>
         </TarjetaTiempo>

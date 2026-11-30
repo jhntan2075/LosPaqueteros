@@ -182,6 +182,7 @@ export type TipoEventoApi =
   | 'UNIDAD_AVERIADA'
   | 'TRASBORDO'
   | 'UNIDAD_REINCORPORADA'
+  | 'VELOCIDAD_CAMBIADA'
   | 'EJECUCION_FINALIZADA';
 
 /** Evento de /topic/ejecuciones/{id}/eventos. */
@@ -284,6 +285,8 @@ export interface SolicitudEjecucionApi {
   flota?: ComposicionFlotaApi;
   /** Lote del archivo de pedidos subido para esta corrida; sin él, solo pedidos del sistema. */
   lotePedidos?: string;
+  /** Velocidad k elegida (una de VELOCIDADES); sin ella, la configurada en el servidor. */
+  factorAceleracion?: number;
 }
 
 export interface PedidoApi {

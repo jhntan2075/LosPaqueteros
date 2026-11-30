@@ -144,9 +144,11 @@ pendientes, resaltado, seguimiento. En celular, "sin pedidos pendientes" va en l
 Usa el mismo espacio de trabajo que Operación (`AreaMapaPanel`): mapa, controles en los márgenes, barra de pestañas
 con anillos, panel y botón de ocultar. Un cambio en ese componente vale para las dos pantallas. Lo que la distingue:
 
-- **Franja de modo** (36 px; azul, roja en el colapso): título (`h1`), fechas, estado, aceleración, duración
-  estimada frente a la ventana de 30–60 min y las acciones ("Otras simulaciones", "Detener simulación" o "Ver
-  informe"). En celular las acciones quedan como íconos con nombre. Dice siempre que no es la operación real.
+- **Franja de modo** (36 px; azul, roja en el colapso): título (`h1`), fechas (desde 1280 px), estado, velocidad
+  (selector ×180 a ×3600 mientras corre, para todos los que observan), duración estimada frente a la ventana de
+  30–60 min (desde 1536 px) y las acciones ("Otras simulaciones", "Detener simulación" o "Ver informe"). Bajo
+  768 px la velocidad baja a una segunda línea y las acciones quedan como íconos con nombre. Dice siempre que no es
+  la operación real.
 - **Tiempos y avance** (C12–C16): los pares simulado y real y, al lado, el avance de la corrida; si no cabe, baja
   a otra línea. La leyenda de las marcas se muestra desde 1536 px (cada marca la dice también al pasar el mouse).
 - **Sin barra inferior.** El estado de la corrida está en la franja; el dato atrasado o sin conexión se avisa sobre

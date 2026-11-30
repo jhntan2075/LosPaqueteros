@@ -45,8 +45,11 @@ paqtracker:
   datos:
     # Ventas: semilla de la base. Al arrancar se cargan a la tabla pedido los meses que aun no tiene; despues el
     # sistema lee los pedidos de la base. Los archivos subidos (CU-02) van a la base como lote de una corrida.
-    ventas: ${APP_DATOS_VENTAS:datos/ventas.v20260909}
+    ventas: ${APP_DATOS_VENTAS:datos/ventas.v20261126}
     bloqueos: ${APP_DATOS_BLOQUEOS:datos/bloqueos.v20260909}
+    # Mantenimiento preventivo (aaaammdd:TA01): semilla de la tabla mantenimiento. Al arrancar la tabla se
+    # iguala al archivo (o a los mant.preventivo*.txt de la carpeta); las ejecuciones lo leen de la base.
+    mantenimiento: ${APP_DATOS_MANTENIMIENTO:datos/mant.preventivo.09.10.txt}
   ejecucion:
     zona-horaria: ${APP_ZONA_HORARIA:America/Lima}
     # Sc: segundos reales entre dos difusiones del estado
@@ -60,7 +63,6 @@ paqtracker:
     dias-colapso: ${APP_DIAS_COLAPSO:30}
     max-pasos-por-tick: ${APP_MAX_PASOS_POR_TICK:4}
     max-simultaneas: ${APP_MAX_SIMULACIONES:3}
-    max-unidades-por-tipo: ${APP_MAX_UNIDADES_POR_TIPO:50}
     dia-a-dia-activo: ${APP_DIA_A_DIA_ACTIVO:true}
   planificador:
     algoritmo: ${PLANIFICADOR_ALGORITMO:GA}

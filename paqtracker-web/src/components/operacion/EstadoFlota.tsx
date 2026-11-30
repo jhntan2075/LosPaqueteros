@@ -48,6 +48,7 @@ const FILTROS_UNIDAD: { valor: FiltroUnidad; etiqueta: string }[] = [
   { valor: 'EN_REFRIGERIO', etiqueta: 'En refrigerio' },
   { valor: 'FUERA_DE_TURNO', etiqueta: 'Fuera de turno' },
   { valor: 'AVERIADA', etiqueta: 'Averiadas' },
+  { valor: 'EN_MANTENIMIENTO', etiqueta: 'En mantenimiento' },
 ];
 
 /** Sentido con que arranca cada criterio: lo más útil primero (más ocupadas, salidas y llegadas más próximas). */
@@ -135,6 +136,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
     { clave: 'disp', etiqueta: 'disponibles', valor: flota.disponibles, color: 'bg-neutral-300' },
     { clave: 'turno', etiqueta: 'fuera de turno', valor: flota.fueraDeTurno, color: 'bg-neutral-200' },
     { clave: 'aver', etiqueta: 'averiadas', valor: flota.averiadas.length, color: 'bg-critical-600' },
+    { clave: 'mant', etiqueta: 'en mantenimiento', valor: flota.enMantenimiento.length, color: 'bg-warn-500' },
   ];
   const visibles = segmentos.filter((s) => s.valor > 0 || s.clave === 'ruta' || s.clave === 'disp');
 
@@ -157,6 +159,11 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
       color: 'gris' as const,
       titulo: `${unidades(flota.enRefrigerio.length)} en refrigerio`,
       detalle: flota.enRefrigerio.map((u) => `${capitalizar(UNIDADES[u.tipo].nombre)} ${u.codigo}`).join(' · '),
+    },
+    flota.enMantenimiento.length > 0 && {
+      color: 'ambar' as const,
+      titulo: `${unidades(flota.enMantenimiento.length)} en mantenimiento preventivo`,
+      detalle: `${flota.enMantenimiento.map((u) => `${capitalizar(UNIDADES[u.tipo].nombre)} ${u.codigo}`).join(' · ')} · vuelven mañana`,
     },
   ].filter(Boolean) as { color: 'rojo' | 'ambar' | 'gris'; titulo: string; detalle: string }[];
 
@@ -411,10 +418,10 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
           </p>
         </section>
 
-        {/* En Operación solo queda lo que no está en Estado: unidades llenas y en refrigerio. */}
+        {/* En el panel compacto solo queda lo que no está en Estado: unidades llenas, en refrigerio y en mantenimiento. */}
         {(!compacta || atencion.length > 0) && (
           <section className="px-3 pt-3 pb-3.5 border-b border-neutral-200 flex flex-col gap-3">
-            <TituloSeccion derecha={atencion.length}>{compacta ? 'Carga completa y refrigerio' : 'Requiere atención'}</TituloSeccion>
+            <TituloSeccion derecha={atencion.length}>{!compacta ? 'Requiere atención' : flota.enMantenimiento.length > 0 ? 'Carga, refrigerio y mantenimiento' : 'Carga completa y refrigerio'}</TituloSeccion>
             {atencion.length === 0 && <p className="font-sans text-body-sm text-neutral-600">Ninguna unidad requiere atención.</p>}
             {atencion.map((item) => (
               <FilaConBarra key={item.titulo} color={item.color} titulo={item.titulo} detalle={item.detalle} detalleMono />

@@ -45,6 +45,7 @@ const NOMBRE_UNIDADES_FOCO: Record<EstadoUnidad, [string, string]> = {
   DISPONIBLE: ['unidad disponible', 'unidades disponibles'],
   FUERA_DE_TURNO: ['unidad fuera de turno', 'unidades fuera de turno'],
   AVERIADA: ['unidad averiada', 'unidades averiadas'],
+  EN_MANTENIMIENTO: ['unidad en mantenimiento', 'unidades en mantenimiento'],
 };
 
 const etiqueta = (nombre: [string, string], total: number, dibujados: number) => {

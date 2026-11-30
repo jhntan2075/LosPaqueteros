@@ -2,12 +2,14 @@ import React, { useRef, useState } from 'react';
 import { ArrowRight, Play, RefreshCw } from 'lucide-react';
 import { UNIDADES } from '../../config/dominio';
 import { NOMBRE_HOLGURA, RANGO_HOLGURA } from '../../config/glosario';
+import { VELOCIDAD_POR_DEFECTO, VELOCIDADES, minutosReales } from '../../config/velocidad';
 import { mensajeDeError, useEjecuciones } from '../../hooks/useEjecuciones';
 import { cn } from '../../lib/clases';
 import { formatearFechaLarga, formatearMiles } from '../../lib/formato';
 import { NOMBRE_REGISTRO, mesDeArchivo, subirArchivo } from '../../services/servicioArchivos';
 import type { ComposicionFlotaApi, EjecucionApi, EstadoEjecucionApi } from '../../types/api';
 import { IndicadorRadio } from '../layout/IndicadorRadio';
+import { SelectorVelocidad } from './SelectorVelocidad';
 import { Aviso, Boton, Campo, EncabezadoPagina, Entrada, FilaDato, Insignia, Pestanas, Tarjeta, type Tono } from '../ui';
 import type { ArchivoCargado, EscenarioSimulacion, TipoArchivo } from '../../types/simulacion';
 
@@ -15,10 +17,9 @@ import type { ArchivoCargado, EscenarioSimulacion, TipoArchivo } from '../../typ
 // simulación en paqtracker-api o abre una existente: cualquier dispositivo puede ver cualquier corrida.
 
 const DIAS_PERIODO = 5;
-const MAXIMO_POR_TIPO = 50;
 
 const ESCENARIOS: { valor: EscenarioSimulacion; titulo: string; descripcion: string }[] = [
-  { valor: 'SIMULACION_PERIODO', titulo: 'Simulación 5 días', descripcion: 'Comprime 5 días de operación en 30–60 min de ejecución.' },
+  { valor: 'SIMULACION_PERIODO', titulo: 'Simulación 5 días', descripcion: 'Comprime 5 días de operación; la duración depende de la velocidad.' },
   { valor: 'COLAPSO_LOGISTICO', titulo: 'Hasta el colapso', descripcion: 'Corre hasta el primer pedido imposible de entregar en plazo.' },
 ];
 
@@ -198,20 +199,33 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
   const [hora, setHora] = useState('00:00');
   const [archivos, setArchivos] = useState<Partial<Record<TipoArchivo, ArchivoCargado>>>({});
   const [subiendo, setSubiendo] = useState<TipoArchivo | null>(null);
-  const [flota, setFlota] = useState<ComposicionFlotaApi>({ autos: UNIDADES.AUTO.cantidad, motos: UNIDADES.MOTO.cantidad, bicicletas: UNIDADES.BICICLETA.cantidad });
+  // Texto de cada entrada tal como se escribe (sin ceros a la izquierda): un input numérico controlado
+  // con valor 0 mostraba "01" al teclear 1, porque el número no cambiaba de 1 a 1 y React no lo reescribía.
+  const [textoFlota, setTextoFlota] = useState<Record<keyof ComposicionFlotaApi, string>>({
+    autos: String(UNIDADES.AUTO.cantidad),
+    motos: String(UNIDADES.MOTO.cantidad),
+    bicicletas: String(UNIDADES.BICICLETA.cantidad),
+  });
+  const flota: ComposicionFlotaApi = {
+    autos: Number(textoFlota.autos) || 0,
+    motos: Number(textoFlota.motos) || 0,
+    bicicletas: Number(textoFlota.bicicletas) || 0,
+  };
+  const [velocidad, setVelocidad] = useState(VELOCIDAD_POR_DEFECTO);
+  const opcionVelocidad = VELOCIDADES.find((v) => v.factor === velocidad) ?? VELOCIDADES[0];
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const inicio = fecha && hora ? new Date(`${fecha}T${hora}`) : null;
   const inicioValido = inicio !== null && !Number.isNaN(inicio.getTime());
   const totalFlota = flota.autos + flota.motos + flota.bicicletas;
-  const flotaValida = totalFlota > 0 && [flota.autos, flota.motos, flota.bicicletas].every((n) => n >= 0 && n <= MAXIMO_POR_TIPO);
+  const flotaValida = totalFlota > 0;
   const archivosValidos = Object.values(archivos).every((a) => a.guardado);
   const listo = inicioValido && flotaValida && archivosValidos && subiendo === null && !enviando;
 
   const faltantes = [
     !inicioValido && 'la fecha de inicio',
-    !flotaValida && `una flota de 1 a ${MAXIMO_POR_TIPO} unidades por tipo`,
+    !flotaValida && 'una flota de al menos 1 unidad',
     !archivosValidos && 'archivos sin errores',
   ].filter(Boolean) as string[];
 
@@ -245,6 +259,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
         dias: escenario === 'SIMULACION_PERIODO' ? DIAS_PERIODO : undefined,
         flota,
         lotePedidos: archivos.pedidos?.lote ?? undefined,
+        factorAceleracion: velocidad,
       });
       onAbrir(ejecucion);
     } catch (e) {
@@ -254,7 +269,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
   };
 
   const cambiarFlota = (clave: keyof ComposicionFlotaApi, valor: string) =>
-    setFlota((previa) => ({ ...previa, [clave]: Math.max(0, Math.round(Number(valor)) || 0) }));
+    setTextoFlota((previa) => ({ ...previa, [clave]: valor.replace(/\D/g, '').replace(/^0+(?=\d)/, '') }));
 
   const resumenArchivo = (tipo: TipoArchivo) => {
     const a = archivos[tipo];
@@ -360,16 +375,25 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
                       <Campo key={clave} htmlFor={`flota-${clave}`} etiqueta={etiqueta}>
                         <Entrada
                           id={`flota-${clave}`}
-                          type="number"
-                          min={0}
-                          max={MAXIMO_POR_TIPO}
-                          value={flota[clave]}
+                          inputMode="numeric"
+                          value={textoFlota[clave]}
                           onChange={(e) => cambiarFlota(clave, e.target.value)}
                           className="w-24 tabular-nums"
                         />
                       </Campo>
                     ))}
                   </div>
+                </Seccion>
+
+                <Seccion numero="05" titulo="Velocidad" resumen={opcionVelocidad.etiqueta}>
+                  <SelectorVelocidad valor={velocidad} onCambiar={setVelocidad} className="self-start" />
+                  <p className="text-body-sm text-neutral-600">
+                    {opcionVelocidad.ritmo} de simulación.{' '}
+                    {escenario === 'SIMULACION_PERIODO'
+                      ? `Los ${DIAS_PERIODO} días tardan unos ${Math.round(minutosReales(DIAS_PERIODO, velocidad))} min reales.`
+                      : 'Corre hasta el colapso: a más velocidad, antes llega.'}{' '}
+                    Puedes cambiarla mientras corre.
+                  </p>
                 </Seccion>
               </>
             )}
@@ -383,6 +407,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
                 <FilaResumen etiqueta="Pedidos" valor={resumenArchivo('pedidos')} />
                 <FilaResumen etiqueta="Bloqueos" valor={resumenArchivo('bloqueos')} />
                 <FilaResumen etiqueta="Flota" valor={`${flota.autos} autos · ${flota.motos} motos · ${flota.bicicletas} bicis`} />
+                <FilaResumen etiqueta="Velocidad" valor={`${opcionVelocidad.etiqueta} · ${opcionVelocidad.ritmo}`} />
                 <FilaResumen
                   etiqueta="Semáforo de holgura"
                   valor={`${NOMBRE_HOLGURA.ROJO} ${RANGO_HOLGURA.ROJO} · ${NOMBRE_HOLGURA.AMBAR} ${RANGO_HOLGURA.AMBAR}`}

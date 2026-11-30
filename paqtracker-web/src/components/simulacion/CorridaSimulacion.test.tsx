@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContextoAverias } from '../../hooks/useAverias';
 import { ContextoAvisos } from '../../hooks/useAvisos';
 import { CONSULTA_CELULAR } from '../../hooks/useConsultaMedios';
-import { averiasFalsas, datosRubrica, prepararEntornoMapa } from '../../test/rubrica/escenario';
+import { averiasFalsas, datosRubrica, mensajeRubrica, prepararEntornoMapa } from '../../test/rubrica/escenario';
 import type { EjecucionApi, MensajeEstadoApi } from '../../types/api';
 import type { DatosOperacion } from '../../types/operacion';
 import { CorridaSimulacion } from './CorridaSimulacion';
@@ -143,6 +143,32 @@ describe('Simulación · colapso', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ocultar panel' }));
     expect(screen.queryByRole('complementary')).toBeNull();
     expect(screen.getByRole('button', { name: 'Ver diagnóstico del colapso' })).toBeTruthy();
+  });
+});
+
+describe('Simulación · con lo agregado en main', () => {
+  it('la velocidad se cambia desde la franja y ocupa el sitio del texto del reloj acelerado', () => {
+    const { container } = corrida();
+    const franjaDeModo = within(container.querySelector<HTMLElement>('[data-franja="modo"]')!);
+    expect(franjaDeModo.getByRole('group', { name: /Velocidad de la simulación/ })).toBeTruthy();
+    expect(franjaDeModo.getByRole('button', { name: '×180' }).getAttribute('aria-pressed')).toBe('true');
+    expect(franjaDeModo.queryByText(/reloj acelerado/)).toBeNull();
+  });
+
+  it('terminada la corrida no ofrece cambiar la velocidad', () => {
+    corrida({ estado: 'FINALIZADA' });
+    expect(screen.queryByRole('group', { name: /Velocidad de la simulación/ })).toBeNull();
+  });
+
+  it('una unidad en mantenimiento preventivo cuenta en los totales de Estado y en Flota', () => {
+    const base = datosRubrica().flota;
+    expect(base.length).toBe(4);
+    corrida({ unidades: mensajeRubrica().unidades!.map((u) => (u.codigo === 'A-02' ? { ...u, estado: 'EN_MANTENIMIENTO' } : u)) });
+    abrir(/^Estado/);
+    fireEvent.click(screen.getByRole('button', { name: 'En mantenimiento: 1' }));
+    expect(screen.getByText(/^Resaltado: 1 unidad en mantenimiento/)).toBeTruthy();
+    expect(screen.getByText('1 unidad en mantenimiento preventivo')).toBeTruthy();
+    expect(screen.getByText('Carga, refrigerio y mantenimiento')).toBeTruthy();
   });
 });
 

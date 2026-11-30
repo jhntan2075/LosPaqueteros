@@ -74,6 +74,9 @@ export const TotalesEstado: React.FC<TotalesEstadoProps> = ({ foco, onElegir }) 
     ...(flota.enRefrigerio.length > 0
       ? [{ etiqueta: 'Refrigerio', valor: flota.enRefrigerio.length, rotulo: 'en refrigerio', clase: 'border-neutral-500', foco: { tipo: 'unidades', estado: 'EN_REFRIGERIO' } } as Total]
       : []),
+    ...(flota.enMantenimiento.length > 0
+      ? [{ etiqueta: 'En mantenimiento', valor: flota.enMantenimiento.length, rotulo: 'en mantenimiento', clase: 'border-warn-500', foco: { tipo: 'unidades', estado: 'EN_MANTENIMIENTO' } } as Total]
+      : []),
     ...(flota.fueraDeTurno > 0
       ? [{ etiqueta: 'Fuera de turno', valor: flota.fueraDeTurno, rotulo: 'fuera de turno', clase: 'border-neutral-400', foco: { tipo: 'unidades', estado: 'FUERA_DE_TURNO' } } as Total]
       : []),
