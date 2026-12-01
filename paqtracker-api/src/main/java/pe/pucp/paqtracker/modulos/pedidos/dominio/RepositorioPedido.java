@@ -43,6 +43,12 @@ public interface RepositorioPedido {
     Set<YearMonth> mesesDelLote(String lote);
 
     /**
+     * @param lote lote de una corrida
+     * @return true si alguna simulacion ya tomo el lote
+     */
+    boolean tieneEjecucion(String lote);
+
+    /**
      * @param lote  lote
      * @param desde inicio, incluido
      * @param hasta fin, excluido

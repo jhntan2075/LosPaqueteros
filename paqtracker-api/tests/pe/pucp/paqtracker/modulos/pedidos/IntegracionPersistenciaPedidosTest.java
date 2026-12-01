@@ -59,6 +59,8 @@ class IntegracionPersistenciaPedidosTest {
             + "10d00h00m-10d03h00m:30,30,40,30\n";
     private static final int INICIO_BLOQUEO_PROPIO = 120;
     private static final int FIN_BLOQUEO_PROPIO = 300;
+    /** 4 dias (28 a 31 de marzo) desde el 28-mar 00:00. */
+    private static final int MINUTO_INICIO_ABRIL = 4 * 1440;
 
     @Autowired
     private CargaPedidosSistema carga;
@@ -170,6 +172,26 @@ class IntegracionPersistenciaPedidosTest {
 
         assertFalse(repositorioBloqueos.listarDelLote(loteBloqueos).isEmpty(),
                 "el lote de bloqueos atado a la corrida no es huerfano");
+    }
+
+    @Test
+    void cargarRango_loteDeDosMeses_cruzaDeMesConPedidosYBloqueosDeAmbos() {
+        byte[] ventas = "28d10h00m:12,14,c7001,03,36\n".getBytes(StandardCharsets.UTF_8);
+        byte[] ventasSiguiente = "01d06h00m:44,21,c7002,02,24\n".getBytes(StandardCharsets.UTF_8);
+        byte[] bloqueosMes = "28d00h00m-28d03h00m:10,10,10,20\n".getBytes(StandardCharsets.UTF_8);
+        byte[] bloqueosSiguiente = "01d00h00m-01d02h00m:30,30,40,30\n".getBytes(StandardCharsets.UTF_8);
+        String lote = importar.ejecutar("202603", ventas).lote();
+        importar.ejecutar("202604", ventasSiguiente, lote);
+        String loteBloqueos = importarBloqueos.ejecutar("202603", bloqueosMes).lote();
+        importarBloqueos.ejecutar("202604", bloqueosSiguiente, loteBloqueos);
+
+        // Del 28-mar a las 00:00, 5 dias: llega al 2-abr. Minuto 0 = 28-mar 00:00, 1-abr 00:00 = minuto 5760.
+        DatosEscenario datos = cargadorDatos.cargarRango(LocalDate.of(2026, 3, 28), LocalTime.MIDNIGHT, 5, lote,
+                loteBloqueos);
+
+        assertEquals(List.of("c7001", "c7002"), datos.pedidos().stream().map(Pedido::getCliente).toList());
+        assertEquals(List.of(0, MINUTO_INICIO_ABRIL),
+                datos.bloqueos().stream().map(Bloqueo::getInstanteInicio).sorted().toList());
     }
 
     @Test

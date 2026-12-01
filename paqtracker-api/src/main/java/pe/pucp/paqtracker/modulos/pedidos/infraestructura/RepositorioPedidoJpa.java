@@ -95,6 +95,11 @@ public class RepositorioPedidoJpa implements RepositorioPedido {
     }
 
     @Override
+    public boolean tieneEjecucion(String lote) {
+        return springData.contarVinculadosDelLote(lote) > 0;
+    }
+
+    @Override
     public List<PedidoRegistrado> listarDelLote(String lote, Instant desde, Instant hasta) {
         return springData.buscarDelLote(lote, aUtc(desde), aUtc(hasta)).stream()
                 .map(RepositorioPedidoJpa::aDominio).toList();
