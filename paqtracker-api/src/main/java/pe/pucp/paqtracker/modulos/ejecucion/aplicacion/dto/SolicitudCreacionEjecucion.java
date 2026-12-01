@@ -20,17 +20,20 @@ import java.time.LocalTime;
  *                      para usar solo los pedidos del sistema
  * @param factorAceleracion velocidad k elegida, una de {@link VelocidadSimulacion#PERMITIDAS}; null para la
  *                          configurada del escenario
+ * @param loteBloqueos  lote del archivo de bloqueos subido para esta corrida (POST /api/archivos/bloqueos), o null
+ *                      para simular sin bloqueos subidos
  */
 public record SolicitudCreacionEjecucion(@NotNull String tipoEscenario, @NotNull LocalDate fechaInicio,
                                          @Positive Integer dias, String algoritmo, @Valid ComposicionFlota flota,
-                                         LocalTime horaInicio, String lotePedidos, Double factorAceleracion) {
+                                         LocalTime horaInicio, String lotePedidos, Double factorAceleracion,
+                                         String loteBloqueos) {
 
     /**
-     * Solicitud sin velocidad elegida: se usa la configurada del escenario.
+     * Solicitud sin velocidad elegida ni bloqueos subidos: se usa la velocidad configurada del escenario.
      */
     public SolicitudCreacionEjecucion(String tipoEscenario, LocalDate fechaInicio, Integer dias, String algoritmo,
                                       ComposicionFlota flota, LocalTime horaInicio, String lotePedidos) {
-        this(tipoEscenario, fechaInicio, dias, algoritmo, flota, horaInicio, lotePedidos, null);
+        this(tipoEscenario, fechaInicio, dias, algoritmo, flota, horaInicio, lotePedidos, null, null);
     }
 
     /**

@@ -8,11 +8,12 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.servicio.CargaPedidosSistema;
+import pe.pucp.paqtracker.modulos.pedidos.dominio.RepositorioBloqueo;
 import pe.pucp.paqtracker.modulos.pedidos.dominio.RepositorioPedido;
 
 /**
  * Al terminar de iniciar la API, antes de que arranque el dia a dia: carga en la base los meses de ventas del
- * sistema que aun no tiene y borra los lotes subidos para simulaciones que nunca se crearon.
+ * sistema que aun no tiene y borra los lotes de pedidos y bloqueos subidos para simulaciones que nunca se crearon.
  */
 @Component
 public class ArranquePedidos {
@@ -24,14 +25,18 @@ public class ArranquePedidos {
 
     private final CargaPedidosSistema carga;
     private final RepositorioPedido repositorio;
+    private final RepositorioBloqueo repositorioBloqueos;
 
     /**
-     * @param carga       carga de los archivos de ventas del sistema
-     * @param repositorio persistencia de pedidos
+     * @param carga               carga de los archivos de ventas del sistema
+     * @param repositorio         persistencia de pedidos
+     * @param repositorioBloqueos persistencia de los bloqueos subidos
      */
-    public ArranquePedidos(CargaPedidosSistema carga, RepositorioPedido repositorio) {
+    public ArranquePedidos(CargaPedidosSistema carga, RepositorioPedido repositorio,
+                           RepositorioBloqueo repositorioBloqueos) {
         this.carga = carga;
         this.repositorio = repositorio;
+        this.repositorioBloqueos = repositorioBloqueos;
     }
 
     /**
@@ -44,6 +49,10 @@ public class ArranquePedidos {
         int huerfanos = repositorio.borrarLotesSinEjecucion();
         if (huerfanos > 0) {
             LOGGER.info("Se borraron {} pedidos de archivos subidos que ninguna simulacion uso", huerfanos);
+        }
+        int bloqueosHuerfanos = repositorioBloqueos.borrarLotesSinEjecucion();
+        if (bloqueosHuerfanos > 0) {
+            LOGGER.info("Se borraron {} bloqueos de archivos subidos que ninguna simulacion uso", bloqueosHuerfanos);
         }
     }
 }

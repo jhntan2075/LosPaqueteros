@@ -80,7 +80,7 @@ describe('Rúbrica · carga de datos por GUI', () => {
     fireEvent.change(screen.getByLabelText('Pedidos (ventas.AAAAMM.txt)'), { target: { files: [archivo] } });
 
     await waitFor(() => expect(subir).toHaveBeenCalledWith(archivo, '202603'));
-    expect(await screen.findByText(/Listo para esta simulación \(mes 202603\); no reemplaza los pedidos del sistema/)).toBeTruthy();
+    expect(await screen.findByText(/Guardado en la base para esta simulación \(mes 202603\)/)).toBeTruthy();
     expect(screen.getByText(/1 234 pedidos · 202603/)).toBeTruthy();
   });
 
@@ -94,7 +94,7 @@ describe('Rúbrica · carga de datos por GUI', () => {
     } as never);
     render(<ConfiguracionEscenario onAbrir={() => {}} />);
     fireEvent.change(screen.getByLabelText('Pedidos (ventas.AAAAMM.txt)'), { target: { files: [new File(['x'], 'ventas.202603.txt')] } });
-    await screen.findByText(/Listo para esta simulación/);
+    await screen.findByText(/Guardado en la base para esta simulación/);
     fireEvent.change(screen.getByLabelText(/Fecha de inicio/), { target: { value: '2026-03-03' } });
     fireEvent.click(botonEjecutar());
     await waitFor(() =>
@@ -102,7 +102,25 @@ describe('Rúbrica · carga de datos por GUI', () => {
     );
   });
 
-  it('G11 · sin archivo subido la corrida usa los pedidos del sistema (no envía lote)', async () => {
+  it('G11 · el archivo de bloqueos subido queda en la base y se envía su lote a la corrida', async () => {
+    vi.spyOn(clienteApi, 'subirBloqueos').mockResolvedValue({
+      mes: '202603',
+      registrosValidos: 3,
+      lineasInvalidas: [],
+      guardado: true,
+      lote: 'bloqueos-xyz',
+    } as never);
+    render(<ConfiguracionEscenario onAbrir={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Bloqueos (bloqueo.AAMM.txt)'), { target: { files: [new File(['x'], 'bloqueo.2603.txt')] } });
+    await screen.findByText(/Guardado en la base para esta simulación/);
+    fireEvent.change(screen.getByLabelText(/Fecha de inicio/), { target: { value: '2026-03-03' } });
+    fireEvent.click(botonEjecutar());
+    await waitFor(() =>
+      expect(clienteApi.crearEjecucion).toHaveBeenCalledWith(expect.objectContaining({ loteBloqueos: 'bloqueos-xyz' })),
+    );
+  });
+
+  it('G11 · sin archivo subido la corrida no envía lote: no hay datos precargados', async () => {
     render(<ConfiguracionEscenario onAbrir={() => {}} />);
     fireEvent.change(screen.getByLabelText(/Fecha de inicio/), { target: { value: '2026-03-03' } });
     fireEvent.click(botonEjecutar());
