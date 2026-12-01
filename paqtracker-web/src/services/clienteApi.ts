@@ -81,10 +81,12 @@ const enviarJson = <T>(ruta: string, cuerpo?: unknown) =>
     body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
   });
 
-const subirArchivo = (ruta: string, archivo: File, mes: string) => {
+const subirArchivo = (ruta: string, archivo: File, mes: string, lote?: string) => {
   const formulario = new FormData();
   formulario.append('file', archivo);
   formulario.append('mes', mes);
+  // Con lote, el servidor agrega este mes al lote ya subido en lugar de crear uno nuevo.
+  if (lote) formulario.append('lote', lote);
   return solicitar<ImportacionApi>(ruta, { method: 'POST', body: formulario });
 };
 
@@ -147,8 +149,9 @@ export const clienteApi = {
   reiniciarDiaADia: () => enviarJson<EjecucionApi>(`/ejecuciones/${ID_DIA_A_DIA}/reiniciar`),
 
   /** Mes en formato YYYYMM. */
-  subirVentas: (archivo: File, mes: string) => subirArchivo('/archivos/pedidos', archivo, mes),
-  subirBloqueos: (archivo: File, mes: string) => subirArchivo('/archivos/bloqueos', archivo, mes),
+  subirVentas: (archivo: File, mes: string, lote?: string) => subirArchivo('/archivos/pedidos', archivo, mes, lote),
+  subirBloqueos: (archivo: File, mes: string, lote?: string) =>
+    subirArchivo('/archivos/bloqueos', archivo, mes, lote),
 };
 
 /** Estado de la sesión que devuelve GET /api/sesion. */

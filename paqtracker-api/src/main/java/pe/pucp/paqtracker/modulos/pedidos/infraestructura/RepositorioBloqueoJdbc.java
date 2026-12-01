@@ -8,10 +8,14 @@ import pe.pucp.paqtracker.modulos.pedidos.dominio.RepositorioBloqueo;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Set;
 import java.util.TimeZone;
+import java.util.stream.Collectors;
 
 /**
  * Adaptador JDBC del puerto {@link RepositorioBloqueo}. Un archivo de bloqueos tiene cientos de lineas que se
@@ -26,6 +30,10 @@ public class RepositorioBloqueoJdbc implements RepositorioBloqueo {
             + "fin_minuto, puntos, cargado_en) VALUES (?, ?, ?, ?, ?, ?, ?)";
     private static final String LISTAR = "SELECT lote, mes_archivo, orden, inicio_minuto, fin_minuto, puntos "
             + "FROM bloqueo WHERE lote = ? ORDER BY mes_archivo, orden";
+    private static final String MESES = "SELECT DISTINCT mes_archivo FROM bloqueo WHERE lote = ?";
+    private static final String CONTAR_VINCULADOS = "SELECT COUNT(*) FROM bloqueo WHERE lote = ? "
+            + "AND ejecucion_id IS NOT NULL";
+    private static final DateTimeFormatter FORMATO_MES = DateTimeFormatter.ofPattern("yyyyMM");
     private static final String VINCULAR = "UPDATE bloqueo SET ejecucion_id = ? WHERE lote = ? "
             + "AND ejecucion_id IS NULL";
     private static final String BORRAR_SIN_EJECUCION = "DELETE FROM bloqueo WHERE ejecucion_id IS NULL";
@@ -62,6 +70,18 @@ public class RepositorioBloqueoJdbc implements RepositorioBloqueo {
         return jdbc.query(LISTAR, (fila, numero) -> new BloqueoRegistrado(fila.getString("lote"),
                 fila.getString("mes_archivo"), fila.getInt("orden"), fila.getInt("inicio_minuto"),
                 fila.getInt("fin_minuto"), fila.getString("puntos")), lote);
+    }
+
+    @Override
+    public Set<YearMonth> mesesDelLote(String lote) {
+        return jdbc.queryForList(MESES, String.class, lote).stream()
+                .map(mes -> YearMonth.parse(mes, FORMATO_MES)).collect(Collectors.toSet());
+    }
+
+    @Override
+    public boolean tieneEjecucion(String lote) {
+        Long vinculados = jdbc.queryForObject(CONTAR_VINCULADOS, Long.class, lote);
+        return vinculados != null && vinculados > 0;
     }
 
     @Override

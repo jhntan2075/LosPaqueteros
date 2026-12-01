@@ -66,6 +66,11 @@ public class RepositorioPedidoEnMemoria implements RepositorioPedido {
     }
 
     @Override
+    public boolean tieneEjecucion(String lote) {
+        return pedidos.stream().anyMatch(pedido -> Objects.equals(lote, pedido.lote()) && pedido.ejecucionId() != null);
+    }
+
+    @Override
     public List<PedidoRegistrado> listarDelLote(String lote, Instant desde, Instant hasta) {
         return pedidos.stream().filter(pedido -> Objects.equals(lote, pedido.lote()))
                 .filter(pedido -> !pedido.registradoEn().isBefore(desde) && pedido.registradoEn().isBefore(hasta))
