@@ -21,7 +21,7 @@ import {
   type Vista,
 } from '../../lib/malla';
 import { opcionesBusqueda, type OpcionBusqueda } from '../../lib/busquedaMapa';
-import { fueraDelAlmacen, ocupacionAlmacenes, ocupacionFlota } from '../../lib/operacion';
+import { almacenEn, fueraDelAlmacen, ocupacionAlmacenes, ocupacionFlota } from '../../lib/operacion';
 import { almacenPasaFiltros, cantidadFiltros, guardarFiltros, leerFiltros, SIN_FILTROS, unidadPasaFiltros, type FiltrosMapa as Filtros } from '../../lib/filtrosMapa';
 import { COLOR_STOCK, NIVELES_CARGA, nivelDeOcupacion, type NivelCarga } from '../../lib/semaforo';
 import { destinoResaltado, unidadesResaltadas, type SeleccionResaltable } from '../../lib/envios';
@@ -813,14 +813,6 @@ const DESPLAZAMIENTO_EN_ALMACEN_PX = 28;
 /** Distancia del centro de un almacén a su rótulo. */
 const ROTULO_ALMACEN_PX = 18;
 const ICONO = `scale(${ESCALA_ICONO})`;
-/** Tolerancia (km) para decir que una posición, que puede venir fraccionaria, está sobre un almacén. */
-const TOLERANCIA_NODO_KM = 0.01;
-
-/** Almacén sobre cuyo nodo está la posición, si lo hay. */
-const almacenEn = (posicion: { x: number; y: number }) =>
-  ALMACENES.find(
-    (a) => Math.abs(a.ubicacion.x - posicion.x) < TOLERANCIA_NODO_KM && Math.abs(a.ubicacion.y - posicion.y) < TOLERANCIA_NODO_KM,
-  );
 
 const fraccionRestante = (desde: Date, vuelve: Date, ahora: Date) => {
   const total = vuelve.getTime() - desde.getTime();
