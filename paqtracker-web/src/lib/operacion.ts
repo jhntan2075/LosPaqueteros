@@ -6,8 +6,27 @@ import type { AlmacenOperacion, DatosOperacion, PedidoOperacion, UnidadOperacion
 
 // Derivados puros del estado de operación (antes vivían en los datos de ejemplo).
 
-/** Unidad fuera del almacén (en ruta, en refrigerio o averiada): se dibuja en el mapa y puede llevar carga. */
-export const fueraDelAlmacen = (u: Pick<UnidadOperacion, 'estado'>) => u.estado !== 'DISPONIBLE' && u.estado !== 'FUERA_DE_TURNO';
+/** Distancia (km) por debajo de la cual una posición se considera sobre el nodo de un almacén. */
+const TOLERANCIA_NODO_KM = 0.01;
+
+/** Almacén sobre cuyo nodo está la posición, si lo hay. */
+export const almacenEn = (posicion: { x: number; y: number }) =>
+  ALMACENES.find(
+    (a) => Math.abs(a.ubicacion.x - posicion.x) < TOLERANCIA_NODO_KM && Math.abs(a.ubicacion.y - posicion.y) < TOLERANCIA_NODO_KM,
+  );
+
+/** Estados de una unidad detenida que, sobre el nodo de un almacén, la dejan dentro de él. */
+const DETENIDA_EN_ALMACEN: ReadonlySet<UnidadOperacion['estado']> = new Set(['EN_REFRIGERIO', 'EN_MANTENIMIENTO']);
+
+/**
+ * Unidad fuera del almacén (en ruta, averiada, o en refrigerio o mantenimiento lejos de un almacén): se dibuja
+ * en el mapa y puede llevar carga. En refrigerio o mantenimiento sobre el nodo de un almacén cuenta como dentro,
+ * igual que las disponibles: si no, en las horas de refrigerio decenas de unidades se apilan sobre el central.
+ */
+export const fueraDelAlmacen = (u: Pick<UnidadOperacion, 'estado' | 'posicion'>) => {
+  if (u.estado === 'DISPONIBLE' || u.estado === 'FUERA_DE_TURNO') return false;
+  return !(DETENIDA_EN_ALMACEN.has(u.estado) && almacenEn(u.posicion) !== undefined);
+};
 
 /** Nombre de una unidad para las listas y los detalles: "Moto M01". */
 export const nombreUnidad = (u: Pick<UnidadOperacion, 'tipo' | 'codigo'>) => `${capitalizar(UNIDADES[u.tipo].nombre)} ${u.codigo}`;
@@ -45,7 +64,7 @@ const ocupacion = (cantidad: number, capacidad: number, nivelDe: (c: number, cap
 });
 
 /** Flota en conjunto (G01): paquetes a bordo sobre la capacidad de las unidades fuera del almacén. */
-export function ocupacionFlota(flota: Pick<UnidadOperacion, 'estado' | 'carga' | 'capacidad'>[]): OcupacionGlobal {
+export function ocupacionFlota(flota: Pick<UnidadOperacion, 'estado' | 'posicion' | 'carga' | 'capacidad'>[]): OcupacionGlobal {
   const fuera = flota.filter(fueraDelAlmacen);
   return ocupacion(
     fuera.reduce((s, u) => s + u.carga, 0),

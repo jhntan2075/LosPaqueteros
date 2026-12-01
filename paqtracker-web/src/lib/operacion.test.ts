@@ -49,6 +49,15 @@ describe('estado de la flota', () => {
     expect(fueraDelAlmacen(fuera)).toBe(false);
   });
 
+  it('fueraDelAlmacen deja dentro a las en refrigerio o mantenimiento sobre un almacén', () => {
+    const central = { x: 27, y: 14 };
+    expect(fueraDelAlmacen({ estado: 'EN_REFRIGERIO', posicion: central })).toBe(false);
+    expect(fueraDelAlmacen({ estado: 'EN_MANTENIMIENTO', posicion: { x: 57, y: 27 } })).toBe(false);
+    expect(fueraDelAlmacen({ estado: 'EN_REFRIGERIO', posicion: { x: 30, y: 14 } })).toBe(true);
+    expect(fueraDelAlmacen({ estado: 'AVERIADA', posicion: central })).toBe(true);
+    expect(fueraDelAlmacen({ estado: 'EN_RUTA', posicion: central })).toBe(true);
+  });
+
   it('busca unidades por código', () => {
     expect(unidadPorCodigo(datos, 'M-01')?.estado).toBe('EN_REFRIGERIO');
     expect(unidadPorCodigo(datos, 'X-99')).toBeUndefined();
@@ -94,15 +103,16 @@ describe('cantidadBloqueos', () => {
 describe('ocupación global', () => {
   it('flota: carga a bordo sobre la capacidad de las unidades fuera del almacén', () => {
     const o = ocupacionFlota([
-      { estado: 'EN_RUTA', carga: 20, capacidad: 24 },
-      { estado: 'AVERIADA', carga: 0, capacidad: 4 },
-      { estado: 'DISPONIBLE', carga: 0, capacidad: 24 },
+      { estado: 'EN_RUTA', posicion: { x: 30, y: 14 }, carga: 20, capacidad: 24 },
+      { estado: 'AVERIADA', posicion: { x: 30, y: 20 }, carga: 0, capacidad: 4 },
+      { estado: 'DISPONIBLE', posicion: { x: 27, y: 14 }, carga: 0, capacidad: 24 },
+      { estado: 'EN_REFRIGERIO', posicion: { x: 27, y: 14 }, carga: 0, capacidad: 8 },
     ]);
     expect(o).toMatchObject({ cantidad: 20, capacidad: 28, nivel: 'AMBAR' });
   });
 
   it('flota sin unidades fuera: sin dato', () => {
-    expect(ocupacionFlota([{ estado: 'DISPONIBLE', carga: 0, capacidad: 24 }])).toMatchObject({ fraccion: null, nivel: null });
+    expect(ocupacionFlota([{ estado: 'DISPONIBLE', posicion: { x: 27, y: 14 }, carga: 0, capacidad: 24 }])).toMatchObject({ fraccion: null, nivel: null });
   });
 
   it('almacenes: stock de los intermedios sobre su capacidad; el central no cuenta', () => {
