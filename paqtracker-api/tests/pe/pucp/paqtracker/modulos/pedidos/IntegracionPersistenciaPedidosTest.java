@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import pe.pucp.paqtracker.comun.excepcion.SolicitudInvalidaException;
+import pe.pucp.paqtracker.modelo.Bloqueo;
+import pe.pucp.paqtracker.modelo.Nodo;
 import pe.pucp.paqtracker.modelo.Pedido;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso.CasoUsoControlarEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso.CasoUsoEjecutarSimulacionPeriodo;
@@ -18,10 +20,12 @@ import pe.pucp.paqtracker.modulos.ejecucion.dominio.RegistroEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.RepositorioEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.ResultadoEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.TipoEscenario;
+import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoImportarBloqueos;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoImportarPedidos;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.dto.RespuestaImportacion;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.servicio.CargaPedidosSistema;
 import pe.pucp.paqtracker.modulos.pedidos.dominio.PedidoRegistrado;
+import pe.pucp.paqtracker.modulos.pedidos.dominio.RepositorioBloqueo;
 import pe.pucp.paqtracker.modulos.pedidos.dominio.RepositorioPedido;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -50,6 +54,11 @@ class IntegracionPersistenciaPedidosTest {
     private static final int PEDIDOS_DEL_FIXTURE = 7;
     private static final int PEDIDOS_DEL_PRIMER_DIA = 6;
     private static final String ARCHIVO_PROPIO = "01d02h00m:12,14,c9001,03,36\n01d04h00m:44,21,c9002,02,24\n";
+    /** El segundo bloqueo cae el dia 10, fuera de una simulacion de un dia desde el 1. */
+    private static final String ARCHIVO_BLOQUEOS_PROPIO = "01d02h00m-01d05h00m:10,10,10,20\n"
+            + "10d00h00m-10d03h00m:30,30,40,30\n";
+    private static final int INICIO_BLOQUEO_PROPIO = 120;
+    private static final int FIN_BLOQUEO_PROPIO = 300;
 
     @Autowired
     private CargaPedidosSistema carga;
@@ -59,6 +68,12 @@ class IntegracionPersistenciaPedidosTest {
 
     @Autowired
     private CasoUsoImportarPedidos importar;
+
+    @Autowired
+    private CasoUsoImportarBloqueos importarBloqueos;
+
+    @Autowired
+    private RepositorioBloqueo repositorioBloqueos;
 
     @Autowired
     private CargadorDatosEscenario cargadorDatos;
@@ -132,6 +147,47 @@ class IntegracionPersistenciaPedidosTest {
     }
 
     @Test
+    void cargarRango_conBloqueosSubidos_usaLosDeLaBaseEnLaLineaDeTiempo() {
+        String loteBloqueos = subirBloqueosPropios();
+
+        DatosEscenario datos = cargadorDatos.cargarRango(PRIMER_DIA, LocalTime.MIDNIGHT, 1, null, loteBloqueos);
+
+        assertEquals(1, datos.bloqueos().size());
+        Bloqueo bloqueo = datos.bloqueos().get(0);
+        assertEquals(INICIO_BLOQUEO_PROPIO, bloqueo.getInstanteInicio());
+        assertEquals(FIN_BLOQUEO_PROPIO, bloqueo.getInstanteFin());
+        assertEquals(List.of(new Nodo(10, 10), new Nodo(10, 20)), bloqueo.getPolilinea());
+    }
+
+    @Test
+    void crearSimulacion_conBloqueosSubidos_ataElLoteALaCorrida() {
+        String loteBloqueos = subirBloqueosPropios();
+
+        RespuestaEjecucion creada = periodo.ejecutar(new SolicitudCreacionEjecucion("SIMULACION_PERIODO",
+                PRIMER_DIA, 1, null, null, null, null, null, loteBloqueos));
+        controlar.ejecutar(creada.id(), CasoUsoControlarEjecucion.Accion.DETENER);
+        repositorioBloqueos.borrarLotesSinEjecucion();
+
+        assertFalse(repositorioBloqueos.listarDelLote(loteBloqueos).isEmpty(),
+                "el lote de bloqueos atado a la corrida no es huerfano");
+    }
+
+    @Test
+    void crearSimulacion_conLoteDeBloqueosInexistente_seRechaza() {
+        assertThrows(SolicitudInvalidaException.class, () -> periodo.ejecutar(new SolicitudCreacionEjecucion(
+                "SIMULACION_PERIODO", PRIMER_DIA, 1, null, null, null, null, null, "bloqueos-no-existe")));
+    }
+
+    @Test
+    void borrarLotesSinEjecucion_loteDeBloqueosQueNadieUso_loBorra() {
+        String loteBloqueos = subirBloqueosPropios();
+
+        repositorioBloqueos.borrarLotesSinEjecucion();
+
+        assertTrue(repositorioBloqueos.listarDelLote(loteBloqueos).isEmpty());
+    }
+
+    @Test
     void borrarLotesSinEjecucion_loteQueNadieUso_loBorra() {
         String lote = subirArchivoPropio();
 
@@ -168,6 +224,13 @@ class IntegracionPersistenciaPedidosTest {
 
     private String subirArchivoPropio() {
         RespuestaImportacion respuesta = importar.ejecutar("202601", ARCHIVO_PROPIO.getBytes(StandardCharsets.UTF_8));
+        assertTrue(respuesta.guardado());
+        return respuesta.lote();
+    }
+
+    private String subirBloqueosPropios() {
+        RespuestaImportacion respuesta = importarBloqueos.ejecutar("202601",
+                ARCHIVO_BLOQUEOS_PROPIO.getBytes(StandardCharsets.UTF_8));
         assertTrue(respuesta.guardado());
         return respuesta.lote();
     }

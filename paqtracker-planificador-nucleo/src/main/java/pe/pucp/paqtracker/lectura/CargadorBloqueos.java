@@ -143,16 +143,57 @@ public final class CargadorBloqueos {
             Integer.parseInt(valor.substring(4, 6)));
     }
 
+    /**
+     * Lee una linea de un archivo de bloqueos con sus minutos contados desde el inicio de su mes.
+     *
+     * @param linea linea {@code ##d##h##m-##d##h##m:x1,y1,x2,y2[,...]}
+     * @return bloqueo de la linea
+     * @throws IllegalArgumentException si la linea no tiene el formato esperado
+     */
+    public static Bloqueo leerLinea(String linea) {
+        try {
+            return parsearLinea(linea.trim(), 0);
+        } catch (ArrayIndexOutOfBoundsException excepcion) {
+            throw new IllegalArgumentException("Linea de bloqueo incompleta: " + linea, excepcion);
+        }
+    }
+
+    /**
+     * Arma un bloqueo a partir de su ventana y la lista de coordenadas de su polilinea, tal como aparecen en el
+     * archivo. Lo usa quien guarda los bloqueos fuera del archivo (la base) para reconstruirlos igual.
+     *
+     * @param inicio      minuto de inicio de la vigencia
+     * @param fin         minuto de fin de la vigencia
+     * @param coordenadas {@code x1,y1,x2,y2[,...]}
+     * @return bloqueo con sus nodos bloqueados y su polilinea
+     */
+    public static Bloqueo crear(int inicio, int fin, String coordenadas) {
+        String[] valores = coordenadas.split(",");
+        int[] numeros = new int[valores.length];
+        for (int i = 0; i < valores.length; i++) {
+            numeros[i] = Integer.parseInt(valores[i].trim());
+        }
+        return crear(inicio, fin, numeros);
+    }
+
+    /**
+     * @param bloqueo bloqueo ya desplazado a la linea temporal del rango
+     * @param rango   rango de fechas de la simulacion
+     * @return true si el bloqueo esta vigente en algun instante dentro del rango
+     */
+    public static boolean estaEnRango(Bloqueo bloqueo, RangoFechas rango) {
+        return seSolapaConRango(bloqueo, rango);
+    }
+
     private static Bloqueo parsearLinea(String linea, int desplazamiento) {
         String[] partes = linea.split(":");
         String[] rango = partes[0].split("-");
         int inicio = aMinutosAbsolutos(rango[0]) + desplazamiento;
         int fin = aMinutosAbsolutos(rango[1]) + desplazamiento;
-        String[] coordenadas = partes[1].split(",");
-        int[] numeros = new int[coordenadas.length];
-        for (int i = 0; i < coordenadas.length; i++) {
-            numeros[i] = Integer.parseInt(coordenadas[i].trim());
-        }
+        return crear(inicio, fin, partes[1]);
+    }
+
+    private static Bloqueo crear(int inicio, int fin, int[] numeros) {
         Set<Long> nodos = new HashSet<>();
         for (int i = 0; i + 3 < numeros.length; i += 2) {
             nodos.addAll(Malla.nodosDeTramo(numeros[i], numeros[i + 1],

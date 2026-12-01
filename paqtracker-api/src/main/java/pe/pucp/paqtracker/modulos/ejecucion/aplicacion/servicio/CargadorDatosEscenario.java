@@ -11,11 +11,15 @@ import pe.pucp.paqtracker.modelo.Pedido;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.DatosEscenario;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.AvancePedido;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.EstadoAvance;
+import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoBloqueos;
+import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoBloqueos.BloqueoFuente;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoPedidos;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoPedidos.PedidoFuente;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.ResultadoEjecucion;
 import pe.pucp.paqtracker.util.RangoFechas;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -32,7 +36,8 @@ import java.util.Set;
 
 /**
  * Arma los datos de una ejecucion: los pedidos salen de la base (archivos del sistema, manuales o el lote de
- * una corrida) y los bloqueos de la carpeta configurada. Todo se ubica en la linea de tiempo de la ejecucion
+ * una corrida); los bloqueos, del lote subido para la corrida en la base o, si no hay lote, de la carpeta
+ * configurada (vacia o inexistente en la solucion entregada, que no trae bloqueos precargados). Todo se ubica en la linea de tiempo de la ejecucion
  * (minuto cero = medianoche de su primer dia).
  */
 @Component
@@ -43,15 +48,19 @@ public class CargadorDatosEscenario {
     private static final DateTimeFormatter FORMATO_MES = DateTimeFormatter.ofPattern("yyyyMM");
 
     private final PuertoPedidos pedidos;
+    private final PuertoBloqueos bloqueosSubidos;
     private final String carpetaBloqueos;
     private final ZoneId zona;
 
     /**
-     * @param pedidos     pedidos guardados
-     * @param propiedades parametros de la operacion
+     * @param pedidos         pedidos guardados
+     * @param bloqueosSubidos bloqueos subidos para una corrida, guardados en la base
+     * @param propiedades     parametros de la operacion
      */
-    public CargadorDatosEscenario(PuertoPedidos pedidos, PropiedadesDominio propiedades) {
+    public CargadorDatosEscenario(PuertoPedidos pedidos, PuertoBloqueos bloqueosSubidos,
+                                  PropiedadesDominio propiedades) {
         this.pedidos = pedidos;
+        this.bloqueosSubidos = bloqueosSubidos;
         this.carpetaBloqueos = propiedades.datos().bloqueos();
         this.zona = ZoneId.of(propiedades.ejecucion().zonaHoraria());
     }
@@ -77,8 +86,8 @@ public class CargadorDatosEscenario {
         fuentes.addAll(pedidos.manuales(inicioMes, finMes));
         SeleccionDiaADia seleccion = new SeleccionDiaADia(ahora.toInstant(), inicioOperacion);
         fuentes.forEach(fuente -> seleccion.evaluar(fuente, lineaTiempo, zona));
-        List<Bloqueo> bloqueos = leerBloqueos(() -> CargadorBloqueos.cargar(carpetaBloqueos, mes.format(FORMATO_MES)),
-                mes.format(FORMATO_MES));
+        List<Bloqueo> bloqueos = hayCarpetaBloqueos() ? leerBloqueos(() -> CargadorBloqueos.cargar(carpetaBloqueos,
+                mes.format(FORMATO_MES)), mes.format(FORMATO_MES)) : List.of();
         DatosEscenario datos = new DatosEscenario(lineaTiempo, minutoInicial, horizonte, seleccion.operables,
                 bloqueos, DatosEscenario.ORIGEN_SISTEMA, Map.copyOf(seleccion.entregadas),
                 ResultadoEjecucion.VACIO);
@@ -98,6 +107,23 @@ public class CargadorDatosEscenario {
      * @throws SolicitudInvalidaException si el lote no existe o el rango no tiene pedidos
      */
     public DatosEscenario cargarRango(LocalDate fechaInicio, LocalTime horaInicio, int dias, String lote) {
+        return cargarRango(fechaInicio, horaInicio, dias, lote, null);
+    }
+
+    /**
+     * Igual que {@link #cargarRango(LocalDate, LocalTime, int, String)}, con los bloqueos del lote subido para
+     * la corrida en lugar de los de la carpeta.
+     *
+     * @param fechaInicio  primer dia
+     * @param horaInicio   hora del primer dia en la que arranca el reloj
+     * @param dias         cantidad de dias
+     * @param lote         lote de pedidos subido para la corrida, o null
+     * @param loteBloqueos lote de bloqueos subido para la corrida, o null
+     * @return datos del rango
+     * @throws SolicitudInvalidaException si algun lote no existe o el rango no tiene pedidos
+     */
+    public DatosEscenario cargarRango(LocalDate fechaInicio, LocalTime horaInicio, int dias, String lote,
+                                      String loteBloqueos) {
         int minutoInicial = horaInicio.toSecondOfDay() / SEGUNDOS_POR_MINUTO;
         int horizonte = minutoInicial + dias * MINUTOS_POR_DIA;
         LineaTiempo lineaTiempo = new LineaTiempo(fechaInicio.atStartOfDay(zona));
@@ -110,8 +136,7 @@ public class CargadorDatosEscenario {
                     + " y " + hasta.toLocalDate() + "; cargue el archivo de ventas del periodo");
         }
         RangoFechas rango = rangoDe(fechaInicio, horaInicio, dias);
-        List<Bloqueo> bloqueos = leerBloqueos(() -> CargadorBloqueos.cargarEnRango(carpetaBloqueos, rango),
-                fechaInicio.toString());
+        List<Bloqueo> bloqueos = bloqueosEnRango(rango, loteBloqueos, fechaInicio.toString());
         return DatosEscenario.nuevos(lineaTiempo, minutoInicial, horizonte, elegidos, bloqueos,
                 lote == null ? DatosEscenario.ORIGEN_SISTEMA : DatosEscenario.ORIGEN_ARCHIVO);
     }
@@ -131,14 +156,32 @@ public class CargadorDatosEscenario {
      */
     public TramoDatos cargarTramo(LineaTiempo lineaTiempo, int desdeMinuto, int hastaMinuto, LocalDate primerDiaNuevo,
                                   LocalDate ultimoDiaNuevo, String lote) {
+        return cargarTramo(lineaTiempo, desdeMinuto, hastaMinuto, primerDiaNuevo, ultimoDiaNuevo, lote, null);
+    }
+
+    /**
+     * Igual que {@link #cargarTramo(LineaTiempo, int, int, LocalDate, LocalDate, String)}, con los bloqueos del
+     * lote subido para la corrida en lugar de los de la carpeta.
+     *
+     * @param lineaTiempo    linea de tiempo de la ejecucion
+     * @param desdeMinuto    inicio del tramo (inclusive): el horizonte vigente
+     * @param hastaMinuto    fin del tramo (exclusive): el horizonte nuevo
+     * @param primerDiaNuevo primer dia que el tramo anterior no cubria
+     * @param ultimoDiaNuevo ultimo dia que cubre el tramo
+     * @param lote           lote de pedidos subido para la corrida, o null
+     * @param loteBloqueos   lote de bloqueos subido para la corrida, o null
+     * @return pedidos y bloqueos del tramo; sin pedidos si los datos se acabaron
+     */
+    public TramoDatos cargarTramo(LineaTiempo lineaTiempo, int desdeMinuto, int hastaMinuto, LocalDate primerDiaNuevo,
+                                  LocalDate ultimoDiaNuevo, String lote, String loteBloqueos) {
         Set<YearMonth> mesesLote = lote == null ? Set.of() : pedidos.mesesDelLote(lote);
         List<Pedido> elegidos = pedidosEntre(lineaTiempo, lineaTiempo.aFecha(desdeMinuto),
                 lineaTiempo.aFecha(hastaMinuto), lote, mesesLote);
         LocalDate primerDia = lineaTiempo.aFecha(0).toLocalDate();
         RangoFechas rango = RangoFechas.de(primerDia, ultimoDiaNuevo);
         int inicioNuevos = rango.minutoDe(primerDiaNuevo);
-        List<Bloqueo> bloqueos = leerBloqueos(() -> CargadorBloqueos.cargarEnRango(carpetaBloqueos, rango),
-                primerDiaNuevo.toString()).stream().filter(b -> b.getInstanteInicio() >= inicioNuevos).toList();
+        List<Bloqueo> bloqueos = bloqueosEnRango(rango, loteBloqueos, primerDiaNuevo.toString()).stream()
+                .filter(b -> b.getInstanteInicio() >= inicioNuevos).toList();
         return new TramoDatos(elegidos, bloqueos);
     }
 
@@ -242,6 +285,40 @@ public class CargadorDatosEscenario {
     private static RangoFechas rangoDe(LocalDate fechaInicio, LocalTime horaInicio, int dias) {
         boolean medianoche = horaInicio.toSecondOfDay() < SEGUNDOS_POR_MINUTO;
         return RangoFechas.de(fechaInicio, fechaInicio.plusDays(medianoche ? dias - 1L : dias));
+    }
+
+    /**
+     * Bloqueos vigentes en el rango, ubicados en su linea de tiempo. Con lote, salen de la base; sin lote, de la
+     * carpeta configurada, o ninguno si la carpeta no existe.
+     */
+    private List<Bloqueo> bloqueosEnRango(RangoFechas rango, String loteBloqueos, String descripcion) {
+        if (loteBloqueos == null) {
+            return hayCarpetaBloqueos()
+                    ? leerBloqueos(() -> CargadorBloqueos.cargarEnRango(carpetaBloqueos, rango), descripcion)
+                    : List.of();
+        }
+        List<BloqueoFuente> fuentes = bloqueosSubidos.delLote(loteBloqueos);
+        if (fuentes.isEmpty()) {
+            throw new SolicitudInvalidaException("El archivo de bloqueos subido (" + loteBloqueos
+                    + ") no existe o ya lo usa otra simulación; vuelva a subirlo");
+        }
+        List<Bloqueo> bloqueos = new ArrayList<>();
+        for (BloqueoFuente fuente : fuentes) {
+            if (!rango.contieneMes(fuente.mes())) {
+                continue;
+            }
+            int desplazamiento = rango.minutosDesdeInicio(fuente.mes());
+            Bloqueo bloqueo = CargadorBloqueos.crear(fuente.inicioMinuto() + desplazamiento,
+                    fuente.finMinuto() + desplazamiento, fuente.puntos());
+            if (CargadorBloqueos.estaEnRango(bloqueo, rango)) {
+                bloqueos.add(bloqueo);
+            }
+        }
+        return bloqueos;
+    }
+
+    private boolean hayCarpetaBloqueos() {
+        return carpetaBloqueos != null && !carpetaBloqueos.isBlank() && Files.exists(Path.of(carpetaBloqueos));
     }
 
     private static List<Bloqueo> leerBloqueos(LecturaBloqueos lectura, String descripcion) {

@@ -133,9 +133,7 @@ const RanuraArchivo: React.FC<{
       )}
       {archivo && archivo.guardado && (
         <Aviso tono="ok" compacto>
-          {tipo === 'pedidos'
-            ? `Listo para esta simulación (mes ${archivo.mes}); no reemplaza los pedidos del sistema.`
-            : `Guardado para el mes ${archivo.mes}.`}
+          {`Guardado en la base para esta simulación (mes ${archivo.mes}).`}
         </Aviso>
       )}
     </div>
@@ -259,6 +257,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
         dias: escenario === 'SIMULACION_PERIODO' ? DIAS_PERIODO : undefined,
         flota,
         lotePedidos: archivos.pedidos?.lote ?? undefined,
+        loteBloqueos: archivos.bloqueos?.lote ?? undefined,
         factorAceleracion: velocidad,
       });
       onAbrir(ejecucion);
@@ -273,7 +272,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
 
   const resumenArchivo = (tipo: TipoArchivo) => {
     const a = archivos[tipo];
-    return a ? `${a.registros} · ${a.nombre}` : 'datos del servidor';
+    return a ? `${a.registros} · ${a.nombre}` : 'sin archivo';
   };
 
   return (
@@ -364,8 +363,9 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
                     />
                   ))}
                   <Aviso tono="neutral">
-                    El servidor valida cada línea con el mismo lector del planificador y guarda el archivo para su mes. Las averías se incorporan en una entrega
-                    posterior.
+                    El sistema no trae pedidos ni bloqueos precargados: sube los archivos del periodo. El servidor valida
+                    cada línea con el mismo lector del planificador y guarda sus registros en la base solo para esta
+                    simulación.
                   </Aviso>
                 </Seccion>
 
