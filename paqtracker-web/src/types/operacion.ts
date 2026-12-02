@@ -96,6 +96,8 @@ export interface UnidadOperacion {
   rescate?: RescateUnidad;
   /** Averiada cuya carga van a recoger estas unidades (trasbordo en curso). */
   rescatadaPor?: string[];
+  /** Averiada cuyos pedidos salieron en estas unidades de respaldo desde un almacén (evento UNIDAD_AVERIADA). */
+  respaldadaPor?: string[];
 }
 
 /** Trasbordo visto desde la unidad que rescata: a quién recoge, por qué y para qué pedidos. */
@@ -250,6 +252,4 @@ export interface DatosOperacion {
   indicadores: IndicadoresApi;
   /** Pedidos entregados en las últimas 4 h simuladas (no están en `pedidos`, que solo trae los activos). */
   entregadosRecientes: PedidoOperacion[];
-  /** true si muestra un momento pasado de la corrida (revisión), no el vivo: no admite acciones. */
-  enRevision?: boolean;
 }

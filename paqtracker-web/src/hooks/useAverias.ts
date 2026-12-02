@@ -48,9 +48,6 @@ export function useAveriaPendiente(datos: DatosOperacion, unidad: string): Respu
 
 /** Si la ejecución admite registrar averías y, si no, el motivo para mostrarlo junto al botón. */
 export function admisionDeAverias(datos: DatosOperacion): { admite: boolean; motivo?: string } {
-  if (datos.enRevision) {
-    return { admite: false, motivo: 'Revisando un momento pasado: vuelve al vivo para registrar una avería.' };
-  }
   if (datos.tipoEscenario === 'COLAPSO_LOGISTICO') {
     return { admite: false, motivo: 'Esta simulación no admite averías.' };
   }

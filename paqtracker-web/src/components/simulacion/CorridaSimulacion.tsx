@@ -2,7 +2,6 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ContextoDatosOperacion, useDatosOperacion, useEjecucionEnVivo } from '../../hooks/useDatosOperacion';
 import { useConexionStomp } from '../../hooks/useConexionStomp';
 import { useControlEjecucion } from '../../hooks/useEjecuciones';
-import { useRevisionCorrida, type RevisionCorrida } from '../../hooks/useRevisionCorrida';
 import { TITULO_OPERACION, useNavegacionPanel } from '../../hooks/useNavegacionPanel';
 import { usePanelDeTrabajo } from '../../hooks/usePanelDeTrabajo';
 import { useSegundosDesde } from '../../hooks/useSegundosDesde';
@@ -10,12 +9,12 @@ import { AvisoDatoAtrasado } from '../operacion/AvisoDatoAtrasado';
 import type { SeleccionResaltable } from '../../lib/envios';
 import { fueraDelAlmacen, resumenRiesgo } from '../../lib/operacion';
 import type { EjecucionApi } from '../../types/api';
-import type { DatosOperacion, PestanaPanel } from '../../types/operacion';
+import type { PestanaPanel } from '../../types/operacion';
 import type { EscenarioSimulacion, EstadoCorrida, MarcaAvance } from '../../types/simulacion';
 import { EstadoConexion } from '../layout/EstadoConexion';
 import { GridMap, type DestinoMapa, type GridMapHandle } from '../map/GridMap';
 import { AreaMapaPanel } from '../operacion/AreaMapaPanel';
-import { AvisosRescate, ColumnaAvisos, PildoraResaltado, PildoraSiguiendo } from '../operacion/AvisosMapa';
+import { AvisosAveria, ColumnaAvisos, PildoraResaltado, PildoraSiguiendo } from '../operacion/AvisosMapa';
 import { PanelLateral } from '../operacion/PanelLateral';
 import { Boton } from '../ui';
 import { DiagnosticoColapso } from './DiagnosticoColapso';
@@ -38,25 +37,16 @@ interface CorridaSimulacionProps {
 }
 
 export const CorridaSimulacion: React.FC<CorridaSimulacionProps> = (props) => {
-  const { datos, error, recibidoEnMs, mensaje, eventos } = useEjecucionEnVivo(props.ejecucion.id);
-  // Revisión (5D): el mapa y el panel pueden mostrar un momento ya grabado; la franja sigue mostrando el vivo.
-  const { datos: datosRevision, revision } = useRevisionCorrida(props.ejecucion.id, mensaje, eventos, datos?.reloj.getTime() ?? null);
+  const { datos, error, recibidoEnMs } = useEjecucionEnVivo(props.ejecucion.id);
   if (!datos) return <EstadoConexion titulo={props.ejecucion.nombre} error={error} />;
   return (
-    <ContextoDatosOperacion.Provider value={datosRevision ?? datos}>
-      <CorridaEnVivo {...props} recibidoEnMs={recibidoEnMs} vivo={datos} revision={revision} />
+    <ContextoDatosOperacion.Provider value={datos}>
+      <CorridaEnVivo {...props} recibidoEnMs={recibidoEnMs} />
     </ContextoDatosOperacion.Provider>
   );
 };
 
-const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number; vivo: DatosOperacion; revision: RevisionCorrida }> = ({
-  ejecucion,
-  onSalir,
-  recibidoEnMs,
-  vivo,
-  revision,
-}) => {
-  // `datos`: lo que se ve en el mapa y el panel (el vivo o el momento revisado). `vivo`: el estado de la corrida.
+const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }> = ({ ejecucion, onSalir, recibidoEnMs }) => {
   const datos = useDatosOperacion();
   const { detener, cambiarVelocidad, pausar, reanudar, error: errorDetener } = useControlEjecucion(ejecucion.id);
   const conectado = useConexionStomp();
@@ -78,21 +68,20 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number; v
   const [diagnosticoCerrado, setDiagnosticoCerrado] = useState(false);
 
   // El servidor marca FINALIZADA tanto al llegar al horizonte como al detenerla: se distingue por el avance.
-  const llegoAlHorizonte = vivo.transcurridoSimuladoMs >= ejecucion.dias * DIA_MS - TOLERANCIA_HORIZONTE_MS;
+  const llegoAlHorizonte = datos.transcurridoSimuladoMs >= ejecucion.dias * DIA_MS - TOLERANCIA_HORIZONTE_MS;
   const estado: EstadoCorrida =
-    vivo.estadoEjecucion === 'COLAPSADA'
+    datos.estadoEjecucion === 'COLAPSADA'
       ? 'COLAPSO'
-      : vivo.estadoEjecucion === 'FINALIZADA'
+      : datos.estadoEjecucion === 'FINALIZADA'
         ? llegoAlHorizonte
           ? 'COMPLETADA'
           : 'DETENIDA'
-        : vivo.estadoEjecucion === 'PAUSADA'
+        : datos.estadoEjecucion === 'PAUSADA'
           ? 'PAUSADA'
           : 'EJECUCION';
   const colapso = estado === 'COLAPSO';
-  // Mientras se revisa el pasado el diagnóstico no tapa el mapa: se reabre con su botón.
-  const verDiagnostico = colapso && !diagnosticoCerrado && !nav.panelAbierto && revision.instanteMs === null;
-  const dia = `${vivo.reloj.getDate()} ${MESES[vivo.reloj.getMonth()]}`;
+  const verDiagnostico = colapso && !diagnosticoCerrado && !nav.panelAbierto;
+  const dia = `${datos.reloj.getDate()} ${MESES[datos.reloj.getMonth()]}`;
   const destinos: DestinoMapa[] = useMemo(
     () => datos.flota.flatMap((u) => u.paradas.map((p) => ({ pedido: p.pedido, destino: p.destino, nivel: p.nivel, holgura: p.holgura, unidad: u.codigo }))),
     [datos.flota],
@@ -100,10 +89,10 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number; v
   // Las marcas de avance salen de la bitácora: planificaciones e incidencias.
   const marcas: MarcaAvance[] = useMemo(
     () =>
-      vivo.eventos
+      datos.eventos
         .filter((e) => e.categoria === 'PLANIFICADOR' || e.categoria === 'INCIDENCIA')
-        .map((e) => ({ id: e.id, minuto: (e.instanteMs - vivo.relojInicio.getTime()) / 60_000, tipo: e.categoria === 'PLANIFICADOR' ? 'PLANIFICADOR' : 'INCIDENCIA' })),
-    [vivo.eventos, vivo.relojInicio],
+        .map((e) => ({ id: e.id, minuto: (e.instanteMs - datos.relojInicio.getTime()) / 60_000, tipo: e.categoria === 'PLANIFICADOR' ? 'PLANIFICADOR' : 'INCIDENCIA' })),
+    [datos.eventos, datos.relojInicio],
   );
 
   // Pasar del diagnóstico a una pestaña o a un objeto lo cierra: al ocultar el panel no reaparece solo.
@@ -139,13 +128,12 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number; v
       <EncabezadoCorrida
         escenario={ejecucion.tipoEscenario as EscenarioSimulacion}
         estado={estado}
-        inicio={vivo.relojInicio}
-        relojSimulado={vivo.reloj}
-        simuladoMs={vivo.transcurridoSimuladoMs}
+        inicio={datos.relojInicio}
+        relojSimulado={datos.reloj}
+        simuladoMs={datos.transcurridoSimuladoMs}
         diasTotales={ejecucion.dias}
-        transcurridoRealMs={vivo.transcurridoRealMs}
-        factorAceleracion={vivo.factorAceleracion}
-        revision={revision}
+        transcurridoRealMs={datos.transcurridoRealMs}
+        factorAceleracion={datos.factorAceleracion}
         marcas={marcas}
         onDetener={detener}
         errorDetener={errorDetener}
@@ -199,7 +187,7 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number; v
                   Ver diagnóstico del colapso
                 </Boton>
               )}
-              <AvisosRescate flota={datos.flota} onVer={verUnidad} />
+              <AvisosAveria flota={datos.flota} onVer={verUnidad} />
               {trabajo.objetos && <PildoraResaltado etiqueta={trabajo.objetos.etiqueta} conEsc={false} onQuitar={() => trabajo.setFoco(null)} />}
               {trabajo.siguiendo && <PildoraSiguiendo codigo={trabajo.siguiendo} onDejar={() => trabajo.setSiguiendo(null)} />}
             </ColumnaAvisos>

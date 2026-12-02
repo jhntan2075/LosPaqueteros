@@ -146,3 +146,21 @@ describe('EncabezadoCorrida', () => {
     }
   });
 });
+
+describe('EncabezadoCorrida · plegar la franja', () => {
+  afterEach(() => localStorage.clear());
+
+  it('se pliega a una línea con título, estado y avance, se recuerda y se vuelve a desplegar', () => {
+    renderizar({ escenario: 'SIMULACION_PERIODO', diasTotales: 5, simuladoMs: DIA_MS });
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar la barra de la simulación' }));
+    const franja = document.querySelector('[data-franja="modo"]')!;
+    expect(franja.hasAttribute('data-plegada')).toBe(true);
+    expect(franja.textContent).toContain('20 %');
+    expect(screen.queryByRole('button', { name: 'Detener simulación' })).toBeNull();
+
+    cleanup();
+    renderizar({ escenario: 'SIMULACION_PERIODO', diasTotales: 5, simuladoMs: DIA_MS });
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar la barra de la simulación' }));
+    expect(screen.getByRole('button', { name: 'Detener simulación' })).toBeTruthy();
+  });
+});

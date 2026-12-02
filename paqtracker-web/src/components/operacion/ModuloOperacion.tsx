@@ -16,7 +16,7 @@ import { AreaMapaPanel } from './AreaMapaPanel';
 import { AvisoCriticos } from './AvisoCriticos';
 import { AvisoDatoAtrasado } from './AvisoDatoAtrasado';
 import { AvisoSinPedidos } from './AvisoSinPedidos';
-import { AvisosRescate, ColumnaAvisos, Pildora, PildoraResaltado, PildoraSiguiendo } from './AvisosMapa';
+import { AvisosAveria, ColumnaAvisos, Pildora, PildoraResaltado, PildoraSiguiendo } from './AvisosMapa';
 import { DialogoAyudaOperacion } from './DialogoAyudaOperacion';
 import { PanelLateral } from './PanelLateral';
 
@@ -221,7 +221,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
               onDescartar={nuevos.descartar}
             />
             {!celular && <AvisoSinPedidos onRegistrar={onRegistrarPedido} />}
-            <AvisosRescate
+            <AvisosAveria
               flota={datos.flota}
               onVer={(codigo) => {
                 setEnfoque(false);
