@@ -18,10 +18,10 @@ export interface ArchivoCargado {
 }
 
 /**
- * Estado de la corrida para el encabezado: en ejecución, colapsada, completada (llegó a su horizonte)
- * o detenida (alguien la detuvo antes de su horizonte).
+ * Estado de la corrida para el encabezado: en ejecución, pausada (el reloj se detuvo y se puede reanudar),
+ * colapsada, completada (llegó a su horizonte) o detenida (alguien la detuvo antes de su horizonte).
  */
-export type EstadoCorrida = 'EJECUCION' | 'COLAPSO' | 'COMPLETADA' | 'DETENIDA';
+export type EstadoCorrida = 'EJECUCION' | 'PAUSADA' | 'COLAPSO' | 'COMPLETADA' | 'DETENIDA';
 
 /** Marca sobre la línea de avance: minuto simulado desde el inicio de la corrida. */
 export interface MarcaAvance {

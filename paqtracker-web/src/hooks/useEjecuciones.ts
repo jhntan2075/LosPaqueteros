@@ -56,7 +56,7 @@ export function useEjecuciones(): Ejecuciones {
 
 export { mensajeDe as mensajeDeError };
 
-/** Acciones sobre el reloj de una ejecución: detenerla y cambiar su velocidad. */
+/** Acciones sobre el reloj de una ejecución: pausarla, reanudarla, detenerla y cambiar su velocidad. */
 export function useControlEjecucion(ejecucionId: string) {
   const [error, setError] = useState<string | null>(null);
   /** Devuelve si el servidor aceptó detenerla; si no, deja el motivo en `error`. */
@@ -82,5 +82,22 @@ export function useControlEjecucion(ejecucionId: string) {
     },
     [ejecucionId],
   );
-  return { detener, cambiarVelocidad, error };
+  /** Pausa o reanuda el reloj: vale para todos los que observan; si el servidor lo rechaza, deja el motivo. */
+  const pausar = useCallback(async () => {
+    setError(null);
+    try {
+      await clienteApi.pausar(ejecucionId);
+    } catch (e) {
+      setError(mensajeDe(e, 'No se pudo pausar la simulación. Inténtalo de nuevo.'));
+    }
+  }, [ejecucionId]);
+  const reanudar = useCallback(async () => {
+    setError(null);
+    try {
+      await clienteApi.iniciar(ejecucionId);
+    } catch (e) {
+      setError(mensajeDe(e, 'No se pudo reanudar la simulación. Inténtalo de nuevo.'));
+    }
+  }, [ejecucionId]);
+  return { detener, cambiarVelocidad, pausar, reanudar, error };
 }

@@ -150,10 +150,12 @@ const FRANJA_CONTROLES_CELULAR_PX = 136;
 /** Con menos alto libre que este, la ciudad usa todo el lienzo aunque los controles la cubran en parte. */
 const ALTO_MINIMO_ENTRE_FRANJAS_PX = 150;
 
-/** Margen (px) a la izquierda de la ciudad que piden los controles con nombre: el buscador mide 208 más 8. */
-const MARGEN_CONTROLES_AMPLIOS_PX = 216;
+/** Margen (px) a la izquierda de la ciudad que piden los controles con nombre: el buscador mide 208 más 12 de borde. */
+const MARGEN_CONTROLES_AMPLIOS_PX = 220;
 /** Carril (px) de los controles reducidos a íconos; también el del zoom, a la derecha. */
 const CARRIL_CONTROLES_PX = 56;
+/** Margen perimetral (px) de los controles flotantes sobre el mapa (left-3, top-3, bottom-3, right-3). */
+const MARGEN_FLOTANTE_PX = 12;
 
 /**
  * Márgenes laterales de la ciudad con los controles al margen. Con la ciudad a todo el alto: si sobra para el
@@ -173,12 +175,6 @@ const margenesDeControles = (ancho: number, alto: number, anchoPanelDerecho: num
   return { compactos: true, izquierdo: CARRIL_CONTROLES_PX, derecho: CARRIL_CONTROLES_PX };
 };
 
-/** Lo que el botón de ocultar el panel asoma sobre el mapa, y el alto bajo el que ya no cabe encima del zoom. */
-const ANCHO_SOLAPA_PANEL_PX = 24;
-const ALTO_SOLAPA_SOBRE_ZOOM_PX = 335;
-const apartePorSolapa = (alto: number, anchoPanelDerecho: number) =>
-  anchoPanelDerecho > 0 && alto < ALTO_SOLAPA_SOBRE_ZOOM_PX ? ANCHO_SOLAPA_PANEL_PX : 0;
-
 const lienzoDe = (
   ancho: number,
   alto: number,
@@ -195,8 +191,7 @@ const lienzoDe = (
   // En celular (franjas arriba y abajo) no hay carriles laterales.
   if (controlesAlMargen && !reservaControles) {
     const { izquierdo, derecho } = margenesDeControles(ancho, alto, anchoPanelDerecho);
-    const tapado = anchoPanelDerecho + apartePorSolapa(alto, anchoPanelDerecho);
-    return { ancho, alto, ...base, margenIzquierdo: izquierdo, margenDerecho: tapado + derecho };
+    return { ancho, alto, ...base, margenIzquierdo: izquierdo, margenDerecho: anchoPanelDerecho + derecho };
   }
   return { ancho, alto, ...base, ...franjas, margenDerecho: anchoPanelDerecho > 0 ? anchoPanelDerecho + 24 : base.margen };
 };
@@ -537,7 +532,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   // Un bloqueo con una polilínea de varios puntos se parte en varios tramos; se cuenta una sola vez.
   const cantidadBloqueos = new Set(bloqueos.map((b) => b.idOriginal)).size;
   const derechaControles = alMargen
-    ? anchoPanelDerecho + 8 + apartePorSolapa(alto, anchoPanelDerecho)
+    ? anchoPanelDerecho + MARGEN_FLOTANTE_PX
     : anchoPanelDerecho > 0
       ? anchoPanelDerecho + 24
       : 16;
@@ -589,7 +584,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           derecha. En pantallas angostas los indicadores bajan a una segunda fila en lugar de tapar las
           píldoras. Los huecos de la barra dejan pasar el arrastre del mapa. */}
       <div
-        className={`absolute ${alMargen ? 'left-2' : 'left-3'} top-3 z-10 flex flex-wrap items-center gap-2 pointer-events-none [&>*]:pointer-events-auto`}
+        className="absolute left-3 top-3 z-10 flex flex-wrap items-center gap-2 pointer-events-none [&>*]:pointer-events-auto"
         style={{ right: derechaControles }}
       >
         <BuscadorMapa
@@ -686,7 +681,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
       </div>
 
       {/* 3. Capas y leyenda (panel flotante, no modal) y barra de escala */}
-      <div className={`absolute ${alMargen ? 'left-2' : 'left-4'} bottom-4 z-20 flex flex-col items-start gap-2 max-sm:left-2`}>
+      <div className={`absolute ${alMargen ? 'left-3 bottom-3' : 'left-4 bottom-4'} z-20 flex flex-col items-start gap-2 max-sm:left-2`}>
         {filtrosAbiertos && (
           <FiltrosMapa filtros={filtros} conteos={conteosFiltros} onCambiar={cambiarFiltros} onCerrar={() => setFiltrosAbiertos(false)} />
         )}

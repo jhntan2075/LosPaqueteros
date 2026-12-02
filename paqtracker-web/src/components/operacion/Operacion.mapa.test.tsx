@@ -122,29 +122,30 @@ describe('Hoja blanca sobre azul', () => {
 });
 
 describe('Controles en los márgenes', () => {
-  it('con márgenes amplios los controles van con su nombre, apilados, y la ciudad queda centrada', () => {
+  it('con márgenes amplios los controles van con su nombre, apilados, y la ciudad queda centrada en el área libre', () => {
     const { container } = operacion(1600, 716);
     const ciudad = caja(container, 'rect[data-territorio]');
-    expect(ciudad.x).toBeCloseTo(1600 - ciudad.derecha);
+    // La barra cerrada ocupa 84 px + 12 px de margen = 96 px desde el borde derecho.
+    expect(ciudad.x).toBeCloseTo(1600 - 96 - ciudad.derecha);
     expect(ciudad.x).toBeGreaterThanOrEqual(168);
     expect(ciudad.alto).toBeCloseTo(716 - 56);
     expect(buscador().className).toContain('w-52');
     expect(screen.getByPlaceholderText('Pedido, unidad o almacén')).toBeTruthy();
     expect(leyenda().closest('.flex-col')).toBeTruthy();
     expect(leyenda().querySelector('span')!.className).not.toContain('sr-only');
-    expect(zoom().style.right).toBe('8px');
+    expect(zoom().style.right).toBe('108px');
   });
 
   it('si el buscador completo no cabe al centrar, la ciudad se corre sin achicarse', () => {
-    // 1366 × 768 con la barra cerrada: sobran 179 px por lado y el buscador pide 216.
-    const { container } = operacion(1282, 716);
+    // Área de 1378 × 716 con barra flotante (96 px): 1282 px libres; el buscador pide 220 px.
+    const { container } = operacion(1378, 716);
     const ciudad = caja(container, 'rect[data-territorio]');
     expect(buscador().className).toContain('w-52');
     expect(screen.getByPlaceholderText('Pedido, unidad o almacén')).toBeTruthy();
     expect(ciudad.alto).toBeCloseTo(716 - 56);
     // Se corre solo lo justo para el buscador.
-    expect(ciudad.x).toBeCloseTo(216);
-    expect(1282 - ciudad.derecha).toBeGreaterThanOrEqual(56);
+    expect(ciudad.x).toBeCloseTo(220);
+    expect(1378 - 96 - ciudad.derecha).toBeGreaterThanOrEqual(56);
     expect(leyenda().querySelector('span')!.className).not.toContain('sr-only');
   });
 
@@ -152,7 +153,7 @@ describe('Controles en los márgenes', () => {
     const { container } = operacion(1006, 716);
     const ciudad = caja(container, 'rect[data-territorio]');
     expect(ciudad.x).toBeGreaterThanOrEqual(56);
-    expect(ciudad.derecha).toBeLessThanOrEqual(1006 - 56);
+    expect(ciudad.derecha).toBeLessThanOrEqual(1006 - 96 - 56);
     expect(buscador().className).toContain('w-11');
     expect(buscador().className).toContain('focus-within:w-52');
     expect(leyenda().querySelector('span')!.className).toContain('sr-only');
@@ -160,33 +161,26 @@ describe('Controles en los márgenes', () => {
     expect(screen.getByLabelText('Buscar pedido o unidad en el mapa')).toBeTruthy();
     // Sin esto el mapa toma el clic sobre la lupa como un arrastre y el campo no se abre.
     expect(buscador().hasAttribute('data-sin-zoom')).toBe(true);
-    expect(zoom().style.right).toBe('8px');
+    expect(zoom().style.right).toBe('108px');
   });
 
-  it('con el panel flotante, el carril derecho queda fuera de él', () => {
+  it('con el panel abierto flotante, el zoom y la ciudad quedan fuera de él', () => {
     vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta === CONSULTA_PANELES_FLOTANTES, addEventListener() {}, removeEventListener() {} }));
     mapaDe(1195, 668);
     const { container } = renderConDatos(<ModuloOperacion subvista="resumen" onCambiarSubvista={nada} />);
-    // El panel (360) menos la barra (84) tapa 276 px de la columna.
-    expect(zoom().style.right).toBe('284px');
-    expect(caja(container, 'rect[data-territorio]').derecha).toBeLessThanOrEqual(1195 - 276 - 56);
+    // El panel (360) + margen derecho (12) reserva 372 px; el zoom queda 12 px a la izquierda (384 px).
+    expect(zoom().style.right).toBe('384px');
+    expect(caja(container, 'rect[data-territorio]').derecha).toBeLessThanOrEqual(1195 - 372 - 56);
   });
 
-  it('en pantalla baja con el panel flotante, el zoom se aparta del botón de ocultar', () => {
+  it('la lengüeta externa va arriba, así el zoom no necesita apartarse extra en pantallas bajas', () => {
     vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta === CONSULTA_PANELES_FLOTANTES, addEventListener() {}, removeEventListener() {} }));
     mapaDe(599, 332);
     renderConDatos(<ModuloOperacion subvista="resumen" onCambiarSubvista={nada} />);
-    // 276 tapados por el panel, 8 de aire y los 24 que el botón asoma sobre el mapa.
-    expect(zoom().style.right).toBe('308px');
-  });
-
-  it('desde 335 px de alto no hace falta apartarlo: va a media altura o sube por encima del zoom', () => {
-    vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta === CONSULTA_PANELES_FLOTANTES, addEventListener() {}, removeEventListener() {} }));
-    mapaDe(599, 448);
-    renderConDatos(<ModuloOperacion subvista="resumen" onCambiarSubvista={nada} />);
-    expect(zoom().style.right).toBe('284px');
-    // 335 = 279 que ocupa la columna de zoom desde abajo, 8 de aire y 48 del botón.
-    expect(screen.getByRole('button', { name: 'Ocultar panel' }).className).toContain('top-[max(0px,min(calc(50%_-_24px),calc(100%_-_335px)))]');
+    expect(zoom().style.right).toBe('384px');
+    const lengueta = screen.getByRole('button', { name: 'Ocultar panel' });
+    expect(lengueta.getAttribute('data-lengueta')).toBe('derecho');
+    expect(lengueta.className).toContain('top-12');
   });
 
   it('en celular no cambia: buscador completo y controles en fila', () => {

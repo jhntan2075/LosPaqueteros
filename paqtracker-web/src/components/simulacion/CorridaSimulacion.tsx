@@ -48,7 +48,7 @@ export const CorridaSimulacion: React.FC<CorridaSimulacionProps> = (props) => {
 
 const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }> = ({ ejecucion, onSalir, recibidoEnMs }) => {
   const datos = useDatosOperacion();
-  const { detener, cambiarVelocidad, error: errorDetener } = useControlEjecucion(ejecucion.id);
+  const { detener, cambiarVelocidad, pausar, reanudar, error: errorDetener } = useControlEjecucion(ejecucion.id);
   const conectado = useConexionStomp();
   const segundosActualizado = useSegundosDesde(recibidoEnMs);
   const mapaRef = useRef<GridMapHandle>(null);
@@ -76,7 +76,9 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
         ? llegoAlHorizonte
           ? 'COMPLETADA'
           : 'DETENIDA'
-        : 'EJECUCION';
+        : datos.estadoEjecucion === 'PAUSADA'
+          ? 'PAUSADA'
+          : 'EJECUCION';
   const colapso = estado === 'COLAPSO';
   const verDiagnostico = colapso && !diagnosticoCerrado && !nav.panelAbierto;
   const dia = `${datos.reloj.getDate()} ${MESES[datos.reloj.getMonth()]}`;
@@ -133,10 +135,12 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
         onVerInforme={() => setVerInforme(true)}
         conectado={conectado}
         onCambiarVelocidad={cambiarVelocidad}
+        onAlternarPausa={estado === 'PAUSADA' ? reanudar : pausar}
       />
       <div className="flex min-h-[320px] flex-1 flex-col max-sm:min-h-[480px]">
       <AreaMapaPanel
         panelAbierto={nav.panelAbierto || verDiagnostico}
+        enDetalle={nav.detalle !== null}
         pestanaActiva={nav.pestanaActiva}
         marcada={verDiagnostico ? null : nav.pestanaActiva}
         onAbrirPestana={abrirPestana}

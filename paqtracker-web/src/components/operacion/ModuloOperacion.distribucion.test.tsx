@@ -67,7 +67,7 @@ const total = (etiqueta: string) => within(panel()!).getByRole('button', { name:
 const resaltado = () => screen.queryByRole('button', { name: 'Quitar resaltado' });
 const volverAEstado = () => screen.getByRole('button', { name: 'Volver a Estado' });
 const ocultar = () => screen.getByRole('button', { name: 'Ocultar panel' });
-const columnas = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-area] > div')!.style.gridTemplateColumns;
+const mapaZona = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-zona="mapa"]')!;
 const pantallaAngosta = () =>
   vi.stubGlobal('matchMedia', (consulta: string) => ({
     matches: consulta === CONSULTA_PANELES_FLOTANTES,
@@ -95,53 +95,74 @@ describe('Operación · distribución: mapa y un solo panel', () => {
     const { container } = montar();
     expect(container.querySelector('[data-area]')!.className).toContain('[container-type:size]');
   });
-  it('cerrado, la rejilla reserva solo la barra y el lienzo del mapa llena lo demás', () => {
+  it('cerrado, el mapa llena el área y la barra flota centrada a la derecha', () => {
     const { container } = montar();
-    expect(columnas(container)).toBe('minmax(0,1fr) 84px');
+    expect(mapaZona(container).className).toContain('w-full');
+    const rielFlotante = screen.getByRole('tablist').parentElement!;
+    for (const clase of ['right-3', 'top-1/2', '-translate-y-1/2', 'w-[84px]', 'rounded-card', 'shadow-overlay']) {
+      expect(rielFlotante.className, clase).toContain(clase);
+    }
     expect(container.querySelector('[aria-roledescription="mapa"]')!.className).toContain('bg-margen-mapa');
     // En claro continúa el marco del mapa; en oscuro es el fondo, para no encender media pantalla.
     expect(semanticos.claro['margen-mapa']).toBe(semanticos.claro['fuera-mapa']);
     expect(semanticos.oscuro['margen-mapa']).toBe(semanticos.oscuro.fondo);
   });
-  it('abierto, el panel llena su columna y lleva las cinco pestañas arriba', () => {
+  it('abierto, el panel flota con márgenes uniformes y lleva las cinco pestañas arriba', () => {
     montar();
     abrirEstado();
-    expect(panel()!.parentElement!.className).toContain('w-full');
-    expect(panel()!.parentElement!.className).not.toContain('max-w-');
+    const card = panel()!.parentElement!;
+    const marco = card.parentElement!;
+    for (const clase of ['rounded-card', 'shadow-overlay', 'overflow-hidden']) {
+      expect(card.className, clase).toContain(clase);
+    }
+    for (const clase of ['absolute', 'inset-y-3', 'right-3']) {
+      expect(marco.className, clase).toContain(clase);
+    }
     expect(screen.getByRole('tablist', { name: 'Paneles del mapa' }).getAttribute('aria-orientation')).toBe('horizontal');
   });
-  it('se cierra con un solo control, la lengüeta, en la lista y en un detalle', () => {
+  it('se cierra con la lengüeta externa o pulsando de nuevo la pestaña activa en su vista raíz', () => {
     montar();
     tecla('3');
     expect(within(panel()!).getByRole('heading', { name: 'Flota' }).className).toContain('sr-only');
     expect(screen.queryByRole('button', { name: 'Cerrar panel' })).toBeNull();
-    // Sobrio: solo una flecha; el nombre lo dan la etiqueta y la descripción emergente.
+    // Sobrio: lengüeta externa pegada arriba a la izquierda sin quitar ancho a las cinco pestañas.
     expect(ocultar().textContent).toBe('');
     expect(ocultar().getAttribute('title')).toBe('Ocultar panel ( ] )');
     expect(ocultar().querySelectorAll('svg')).toHaveLength(1);
     expect(ocultar().getAttribute('data-lengueta')).toBe('derecho');
     expect(ocultar().className).toContain('right-full');
-    // La misma superficie, línea, radio y sombra que los demás controles del mapa.
-    for (const clase of ['h-12', 'w-6', 'rounded-l-control', 'border-neutral-200', 'bg-superficie', 'shadow-xs']) {
+    expect(ocultar().className).toContain('top-12');
+    for (const clase of ['h-11', 'w-6', 'rounded-l-control', 'border-neutral-200', 'bg-superficie', 'shadow-xs']) {
       expect(ocultar().className.split(' '), clase).toContain(clase);
     }
     expect(ocultar().closest('[role="tablist"]')).toBeNull();
     fireEvent.click(ocultar());
     expect(panel()).toBeNull();
+
+    // Pulsar la pestaña activa en vista raíz repliega el panel; desde un detalle vuelve a la lista.
+    abrirEstado();
+    expect(panel()).toBeTruthy();
+    abrirEstado();
+    expect(panel()).toBeNull();
+
     cleanup();
     montar({ props: { pedidoAEnfocar: '#1001' } });
     expect(within(panel()!).getByRole('heading', { name: /#1001/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Cerrar panel' })).toBeNull();
     expect(ocultar()).toBeTruthy();
+    abrirEstado();
+    expect(panel()).toBeTruthy();
+    expect(within(panel()!).queryByRole('heading', { name: /#1001/ })).toBeNull();
   });
-  it('con el panel flotante la lengüeta sigue y el panel no pierde su posición', () => {
+  it('en pantalla angosta conserva el panel flotante y la lengüeta externa', () => {
     pantallaAngosta();
     const { container } = montar();
     abrirEstado();
-    expect(columnas(container)).toBe('minmax(0,1fr) 84px');
+    expect(mapaZona(container).className).toContain('w-full');
     expect(ocultar().getAttribute('data-lengueta')).toBe('derecho');
-    expect(panel()!.parentElement!.className).toContain('absolute');
-    expect(panel()!.parentElement!.className).not.toMatch(/(^|\s)relative(\s|$)/);
+    const marco = panel()!.parentElement!.parentElement!;
+    expect(marco.className).toContain('absolute');
+    expect(marco.className).toContain('inset-y-3');
   });
   it('] abre y cierra el panel, F deja solo el mapa y 1–5 eligen pestaña; [ ya no hace nada', () => {
     const { cambios } = montar();

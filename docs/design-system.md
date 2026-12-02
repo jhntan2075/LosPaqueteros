@@ -75,20 +75,23 @@ de la interfaz, para no confundirlo con una alerta.
 
 **Zonas.** El mapa ubica y un solo panel a la derecha cuenta y nombra. Cada lista vive en un solo lugar.
 
-**Reparto del ancho.** El área bajo la barra superior es un contenedor de tamaño. El mapa es un solo recuadro que
-llena su columna; la ciudad queda al centro, a escala 70:50, y llena el alto. Cerrado, el panel es una barra de 84 px
-pegada al borde; abierto mide entre 320 y 360 px y cede ancho antes de achicar la ciudad: esta pide su ancho a todo el
-alto más 112 px (su marco y un carril por lado para los controles). Bajo 1280 px el panel flota sobre el mapa, y el
-encuadre, los controles y los avisos se corren a la parte libre (`solapeDelPanel`); bajo 640 px la barra va en
-horizontal bajo el mapa, el panel abierto ocupa el área, la ciudad queda entre el buscador y los controles, que van en
-fila abajo (44 px). Con menos de 560 px de alto la barra cerrada se compacta.
+**Reparto del ancho.** El área bajo la barra superior es un contenedor de tamaño. El mapa llena el 100 % del área;
+la ciudad queda al centro del espacio libre a la izquierda del panel derecho, a escala 70:50, y llena el alto. En
+escritorio y tableta el panel flota sobre el mapa con márgenes uniformes de 12 px respecto al borde (`right-3`,
+`rounded-card`, `border-neutral-200`, `shadow-overlay`): cerrado es una barra vertical de 84 px centrada en
+altura (`top-1/2 -translate-y-1/2`); abierto ocupa `inset-y-3 right-3` con hasta 360 px de ancho
+(`min(360px, 100% − 72px)`). El encuadre del mapa, los controles y los avisos descuentan el ancho ocupado desde el
+borde derecho (`reservaPanelDerecho`), tanto con el panel abierto como con la barra cerrada; bajo 640 px la barra va
+en horizontal bajo el mapa, el panel abierto ocupa toda el área, la ciudad queda entre el buscador y los controles,
+que van en fila abajo (44 px). Con menos de 560 px de alto la barra cerrada se compacta.
 
-**Controles del mapa.** Van en los márgenes que deja la ciudad, sin taparla al 100 %: buscador completo (208 px)
-arriba a la izquierda, "Capas y leyenda", "Filtros" y la escala apilados abajo, y el zoom abajo a la derecha. Piden
-216 px a la izquierda; si al centrar la ciudad no los hay pero sobra ancho, esta se corre lo justo sin achicarse. Con
-menos espacio quedan como íconos en un carril de 56 px por lado, y el buscador se abre al recibir el foco (clic o
-`/`). Al acercar, el mapa usa toda la columna y los controles quedan sobre él; las ventanas y los avisos también,
-mientras estén abiertos. Ninguna pantalla lleva barra inferior; la versión se ve en el login (A01).
+**Controles del mapa.** Van en los márgenes que deja la ciudad, sin taparla al 100 %, alineados a 12 px del borde
+libre: buscador completo (208 px) arriba a la izquierda, "Capas y leyenda", "Filtros" y la escala apilados abajo, y
+el zoom abajo a la derecha (a 12 px a la izquierda del panel flotante). Piden 220 px a la izquierda; si al centrar
+la ciudad no los hay pero sobra ancho, esta se corre lo justo sin achicarse. Con menos espacio quedan como íconos en
+un carril de 56 px por lado, y el buscador se abre al recibir el foco (clic o `/`). Al acercar, el mapa usa toda el
+área libre y los controles quedan sobre él; las ventanas y los avisos también, mientras estén abiertos. Ninguna
+pantalla lleva barra inferior; la versión se ve en el login (A01).
 
 **Mapa.** Muestra solo la ciudad (70 × 50 km) como una hoja blanca sobre azul muy claro, sin contorno oscuro ni
 fondo gris: filete de 1 px `borde-mapa` `#BFD0F2`, esquinas de 8 px, sin sombra, y la cuadrícula recortada a ella.
@@ -111,15 +114,14 @@ separado de las otras cuatro porque es historial. La cifra siempre va en texto: 
 pestaña activa lleva fondo `primary-50`, borde `primary-600` y nombre azul (sobre `primary-100` el verde y el ámbar no
 llegan a 4,5:1).
 
-**Pestaña Estado.** Primero lo que requiere atención: averías activas (con registrar avería), stock bajo y pedidos
-críticos. Después los totales (pedidos por holgura y por estado, unidades y cumplimiento), que filtran la lista y
-resaltan en el mapa, con "‹ Estado" para volver. Al final, los bloqueos activos y los avisos, plegados.
+**Pestaña Estado.** Primero lo que requiere atención: averías activas (con registrar avería; si no hay ninguna alerta urgente se muestra una sola franja calma), stock bajo y pedidos críticos. Después los totales en mini-tarjetas interactivas uniformes (pedidos por holgura con tinte suave y por estado; unidades de flota; y aparte cumplimiento y reporte de cierre), que filtran la lista y resaltan en el mapa, con "‹ Estado" para volver. Al final, los bloqueos activos (desplegados si hay 1–2 y no hay alertas urgentes) y los avisos, plegados.
 
-**Ocultar el panel.** Botón de 24 × 48 px pegado al borde del panel que da al mapa: la misma superficie, línea,
-radio y sombra que los demás controles, y una sola flecha hacia donde se va el panel. Sin texto a la vista; se
-llama "Ocultar panel" para el lector y en la descripción emergente (en Operación suma la tecla `]`). Va a media
-altura y, si el mapa es bajo, sube para no tapar el zoom (con el panel flotante y menos de 335 px, es el zoom el
-que se aparta). En celular el panel ocupa todo el ancho y el botón va al final de las pestañas.
+**Ocultar el panel.** Lengüeta externa de 24 × 44 px pegada al borde izquierdo del card flotante (`right-full`,
+`top-12`, `-mr-px`), con la misma superficie, línea, radio y sombra que los demás controles, y una sola flecha hacia la
+derecha (`ChevronRight`). Al ir arriba no compite con el ancho de las cinco pestañas ni baja hasta el bloque de zoom.
+Además, volver a pulsar la pestaña activa en su vista raíz repliega el panel (en un detalle regresa a su lista). Sin
+texto a la vista; se llama "Ocultar panel" para el lector y en la descripción emergente (en Operación suma la tecla
+`]`). En celular el panel ocupa todo el ancho y el botón (`X`) va al final de las pestañas.
 
 **Panel de trabajo compacto.** Los filtros de Flota y Pedidos van plegados tras "Filtrar lista" (no
 "Filtros", que ya es el control del mapa); plegados, dicen cuáles están activos y permiten quitarlos. El
@@ -144,13 +146,19 @@ pendientes, resaltado, seguimiento. En celular, "sin pedidos pendientes" va en l
 Usa el mismo espacio de trabajo que Operación (`AreaMapaPanel`): mapa, controles en los márgenes, barra de pestañas
 con anillos, panel y botón de ocultar. Un cambio en ese componente vale para las dos pantallas. Lo que la distingue:
 
-- **Franja de modo** (36 px; azul, roja en el colapso): título (`h1`), fechas (desde 1280 px), estado, velocidad
-  (selector ×180 a ×3600 mientras corre, para todos los que observan), duración estimada frente a la ventana de
-  30–60 min (desde 1536 px) y las acciones ("Otras simulaciones", "Detener simulación" o "Ver informe"). Bajo
-  768 px la velocidad baja a una segunda línea y las acciones quedan como íconos con nombre. Dice siempre que no es
-  la operación real.
-- **Tiempos y avance** (C12–C16): los pares simulado y real y, al lado, el avance de la corrida; si no cabe, baja
-  a otra línea. La leyenda de las marcas se muestra desde 1536 px (cada marca la dice también al pasar el mouse).
+- **Franja de modo** (una sola línea de 44 px; azul, roja en el colapso): enlace de regreso "‹ Simulaciones" (es
+  navegación al listado: la corrida sigue en curso para los demás), título (`h1`), estado, pausar o reanudar (para
+  todos los que observan), el avance con los días y las marcas, el % completado, el detalle (ⓘ: periodo, duración
+  estimada frente a la ventana de 30–60 min, leyenda de marcas y los tiempos que la barra deja fuera), la velocidad
+  (×180 a ×3600, para todos) y, al extremo, "Detener" (irreversible, con confirmación) o "Ver informe" si ya
+  terminó. Si la duración se sale de la ventana, el botón de detalle cambia a ▲ sin abrirlo. Bajo 768 px la
+  velocidad baja a una segunda línea. Dice siempre que no es la operación real.
+- **Tiempos** (C12–C16): dos pares en la barra superior, junto a la conexión, como los relojes de Operación:
+  fecha-hora simulada con su transcurrido y fecha-hora real con su transcurrido / restante. Jerarquía con tokens de
+  la escala: etiqueta 11 px (`caption`) < transcurrido 13 px (`body`) < real 14 px (`title-sm`) < simulada 18 px
+  (`title`). Al estrechar la barra primero sale el par real (bajo 1440 px) y luego el transcurrido simulado (bajo
+  1024 px); ambos siguen en el detalle de la franja. En Simulación la marca y las pestañas inactivas quedan solo en
+  íconos. En celular, sin hueco en la barra, los pares van en línea bajo la franja.
 - **Sin barra inferior.** El estado de la corrida está en la franja; el dato atrasado o sin conexión se avisa sobre
   el mapa mientras la corrida avanza (el mismo aviso que Operación). Los totales no se repiten y la versión no se
   muestra aquí: está en el login (A01).

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ContextoRanuraRelojes } from '../layout/ranuraRelojes';
 import { EncabezadoCorrida } from './EncabezadoCorrida';
 
 const DIA_MS = 24 * 3600 * 1000;
@@ -34,8 +35,9 @@ describe('EncabezadoCorrida', () => {
 
     expect(screen.getAllByText('Día simulado 298').length).toBeGreaterThan(0);
     expect(screen.queryByText(/de 30/)).toBeNull();
-    expect(screen.getByText(/sin fecha de fin/)).toBeTruthy();
     expect(screen.queryByText(/restante/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Detalle de la corrida' }));
+    expect(screen.getByText(/sin fecha de fin/)).toBeTruthy();
   });
 
   it('simulación de periodo: sigue mostrando el día sobre el total', () => {
@@ -58,5 +60,89 @@ describe('EncabezadoCorrida', () => {
     renderizar({ estado: 'COLAPSO', onCambiarVelocidad: vi.fn(async () => {}) });
 
     expect(screen.queryByRole('button', { name: '×1440' })).toBeNull();
+  });
+
+  it('pausa la corrida en marcha y reanuda la pausada, y lo dice en el estado', () => {
+    const onAlternarPausa = vi.fn(async () => {});
+    const { rerender } = renderizar({ onAlternarPausa });
+    fireEvent.click(screen.getByRole('button', { name: 'Pausar la simulación' }));
+    expect(onAlternarPausa).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Pausada')).toBeNull();
+
+    rerender(
+      <EncabezadoCorrida
+        escenario="COLAPSO_LOGISTICO"
+        estado="PAUSADA"
+        inicio={INICIO}
+        relojSimulado={INICIO}
+        simuladoMs={0}
+        diasTotales={30}
+        transcurridoRealMs={0}
+        factorAceleracion={180}
+        marcas={[]}
+        onDetener={async () => true}
+        onSalir={() => {}}
+        onVerInforme={() => {}}
+        onCambiarVelocidad={vi.fn(async () => {})}
+        onAlternarPausa={onAlternarPausa}
+      />,
+    );
+    expect(screen.getByText('Pausada')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reanudar la simulación' })).toBeTruthy();
+    // Pausada sigue activa: se puede cambiar la velocidad o detenerla.
+    expect(screen.getByRole('button', { name: '×1440' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Detener simulación' })).toBeTruthy();
+  });
+
+  it('una corrida terminada no ofrece pausar ni detener, sino ver el informe', () => {
+    renderizar({ estado: 'COMPLETADA', onAlternarPausa: vi.fn(async () => {}) });
+
+    expect(screen.queryByRole('button', { name: /Pausar|Reanudar/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Detener simulación' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ver informe de la corrida' })).toBeTruthy();
+  });
+
+  it('volver al listado es un enlace de regreso, aparte de las acciones de la corrida', () => {
+    const onSalir = vi.fn();
+    renderizar({ onSalir });
+    fireEvent.click(screen.getByRole('button', { name: 'Volver al listado de simulaciones' }));
+    expect(onSalir).toHaveBeenCalledTimes(1);
+  });
+
+  it('el detalle se cierra con Escape', () => {
+    renderizar();
+    fireEvent.click(screen.getByRole('button', { name: 'Detalle de la corrida' }));
+    expect(screen.getByRole('dialog', { name: 'Detalle de la corrida' })).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Detalle de la corrida' })).toBeNull();
+  });
+
+  it('con hueco en la barra superior los relojes van allí y no en la franja', () => {
+    const hueco = document.body.appendChild(document.createElement('div'));
+    try {
+      const { container } = render(
+        <ContextoRanuraRelojes.Provider value={hueco}>
+          <EncabezadoCorrida
+            escenario="SIMULACION_PERIODO"
+            estado="EJECUCION"
+            inicio={INICIO}
+            relojSimulado={INICIO}
+            simuladoMs={0}
+            diasTotales={5}
+            transcurridoRealMs={0}
+            factorAceleracion={180}
+            marcas={[]}
+            onDetener={async () => true}
+            onSalir={() => {}}
+            onVerInforme={() => {}}
+          />
+        </ContextoRanuraRelojes.Provider>,
+      );
+      expect(within(hueco).getByRole('region', { name: 'Simulado' })).toBeTruthy();
+      expect(within(hueco).getByRole('region', { name: 'Real' })).toBeTruthy();
+      expect(container.querySelector('[data-tiempos]')).toBeNull();
+    } finally {
+      hueco.remove();
+    }
   });
 });

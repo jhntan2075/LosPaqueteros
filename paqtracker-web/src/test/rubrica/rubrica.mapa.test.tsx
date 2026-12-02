@@ -36,15 +36,15 @@ describe('Rúbrica · MAPA · pantalla principal', () => {
   it('C2 · el mapa (malla completa 70 × 50 km) es la pantalla principal de Operación', () => {
     const { container } = montarOperacion();
     expect(container.querySelector('svg.absolute')).toBeTruthy();
-    // La malla completa cabe en el lienzo con un margen mínimo para que ningún símbolo del borde se corte: sus
-    // cuatro bordes quedan a 28 px o más, y a 28 px exactos en al menos un eje. No hay rótulos de ejes.
+    // La malla completa cabe en el lienzo libre (descontando la barra flotante de 84 + 12 px) sin recortes:
+    // sus cuatro bordes quedan a ≥ 28 px, y al tope en al menos un eje (28 px del marco o 56 px del carril de controles).
     const central = posicionEnPantalla(objetoMapa(container, 'almacen:CENTRAL')!); // (27, 14) km
     const intermedio2 = posicionEnPantalla(objetoMapa(container, 'almacen:INTERMEDIO_2')!); // (57, 27) km
     const escala = (intermedio2.x - central.x) / 30;
     const origen = { x: central.x - 27 * escala, y: central.y - 14 * escala };
     const margenes = [origen.x, origen.y, ANCHO_MAPA - (origen.x + 70 * escala), ALTO_MAPA - (origen.y + 50 * escala)];
     margenes.forEach((m) => expect(m).toBeGreaterThanOrEqual(27.5));
-    expect(margenes.some((m) => Math.abs(m - 28) <= 0.5)).toBe(true);
+    expect(margenes.some((m) => Math.abs(m - 28) <= 0.5 || Math.abs(m - 56) <= 0.5)).toBe(true);
     expect(container.querySelector('svg.absolute')!.textContent).not.toMatch(/\d+k/);
     // Los tres almacenes se ven en la vista inicial.
     ['CENTRAL', 'INTERMEDIO_1', 'INTERMEDIO_2'].forEach((id) => expect(objetoMapa(container, `almacen:${id}`)).toBeTruthy());

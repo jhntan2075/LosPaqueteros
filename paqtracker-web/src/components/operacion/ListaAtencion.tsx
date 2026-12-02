@@ -9,6 +9,7 @@ import { COLOR_SEMAFORO, COLOR_STOCK } from '../../lib/semaforo';
 import type { Coordenada } from '../../types/domain';
 import type { SeleccionPanel } from '../../types/operacion';
 import { AlmacenIntermedio, InsigniaAveria, MarcaBloqueo, PinDestino } from '../map/simbolos';
+import { TituloGrupo } from '../ui';
 
 // "Requiere atención": las alertas de la ejecución por tema y con lo urgente primero. El stock bajo va antes de
 // los pedidos porque son pocas filas y así no queda fuera de la vista. Los avisos van plegados. Cada fila lleva
@@ -29,7 +30,8 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
   const admision = admisionDeAverias(datos);
   const { items, propsContenedor } = useListaEstable(alertasOperacion(datos), (a) => a.id);
   const [verAvisos, setVerAvisos] = useState(false);
-  const [verBloqueos, setVerBloqueos] = useState(false);
+  // Si no hay alertas urgentes y hay pocos bloqueos (1–2), nacen visibles para evitar un clic innecesario.
+  const [bloqueosManual, setBloqueosManual] = useState<boolean | null>(null);
   const cortes = bloqueosActivos(datos);
   const abrir = (a: AlertaOperacion) => (a.accion.tipo === 'seleccionar' ? onSeleccionar(a.accion.seleccion) : onCentrar(a.accion.punto));
 
@@ -37,6 +39,8 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
   const stock = items.filter((a) => a.grupo === 'almacenes');
   const criticos = items.filter((a) => a.grupo === 'pedidos' && a.gravedad === 'critica');
   const avisos = items.filter((a) => a.gravedad === 'aviso');
+  const hayUrgentes = averias.length > 0 || stock.length > 0 || criticos.length > 0;
+  const verBloqueos = bloqueosManual ?? (!hayUrgentes && cortes.length <= 2);
 
   const simbolo = (a: AlertaOperacion) => {
     const codigo = a.accion.tipo === 'seleccionar' ? a.accion.seleccion.codigo : '';
@@ -92,12 +96,11 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
 
   const seccion = (titulo: string, cuerpo: React.ReactNode, derecha?: React.ReactNode) => (
     // Como parte urgente le siguen los totales: la última sección conserva su separación.
-    <section aria-label={titulo} className={`border-b-4 border-neutral-100 px-3 py-2 ${parte === 'urgente' ? '' : 'last:border-b-0'}`}>
-      <div className="flex min-h-6 items-center justify-between gap-2">
-        <h3 className="text-body font-semibold text-neutral-900">{titulo}</h3>
-        {derecha}
-      </div>
-      {cuerpo}
+    <section aria-label={titulo} className={`border-b-4 border-neutral-100 px-3 py-2.5 ${parte === 'urgente' ? '' : 'last:border-b-0'}`}>
+      <TituloGrupo derecha={derecha} className="min-h-6">
+        {titulo}
+      </TituloGrupo>
+      <div className="mt-1">{cuerpo}</div>
     </section>
   );
 
@@ -117,17 +120,18 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
     <div {...propsContenedor}>
       {parte !== 'resto' && (
         <>
-      {items.length === 0 && (
-        <p className="flex items-center gap-2 px-3 py-2 text-body-sm text-neutral-600">
-          <Check aria-hidden="true" className="size-3 shrink-0" />
-          Nada requiere atención ahora.
-        </p>
-      )}
       {seccion(
         'Averías activas',
         <>
           {!admision.admite && <p className="text-body-sm text-neutral-600">{admision.motivo}</p>}
-          {averias.length === 0 ? <p className="text-body-sm text-neutral-600">Ninguna unidad averiada.</p> : <ul>{averias.map(fila)}</ul>}
+          {averias.length === 0 ? (
+            <p className="flex items-center gap-1.5 rounded-control bg-neutral-50 px-2.5 py-1.5 text-body-sm text-neutral-600">
+              <Check aria-hidden="true" className="size-3.5 shrink-0 text-ok-700" />
+              <span>{hayUrgentes ? 'Ninguna unidad averiada.' : 'Sin averías, stock bajo ni pedidos críticos.'}</span>
+            </p>
+          ) : (
+            <ul>{averias.map(fila)}</ul>
+          )}
         </>,
         admision.admite && (
           <button type="button" onClick={() => onRegistrarAveria()} className="min-h-6 shrink-0 font-sans text-body-sm font-medium text-critical-600 hover:underline">
@@ -142,16 +146,21 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
       {parte !== 'urgente' && (
         <>
       {cortes.length > 0 && (
-        <section aria-label="Bloqueos activos" className="border-b-4 border-neutral-100 px-3 py-2 last:border-b-0">
-          <button type="button" onClick={() => setVerBloqueos((v) => !v)} aria-expanded={verBloqueos} className="flex min-h-7 w-full items-center justify-between gap-2 text-left">
-            <span className="text-body font-semibold text-neutral-900">Bloqueos activos</span>
+        <section aria-label="Bloqueos activos" className="border-b-4 border-neutral-100 px-3 py-2.5 last:border-b-0">
+          <button
+            type="button"
+            onClick={() => setBloqueosManual(!verBloqueos)}
+            aria-expanded={verBloqueos}
+            className="flex min-h-6 w-full items-center justify-between gap-2 text-left"
+          >
+            <span className="text-overline uppercase text-neutral-600">Bloqueos activos</span>
             <span className="flex items-center gap-1 text-body-sm tabular-nums text-neutral-600">
               {cortes.length}
-              <ChevronDown className={`size-3.5 ${verBloqueos ? 'rotate-180' : ''}`} aria-hidden="true" />
+              <ChevronDown className={`size-3.5 transition-transform ${verBloqueos ? 'rotate-180' : ''}`} aria-hidden="true" />
             </span>
           </button>
           {verBloqueos && (
-            <ul>
+            <ul className="mt-1">
               {cortes.map((b) => (
                 <li key={b.id} className="border-t border-neutral-100 first:border-t-0">
                   <button type="button" onClick={() => onCentrar(b.punto)} title="Centrar en el mapa" className="flex min-h-10 w-full items-center gap-2 rounded-control py-1 text-left hover:bg-neutral-50">
@@ -172,18 +181,18 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
         </section>
       )}
       {avisos.length > 0 && (
-        <section aria-label="Avisos" className="px-3 py-2">
-          <button type="button" onClick={() => setVerAvisos((v) => !v)} aria-expanded={verAvisos} className="flex min-h-7 w-full items-center justify-between gap-2 text-left">
-            <span className="text-body font-semibold text-neutral-900">Avisos</span>
+        <section aria-label="Avisos" className="px-3 py-2.5">
+          <button type="button" onClick={() => setVerAvisos((v) => !v)} aria-expanded={verAvisos} className="flex min-h-6 w-full items-center justify-between gap-2 text-left">
+            <span className="text-overline uppercase text-neutral-600">Avisos</span>
             <span className="flex items-center gap-1 text-body-sm tabular-nums text-neutral-600">
               {avisos.length}
-              <ChevronDown className={`size-3.5 ${verAvisos ? 'rotate-180' : ''}`} aria-hidden="true" />
+              <ChevronDown className={`size-3.5 transition-transform ${verAvisos ? 'rotate-180' : ''}`} aria-hidden="true" />
             </span>
           </button>
           {verAvisos ? (
-            <ul>{avisos.map(fila)}</ul>
+            <ul className="mt-1">{avisos.map(fila)}</ul>
           ) : (
-            <p className="text-body-sm text-neutral-600">{detalleAvisos}</p>
+            <p className="mt-1 text-body-sm text-neutral-600">{detalleAvisos}</p>
           )}
         </section>
       )}

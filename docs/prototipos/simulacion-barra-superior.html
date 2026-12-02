@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaqTracker · Simulación: relojes arriba y franja compacta</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Prototipo desechable con datos de muestra. Colores de tailwind.config.js (mismos tokens que barra-instrumentos.html). */
+  :root {
+    --tinta:#0D152E; --n50:#F8F9FA; --n100:#F1F3F5; --n200:#E2E5E9; --n300:#AEB8CB; --n500:#6B7893; --n600:#465572; --n900:#0D152E;
+    --azul:#1B4DD9; --azul-osc:#1640B3; --celeste:#1586D7; --crit:#C81E3A; --ok:#12805C; --lienzo:#E4E8EF;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font:13px/20px "Fira Sans",system-ui,sans-serif; color:var(--tinta); background:#CBD2DE; }
+  button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; text-align:inherit; }
+  button:focus-visible, select:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+  .barra-app button:focus-visible, .tiempos button:focus-visible { outline-color:var(--celeste); }
+
+  /* ---------- Panel de control del prototipo ---------- */
+  .control { background:var(--tinta); color:#fff; padding:8px 16px; display:flex; flex-wrap:wrap; gap:8px 24px; align-items:center; font-size:12px; position:sticky; top:0; z-index:10; }
+  .grupo { display:flex; align-items:center; gap:8px; }
+  .grupo > span { color:var(--n300); }
+  .seg { display:flex; border:1px solid var(--n600); border-radius:6px; overflow:hidden; }
+  .seg button { padding:3px 12px; }
+  .seg button[aria-pressed="true"] { background:var(--azul); font-weight:600; }
+  .grupo input[type=range] { width:200px; accent-color:#7FA2FF; }
+  .lectura { margin-left:auto; color:var(--n300); font-variant-numeric:tabular-nums; }
+  .lectura b { color:#fff; }
+  .escenario { padding:16px; display:grid; justify-items:center; }
+  .nota { max-width:1100px; margin:0 auto; padding:0 16px 24px; color:var(--n600); font-size:12px; }
+  .nota h2 { font-size:13px; color:var(--tinta); margin:12px 0 4px; }
+  .nota li { margin-left:18px; }
+
+  /* ---------- Aplicación (contenedor para @container en vez de media queries) ---------- */
+  .app { background:#fff; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 8px 30px rgb(13 21 46 / .25); container-type:inline-size; container-name:app; }
+  .barra-app { height:52px; flex:none; border-bottom:1px solid var(--n300); display:flex; align-items:center; gap:4px; padding:0 16px; white-space:nowrap; background:#fff; }
+  .logo { font-weight:700; font-size:14px; display:flex; align-items:center; gap:8px; margin-right:14px; }
+  .logo i { width:26px; height:26px; border-radius:7px; background:linear-gradient(135deg,#1586D7 0 40%,#1B4DD9 40% 70%,#FB8229 70%); }
+  .nav { padding:6px 10px; color:var(--n600); font-weight:600; border-radius:6px; font-size:12px; }
+  .nav.activa { background:#EEF3FF; color:var(--azul); }
+  .espacio { margin-left:auto; }
+  .conex { display:flex; align-items:center; gap:6px; background:#EEF3FF; color:var(--azul); border-radius:99px; padding:3px 10px; font-size:12px; font-weight:600; margin-left:12px; }
+  .conex i { width:8px; height:8px; border-radius:50%; background:var(--azul); }
+  .salir { margin-left:8px; color:var(--n600); font-size:12px; font-weight:600; }
+
+  /* Relojes de la barra superior (misma pieza que RelojesBarra de Operación) */
+  .relojes { display:flex; height:40px; border:1px solid var(--n200); border-radius:8px; box-shadow:0 1px 2px rgb(13 21 46 / .06); }
+  .reloj { display:flex; flex-direction:column; justify-content:center; padding:0 12px; }
+  .reloj + .reloj { border-left:1px solid var(--n200); }
+  .reloj .et { font-size:11px; line-height:14px; color:var(--n500); white-space:nowrap; }
+  .reloj .et b { text-transform:uppercase; letter-spacing:.04em; color:var(--n600); font-weight:600; }
+  .reloj .hora { font-size:14px; line-height:18px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .reloj.sec .hora { font-size:13px; font-weight:500; color:#2D3A57; }
+  .reloj.sim { flex-direction:row; align-items:center; gap:8px; }
+  .reloj.sim .ico { width:16px; height:16px; border:2px solid var(--azul); border-radius:50%; position:relative; flex:none; }
+  .reloj.sim .ico::after { content:""; position:absolute; left:5px; top:2px; width:2px; height:5px; background:var(--azul); }
+  .dia { background:#EEF3FF; color:var(--azul); border-radius:99px; padding:0 8px; font-size:11px; font-weight:600; line-height:18px; white-space:nowrap; margin-left:4px; }
+  @container app (max-width:1000px) { .reloj.real { display:none; } .nav:not(.activa) { font-size:0; padding:6px 10px; } .nav:not(.activa)::before { content:""; display:inline-block; width:14px; height:14px; border-radius:3px; background:var(--n300); vertical-align:middle; } .logo b { display:none; } }
+  @container app (max-width:820px) { .conex span { display:none; } .dia { display:none; } .salir { display:none; } }
+
+  /* ---------- Franja de modo (Hoy y Propuesta) ---------- */
+  .franja { --fr:var(--azul); flex:none; background:var(--fr); color:#fff; display:flex; align-items:center; gap:10px; padding:0 16px; font-size:12px; white-space:nowrap; }
+  .franja h1 { font-size:12px; font-weight:600; line-height:20px; }
+  .punto { width:6px; height:6px; border-radius:50%; background:#fff; flex:none; }
+  .btn { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:6px; background:#fff; color:var(--tinta); border:1px solid #fff; font-size:12px; font-weight:600; flex:none; }
+  .btn.peligro { color:var(--crit); }
+  .btn.icono { width:28px; padding:0; justify-content:center; }
+  .btn svg { width:14px; height:14px; flex:none; }
+  .franja .ml { margin-left:auto; }
+  .seg-vel { display:flex; background:#fff; border-radius:6px; padding:2px; gap:2px; flex:none; }
+  .seg-vel button { color:var(--n600); padding:0 8px; height:24px; border-radius:4px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .seg-vel button[aria-pressed="true"] { background:#EEF3FF; color:var(--azul); }
+  .vel-menu { display:none; height:28px; padding:0 8px; border-radius:6px; background:#fff; color:var(--azul); font-weight:600; border:1px solid #fff; align-items:center; gap:4px; flex:none; }
+
+  /* Franja de la propuesta */
+  .franja.crit { --fr:var(--crit); }
+  .franja.p { height:44px; }
+  .pista { position:relative; flex:1 1 160px; min-width:90px; height:34px; }
+  .pista .base { position:absolute; left:0; right:0; top:12px; height:4px; border-radius:2px; background:rgb(255 255 255 / .35); }
+  .pista .lleno { position:absolute; left:0; top:12px; height:4px; border-radius:2px 0 0 2px; background:#fff; }
+  .pista .cursor { position:absolute; top:7px; width:3px; height:14px; margin-left:-1.5px; border-radius:2px; background:#fff; box-shadow:0 0 0 1px var(--fr); }
+  .pista .dia-t { position:absolute; top:12px; }
+  .pista .dia-t i { position:absolute; left:0; top:-1px; width:1px; height:6px; background:rgb(255 255 255 / .7); }
+  .pista .dia-t span { position:absolute; left:2px; top:10px; font-size:10px; line-height:12px; color:rgb(255 255 255 / .9); font-variant-numeric:tabular-nums; }
+  .pista .inc { position:absolute; top:4px; width:4px; height:4px; background:#fff; opacity:.85; }
+  .pista .plan { position:absolute; top:3px; width:1px; height:6px; background:#fff; opacity:.7; }
+  .pct { font-weight:600; font-variant-numeric:tabular-nums; min-width:44px; text-align:right; flex:none; }
+  .chip { display:flex; flex-direction:column; line-height:14px; font-variant-numeric:tabular-nums; flex:none; }
+  .chip small { font-size:10px; color:rgb(255 255 255 / .8); }
+  .chip b { font-weight:600; font-size:12px; }
+  .est { font-weight:600; background:rgb(255 255 255 / .18); border-radius:99px; padding:0 8px; line-height:20px; flex:none; }
+  .info { position:relative; flex:none; }
+  .info > button { width:24px; height:24px; border-radius:50%; border:1px solid rgb(255 255 255 / .6); text-align:center; font-weight:600; font-size:12px; line-height:22px; }
+  .pop { display:none; position:absolute; right:0; top:32px; width:260px; background:#fff; color:var(--tinta); border-radius:8px; padding:10px 12px; box-shadow:0 8px 24px rgb(13 21 46 / .3); z-index:5; white-space:normal; line-height:18px; }
+  .pop.abierto { display:block; }
+  .pop p + p { margin-top:6px; }
+  .pop .sw { display:inline-block; vertical-align:middle; background:var(--n600); margin-right:4px; }
+
+  @container app (max-width:1500px) { .seg-vel { display:none; } .vel-menu { display:inline-flex; } }
+  @container app (max-width:1000px) { .btn .tx { display:none; } .btn { width:28px; padding:0; justify-content:center; } .est { display:none; } }
+  @container app (max-width:820px) { .franja.p { gap:6px; padding:0 8px; } .pista { min-width:60px; } .titulo-largo { display:none; } }
+
+  /* ---------- Fila de tiempos de HOY ---------- */
+  .tiempos { flex:none; display:flex; flex-wrap:wrap; align-items:stretch; gap:4px 12px; padding:4px 16px; border-bottom:1px solid var(--n200); background:#fff; }
+  .tarjeta { display:flex; flex-wrap:wrap; align-items:center; gap:2px 16px; border:1px solid var(--n200); background:var(--n50); border-radius:8px; padding:4px 12px; }
+  .bloque { display:flex; flex-direction:column; gap:1px; white-space:nowrap; }
+  .bloque small { font-size:11px; line-height:16px; font-weight:500; color:var(--n600); }
+  .bloque .v20 { font-size:20px; line-height:24px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .bloque .v16 { font-size:16px; line-height:24px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .bloque .v14 { font-size:14px; line-height:20px; font-weight:500; font-variant-numeric:tabular-nums; }
+  .bloque .v14 em { font-style:normal; font-weight:400; color:var(--n600); }
+  .insig { background:#EEF3FF; color:var(--azul); border-radius:99px; padding:0 8px; font-size:11px; font-weight:600; line-height:20px; margin-left:8px; }
+  .avance { position:relative; flex:1 1 360px; min-width:0; height:50px; display:flex; align-items:center; gap:12px; }
+  .eje { position:relative; flex:1; height:44px; }
+  .eje .base { position:absolute; left:0; right:0; top:20px; height:2px; background:#AEB8CB; }
+  .eje .lleno { position:absolute; left:0; top:19px; height:4px; background:var(--azul); }
+  .eje .t { position:absolute; top:16px; } .eje .t i { display:block; width:1px; height:10px; background:#8895AE; } .eje .t span { position:absolute; left:2px; top:12px; font-size:11px; line-height:16px; color:var(--n600); }
+  .eje .cur { position:absolute; top:10px; } .eje .cur i { display:block; width:2px; height:20px; background:var(--azul); }
+  .eje .cur span { position:absolute; top:-8px; font-weight:500; font-variant-numeric:tabular-nums; color:#1640B3; white-space:nowrap; }
+  .eje .inc { position:absolute; top:6px; width:4px; height:4px; background:var(--n600); } .eje .plan { position:absolute; top:6px; width:1px; height:8px; background:#8895AE; }
+  .avance .pct2 { font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .error-visible .cur span { background:rgb(255 235 235 / .0); }
+
+  /* Control del tiempo (retroceder · pausar · adelantar) y línea de tiempo con cabezal */
+  .transp { display:flex; gap:2px; background:rgb(255 255 255 / .16); border-radius:6px; padding:2px; flex:none; }
+  .tb { width:28px; height:24px; display:grid; place-items:center; border-radius:4px; color:#fff; }
+  .tb svg { width:16px; height:16px; }
+  .tb:hover:not(:disabled) { background:rgb(255 255 255 / .28); }
+  .tb:disabled { opacity:.4; cursor:default; }
+  .pista { cursor:pointer; touch-action:none; }
+  .pista > * { pointer-events:none; }
+  .pista:focus-visible { outline:2px solid #fff; outline-offset:2px; border-radius:3px; }
+  .pista .lleno.vivo { opacity:.4; }
+  .pista .cabezal { position:absolute; top:7px; width:10px; height:14px; margin-left:-5px; border-radius:3px; background:#fff; box-shadow:0 0 0 1px var(--fr); }
+  .pista .punto-vivo { position:absolute; top:10px; width:8px; height:8px; margin-left:-4px; border-radius:50%; background:var(--fr); border:2px solid #fff; }
+  .reloj .et b.rev { color:#B44D08; }
+  .rev-borde { position:absolute; inset:0; border:3px solid #FB8229; pointer-events:none; }
+  .rev-chip { position:absolute; top:10px; left:50%; transform:translateX(-50%); background:#FFF3E6; border:1px solid #FB8229; color:#8A3B00; border-radius:99px; padding:3px 14px; font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums; }
+
+  /* ---------- Mapa ---------- */
+  .zona { flex:1; min-height:0; background:var(--lienzo); container-type:size; display:grid; place-items:center; }
+  .mapa { position:relative; height:min(100cqh, calc(100cqw * 5 / 7)); aspect-ratio:70/50; background:#EEF1F6;
+    background-image:linear-gradient(#D5DBE6 1px, transparent 1px), linear-gradient(90deg, #D5DBE6 1px, transparent 1px); background-size:calc(100%/14) calc(100%/10);
+    box-shadow:0 0 0 1px var(--n200); }
+  .mapa .r { position:absolute; height:3px; background:var(--celeste); border-radius:2px; opacity:.8; }
+  .mapa .c { position:absolute; width:12px; height:12px; border-radius:50%; background:var(--tinta); border:2px solid #fff; }
+  .mapa .e { position:absolute; font-size:11px; color:var(--n600); }
+  .mapa .dim { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:#fff; border:1px solid var(--n200); border-radius:99px; padding:4px 14px; font-weight:600; font-variant-numeric:tabular-nums; }
+
+  /* Barra superior de la simulación: dos pares de tiempos */
+  .relojes { height:44px; }
+  .par { display:flex; align-items:center; gap:14px; padding:0 14px; }
+  .par + .par { border-left:1px solid var(--n200); }
+  .par .ico { width:16px; height:16px; border:2px solid var(--azul); border-radius:50%; position:relative; flex:none; }
+  .par .ico::after { content:""; position:absolute; left:5px; top:2px; width:2px; height:5px; background:var(--azul); }
+  .bq { display:flex; flex-direction:column; justify-content:center; white-space:nowrap; }
+  .bq.sec { padding-left:14px; border-left:1px solid var(--n200); }
+  .bq small { font-size:11px; line-height:14px; font-weight:500; color:var(--n600); }
+  .bq small b.rev { color:#B44D08; font-weight:600; }
+  .bq .v20 { font-size:20px; line-height:24px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .bq .v16 { font-size:16px; line-height:22px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .bq .v14 { font-size:14px; line-height:20px; font-weight:500; font-variant-numeric:tabular-nums; }
+  .bq .v14 em { font-style:normal; font-weight:400; color:var(--n600); }
+  /* "Otras simulaciones" es navegación al listado, no un control de la corrida: va a la izquierda como enlace de regreso. */
+  .atras { display:inline-flex; align-items:center; gap:4px; height:28px; padding:0 8px 0 4px; margin-left:-6px; border-radius:6px; color:#fff; font-weight:600; flex:none; }
+  .atras:hover { background:rgb(255 255 255 / .16); }
+  .atras svg { width:14px; height:14px; }
+  .franja .sep { width:1px; height:18px; background:rgb(255 255 255 / .4); flex:none; }
+  @container app (max-width:1500px) { .logo b { display:none; } .nav:not(.activa) { font-size:0; padding:6px 10px; } .nav:not(.activa)::before { content:""; display:inline-block; width:14px; height:14px; border-radius:3px; background:var(--n300); vertical-align:middle; } }
+  @container app (max-width:1360px) { .par.real { display:none; } }
+  @container app (max-width:1000px) { .par:not(.real) .bq.sec { display:none; } .atras .tx { display:none; } }
+  @container app (max-width:820px) { .par .ico { display:none; } .par { padding:0 10px; } }
+</style>
+</head>
+<body>
+
+<div class="control">
+  <div class="grupo"><span>Versión</span>
+    <div class="seg" id="s-version"><button data-v="hoy" aria-pressed="false">Hoy</button><button data-v="prop" aria-pressed="true">Propuesta A</button></div></div>
+  <div class="grupo"><span>Ancho</span>
+    <div class="seg" id="s-ancho"><button data-v="1440" aria-pressed="true">1440</button><button data-v="1100" aria-pressed="false">1100</button><button data-v="760" aria-pressed="false">760</button></div></div>
+  <div class="grupo"><span>Estado</span>
+    <div class="seg" id="s-estado"><button data-v="EJECUCION" aria-pressed="true">En ejecución</button><button data-v="COLAPSO" aria-pressed="false">Colapso</button></div></div>
+  <div class="grupo"><span>Avance</span><input id="avance" type="range" min="0" max="100" value="92" aria-label="Avance de la simulación"></div>
+  <div class="lectura" id="lectura" aria-live="polite"></div>
+</div>
+
+<div class="escenario"><div id="marco"></div></div>
+
+<div class="nota">
+  <h2>Qué cambia respecto de hoy</h2>
+  <ul>
+    <li><b>Relojes</b> Dos pares en la barra superior, como pide la rúbrica: fecha-hora simulada con su transcurrido, y fecha-hora real con su transcurrido / restante (tamaños 20 · 16 · 14 · 11 px). La fila de tarjetas desaparece.</li>
+    <li><b>Navegación y acciones</b> "Otras simulaciones" pasa a ser un enlace de regreso a la izquierda ("← Simulaciones"); "Detener" queda solo, al extremo derecho, apartado del control del tiempo.</li>
+    <li><b>Franja azul</b> sigue diciendo "estás en simulación" y reúne estado, avance, transcurridos, velocidad y acciones en una línea de 44 px.</li>
+    <li><b>Rótulos del eje</b> D1…D5 quedan bajo la pista; el cursor ya no lleva etiqueta propia (el % y el día están a la derecha), así no se pisa con "D5".</li>
+    <li><b>Secundario</b> (leyenda de marcas, duración estimada, ventana 30–60 min) pasa al popover "i".</li>
+  </ul>
+</div>
+
+<script>
+const ESC = { version:'prop', ancho:1440, estado:'EJECUCION', avance:92, k:180, popAbierto:false, vista:null, pausada:false };
+const DIAS = 5, INICIO = Date.UTC(2028,9,2,0,0,0), ALTO = 720, DIA_MS = 86400000;
+const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const INCIDENCIAS = [0.05,0.12,0.21,0.33,0.4,0.52,0.66,0.78,0.85], PLAN = [0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9];
+const $ = (s) => document.querySelector(s);
+const p2 = (n) => String(n).padStart(2,'0');
+const fecha = (ms) => { const d = new Date(ms); return `${d.getUTCDate()} ${MESES[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+const hora = (ms) => { const d = new Date(ms); return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}`; };
+const dhm = (ms) => { const m = Math.floor(ms/60000); return `${Math.floor(m/1440)} d ${Math.floor(m%1440/60)} h ${m%60} min`; };
+const crono = (ms) => { const s = Math.floor(ms/1000); return `${p2(Math.floor(s/3600))}:${p2(Math.floor(s%3600/60))}:${p2(s%60)}`; };
+const crono2 = (ms) => { const s = Math.floor(ms/1000); return `${Math.floor(s/60)} min ${p2(s%60)} s`; };
+const minutos = (ms) => `${Math.ceil(ms/60000)} min`;
+
+const ICO = {
+  atras:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg>',
+  stop:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>',
+  atras2:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 3.5 4 8l4.5 4.5"/><path d="M13 3.5 8.5 8l4.5 4.5"/></svg>',
+  adel2:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5 12 8l-4.5 4.5"/><path d="M3 3.5 7.5 8 3 12.5"/></svg>',
+  play:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 3.2v9.6L12.8 8z"/></svg>',
+  pausa:'<svg viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="3" width="3" height="10" rx=".8"/><rect x="9" y="3" width="3" height="10" rx=".8"/></svg>',
+  chev:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 10 4-4 4 4"/></svg>',
+  informe:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 2h5l3 3v9H4z"/><path d="M9 2v3h3"/></svg>',
+};
+
+function calcular() {
+  const colapso = ESC.estado === 'COLAPSO';
+  const p = ESC.avance/100, dur = DIAS*DIA_MS;
+  // Cabezal de la línea de tiempo: en vivo (p) o, si se está revisando, un instante anterior.
+  const pv = ESC.vista == null ? p : Math.min(ESC.vista/100, p);
+  const revisando = ESC.vista != null && pv < p - 0.0004;
+  const sim = pv*dur;
+  const realTot = dur/ESC.k, realTrans = p*realTot, restante = realTot - realTrans;
+  const dia = Math.min(DIAS, Math.floor(sim/DIA_MS)+1);
+  return { colapso, p, pv, revisando, pausada:ESC.pausada && !colapso, dur, sim, ahoraSim: INICIO+sim, realTot, realTrans, restante, dia, pct:Math.round(pv*100), pctVivo:Math.round(p*100) };
+}
+
+function navbar(c, conRelojes) {
+  const etSim = c.revisando ? '<b class="rev">Revisando</b>' : 'Fecha y hora simulada';
+  const dia = c.colapso && !c.revisando ? 'Colapso' : `Día ${c.dia} de ${DIAS}`;
+  // Dos pares (C12–C16): fecha-hora y transcurrido juntos. Jerarquía: etiqueta 11 < transcurrido 14 < real 16 < simulada 20.
+  const relojes = conRelojes ? `
+    <div class="relojes" role="group" aria-label="Tiempos de la corrida">
+      <section class="par" aria-label="Simulado"><span class="ico" aria-hidden="true"></span>
+        <div class="bq"><small>${etSim} · ${dia}</small><span class="v20" style="${c.colapso?'color:var(--crit)':''}">${fecha(c.ahoraSim)} · ${hora(c.ahoraSim)}</span></div>
+        <div class="bq sec"><small>Tiempo simulado transcurrido</small><span class="v14">${dhm(c.sim)}</span></div>
+      </section>
+      <section class="par real" aria-label="Real">
+        <div class="bq"><small>Fecha y hora real</small><span class="v16" data-real-largo>1 dic 2026 · 18:49:39</span></div>
+        <div class="bq sec"><small>Tiempo real transcurrido / Restante</small><span class="v14">${crono2(c.realTrans)} <em>· ~${minutos(c.restante)} restante</em></span></div>
+      </section>
+    </div>` : '';
+  return `<header class="barra-app"><div class="logo"><i></i><b>PaqTracker</b></div>
+    <span class="nav">Operación</span><span class="nav activa">Simulación</span><span class="nav">Rutas</span><span class="nav">Informes</span>
+    <span class="espacio"></span>${relojes}
+    <span class="conex"><i></i><span>Conectado</span></span><span class="salir">Salir</span></header>`;
+}
+
+function pista(c, conDias) {
+  const dias = conDias ? Array.from({length:DIAS},(_,i)=>`<div class="dia-t" style="left:${i/DIAS*100}%"><i></i><span>D${i+1}</span></div>`).join('') : '';
+  const marcas = INCIDENCIAS.filter(m=>m<=c.p).map(m=>`<span class="inc" style="left:${m*100}%"></span>`).join('')
+               + PLAN.filter(m=>m<=c.p).map(m=>`<span class="plan" style="left:${m*100}%"></span>`).join('');
+  const texto = c.revisando ? `Revisando ${fecha(c.ahoraSim)} ${hora(c.ahoraSim).slice(0,5)}` : (c.colapso ? 'En el colapso' : 'En vivo');
+  return `<div class="pista" id="pista" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="${c.pctVivo}" aria-valuenow="${c.pct}" aria-valuetext="${texto}" aria-label="Línea de tiempo de la corrida: clic o flechas para revisar un instante anterior">
+    <div class="base"></div>${c.revisando?`<div class="lleno vivo" style="width:${c.p*100}%"></div>`:''}<div class="lleno" style="width:${c.pv*100}%"></div>${dias}${marcas}
+    ${c.revisando?`<div class="punto-vivo" style="left:${c.p*100}%" title="En vivo"></div><div class="cabezal" style="left:${c.pv*100}%"></div>`:`<div class="cursor" style="left:${c.p*100}%"></div>`}</div>`;
+}
+
+function transporte(c) {
+  const terminal = c.colapso;
+  return `<div class="transp" role="group" aria-label="Control del tiempo">
+    <button class="tb" id="b-atras" aria-label="Retroceder 1 hora simulada" title="Retroceder 1 h simulada (←)" ${c.pv<=0.0004?'disabled':''}>${ICO.atras2}</button>
+    ${terminal?'':`<button class="tb" id="b-pausa" aria-label="${c.pausada?'Reanudar la simulación':'Pausar la simulación'}" title="${c.pausada?'Reanudar (vale para todos)':'Pausar (vale para todos)'}">${c.pausada?ICO.play:ICO.pausa}</button>`}
+    <button class="tb" id="b-adel" aria-label="Adelantar 1 hora simulada" title="${c.revisando?'Adelantar 1 h simulada (→)':'Ya estás en vivo: sube la velocidad para ir más rápido'}" ${c.revisando?'':'disabled'}>${ICO.adel2}</button></div>`;
+}
+
+function franjaPropuesta(c) {
+  const est = c.colapso ? 'Colapso' : c.pausada ? 'Pausada' : 'En ejecución';
+  const botones = `
+    ${c.colapso ? `<button class="btn" aria-label="Ver informe">${ICO.informe}<span class="tx">Ver informe</span></button>`
+                : `<button class="btn peligro" aria-label="Detener simulación" title="Detener simulación">${ICO.stop}<span class="tx">Detener</span></button>`}`;
+  const velocidad = c.colapso ? '' : `
+    <div class="seg-vel" role="group" aria-label="Velocidad de la simulación">${[180,600,1440,3600].map(k=>`<button data-k="${k}" aria-pressed="${k===ESC.k}">×${k}</button>`).join('')}</div>
+    <button class="vel-menu" data-k-menu aria-haspopup="menu" title="Velocidad (vale para todos los que observan)">×${ESC.k} ▾</button>`;
+  return `<div class="franja p ${c.colapso?'crit':''}"><button class="atras" aria-label="Volver al listado de simulaciones" title="Volver al listado (la corrida sigue en curso)">${ICO.atras}<span class="tx">Simulaciones</span></button><span class="sep" aria-hidden="true"></span><h1>Simulación ${DIAS} días</h1><span class="est">${est}</span>${transporte(c)}
+      ${pista(c,true)}<span class="pct" title="${c.revisando?'En vivo: '+c.pctVivo+' %':''}">${c.pct} %</span>
+      <span class="info"><button id="b-info" aria-expanded="${ESC.popAbierto}" aria-label="Leyenda y duración estimada">i</button>
+        <div class="pop ${ESC.popAbierto?'abierto':''}" role="dialog" aria-label="Detalle de la corrida">
+          <p><b>Marcas</b> <span class="sw" style="width:4px;height:4px"></span>Incidencia <span class="sw" style="width:1px;height:8px;margin-left:8px"></span>Planificador</p>
+          <p><b>Simulado transcurrido</b> ${dhm(c.sim)}</p>
+          <p><b>Fecha y hora real</b> <span data-real-largo>1 dic 2026 · 18:49:39</span></p>
+          <p><b>Real transcurrido</b> ${crono2(c.realTrans)} · ~${minutos(c.restante)} restantes</p>
+          <p><b>Duración estimada</b> ${crono(c.realTot)} (ventana 30–60 min)</p>
+          <p><b>Revisar</b> es solo para ti: la corrida sigue en vivo. <b>Pausar</b> y la velocidad valen para todos.</p></div></span>
+      ${velocidad}${botones}</div>`;
+}
+
+function franjaHoy(c) {
+  const est = c.colapso ? 'Colapso' : 'En ejecución';
+  const lleno = `${c.p*100}%`;
+  const dias = Array.from({length:DIAS},(_,i)=>`<div class="t" style="left:${i/DIAS*100}%"><i></i><span>D${i+1}</span></div>`).join('');
+  const marcas = INCIDENCIAS.filter(m=>m<=c.p).map(m=>`<span class="inc" style="left:${m*100}%"></span>`).join('') + PLAN.filter(m=>m<=c.p).map(m=>`<span class="plan" style="left:${m*100}%"></span>`).join('');
+  const lado = c.p > .7 ? 'right:6px' : 'left:6px';
+  return `<div class="franja ${c.colapso?'crit':''}" style="min-height:36px;padding-top:4px;padding-bottom:4px"><span class="punto"></span><h1>Simulación ${DIAS} días</h1>
+      <span>· 2 oct 2028 · 00:00 → 7 oct 2028 · 00:00</span>
+      <span class="ml"><b>${est}</b></span>
+      ${c.colapso?'':`<span>Velocidad</span><div class="seg-vel">${[180,600,1440,3600].map(k=>`<button data-k="${k}" aria-pressed="${k===ESC.k}">×${k}</button>`).join('')}</div>`}
+      <button class="btn">${ICO.atras}<span class="tx">Otras simulaciones</span></button>
+      ${c.colapso?`<button class="btn">${ICO.informe}Ver informe</button>`:`<button class="btn peligro">${ICO.stop}Detener simulación</button>`}</div>
+    <header class="tiempos">
+      <section class="tarjeta"><div class="bloque"><small>Fecha y hora simulada</small><span class="v20">${fecha(c.ahoraSim)} · ${hora(c.ahoraSim)}<span class="insig">Día ${c.dia} de ${DIAS}</span></span></div>
+        <div class="bloque"><small>Tiempo simulado transcurrido</small><span class="v14">${dhm(c.sim)}</span></div></section>
+      <section class="tarjeta"><div class="bloque"><small>Fecha y hora real</small><span class="v16" data-real-largo>1 dic 2026 · 18:49:39</span></div>
+        <div class="bloque"><small>Tiempo real transcurrido / Restante</small><span class="v14">${crono2(c.realTrans)} <em>· ~${crono2(c.restante)} restante</em></span></div></section>
+      <div class="avance"><div class="eje">
+        <div class="base"></div><div class="lleno" style="width:${lleno}"></div>${dias}${marcas}
+        <div class="cur" style="left:${lleno}"><i></i><span style="${lado}">D${c.dia} · ${hora(c.ahoraSim).slice(0,5)}</span></div></div>
+        <span class="pct2">${c.pct} % completado</span></div></header>`;
+}
+
+function mapa(c) {
+  return `<div class="zona" id="zona"><div class="mapa" id="mapa">${c.revisando?`<div class="rev-borde"></div><span class="rev-chip">Revisando ${fecha(c.ahoraSim)} · ${hora(c.ahoraSim)} · solo lectura</span>`:''}
+    <span class="e" style="left:6px;top:4px">(0, 0)</span><span class="e" style="right:6px;bottom:4px">(70, 50)</span>
+    <span class="r" style="left:12%;top:30%;width:34%;transform:rotate(14deg)"></span><span class="r" style="left:40%;top:62%;width:38%;transform:rotate(-18deg)"></span>
+    <span class="c" style="left:12%;top:30%"></span><span class="c" style="left:46%;top:38%"></span><span class="c" style="left:40%;top:62%"></span><span class="c" style="left:78%;top:44%"></span>
+    <span class="dim" id="dim"></span></div></div>`;
+}
+
+function pintar() {
+  const habia = document.activeElement && document.activeElement.closest && document.activeElement.closest('#app') ? document.activeElement.id : null;
+  const c = calcular();
+  const prop = ESC.version === 'prop';
+  const marco = $('#marco');
+  marco.innerHTML = `<div class="app" id="app" style="width:${ESC.ancho}px;height:${ALTO}px">
+    ${navbar(c, prop)}${prop ? franjaPropuesta(c) : franjaHoy(c)}${mapa(c)}</div>`;
+  // Ajusta a la ventana: la maqueta mantiene su tamaño real y se escala si no cabe.
+  const disp = document.documentElement.clientWidth - 32, esc = Math.min(1, disp/ESC.ancho);
+  $('#app').style.zoom = esc;
+  medir(c, esc);
+  document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { ESC.k = +b.dataset.k; pintar(); });
+  const km = document.querySelector('[data-k-menu]');
+  if (km) km.onclick = () => { const ks=[180,600,1440,3600]; ESC.k = ks[(ks.indexOf(ESC.k)+1)%ks.length]; pintar(); };
+  const paso = 3600000/c.dur*100;           // 1 h simulada, en puntos de avance
+  const vivoPct = ESC.avance;
+  const ir = (pct) => { pct = Math.max(0, Math.min(vivoPct, pct)); ESC.vista = pct >= vivoPct - 0.04 ? null : pct; pintar(); };
+  const actual = () => c.pv*100;
+  const bA = $('#b-atras'); if (bA) bA.onclick = () => ir(actual() - paso);
+  const bD = $('#b-adel'); if (bD) bD.onclick = () => ir(actual() + paso);
+  const bP = $('#b-pausa'); if (bP) bP.onclick = () => { ESC.pausada = !ESC.pausada; pintar(); };
+  const pi = $('#pista'); if (pi) {
+    // Cerca del punto en vivo el clic vuelve a en vivo (sin botón aparte).
+    pi.onclick = (e) => { const f = e.offsetX / pi.offsetWidth * 100; ir(vivoPct - f < 2 ? vivoPct : f); };
+    pi.onkeydown = (e) => {
+      const m = { ArrowLeft:()=>ir(actual()-paso), ArrowRight:()=>ir(actual()+paso), Home:()=>ir(0), End:()=>{ESC.vista=null;pintar();} }[e.key];
+      if (m) { e.preventDefault(); m(); }
+    };
+  }
+  if (habia && document.getElementById(habia)) document.getElementById(habia).focus();
+  const bi = $('#b-info'); if (bi) bi.onclick = () => { ESC.popAbierto = !ESC.popAbierto; pintar(); };
+  tic();
+}
+
+function medir(c, esc) {
+  const app = $('#app'), z = $('#zona'), m = $('#mapa');
+  const barras = ALTO - z.offsetHeight;
+  $('#dim').textContent = `${Math.round(m.offsetWidth)} × ${Math.round(m.offsetHeight)} px`;
+  $('#lectura').innerHTML = `Alto en barras: <b>${barras} px</b> · Mapa: <b>${Math.round(m.offsetWidth)} × ${Math.round(m.offsetHeight)} px</b> (70:50) · ${c.pct} % · Día ${c.dia}`;
+}
+
+function tic() {
+  const t = new Date(), h = `${p2(t.getHours())}:${p2(t.getMinutes())}:${p2(t.getSeconds())}`;
+  document.querySelectorAll('[data-real]').forEach(e => e.textContent = h);
+  document.querySelectorAll('[data-real-largo]').forEach(e => e.textContent = `1 dic 2026 · ${h}`);
+}
+setInterval(tic, 1000);
+
+function sync() {
+  for (const [id, key] of [['s-version','version'],['s-ancho','ancho'],['s-estado','estado']]) {
+    document.querySelectorAll(`#${id} button`).forEach(b => {
+      const v = String(ESC[key]);
+      b.setAttribute('aria-pressed', String(b.dataset.v === v));
+    });
+  }
+  pintar();
+}
+function ligar(id, fn) { document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => { fn(b.dataset.v); sync(); }); }
+ligar('s-version', v => ESC.version = v);
+ligar('s-ancho', v => ESC.ancho = +v);
+ligar('s-estado', v => ESC.estado = v);
+$('#avance').oninput = (e) => { ESC.avance = +e.target.value; pintar(); };
+window.addEventListener('resize', pintar);
+// Estado inicial desde el hash (#version=hoy&ancho=1100&estado=COLAPSO&avance=50), útil para capturas.
+new URLSearchParams(location.hash.slice(1)).forEach((v,k)=>{ if(k==='version')ESC.version=v; if(k==='ancho')ESC.ancho=+v; if(k==='estado')ESC.estado=v; if(k==='pop')ESC.popAbierto=v==='si'; if(k==='vista'){ESC.vista=+v;} if(k==='pausada')ESC.pausada=v==='si'; if(k==='avance'){ESC.avance=+v;$('#avance').value=v;} });
+sync();
+</script>
+</body>
+</html>

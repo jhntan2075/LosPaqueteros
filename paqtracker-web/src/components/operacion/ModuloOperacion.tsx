@@ -160,6 +160,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
       titulo="Operación día a día"
       panelAbierto={panelAbierto}
       enfoque={enfoque}
+      enDetalle={nav.detalle !== null}
       pestanaActiva={nav.pestanaActiva}
       onAbrirPestana={abrirPestana}
       onCerrarPanel={cerrarPanel}
