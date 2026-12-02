@@ -2,7 +2,7 @@ import { ALMACENES, UNIDADES, type TipoUnidad } from '../config/dominio';
 import { distanciaManhattan } from './factibilidad';
 import { capitalizar } from './formato';
 import { nivelDeOcupacion, nivelDeStock, type NivelCarga } from './semaforo';
-import type { AlmacenOperacion, DatosOperacion, PedidoOperacion, UnidadOperacion } from '../types/operacion';
+import type { AlmacenOperacion, DatosOperacion, PedidoOperacion, RescateUnidad, UnidadOperacion } from '../types/operacion';
 
 // Derivados puros del estado de operación (antes vivían en los datos de ejemplo).
 
@@ -27,6 +27,28 @@ export const fueraDelAlmacen = (u: Pick<UnidadOperacion, 'estado' | 'posicion'>)
   if (u.estado === 'DISPONIBLE' || u.estado === 'FUERA_DE_TURNO') return false;
   return !(DETENIDA_EN_ALMACEN.has(u.estado) && almacenEn(u.posicion) !== undefined);
 };
+
+/** Pedidos que se nombran al explicar un rescate; el resto se resume como "+N". */
+const MAX_PEDIDOS_RESCATE = 3;
+
+/** Qué hace la unidad que rescata, en palabras del operador: "Va a recoger la carga de B-03". */
+export function textoRescate(rescate: RescateUnidad): string {
+  const de = rescate.unidadAveriada ?? 'una unidad averiada';
+  return rescate.recibiendo ? `Recibiendo la carga de ${de}` : `Va a recoger la carga de ${de}`;
+}
+
+/** Por qué se desvía: "B-03 tiene una avería tipo 3 · así se entregan #1023, #1024". */
+export function motivoRescate(rescate: RescateUnidad): string {
+  const quien = rescate.unidadAveriada ?? 'La unidad';
+  const averia = rescate.tipoAveria ? `${quien} tiene una avería tipo ${rescate.tipoAveria}` : `${quien} está averiada`;
+  if (rescate.pedidos.length === 0) return `${averia} · así sus pedidos se entregan a tiempo`;
+  const resto = rescate.pedidos.length - MAX_PEDIDOS_RESCATE;
+  return `${averia} · así se ${rescate.pedidos.length === 1 ? 'entrega' : 'entregan'} ${rescate.pedidos.slice(0, MAX_PEDIDOS_RESCATE).join(', ')}${resto > 0 ? ` +${resto}` : ''}`;
+}
+
+/** Rótulo corto junto a la unidad que rescata: "rescata B-03" o "recibe de B-03". */
+export const rotuloRescate = (rescate: RescateUnidad) =>
+  `${rescate.recibiendo ? 'recibe de' : 'rescata'} ${rescate.unidadAveriada ?? 'averiada'}`;
 
 /** Nombre de una unidad para las listas y los detalles: "Moto M01". */
 export const nombreUnidad = (u: Pick<UnidadOperacion, 'tipo' | 'codigo'>) => `${capitalizar(UNIDADES[u.tipo].nombre)} ${u.codigo}`;

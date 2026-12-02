@@ -21,7 +21,7 @@ import {
   type Vista,
 } from '../../lib/malla';
 import { opcionesBusqueda, type OpcionBusqueda } from '../../lib/busquedaMapa';
-import { almacenEn, fueraDelAlmacen, ocupacionAlmacenes, ocupacionFlota } from '../../lib/operacion';
+import { almacenEn, fueraDelAlmacen, motivoRescate, ocupacionAlmacenes, ocupacionFlota, rotuloRescate, textoRescate } from '../../lib/operacion';
 import { almacenPasaFiltros, cantidadFiltros, guardarFiltros, leerFiltros, SIN_FILTROS, unidadPasaFiltros, type FiltrosMapa as Filtros } from '../../lib/filtrosMapa';
 import { COLOR_STOCK, NIVELES_CARGA, nivelDeOcupacion, type NivelCarga } from '../../lib/semaforo';
 import { destinoResaltado, unidadesResaltadas, type SeleccionResaltable } from '../../lib/envios';
@@ -51,7 +51,7 @@ import {
 } from './simbolos';
 import haloSeleccion from '../../assets/figma/pedidos/halo.svg';
 import type { Coordenada } from '../../types/domain';
-import type { AlmacenOperacion, BloqueoOperacion, UnidadOperacion } from '../../types/operacion';
+import type { AlmacenOperacion, BloqueoOperacion, PedidoOperacion, UnidadOperacion } from '../../types/operacion';
 import type { NivelHolgura } from '../../types/pedidos';
 
 /** Destino de un pedido a bordo, dibujado como pin con el color de su holgura. */
@@ -758,6 +758,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           almacenesOcultos={almacenesOcultos}
           seleccion={seleccion}
           foco={foco}
+          previa={isDragging ? null : hover}
           nodoActivo={nodoActivo}
           mostrarReticula={cursorEnMapa}
         />
@@ -798,8 +799,28 @@ interface CapasMapaProps {
   almacenesOcultos: Set<IdAlmacen>;
   seleccion: ObjetoMapa | null;
   foco: GridMapProps['foco'];
+  /** Objeto bajo el cursor: si es una unidad o un destino, su ruta se destaca sin necesidad de hacer clic. */
+  previa: ObjetoHover | null;
   nodoActivo: Coordenada;
   mostrarReticula: boolean;
+}
+
+/** Ámbar del rótulo de una unidad que rescata: el warn-700 de la paleta (texto sobre blanco con contraste AA). */
+const COLOR_RESCATE = '#B44D08';
+
+/** Lo que sigue al código en el rótulo de una unidad en ruta: su carga, o a quién está rescatando. */
+const complementoRotulo = (u: UnidadOperacion) => (u.rescate ? rotuloRescate(u.rescate) : `${u.carga}/${u.capacidad}`);
+
+/** Unidades cuya ruta se destaca al pasar el mouse: la unidad misma, o las que llevan o entregan el pedido. */
+function unidadesDePrevia(previa: ObjetoHover | null, destinos: DestinoMapa[], unidades: UnidadOperacion[]): string[] {
+  if (previa?.tipo === 'vehiculo') return [previa.codigo];
+  if (previa?.tipo === 'pedido') {
+    return [
+      ...destinos.filter((d) => d.pedido === previa.codigo).map((d) => d.unidad),
+      ...unidades.filter((u) => u.pedidoEnEntrega === previa.codigo).map((u) => u.codigo),
+    ];
+  }
+  return [];
 }
 
 /** Fracción de la avería que falta cumplir (1 al empezar, 0 al reincorporarse). */
@@ -813,6 +834,12 @@ const fraccionRestante = (desde: Date, vuelve: Date, ahora: Date) => {
   const total = vuelve.getTime() - desde.getTime();
   return total <= 0 ? 0 : Math.min(1, Math.max(0, (vuelve.getTime() - ahora.getTime()) / total));
 };
+
+/** Si el punto está sobre el tramo de calle (horizontal o vertical) entre a y b, extremos incluidos. */
+function sobreTramo(p: Coordenada, a: Coordenada, b: Coordenada): boolean {
+  const entre = (v: number, x: number, y: number) => v >= Math.min(x, y) - 1e-6 && v <= Math.max(x, y) + 1e-6;
+  return entre(p.x, a.x, b.x) && entre(p.y, a.y, b.y) && (Math.abs(a.x - b.x) < 1e-6 || Math.abs(a.y - b.y) < 1e-6);
+}
 
 /** Pedidos que se nombran en el tooltip de un almacén; el resto se resume como "+N". */
 const MAX_PEDIDOS_TOOLTIP = 3;
@@ -830,15 +857,31 @@ function contenidoTooltip(
   objeto: ObjetoHover,
   datos: Pick<GridMapProps, 'unidades' | 'destinos' | 'bloqueos'> & { almacenes: AlmacenOperacion[] },
   reloj: Date,
-): { titulo: string; detalle: string; extra?: string; color?: string; punto: Coordenada; alzaPx: number } | null {
+  pedidos: Record<string, PedidoOperacion>,
+): { titulo: string; detalle: string; extra?: string | string[]; color?: string; punto: Coordenada; alzaPx: number } | null {
   if (objeto.tipo === 'pedido') {
     const d = datos.destinos.find((x) => x.pedido === objeto.codigo);
     if (!d) return null;
+    const pedido = pedidos[d.pedido];
+    // Lo que el operador quiere saber de un destino: hasta cuándo hay para entregar sin penalidad, cuántos
+    // paquetes faltan y qué unidades van a llegar (un pedido puede ir repartido en varias).
+    const conParada = datos.unidades.filter((u) => u.paradas.some((p) => p.pedido === d.pedido));
+    const porEntregar = conParada.reduce((total, u) => total + u.paradas.filter((p) => p.pedido === d.pedido).reduce((s, p) => s + p.cantidad, 0), 0);
     const entregando = datos.unidades.filter((u) => u.pedidoEnEntrega === d.pedido).map((u) => u.codigo);
+    const llegan = conParada.map((u) => u.codigo).filter((c) => !entregando.includes(c));
+    const holgura = `Holgura ${d.holgura} · ${NOMBRE_HOLGURA[d.nivel].toLowerCase()}`;
+    // Un destino sobre una calle bloqueada se alcanza entrando al tramo: se avisa para que no parezca un error.
+    const enBloqueo = datos.bloqueos.some((b) => sobreTramo(d.destino, b.desde, b.hasta));
     return {
       titulo: `Pedido ${d.pedido}`,
-      detalle: `Holgura ${d.holgura} · ${NOMBRE_HOLGURA[d.nivel].toLowerCase()}`,
-      extra: entregando.length > 0 ? `Entregando ahora · ${entregando.join(', ')}` : undefined,
+      detalle: pedido ? `Entregar antes de ${pedido.horaLimite}` : holgura,
+      extra: [
+        pedido ? `Por entregar: ${porEntregar} de ${pedido.cantidad} paquetes` : `Por entregar: ${porEntregar} paquetes`,
+        ...(llegan.length > 0 ? [`${llegan.length === 1 ? 'Llega' : `Llegan ${llegan.length} unidades`}: ${llegan.join(', ')}`] : []),
+        ...(entregando.length > 0 ? [`Entregando ahora · ${entregando.join(', ')}`] : []),
+        ...(pedido ? [holgura] : []),
+        ...(enBloqueo ? ['Destino dentro de un tramo bloqueado'] : []),
+      ],
       color: COLOR_NIVEL[d.nivel],
       punto: d.destino,
       alzaPx: 23,
@@ -856,11 +899,16 @@ function contenidoTooltip(
           ? `Averiada · ${nombreAveria(u.averia.tipo).toLowerCase()} · vuelve ${formatearMomento(u.averia.vuelve, reloj)}`
           : 'Averiada'
         : `Carga ${u.carga}/${capacidad} · ${capacidad === 0 ? 0 : Math.round((u.carga / capacidad) * 100)} % · ${NOMBRE_CARGA[nivelDeOcupacion(u.carga, capacidad)].toLowerCase()}`,
+      // Un rescate (trasbordo) se explica con palabras: quién, por qué y para qué pedidos.
       extra: averiada
-        ? undefined
-        : u.pedidoEnEntrega
-          ? `Entregando ${u.pedidoEnEntrega}`
-          : SITUACION_UNIDAD[u.situacion],
+        ? u.rescatadaPor
+          ? `Su carga la recoge ${u.rescatadaPor.join(', ')}`
+          : undefined
+        : u.rescate
+          ? [textoRescate(u.rescate), motivoRescate(u.rescate)]
+          : u.pedidoEnEntrega
+            ? `Entregando ${u.pedidoEnEntrega}`
+            : SITUACION_UNIDAD[u.situacion],
       color: colorDeUnidad(u),
       punto: u.posicion,
       alzaPx: 12,
@@ -898,8 +946,8 @@ const TooltipObjeto: React.FC<
   { objeto: ObjetoHover; vista: Vista; lienzo: Lienzo } & Pick<GridMapProps, 'unidades' | 'destinos' | 'bloqueos'> & { almacenes: AlmacenOperacion[] }
 > = ({ objeto, vista, lienzo, ...datos }) => {
   // El mapa siempre se dibuja dentro del contexto de una ejecución: su reloj fecha la reincorporación.
-  const { reloj } = useDatosOperacion();
-  const contenido = contenidoTooltip(objeto, datos, reloj);
+  const { reloj, pedidos } = useDatosOperacion();
+  const contenido = contenidoTooltip(objeto, datos, reloj, pedidos);
   if (!contenido) return null;
   const p = proyectar(vista, contenido.punto);
   const MEDIO_ANCHO = 90;
@@ -915,7 +963,11 @@ const TooltipObjeto: React.FC<
         {contenido.color && <span className="size-2 rounded-full shrink-0" style={{ background: contenido.color }} />}
         {contenido.detalle}
       </p>
-      {contenido.extra && <p className="text-body-sm text-neutral-300 tabular-nums">{contenido.extra}</p>}
+      {[contenido.extra ?? []].flat().map((linea) => (
+        <p key={linea} className="text-body-sm text-neutral-300 tabular-nums">
+          {linea}
+        </p>
+      ))}
     </div>
   );
 };
@@ -963,6 +1015,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   almacenes,
   almacenesOcultos,
   seleccion, foco,
+  previa,
   nodoActivo,
   mostrarReticula,
 }) => {
@@ -1008,7 +1061,9 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
 
   // Unidades destacadas: la seleccionada, todas las que llevan el pedido seleccionado (F03, puede ir
   // fraccionado) o solo la que lleva la fracción seleccionada (F02).
-  const unidadesDestacadas = unidadesResaltadas(seleccion, destinos);
+  // Al pasar el mouse sobre una unidad o un destino, su ruta se destaca como si estuviera seleccionada, para
+  // distinguir rutas que comparten calle sin tener que hacer clic.
+  const unidadesDestacadas = new Set([...unidadesResaltadas(seleccion, destinos), ...unidadesDePrevia(previa, destinos, unidades)]);
   const enRuta = unidades.filter((u) => u.estado === 'EN_RUTA');
   // Las rutas destacadas se dibujan al final para quedar encima de las demás.
   const ordenRutas = [...enRuta].sort((a, b) => Number(unidadesDestacadas.has(a.codigo)) - Number(unidadesDestacadas.has(b.codigo)));
@@ -1080,13 +1135,13 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
     return todos.map((a) => ({ ...a, posicion: posiciones.get(a.almacen.id)! }));
   })();
 
-  /** Medidas del rótulo de una unidad: carga y barra, o la insignia de avería con su código y regreso. */
+  /** Medidas del rótulo de una unidad: código y barra de carga, o la insignia de avería con su código y regreso. */
   const medidasRotulo = (u: UnidadOperacion) => {
     const averiada = u.estado === 'AVERIADA';
     const rotuloX = iconoDeUnidad(u).medioAnchoVisible + (unidadSeleccionada(u.codigo) ? 6 : 4);
     const vuelve = averiada && u.averia ? `vuelve ${formatearMomento(u.averia.vuelve, reloj)}` : '';
     if (!averiada) {
-      return { rotuloX, vuelve, ancho: Math.max(24, `${u.carga}/${u.capacidad}`.length * ANCHO_LETRA_ROTULO_PX), arriba: 10, abajo: 8 };
+      return { rotuloX, vuelve, ancho: Math.max(24, `${u.codigo} · ${complementoRotulo(u)}`.length * ANCHO_LETRA_ROTULO_PX), arriba: 10, abajo: 8 };
     }
     return u.averia
       ? { rotuloX, vuelve, ancho: 23 + Math.max(u.codigo.length, vuelve.length) * ANCHO_LETRA_ROTULO_PX, arriba: 12, abajo: 14 }
@@ -1201,8 +1256,13 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
             )
           ) : (
             <>
-              <text x={lado * rotuloX} textAnchor={anclaje} y="-1" fill="#64748B" fontSize="12" fontWeight="500" {...halo}>
-                {u.carga}/{capacidad}
+              {/* El código identifica la unidad sin pasar el mouse; la carga la acompaña en gris (C28). Si está
+                  rescatando a una averiada, en su lugar dice a quién, para que el desvío no parezca un error. */}
+              <text x={lado * rotuloX} textAnchor={anclaje} y="-1" fill="#334155" fontSize="12" fontWeight="600" {...halo}>
+                {u.codigo}
+                <tspan fill={u.rescate ? COLOR_RESCATE : '#64748B'} fontWeight={u.rescate ? 600 : 500}>
+                  {` · ${complementoRotulo(u)}`}
+                </tspan>
               </text>
               <rect x={barraX} y="4" width="24" height="3" rx="1.5" fill="#CBD5E1" />
               <rect x={barraX} y="4" width={24 * (u.carga / capacidad)} height="3" rx="1.5" fill={color} />

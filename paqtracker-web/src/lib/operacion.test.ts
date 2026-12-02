@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { INICIO_MS, datosOperacion, pedidoApi, unidadApi } from '../test/fabricas';
 import {
+  motivoRescate,
+  rotuloRescate,
+  textoRescate,
   cantidadBloqueos,
   estadoFlota,
   fueraDelAlmacen,
@@ -121,5 +124,22 @@ describe('ocupación global', () => {
     expect(ocupacionAlmacenes([almacen(null, null), almacen(0, 100), almacen(0, 100)])).toMatchObject({ cantidad: 0, capacidad: 200, nivel: 'VACIO' });
     expect(ocupacionAlmacenes([almacen(90, 100), almacen(80, 100)])).toMatchObject({ nivel: 'VERDE' });
     expect(ocupacionAlmacenes([almacen(10, 100), almacen(5, 100)])).toMatchObject({ nivel: 'ROJO' });
+  });
+});
+
+describe('textos del rescate (trasbordo por avería)', () => {
+  const rescate = { unidadAveriada: 'B-03', tipoAveria: 3 as const, pedidos: ['#1', '#2', '#3', '#4'], recibiendo: false };
+
+  it('dicen en palabras del operador quién recoge a quién, por qué y para qué pedidos', () => {
+    expect(textoRescate(rescate)).toBe('Va a recoger la carga de B-03');
+    expect(textoRescate({ ...rescate, recibiendo: true })).toBe('Recibiendo la carga de B-03');
+    expect(motivoRescate(rescate)).toBe('B-03 tiene una avería tipo 3 · así se entregan #1, #2, #3 +1');
+    expect(rotuloRescate(rescate)).toBe('rescata B-03');
+  });
+
+  it('sin evento ni unidad identificada, el texto sigue siendo comprensible', () => {
+    const sinDatos = { unidadAveriada: null, tipoAveria: null, pedidos: [], recibiendo: false };
+    expect(textoRescate(sinDatos)).toBe('Va a recoger la carga de una unidad averiada');
+    expect(motivoRescate(sinDatos)).toBe('La unidad está averiada · así sus pedidos se entregan a tiempo');
   });
 });

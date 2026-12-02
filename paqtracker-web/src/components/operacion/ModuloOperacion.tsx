@@ -16,7 +16,7 @@ import { AreaMapaPanel } from './AreaMapaPanel';
 import { AvisoCriticos } from './AvisoCriticos';
 import { AvisoDatoAtrasado } from './AvisoDatoAtrasado';
 import { AvisoSinPedidos } from './AvisoSinPedidos';
-import { ColumnaAvisos, Pildora, PildoraResaltado, PildoraSiguiendo } from './AvisosMapa';
+import { AvisosRescate, ColumnaAvisos, Pildora, PildoraResaltado, PildoraSiguiendo } from './AvisosMapa';
 import { DialogoAyudaOperacion } from './DialogoAyudaOperacion';
 import { PanelLateral } from './PanelLateral';
 
@@ -221,6 +221,15 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
               onDescartar={nuevos.descartar}
             />
             {!celular && <AvisoSinPedidos onRegistrar={onRegistrarPedido} />}
+            <AvisosRescate
+              flota={datos.flota}
+              onVer={(codigo) => {
+                setEnfoque(false);
+                nav.elegirEnMapa({ tipo: 'vehiculo', codigo });
+                const unidad = datos.flota.find((u) => u.codigo === codigo);
+                if (unidad) mapaRef.current?.mostrar(unidad.posicion);
+              }}
+            />
             {objetos && <PildoraResaltado etiqueta={objetos.etiqueta} onQuitar={() => setFoco(null)} />}
             {siguiendo && <PildoraSiguiendo codigo={siguiendo} onDejar={() => setSiguiendo(null)} />}
             {enfoque && (

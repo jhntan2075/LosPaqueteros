@@ -21,6 +21,7 @@ import type {
   Fraccion,
   Parada,
   PedidoOperacion,
+  RescateUnidad,
   ResumenPedidos,
   SituacionUnidad,
   UnidadOperacion,
@@ -307,6 +308,41 @@ function resumir(mensaje: MensajeEstadoApi, pedidos: PedidoEnMapaApi[], ahoraMs:
   };
 }
 
+const mismoPunto = (a: Coordenada, b: Coordenada) => Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01;
+
+/**
+ * Enlaza cada unidad que va a un trasbordo (o recibe la carga) con la averiada que rescata, para que el
+ * operador entienda por qué se desvía y por qué dos unidades quedan una sobre otra. La averiada se reconoce
+ * porque está en el destino del tramo del trasbordo; el evento TRASBORDO, si llegó a esta vista, aporta los
+ * pedidos y confirma el código.
+ */
+function enlazarRescates(flota: UnidadOperacion[], eventos: MensajeEventoApi[]): UnidadOperacion[] {
+  const rescates = new Map<string, RescateUnidad>();
+  for (const u of flota) {
+    if (u.situacion !== 'A_TRASBORDO' && u.situacion !== 'RECIBIENDO_CARGA') continue;
+    const punto = u.tramo?.destino ?? u.posicion;
+    const enElPunto = flota.find((a) => a.estado === 'AVERIADA' && mismoPunto(a.posicion, punto));
+    // Los eventos van del más reciente al más antiguo: el primero de esta receptora es el trasbordo vigente.
+    const evento = eventos.find((e) => e.tipo === 'TRASBORDO' && e.detalle.unidadReceptora === u.codigo);
+    const delEvento = typeof evento?.detalle.unidadAveriada === 'string' ? evento.detalle.unidadAveriada : null;
+    const codigo = enElPunto?.codigo ?? delEvento;
+    const averiada = codigo ? flota.find((a) => a.codigo === codigo) : undefined;
+    rescates.set(u.codigo, {
+      unidadAveriada: codigo,
+      tipoAveria: averiada?.averia?.tipo ?? null,
+      pedidos: evento && (!enElPunto || delEvento === enElPunto.codigo) ? lista(evento.detalle.pedidos) : [],
+      recibiendo: u.situacion === 'RECIBIENDO_CARGA',
+    });
+  }
+  if (rescates.size === 0) return flota;
+  return flota.map((u) => {
+    const rescate = rescates.get(u.codigo);
+    const rescatadaPor = [...rescates].filter(([, r]) => r.unidadAveriada === u.codigo).map(([receptora]) => receptora);
+    if (!rescate && rescatadaPor.length === 0) return u;
+    return { ...u, ...(rescate ? { rescate } : {}), ...(rescatadaPor.length > 0 ? { rescatadaPor } : {}) };
+  });
+}
+
 /**
  * @param mensaje   última instantánea de la ejecución
  * @param ahoraMs   reloj simulado interpolado en el cliente
@@ -339,7 +375,10 @@ export function construirDatosOperacion(mensaje: MensajeEstadoApi, ahoraMs: numb
         ? Math.max(0, Date.now() - mensaje.relojRealInicioMs)
         : mensaje.tiempoRealTranscurridoMs,
     factorAceleracion: mensaje.factorAceleracion,
-    flota: mensaje.unidades.map((u) => adaptarUnidad(u, pedidos, ahoraMs)),
+    flota: enlazarRescates(
+      mensaje.unidades.map((u) => adaptarUnidad(u, pedidos, ahoraMs)),
+      eventos,
+    ),
     pedidos,
     bloqueos: mensaje.bloqueos.flatMap(adaptarBloqueo),
     eventos: eventos.map(adaptarEvento),
