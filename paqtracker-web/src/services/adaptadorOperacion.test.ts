@@ -303,3 +303,16 @@ describe('rescates por avería (trasbordo)', () => {
     expect(datos.flota.every((u) => !u.rescate && !u.rescatadaPor)).toBe(true);
   });
 });
+
+describe('respaldo por avería', () => {
+  it('la averiada sabe qué unidades salieron del almacén con sus pedidos', () => {
+    const averiada = unidadApi({
+      codigo: 'B-03',
+      estado: 'AVERIADA',
+      averia: { tipo: 2, desdeMs: INICIO_MS, reincorporacionMs: INICIO_MS + 3_600_000, trasladoCentralMs: null },
+    });
+    const avisoAveria = evento({ tipo: 'UNIDAD_AVERIADA', detalle: { unidad: 'B-03', tipo: 2, unidadesRespaldo: ['M-04'], pedidosRespaldados: ['#1'] } });
+    const datos = construirDatosOperacion(mensajeEstado({ unidades: [averiada] }), INICIO_MS, [avisoAveria]);
+    expect(datos.flota[0].respaldadaPor).toEqual(['M-04']);
+  });
+});

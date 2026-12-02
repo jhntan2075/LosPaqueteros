@@ -21,7 +21,7 @@ import {
   type Vista,
 } from '../../lib/malla';
 import { opcionesBusqueda, type OpcionBusqueda } from '../../lib/busquedaMapa';
-import { almacenEn, fueraDelAlmacen, motivoRescate, ocupacionAlmacenes, ocupacionFlota, rotuloRescate, textoRescate } from '../../lib/operacion';
+import { almacenEn, destinoCargaAveriada, fueraDelAlmacen, motivoRescate, ocupacionAlmacenes, ocupacionFlota, rotuloRescate, textoRescate } from '../../lib/operacion';
 import { almacenPasaFiltros, cantidadFiltros, guardarFiltros, leerFiltros, SIN_FILTROS, unidadPasaFiltros, type FiltrosMapa as Filtros } from '../../lib/filtrosMapa';
 import { COLOR_STOCK, NIVELES_CARGA, nivelDeOcupacion, type NivelCarga } from '../../lib/semaforo';
 import { destinoResaltado, unidadesResaltadas, type SeleccionResaltable } from '../../lib/envios';
@@ -901,9 +901,7 @@ function contenidoTooltip(
         : `Carga ${u.carga}/${capacidad} · ${capacidad === 0 ? 0 : Math.round((u.carga / capacidad) * 100)} % · ${NOMBRE_CARGA[nivelDeOcupacion(u.carga, capacidad)].toLowerCase()}`,
       // Un rescate (trasbordo) se explica con palabras: quién, por qué y para qué pedidos.
       extra: averiada
-        ? u.rescatadaPor
-          ? `Su carga la recoge ${u.rescatadaPor.join(', ')}`
-          : undefined
+        ? (destinoCargaAveriada(u, reloj) ?? undefined)
         : u.rescate
           ? [textoRescate(u.rescate), motivoRescate(u.rescate)]
           : u.pedidoEnEntrega

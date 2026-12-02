@@ -7,7 +7,7 @@ import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useFocoDeDetalle } from '../../hooks/useFocoDeDetalle';
 import { useTrazabilidadPedido } from '../../hooks/useTrazabilidadPedido';
 import { capitalizar, formatearHora, formatearMomento } from '../../lib/formato';
-import { distanciaDesdeOrigen, fueraDelAlmacen, motivoRescate, nombreUnidad, textoRescate, unidadPorCodigo } from '../../lib/operacion';
+import { destinoCargaAveriada, distanciaDesdeOrigen, fueraDelAlmacen, motivoRescate, nombreUnidad, textoRescate, unidadPorCodigo } from '../../lib/operacion';
 import { BORDE_SEMAFORO, BORDE_STOCK, FONDO_SEMAFORO, FONDO_STOCK, TEXTO_SEMAFORO, TEXTO_STOCK, nivelDeOcupacion } from '../../lib/semaforo';
 import { turnoVigente } from '../../lib/turnos';
 import type { Coordenada } from '../../types/domain';
@@ -321,7 +321,7 @@ const RecuadroAveria: React.FC<{ unidad: UnidadOperacion; reloj: Date }> = ({ un
     ) : (
       <span className="text-neutral-600">Fuera de servicio hasta su reincorporación.</span>
     )}
-    {unidad.rescatadaPor && <span className="text-neutral-900">Su carga la recoge {unidad.rescatadaPor.join(', ')} para cumplir los pedidos.</span>}
+    {destinoCargaAveriada(unidad, reloj) && <span className="text-neutral-900">{destinoCargaAveriada(unidad, reloj)}.</span>}
   </div>
 );
 

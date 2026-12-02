@@ -4,7 +4,7 @@ Rúbrica: hoja `91.EvaSw` (AutoEVAL.REGISTRO.xlsx).
 
 > **Estado vigente (02-12-2026, rama `hotfix/design-5D`):** para un equipo de 5 no queda ningún ítem obligatorio
 > en 🟡 ni en ❌. Quedan solo los 📝 (se responden en la exposición) y los ❓ (A20, A21, C03, C04: se miden en la
-> VM). Pruebas del front: `npx vitest run` → 73 archivos, 750 pruebas; `npx vitest run src/test/rubrica` →
+> VM). Pruebas del front: `npx vitest run` → 73 archivos, 749 pruebas; `npx vitest run src/test/rubrica` →
 > 8 archivos, 132 pruebas, sin ningún `it.fails` pendiente. Las tablas de detalle ya reflejan el estado vigente;
 > la columna "Qué falta" de los ítems resueltos dice en qué actualización se cerraron.
 >
@@ -20,7 +20,7 @@ Rúbrica: hoja `91.EvaSw` (AutoEVAL.REGISTRO.xlsx).
 
 Rama `hotfix/design-5D`. Cambios pedidos por el profesor en la revisión del 5D, pensando en un operador que no
 conoce el algoritmo. Todo va en los componentes que comparten Operación y Simulación, así que vale para los dos
-escenarios sin duplicar código. Verificado con las pruebas del front (`npx vitest run`: 73 archivos, 750 pruebas;
+escenarios sin duplicar código. Verificado con las pruebas del front (`npx vitest run`: 73 archivos, 749 pruebas;
 `src/test/rubrica`: 8 archivos, 132 pruebas, sin `it.fails`). **Aún no se probó en el navegador ni en la VM.**
 
 | Observación del profesor | Cambio | Ítems de la rúbrica | Evidencia |
@@ -28,15 +28,13 @@ escenarios sin duplicar código. Verificado con las pruebas del front (`npx vite
 | Identificar cada vehículo sin pasar el mouse | El rótulo de la UT lleva su código: `A-01 · 20/24`. La carga se mantiene en gris para no perder C28 | C28 (sigue ✅) | `GridMap.tsx`; prueba "el rótulo de cada unidad lleva su código" |
 | El tooltip del destino debe decir lo que le sirve al operador | Hora máxima de entrega sin penalidad, paquetes por entregar (N de M), unidades que llegan y la holgura como dato secundario | E04, E05, F03 | `contenidoTooltip` en `GridMap.tsx`; prueba "el tooltip del destino da la hora máxima…" |
 | Dos UT en la misma calle: no se sabe cuál es cuál | Al pasar el mouse por una UT o un destino, su ruta se destaca y las demás se atenúan, sin hacer clic | C31, C33, F01, F03 | `unidadesDePrevia` en `GridMap.tsx`; prueba "al pasar el mouse… su ruta se destaca" |
-| Una UT "se puso encima" de otra y no se entendió por qué (trasbordo por avería tipo 3) | La UT que rescata dice `rescata B-03` / `recibe de B-03`. El tooltip y el detalle explican quién, por qué avería y para qué pedidos. Un aviso sobre el mapa abre esa UT | D10–D13, F01 | `enlazarRescates` (`adaptadorOperacion.ts`), `AvisosRescate` (`AvisosMapa.tsx`), `RecuadroRescate` (`PanelLateral.tsx`); pruebas en `adaptadorOperacion.test.ts` y `lib/operacion.test.ts` |
-| Adelantar y retroceder la simulación para revisar casos raros | La corrida se graba en el navegador: retroceder y adelantar 10 min o 1 h, reproducir, clic en la barra de avance y "En vivo". El servidor sigue en vivo para todos (C06) y no se pueden registrar averías mientras se revisa | C06 (sigue ✅), C12–C16 | `hooks/useRevisionCorrida.ts`, `simulacion/ControlesRevision.tsx`; pruebas en `useRevisionCorrida.test.tsx` |
+| Una UT "se puso encima" de otra y no se entendió por qué (trasbordo por avería tipo 3) | La UT que rescata dice `rescata B-03` / `recibe de B-03`. El tooltip y el detalle explican quién, por qué avería y para qué pedidos. Un aviso sobre el mapa abre esa UT | D10–D13, F01 | `enlazarRescates` (`adaptadorOperacion.ts`), `AvisosAveria` (`AvisosMapa.tsx`), `RecuadroRescate` (`PanelLateral.tsx`); pruebas en `adaptadorOperacion.test.ts`, `lib/operacion.test.ts` y `AvisosMapa.test.tsx` |
+| (Del equipo) En una avería tipo 1 no se sabía quién entrega los pedidos | Si la UT conserva su carga, el aviso, el tooltip y el detalle dicen que espera la reparación y entrega ella misma sus pedidos. Si salió una UT de respaldo, la nombran | D10–D13 | `destinoCargaAveriada` (`lib/operacion.ts`), `AvisosAveria`; pruebas en `AvisosMapa.test.tsx` |
+| (Del equipo) Más espacio para el mapa | Los avisos sobre el mapa se cierran con su ✕ (vuelven si la situación se repite). La franja de la simulación se pliega a una línea con título, estado y avance; los relojes siguen visibles en la barra superior | C11, C12–C16 (siguen ✅) | `useDescartable.ts`, `AvisoDatoAtrasado.tsx`, `AvisoSinPedidos.tsx`, `EncabezadoCorrida.tsx`; pruebas en `AvisosMapa.test.tsx` y `EncabezadoCorrida.test.tsx` |
+| Adelantar y retroceder la simulación para revisar casos raros | **No se implementa.** Se probó una revisión grabada en el navegador y se descartó: solo cubría lo que la pantalla vio desde que se abrió. Que la simulación siga desde un momento pasado requeriría guardar y restaurar el estado completo del motor (y el GA no es determinista), y afectaría a todos los que observan la corrida | — | Se explicará en la reunión |
 | Un destino dentro de un tramo bloqueado parecía un cruce del bloqueo | El tooltip del destino avisa "Destino dentro de un tramo bloqueado" | D01, G07 | prueba "si el destino cae dentro de un tramo bloqueado…" |
 | Semáforo de almacenes (verde = abastecido, rojo = vacío) | Sin cambios: el profesor lo aceptó al verlo en el colapso | C21, C22 | — |
 | Capacidad de 1000 en los intermedios | Sin cambios: se mantiene por ahora | B02 | — |
-
-**Límite de la revisión:** solo se puede revisar lo que esa pantalla recibió desde que se abrió (hasta 720
-instantáneas; al pasarse, lo más antiguo queda con una de cada dos). Una corrida terminada que se abre después no
-tiene historia para revisar.
 
 ## Actualización 4 · 29-11-2026 · rediseño de Operación
 
@@ -189,7 +187,7 @@ También importan los puntos **B02 / B04 / B07–B09** (los valores del dominio 
 | A11 | Sí3 | 📝 | Ciclo completo: incorpora, planifica, despacha, replanifica tras avería o pedido nuevo y detecta colapso | Estimación: 90–95 %. |
 | A12 | Sí3 | 📝 | No figura | Completar. |
 | A13 | Sí3 | ✅ | React 18 + TypeScript + Vite 8 + Tailwind 3; mapa **SVG propio** sin teselas (`components/map/GridMap.tsx`); STOMP/WebSocket (`services/clienteStomp.ts`) | — |
-| A14 | Sí3 | 📝 | 132 pruebas de rúbrica en verde (750 en todo el front) | Estimación: ~95 %. Falta medir en la VM (A20, A21, C03, C04) y probar en el navegador los ajustes de la revisión del 5D. |
+| A14 | Sí3 | 📝 | 132 pruebas de rúbrica en verde (749 en todo el front) | Estimación: ~95 %. Falta medir en la VM (A20, A21, C03, C04) y probar en el navegador los ajustes de la revisión del 5D. |
 | A15 | Sí3 | 📝 | No figura | Completar. |
 | A16 | Sí3 | 📝 | — | Administrativo. |
 | A17 | Sí3 | ✅ | Se mide en cada planificación: `ResultadoPaso.tiempoComputoMs` → `IndicadoresOperacion.tiempoComputoUltimoTaMs` y se muestra en `InformeCorrida.tsx:114` | No hay tope de tiempo: Ta depende de GA 50 individuos × 70 generaciones (`PlanificadorGA.java:29,36`). Medir el valor real en la VM antes de exponer. |
@@ -335,8 +333,8 @@ Todo cumple. El detalle de contrastes está en `docs/verificacion-evaluacion.md`
 **Fuera de este ciclo, pero ya implementado (valor agregado):** leyenda de los colores de las rutas, filtro de
 la lista de UT por estado (en ruta, disponible, averiada), apertura y centrado de la UT desde la lista de averías
 (prueba `C54`), cancelación de averías (`DELETE …/averias/{id}`) y buscador de pedidos, UT y almacenes en el mapa.
-Desde la actualización 5: revisión hacia atrás de la simulación (retroceder, adelantar, reproducir), ruta
-destacada al pasar el mouse, explicación de los trasbordos por avería y aviso de destino dentro de un bloqueo.
+Desde la actualización 5: ruta destacada al pasar el mouse, explicación de los trasbordos y de la espera por
+avería tipo 1, aviso de destino dentro de un bloqueo, avisos que se cierran y franja de la simulación plegable.
 
 ---
 
@@ -471,9 +469,8 @@ el desfase visual máximo es de 3 min simulados.
   tooltip del destino da la hora máxima de entrega, y los trasbordos por avería se dicen en palabras.
 - **Factible en el plazo (G14):** lo pendiente es verificar en la VM y probar en el navegador los ajustes del 5D.
 - **Fortalezas (G17):** arquitectura modular (núcleo / API / web); 3 escenarios a la vez con un motor por
-  ejecución; 132 pruebas de rúbrica (750 en todo el front) y pruebas de integración en la API; dos
-  metaheurísticas comparadas; dominio configurable; revisión hacia atrás de la simulación para analizar casos
-  raros; despliegue documentado para una VM de 2 GB.
-- **A mejorar (G18):** la revisión hacia atrás solo cubre lo que la pantalla vio desde que se abrió (no hay
-  historial persistente de instantáneas en el servidor); la bitácora tampoco se conserva al recargar; medir Ta
-  y los tiempos de arranque en la VM con datos reales.
+  ejecución; 132 pruebas de rúbrica (749 en todo el front) y pruebas de integración en la API; dos
+  metaheurísticas comparadas; dominio configurable; despliegue documentado para una VM de 2 GB.
+- **A mejorar (G18):** no se puede retroceder la simulación (el motor no guarda instantáneas de su estado para
+  restaurarlas); la bitácora no se conserva al recargar; medir Ta y los tiempos de arranque en la VM con datos
+  reales.

@@ -1,6 +1,6 @@
 import { ALMACENES, UNIDADES, type TipoUnidad } from '../config/dominio';
 import { distanciaManhattan } from './factibilidad';
-import { capitalizar } from './formato';
+import { capitalizar, formatearMomento } from './formato';
 import { nivelDeOcupacion, nivelDeStock, type NivelCarga } from './semaforo';
 import type { AlmacenOperacion, DatosOperacion, PedidoOperacion, RescateUnidad, UnidadOperacion } from '../types/operacion';
 
@@ -44,6 +44,28 @@ export function motivoRescate(rescate: RescateUnidad): string {
   if (rescate.pedidos.length === 0) return `${averia} · así sus pedidos se entregan a tiempo`;
   const resto = rescate.pedidos.length - MAX_PEDIDOS_RESCATE;
   return `${averia} · así se ${rescate.pedidos.length === 1 ? 'entrega' : 'entregan'} ${rescate.pedidos.slice(0, MAX_PEDIDOS_RESCATE).join(', ')}${resto > 0 ? ` +${resto}` : ''}`;
+}
+
+const listaPedidos = (pedidos: string[]) => {
+  const unicos = [...new Set(pedidos)];
+  const resto = unicos.length - MAX_PEDIDOS_RESCATE;
+  return `${unicos.slice(0, MAX_PEDIDOS_RESCATE).join(', ')}${resto > 0 ? ` +${resto}` : ''}`;
+};
+
+/**
+ * Qué pasa con los pedidos de una averiada, en palabras del operador: los recoge otra unidad (trasbordo), salen
+ * en una de respaldo, o (tipo 1 con carga) la misma unidad espera la reparación y los entrega ella. null si no
+ * está averiada o no lleva pedidos de los que avisar.
+ */
+export function destinoCargaAveriada(u: UnidadOperacion, reloj: Date): string | null {
+  if (u.estado !== 'AVERIADA') return null;
+  if (u.rescatadaPor) return `Su carga la recoge ${u.rescatadaPor.join(', ')} para cumplir los pedidos`;
+  if (u.respaldadaPor) return `Sus pedidos salieron en ${u.respaldadaPor.join(', ')} desde el almacén`;
+  if (u.averia?.tipo === 1 && u.paradas.length > 0) {
+    const pedidos = listaPedidos(u.paradas.map((p) => p.pedido));
+    return `Espera la reparación (vuelve ${formatearMomento(u.averia.vuelve, reloj)}) y luego entrega ella misma ${pedidos}`;
+  }
+  return null;
 }
 
 /** Rótulo corto junto a la unidad que rescata: "rescata B-03" o "recibe de B-03". */

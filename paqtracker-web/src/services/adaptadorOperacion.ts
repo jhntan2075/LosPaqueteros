@@ -334,12 +334,26 @@ function enlazarRescates(flota: UnidadOperacion[], eventos: MensajeEventoApi[]):
       recibiendo: u.situacion === 'RECIBIENDO_CARGA',
     });
   }
-  if (rescates.size === 0) return flota;
+  // Respaldo: unidades que salieron de un almacén con los pedidos de la averiada (lo dice su evento de avería).
+  const respaldos = new Map<string, string[]>();
+  for (const u of flota) {
+    if (u.estado !== 'AVERIADA') continue;
+    const evento = eventos.find((e) => e.tipo === 'UNIDAD_AVERIADA' && e.detalle.unidad === u.codigo);
+    const unidades = evento ? lista(evento.detalle.unidadesRespaldo) : [];
+    if (unidades.length > 0) respaldos.set(u.codigo, unidades);
+  }
+  if (rescates.size === 0 && respaldos.size === 0) return flota;
   return flota.map((u) => {
     const rescate = rescates.get(u.codigo);
     const rescatadaPor = [...rescates].filter(([, r]) => r.unidadAveriada === u.codigo).map(([receptora]) => receptora);
-    if (!rescate && rescatadaPor.length === 0) return u;
-    return { ...u, ...(rescate ? { rescate } : {}), ...(rescatadaPor.length > 0 ? { rescatadaPor } : {}) };
+    const respaldadaPor = respaldos.get(u.codigo);
+    if (!rescate && rescatadaPor.length === 0 && !respaldadaPor) return u;
+    return {
+      ...u,
+      ...(rescate ? { rescate } : {}),
+      ...(rescatadaPor.length > 0 ? { rescatadaPor } : {}),
+      ...(respaldadaPor ? { respaldadaPor } : {}),
+    };
   });
 }
 
