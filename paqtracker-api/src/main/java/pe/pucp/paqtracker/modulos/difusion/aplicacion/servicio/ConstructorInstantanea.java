@@ -32,6 +32,12 @@ import java.util.Map;
 public class ConstructorInstantanea {
 
     private static final double MILISEGUNDOS_POR_MINUTO = 60_000.0;
+
+    /**
+     * Minutos simulados hacia adelante en que se difunden los bloqueos que aun no empiezan. Cubre de sobra
+     * lo que el cliente extrapola su reloj sin instantaneas nuevas (5 s reales con k = 180 son 15 minutos).
+     */
+    static final int ANTICIPO_BLOQUEOS_MINUTOS = 30;
     private final FuenteRangosSemaforo semaforo;
 
     /**
@@ -67,7 +73,7 @@ public class ConstructorInstantanea {
                 Math.round((minuto - contexto.minutoInicial()) * MILISEGUNDOS_POR_MINUTO),
                 LineaTiempo.formatear(contexto.relojReal()), inicioReal, transcurridoReal,
                 contexto.factorAceleracion(), unidades, almacenes, contexto.pedidos(),
-                bloqueosVigentes(simulacion.getBloqueos(), minuto, lineaTiempo), contexto.indicadores(),
+                bloqueosVisibles(simulacion.getBloqueos(), minuto, lineaTiempo), contexto.indicadores(),
                 contexto.entregadosRecientes());
     }
 
@@ -177,13 +183,20 @@ public class ConstructorInstantanea {
         return semaforo.vigentes().inventario().nivel(fraccion);
     }
 
-    private static List<BloqueoEnMapa> bloqueosVigentes(List<Bloqueo> bloqueos, double minuto,
+    /**
+     * Bloqueos vigentes y los que empiezan dentro de la ventana de anticipo. El cliente adelanta su reloj
+     * entre dos instantaneas y prende o apaga cada bloqueo con ese mismo reloj, el de las unidades: si
+     * solo recibiera los vigentes en el minuto de la instantanea, veria una unidad cruzar un bloqueo que ya
+     * se levanto y que recien desaparece con la instantanea siguiente.
+     */
+    private static List<BloqueoEnMapa> bloqueosVisibles(List<Bloqueo> bloqueos, double minuto,
                                                         LineaTiempo lineaTiempo) {
         int instante = (int) Math.floor(minuto);
+        int limiteAnticipo = instante + ANTICIPO_BLOQUEOS_MINUTOS;
         List<BloqueoEnMapa> vigentes = new ArrayList<>();
         for (int i = 0; i < bloqueos.size(); i++) {
             Bloqueo bloqueo = bloqueos.get(i);
-            if (bloqueo.estaVigente(instante)) {
+            if (bloqueo.getInstanteFin() >= instante && bloqueo.getInstanteInicio() <= limiteAnticipo) {
                 vigentes.add(new BloqueoEnMapa(i, bloqueo.getPolilinea().stream()
                         .map(RecorridoCamino::coordenada).toList(),
                         lineaTiempo.aMilisegundos(bloqueo.getInstanteInicio()),

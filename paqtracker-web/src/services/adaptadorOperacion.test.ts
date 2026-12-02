@@ -135,6 +135,21 @@ describe('adaptador de la instantánea', () => {
     expect(bloqueos[0].fin).toBe('09:00');
   });
 
+  it('prende y apaga cada bloqueo con el reloj interpolado, no con el de la instantánea', () => {
+    const mensaje = {
+      bloqueos: [
+        { id: 1, inicioMs: INICIO_MS + 10 * 60_000, finMs: INICIO_MS + 20 * 60_000, puntos: [{ x: 0, y: 0 }, { x: 5, y: 0 }] },
+      ],
+    };
+    const visibles = (ahoraMs: number) => datosOperacion(mensaje, ahoraMs).bloqueos.map((b) => b.id);
+
+    expect(visibles(INICIO_MS + 9 * 60_000)).toEqual([]);
+    expect(visibles(INICIO_MS + 10 * 60_000)).toEqual(['BQ-1']);
+    // El minuto de fin sigue bloqueado: el planificador recién deja pasar al minuto siguiente.
+    expect(visibles(INICIO_MS + 20 * 60_000 + 59_000)).toEqual(['BQ-1']);
+    expect(visibles(INICIO_MS + 21 * 60_000)).toEqual([]);
+  });
+
   it('calcula porcentaje de stock y deja null el almacén sin tope', () => {
     const { almacenes } = datosOperacion({
       almacenes: [

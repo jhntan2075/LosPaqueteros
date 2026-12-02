@@ -225,6 +225,17 @@ function adaptarUnidad(unidad: UnidadEnMapaApi, pedidos: Record<string, PedidoOp
   };
 }
 
+/** El último minuto de la vigencia cuenta entero: el planificador recién deja pasar al minuto siguiente. */
+const MINUTO_MS = 60_000;
+
+/**
+ * Indica si un bloqueo está vigente en el reloj interpolado. La API también envía los que empiezan pronto,
+ * para que cada bloqueo se prenda y se apague con el mismo reloj con el que se mueven las unidades, y no
+ * recién al llegar la instantánea siguiente.
+ */
+export const bloqueoVigenteEn = (bloqueo: BloqueoEnMapaApi, ahoraMs: number) =>
+  bloqueo.inicioMs <= ahoraMs && ahoraMs < bloqueo.finMs + MINUTO_MS;
+
 /** Cada segmento de la polilínea de un bloqueo se dibuja como un tramo de calle cortado. */
 function adaptarBloqueo(bloqueo: BloqueoEnMapaApi): BloqueoOperacion[] {
   const fin = formatearHora(new Date(bloqueo.finMs));
@@ -341,7 +352,7 @@ export function construirDatosOperacion(mensaje: MensajeEstadoApi, ahoraMs: numb
     factorAceleracion: mensaje.factorAceleracion,
     flota: mensaje.unidades.map((u) => adaptarUnidad(u, pedidos, ahoraMs)),
     pedidos,
-    bloqueos: mensaje.bloqueos.flatMap(adaptarBloqueo),
+    bloqueos: mensaje.bloqueos.filter((b) => bloqueoVigenteEn(b, ahoraMs)).flatMap(adaptarBloqueo),
     eventos: eventos.map(adaptarEvento),
     resumen: resumir(mensaje, mensaje.pedidos, ahoraMs),
     almacenes,

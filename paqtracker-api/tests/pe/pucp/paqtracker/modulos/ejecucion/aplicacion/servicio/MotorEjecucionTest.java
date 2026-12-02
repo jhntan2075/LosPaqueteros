@@ -361,6 +361,22 @@ class MotorEjecucionTest {
     }
 
     @Test
+    void procesarTick_bloqueoQueEmpiezaPronto_viajaEnLaInstantaneaAntesDeEmpezar() {
+        Bloqueo bloqueo = new Bloqueo(20, 40, Malla.nodosDeTramo(25, 45, 45, 45),
+                List.of(new Nodo(25, 45), new Nodo(45, 45)));
+        MotorEjecucion motor = crearMotor(pedidos(), List.of(bloqueo), ComposicionFlota.porDefecto(), false);
+        motor.preparar();
+        motor.iniciar();
+
+        // Con k = 60, 5 s reales son 5 minutos simulados: faltan 15 para que empiece el bloqueo.
+        pared.avanzar(Duration.ofSeconds(5));
+        motor.procesarTickAhora();
+
+        assertEquals(1, motor.getUltimaInstantanea().bloqueos().size());
+        assertFalse(hayEvento("BLOQUEO_INICIADO"));
+    }
+
+    @Test
     void procesarTick_dosMinutosReales_informaInicioYTiemposTranscurridos() {
         MotorEjecucion motor = crearMotor(pedidos(), false);
         motor.preparar();
