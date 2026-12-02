@@ -3,7 +3,8 @@ package pe.pucp.paqtracker.modulos.difusion.aplicacion.dto;
 import java.util.List;
 
 /**
- * Bloqueo vigente, para dibujarlo en el mapa (LE-083).
+ * Bloqueo vigente o que empieza pronto, para dibujarlo en el mapa (LE-083). El cliente lo muestra solo
+ * mientras su reloj interpolado cae dentro de la vigencia.
  *
  * @param id       identificador del bloqueo en la ejecucion
  * @param puntos   vertices de la polilinea bloqueada
