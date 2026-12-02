@@ -92,6 +92,22 @@ export interface UnidadOperacion {
   averia?: AveriaUnidad;
   /** Tramo que recorre ahora (viaje, servicio, retorno…); sin valor si está detenida en un almacén. */
   tramo?: TramoUnidad;
+  /** Rescate en curso: la unidad se desvió para recoger la carga de una averiada (trasbordo). */
+  rescate?: RescateUnidad;
+  /** Averiada cuya carga van a recoger estas unidades (trasbordo en curso). */
+  rescatadaPor?: string[];
+}
+
+/** Trasbordo visto desde la unidad que rescata: a quién recoge, por qué y para qué pedidos. */
+export interface RescateUnidad {
+  /** Código de la unidad averiada; null si no se pudo identificar (sin evento ni unidad en el punto). */
+  unidadAveriada: string | null;
+  /** Tipo de la avería que obligó al trasbordo, si se conoce. */
+  tipoAveria: 1 | 2 | 3 | null;
+  /** Pedidos cuya carga recoge, según el evento TRASBORDO; vacío si el evento no llegó a esta vista. */
+  pedidos: string[];
+  /** true mientras recibe la carga en el punto de la avería (las dos unidades quedan una sobre otra). */
+  recibiendo: boolean;
 }
 
 export interface TramoUnidad {
@@ -234,4 +250,6 @@ export interface DatosOperacion {
   indicadores: IndicadoresApi;
   /** Pedidos entregados en las últimas 4 h simuladas (no están en `pedidos`, que solo trae los activos). */
   entregadosRecientes: PedidoOperacion[];
+  /** true si muestra un momento pasado de la corrida (revisión), no el vivo: no admite acciones. */
+  enRevision?: boolean;
 }

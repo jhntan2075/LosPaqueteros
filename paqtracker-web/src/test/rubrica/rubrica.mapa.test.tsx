@@ -246,6 +246,30 @@ describe('Rúbrica · MAPA · unidades de transporte', () => {
     expect(tooltip()).toContain('Carga 20/24 · 83 %');
   });
 
+  it('revisión 5D · el rótulo de cada unidad lleva su código, para identificarla sin pasar el mouse', () => {
+    const { container } = montarOperacion();
+    expect(objetoMapa(container, 'vehiculo:A-01')!.textContent).toContain('A-01 · 20/24');
+    expect(objetoMapa(container, 'vehiculo:M-01')!.textContent).toContain('M-01 · 8/8');
+  });
+
+  it('revisión 5D · el tooltip del destino da la hora máxima de entrega, los paquetes que faltan y quién llega', () => {
+    const datos = datosRubrica();
+    const { container } = montarOperacion();
+    pasarMouse(objetoMapa(container, 'pedido:#1002')!);
+    expect(tooltip()).toContain(`Entregar antes de ${datos.pedidos['#1002'].horaLimite}`);
+    expect(tooltip()).toContain(`Por entregar: 3 de ${datos.pedidos['#1002'].cantidad} paquetes`);
+    expect(tooltip()).toContain('Llega: M-01');
+    expect(tooltip()).not.toContain('tramo bloqueado');
+  });
+
+  it('revisión 5D · si el destino cae dentro de un tramo bloqueado, el tooltip lo dice (no es que la unidad cruce el bloqueo)', () => {
+    // #1002 va a (50,27): el bloqueo (48,27)–(53,27) lo contiene.
+    const datos = datosRubrica({ bloqueos: [{ id: 9, puntos: [{ x: 48, y: 27 }, { x: 53, y: 27 }], inicioMs: 0, finMs: Number.MAX_SAFE_INTEGER }] });
+    const { container } = montarOperacion({ datos });
+    pasarMouse(objetoMapa(container, 'pedido:#1002')!);
+    expect(tooltip()).toContain('Destino dentro de un tramo bloqueado');
+  });
+
   it('C29 · la carga de la unidad usa semáforo + vacío: vacío 0, verde < 70 %, ámbar ≥ 70 %, rojo ≥ 90 %; la averiada usa el color de su avería', () => {
     const color = (carga: number, estado: 'EN_RUTA' | 'AVERIADA' = 'EN_RUTA') => colorDeUnidad({ carga, capacidad: 10, estado });
     expect(color(0)).toBe(COLOR_SEMAFORO.VACIO);
@@ -286,6 +310,18 @@ describe('Rúbrica · MAPA · línea de la ruta', () => {
     fireEvent.pointerUp(a01, { button: 0, clientX: 50, clientY: 50, pointerId: 1 });
     const destacada = rutas(container).find((r) => r.getAttribute('stroke') === '#1E40AF');
     expect(Number(destacada?.getAttribute('stroke-width'))).toBe(3);
+  });
+
+  it('revisión 5D · al pasar el mouse por una unidad o su destino, su ruta se destaca sin hacer clic', () => {
+    const { container } = montarOperacion();
+    const destacadas = () => rutas(container).filter((r) => r.getAttribute('stroke') === '#1E40AF');
+    expect(destacadas()).toHaveLength(0);
+    pasarMouse(objetoMapa(container, 'vehiculo:A-01')!);
+    expect(destacadas()).toHaveLength(1);
+    fireEvent.pointerLeave(container.querySelector('.cursor-grab')!);
+    expect(destacadas()).toHaveLength(0);
+    pasarMouse(objetoMapa(container, 'pedido:#1002')!);
+    expect(destacadas()).toHaveLength(1);
   });
 
   it('C32 · los colores de la ruta tienen leyenda (tramo recorrido y pendiente con el mismo trazo que el mapa)', () => {

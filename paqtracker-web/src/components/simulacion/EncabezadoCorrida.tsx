@@ -6,6 +6,8 @@ import { DialogoConfirmacion } from '../modals/DialogoConfirmacion';
 import { Boton } from '../ui';
 import { cn } from '../../lib/clases';
 import { ESTADO_CORRIDA } from './estadoCorrida';
+import { ControlesRevision, FranjaRevision } from './ControlesRevision';
+import type { RevisionCorrida } from '../../hooks/useRevisionCorrida';
 import { RelojesCorrida } from './RelojesCorrida';
 import { SelectorVelocidad } from './SelectorVelocidad';
 import { formatearCronometro, formatearDiasHoras, formatearFechaLarga } from '../../lib/formato';
@@ -46,6 +48,8 @@ interface EncabezadoCorridaProps {
   onCambiarVelocidad?: (factor: number) => Promise<void>;
   /** Pausa la corrida en curso o reanuda la pausada; sin él no se muestra el botón. */
   onAlternarPausa?: () => Promise<void>;
+  /** Revisión de lo ya grabado (retroceder, adelantar, reproducir); sin él la franja solo muestra el vivo. */
+  revision?: RevisionCorrida;
 }
 
 /** Botones sobre la franja de color: el foco se dibuja en el color del texto de la franja. */
@@ -69,6 +73,7 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
   conectado = true,
   onCambiarVelocidad,
   onAlternarPausa,
+  revision,
 }) => {
   const ranuraRelojes = useContext(ContextoRanuraRelojes);
   const [confirmandoDetener, setConfirmandoDetener] = useState(false);
@@ -112,6 +117,16 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
   const ventana = `${VENTANA_EJECUCION_MIN.minima}–${VENTANA_EJECUCION_MIN.maxima} min`;
   const duracion = `Duración estimada ${formatearCronometro(estimadoTotalRealMs)}${enVentana ? '' : `, fuera de ${ventana}`}`;
   const duracionFueraDeVentana = escenario === 'SIMULACION_PERIODO' && !colapso && !enVentana;
+  /** Con algo grabado, la pista sirve para saltar a ese momento (revisión 5D). */
+  const pistaNavegable = revision !== undefined && revision.desdeMs !== null && duracionMs > 0;
+  const progresoRevision = revision?.instanteMs != null && duracionMs > 0 ? Math.min(1, Math.max(0, (revision.instanteMs - inicio.getTime()) / duracionMs)) : null;
+  const saltarEnPista = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!pistaNavegable) return;
+    const caja = e.currentTarget.getBoundingClientRect();
+    if (caja.width === 0) return;
+    const fraccion = Math.min(1, Math.max(0, (e.clientX - caja.left) / caja.width));
+    revision.irA(inicio.getTime() + fraccion * duracionMs);
+  };
 
   // El detalle se cierra con Esc y al hacer clic fuera, como cualquier menú emergente.
   useEffect(() => {
@@ -207,7 +222,16 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
           </>
         ) : (
           <>
-            <div className="relative h-9 min-w-24 flex-1 basis-40" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={porcentaje} aria-label="Avance de la corrida">
+            <div
+              className={cn('relative h-9 min-w-24 flex-1 basis-40', pistaNavegable && 'cursor-pointer')}
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={porcentaje}
+              aria-label="Avance de la corrida"
+              title={pistaNavegable ? 'Clic para revisar ese momento (lo grabado desde que se abrió esta pantalla)' : undefined}
+              onClick={saltarEnPista}
+            >
               <div className="absolute inset-x-0 top-3 h-1 rounded-full bg-sobre-color/35" />
               <div className="absolute left-0 top-3 h-1 rounded-full bg-sobre-color" style={{ width: `${progreso * 100}%` }} />
               {Array.from({ length: diasTotales }, (_, i) => i)
@@ -231,12 +255,22 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
                 ))}
               {/* El cursor no lleva rótulo propio: el día y la hora están en la barra superior y el % a la derecha. */}
               <div className={cn('absolute top-[7px] h-3.5 w-[3px] -translate-x-1/2 rounded-sm bg-sobre-color ring-1', contornoCursor)} style={{ left: `${progreso * 100}%` }} />
+              {/* Momento que se revisa: un círculo hueco, distinto del cursor del vivo. */}
+              {progresoRevision !== null && (
+                <div
+                  data-cursor="revision"
+                  className="absolute top-[7px] size-3.5 -translate-x-1/2 rounded-full border-2 border-sobre-color bg-warn-500"
+                  style={{ left: `${progresoRevision * 100}%` }}
+                />
+              )}
             </div>
             <span className="min-w-11 whitespace-nowrap text-right font-semibold tabular-nums">
               {porcentaje} %<span className="sr-only"> completado</span>
             </span>
           </>
         )}
+
+        {revision && <ControlesRevision revision={revision} />}
 
         {/* Detalle: lo que no cabe en la franja (periodo, leyenda de marcas, duración estimada y los tiempos que salen de la barra). */}
         <span ref={contenedorDetalle} className="relative shrink-0">
@@ -342,6 +376,8 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
           </Boton>
         )}
       </div>
+
+      {revision && <FranjaRevision revision={revision} />}
 
       {/* Tiempos (C12–C16): en la barra superior; sin hueco allí, en línea debajo de la franja. */}
       {ranuraRelojes ? (
