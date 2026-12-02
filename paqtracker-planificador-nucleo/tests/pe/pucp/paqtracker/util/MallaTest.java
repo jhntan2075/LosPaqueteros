@@ -246,6 +246,75 @@ class MallaTest {
                 "los minutos de viaje de un tramo sin camino no deben desbordar el reloj");
     }
 
+    @Test
+    void distancia_entregaSobreBloqueoVigenteAlSalir_daMediaVueltaYRodea() {
+        Malla malla = new Malla(List.of(bloqueoHorizontal()));
+        Nodo cliente = new Nodo(25, 20);
+
+        int libre = malla.distancia(cliente, new Nodo(25, 30), INICIO + 100, bicicleta());
+        int conMediaVuelta = malla.distancia(cliente, new Nodo(25, 30), INICIO + 100, bicicleta(),
+                new Nodo(25, 19));
+
+        assertEquals(10, libre);
+        // Regresa a (25,19), rodea el bloqueo por x=19 o x=31 y sube: 1 + 6 + 2 + 6 + 9.
+        assertEquals(24, conMediaVuelta);
+    }
+
+    @Test
+    void distancia_bloqueoLevantadoAlSalir_saleLibre() {
+        Malla malla = new Malla(List.of(bloqueoHorizontal()));
+
+        int distancia = malla.distancia(new Nodo(25, 20), new Nodo(25, 30), FIN + 1, bicicleta(),
+                new Nodo(25, 19));
+
+        assertEquals(10, distancia);
+    }
+
+    @Test
+    void camino_conMediaVuelta_empiezaRegresandoPorDondeEntroYMideLoMismo() {
+        Malla malla = new Malla(List.of(bloqueoHorizontal()));
+        Nodo cliente = new Nodo(25, 20);
+        Nodo entrada = new Nodo(25, 19);
+
+        List<Nodo> camino = malla.camino(cliente, new Nodo(25, 30), INICIO + 100, bicicleta(), entrada);
+
+        assertEquals(cliente, camino.get(0));
+        assertEquals(25, camino.get(1).getX(), "el primer segmento debe ir hacia el sur por x=25");
+        assertTrue(camino.get(1).getY() < 20, "el primer segmento debe ir hacia el sur por x=25");
+        assertEquals(malla.distancia(cliente, new Nodo(25, 30), INICIO + 100, bicicleta(), entrada),
+                longitud(camino));
+    }
+
+    @Test
+    void entradaParaMediaVuelta_destinoBloqueadoAlSalir_retornaVecinoDeLlegada() {
+        Malla malla = new Malla(List.of(bloqueoHorizontal()));
+
+        Nodo entrada = malla.entradaParaMediaVuelta(new Nodo(25, 10), new Nodo(25, 20), INICIO, bicicleta(),
+                null, INICIO + 200);
+
+        assertEquals(new Nodo(25, 19), entrada);
+    }
+
+    @Test
+    void entradaParaMediaVuelta_llegaPorCaminoEnLAntesDelBloqueo_retornaUltimoPasoDeLaL() {
+        Malla malla = new Malla(List.of(bloqueoHorizontal()));
+
+        Nodo entrada = malla.entradaParaMediaVuelta(new Nodo(20, 10), new Nodo(25, 20), INICIO - 200,
+                bicicleta(), null, INICIO + 10);
+
+        assertEquals(new Nodo(25, 19), entrada);
+    }
+
+    @Test
+    void entradaParaMediaVuelta_bloqueoLevantadoAlSalir_retornaNull() {
+        Malla malla = new Malla(List.of(bloqueoHorizontal()));
+
+        Nodo entrada = malla.entradaParaMediaVuelta(new Nodo(25, 10), new Nodo(25, 20), INICIO, bicicleta(),
+                null, FIN + 1);
+
+        assertEquals(null, entrada);
+    }
+
     private static int longitud(List<Nodo> camino) {
         int total = 0;
         for (int i = 1; i < camino.size(); i++) {
@@ -259,6 +328,13 @@ class MallaTest {
      */
     private static Bloqueo bloqueoParcial() {
         return new Bloqueo(INICIO, FIN, Malla.nodosDeTramo(30, 0, 30, 30));
+    }
+
+    /**
+     * @return bloqueo de la fila y=20 entre x=20 y x=30, vigente entre INICIO y FIN
+     */
+    private static Bloqueo bloqueoHorizontal() {
+        return new Bloqueo(INICIO, FIN, Malla.nodosDeTramo(20, 20, 30, 20));
     }
 
     /**

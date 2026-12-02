@@ -24,6 +24,7 @@ import pe.pucp.paqtracker.planificador.comun.InventarioProyectado;
 import pe.pucp.paqtracker.planificador.comun.Reparador;
 import pe.pucp.paqtracker.util.CalculadoraTiempos;
 import pe.pucp.paqtracker.util.CalendarioTurnos;
+import pe.pucp.paqtracker.util.TrayectoUnidad;
 import pe.pucp.paqtracker.util.Malla;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -1315,15 +1316,14 @@ public final class Orquestador {
                                    ResultadoSimulacion resultado) {
         int reloj = salida;
         int idVehiculo = ruta.getVehiculo().getId();
-        Nodo actual = ruta.getOrigen().getUbicacion();
+        TrayectoUnidad trayecto = new TrayectoUnidad(escenario, ruta.getVehiculo(), ruta.getOrigen().getUbicacion());
         for (Entrega entrega : ruta.getSecuencia()) {
-            int tramo = CalculadoraTiempos.distancia(escenario, actual, entrega.getDestino(), reloj,
-                    ruta.getVehiculo());
+            int tramo = trayecto.viajarA(entrega.getDestino(), reloj);
             reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj,
                     CalculadoraTiempos.minutosDeViaje(tramo, ruta.getVehiculo()));
             resultado.registrarMargenEntrega(entrega.getHoraLimite() - reloj, entrega.getCantidad());
             reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj, escenario.getTiempoServicio());
-            actual = entrega.getDestino();
+            trayecto.salirEn(reloj);
         }
     }
 
@@ -1509,10 +1509,9 @@ public final class Orquestador {
                                   ResultadoSimulacion resultado) {
         int reloj = salida;
         int idVehiculo = ruta.getVehiculo().getId();
-        Nodo actual = ruta.getOrigen().getUbicacion();
+        TrayectoUnidad trayecto = new TrayectoUnidad(escenario, ruta.getVehiculo(), ruta.getOrigen().getUbicacion());
         for (Entrega entrega : ruta.getSecuencia()) {
-            int tramo = CalculadoraTiempos.distancia(escenario, actual, entrega.getDestino(), reloj,
-                    ruta.getVehiculo());
+            int tramo = trayecto.viajarA(entrega.getDestino(), reloj);
             reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj,
                     CalculadoraTiempos.minutosDeViaje(tramo, ruta.getVehiculo()));
             int holgura = entrega.getHoraLimite() - reloj;
@@ -1525,7 +1524,7 @@ public final class Orquestador {
                         entrega.getHoraLimite(), reloj, -holgura));
             }
             reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj, escenario.getTiempoServicio());
-            actual = entrega.getDestino();
+            trayecto.salirEn(reloj);
         }
     }
 }

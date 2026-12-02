@@ -8,6 +8,7 @@ import pe.pucp.paqtracker.modelo.Ruta;
 import pe.pucp.paqtracker.modelo.Vehiculo;
 import pe.pucp.paqtracker.util.CalculadoraTiempos;
 import pe.pucp.paqtracker.util.CalendarioTurnos;
+import pe.pucp.paqtracker.util.TrayectoUnidad;
 import pe.pucp.paqtracker.util.Malla;
 import java.util.Comparator;
 import java.util.List;
@@ -71,10 +72,9 @@ final class FiltroDespacho {
     private Entrega primeraPorRetener(Ruta ruta, EscenarioOperativo escenario, int instante) {
         int reloj = instante;
         int idVehiculo = ruta.getVehiculo().getId();
-        Nodo actual = ruta.getOrigen().getUbicacion();
+        TrayectoUnidad trayecto = new TrayectoUnidad(escenario, ruta.getVehiculo(), ruta.getOrigen().getUbicacion());
         for (Entrega entrega : ruta.getSecuencia()) {
-            int tramo = CalculadoraTiempos.distancia(escenario, actual, entrega.getDestino(), reloj,
-                    ruta.getVehiculo());
+            int tramo = trayecto.viajarA(entrega.getDestino(), reloj);
             if (!Malla.hayCamino(tramo)) {
                 return entrega;
             }
@@ -84,7 +84,7 @@ final class FiltroDespacho {
                 return entrega;
             }
             reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj, escenario.getTiempoServicio());
-            actual = entrega.getDestino();
+            trayecto.salirEn(reloj);
         }
         return null;
     }

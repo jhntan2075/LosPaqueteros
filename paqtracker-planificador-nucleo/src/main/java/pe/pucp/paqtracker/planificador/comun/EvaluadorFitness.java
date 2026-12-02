@@ -7,6 +7,7 @@ import pe.pucp.paqtracker.modelo.Ruta;
 import pe.pucp.paqtracker.modelo.SolucionRuteo;
 import pe.pucp.paqtracker.util.CalculadoraTiempos;
 import pe.pucp.paqtracker.util.CalendarioTurnos;
+import pe.pucp.paqtracker.util.TrayectoUnidad;
 
 /**
  * Funcion de fitness del planificador. A menor valor, mejor solucion.
@@ -218,23 +219,21 @@ public final class EvaluadorFitness {
      */
     private ResultadoRuta evaluarRuta(Ruta ruta) {
         ResultadoRuta resultado = new ResultadoRuta();
-        Nodo actual = ruta.getOrigen().getUbicacion();
+        TrayectoUnidad trayecto = new TrayectoUnidad(escenario, ruta.getVehiculo(), ruta.getOrigen().getUbicacion());
         int reloj = escenario.getInstanteActual();
         int idVehiculo = ruta.getVehiculo().getId();
         for (Entrega entrega : ruta.getSecuencia()) {
-            int tramo = CalculadoraTiempos.distancia(escenario, actual, entrega.getDestino(), reloj,
-                    ruta.getVehiculo());
+            int tramo = trayecto.viajarA(entrega.getDestino(), reloj);
             resultado.distancia += tramo;
             reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj,
                     CalculadoraTiempos.minutosDeViaje(tramo, ruta.getVehiculo()));
             resultado.penalizacionTiempo += penalizacionTiempo(entrega.getHoraLimite() - reloj,
                     entrega.getCantidad(), pesos);
             reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj, escenario.getTiempoServicio());
-            actual = entrega.getDestino();
+            trayecto.salirEn(reloj);
         }
         if (ruta.getDestino() != null) {
-            resultado.distancia += CalculadoraTiempos.distancia(
-                    escenario, actual, ruta.getDestino().getUbicacion(), reloj, ruta.getVehiculo());
+            resultado.distancia += trayecto.viajarA(ruta.getDestino().getUbicacion(), reloj);
         }
         return resultado;
     }

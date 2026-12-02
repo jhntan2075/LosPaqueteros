@@ -62,6 +62,9 @@ public final class Malla {
     private static final int TOTAL_NODOS = (ConfiguracionDominio.MALLA_ANCHO + 1) * ALTO_INDICE;
     private static final int NO_VISITADO = -2;
     private static final int RAIZ = -1;
+
+    /** Indice de entrada que no restringe por donde sale la unidad del origen. */
+    private static final int SIN_ENTRADA = -1;
     private static final int[][] DIRECCIONES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     private final List<Bloqueo> bloqueos;
@@ -188,7 +191,7 @@ public final class Malla {
      * @return distancia real, esquivando bloqueos si es necesario
      */
     public int distancia(Nodo origen, Nodo destino, int instante) {
-        return distancia(origen, destino, instante, instante, kilometros -> instante);
+        return distancia(origen, destino, instante, instante, kilometros -> instante, SIN_ENTRADA);
     }
 
     /**
@@ -213,9 +216,80 @@ public final class Malla {
         }
         IntUnaryOperator llegada = kilometros -> instanteTrasRecorrer(salida, kilometros, vehiculo);
         int distancia = distancia(origen, destino, salida,
-                llegada.applyAsInt(origen.distanciaManhattan(destino)), llegada);
+                llegada.applyAsInt(origen.distanciaManhattan(destino)), llegada, SIN_ENTRADA);
         memo.guardar(clave, distancia);
         return distancia;
+    }
+
+    /**
+     * Distancia de un tramo que parte de un nodo al que la unidad entro desde el vecino {@code entrada}.
+     * Si el origen sigue bloqueado en el minuto de salida, la unidad no puede atravesarlo ni girar a los
+     * lados: da media vuelta y su primer paso es de regreso a {@code entrada} (LE-055). Si el origen ya
+     * no esta bloqueado, o no se sabe por donde entro, coincide con
+     * {@link #distancia(Nodo, Nodo, int, Vehiculo)}.
+     *
+     * @param origen   nodo de partida, por ejemplo el de una entrega sobre un tramo bloqueado
+     * @param destino  nodo de llegada
+     * @param salida   minuto absoluto en que la unidad sale del origen
+     * @param vehiculo unidad que recorre el tramo
+     * @param entrada  vecino desde el que la unidad entro al origen, o null si no se conoce
+     * @return distancia real; {@link #DISTANCIA_SIN_CAMINO} si la media vuelta no deja camino
+     */
+    public int distancia(Nodo origen, Nodo destino, int salida, Vehiculo vehiculo, Nodo entrada) {
+        int indiceEntrada = indiceDeEntrada(origen, salida, entrada);
+        if (indiceEntrada == SIN_ENTRADA || origen.equals(destino)) {
+            return distancia(origen, destino, salida, vehiculo);
+        }
+        // Caso raro: no pasa por la memo porque su clave no distingue el nodo de entrada.
+        IntUnaryOperator llegada = kilometros -> instanteTrasRecorrer(salida, kilometros, vehiculo);
+        return distancia(origen, destino, salida, llegada.applyAsInt(origen.distanciaManhattan(destino)),
+                llegada, indiceEntrada);
+    }
+
+    /**
+     * Vecino desde el que la unidad entra al destino de un tramo, solo si ese destino sigue bloqueado
+     * cuando la unidad vuelve a salir de el: es lo que el tramo siguiente necesita para dar media
+     * vuelta. Si el bloqueo ya se levanto, la unidad sale por donde quiera y se devuelve null.
+     *
+     * @param origen          nodo de partida del tramo
+     * @param destino         nodo de llegada del tramo
+     * @param salida          minuto absoluto en que la unidad sale del origen
+     * @param vehiculo        unidad que recorre el tramo
+     * @param entrada         vecino desde el que la unidad entro al origen, o null
+     * @param salidaSiguiente minuto en que la unidad sale del destino, tras el acondicionamiento
+     * @return vecino de entrada al destino, o null si no restringe la salida siguiente
+     */
+    public Nodo entradaParaMediaVuelta(Nodo origen, Nodo destino, int salida, Vehiculo vehiculo, Nodo entrada,
+                                       int salidaSiguiente) {
+        if (!estaBloqueado(destino, salidaSiguiente)) {
+            return null;
+        }
+        if (origen.equals(destino)) {
+            return entrada;
+        }
+        int indiceEntrada = indiceDeEntrada(origen, salida, entrada);
+        IntUnaryOperator llegada = kilometros -> instanteTrasRecorrer(salida, kilometros, vehiculo);
+        int hasta = llegada.applyAsInt(origen.distanciaManhattan(destino));
+        if (indiceEntrada == SIN_ENTRADA && !rectanguloBloqueadoEntre(origen, destino, salida, hasta)) {
+            return previoEnL(origen, destino);
+        }
+        int ultimo = buscarCaminoMasCorto(origen, destino, llegada, indiceEntrada, new int[TOTAL_NODOS],
+                new int[TOTAL_NODOS]);
+        return ultimo == NO_VISITADO ? null : new Nodo(ultimo / ALTO_INDICE, ultimo % ALTO_INDICE);
+    }
+
+    /**
+     * Indica si un nodo es intransitable en un minuto dado.
+     *
+     * @param nodo     nodo a consultar
+     * @param instante minuto absoluto
+     * @return verdadero si algun bloqueo vigente en ese minuto contiene al nodo
+     */
+    public boolean estaBloqueado(Nodo nodo, int instante) {
+        if (cambios.length == 0 || fueraDeMalla(nodo.getX(), nodo.getY())) {
+            return false;
+        }
+        return estaBloqueado(mascaraBloqueadosEn(instante), indice(nodo.getX(), nodo.getY()));
     }
 
     /**
@@ -228,7 +302,7 @@ public final class Malla {
      * @return vertices del camino; un solo nodo si origen y destino coinciden
      */
     public List<Nodo> camino(Nodo origen, Nodo destino, int instante) {
-        return camino(origen, destino, instante, instante, kilometros -> instante);
+        return camino(origen, destino, instante, instante, kilometros -> instante, SIN_ENTRADA);
     }
 
     /**
@@ -246,9 +320,24 @@ public final class Malla {
      * @return vertices del camino; un solo nodo si origen y destino coinciden
      */
     public List<Nodo> camino(Nodo origen, Nodo destino, int salida, Vehiculo vehiculo) {
+        return camino(origen, destino, salida, vehiculo, null);
+    }
+
+    /**
+     * Camino de un tramo con la media vuelta de {@link #distancia(Nodo, Nodo, int, Vehiculo, Nodo)}: si el
+     * origen sigue bloqueado al salir, el camino empieza regresando a {@code entrada}.
+     *
+     * @param origen   nodo de partida
+     * @param destino  nodo de llegada
+     * @param salida   minuto absoluto en que la unidad sale del origen
+     * @param vehiculo unidad que recorre el tramo
+     * @param entrada  vecino desde el que la unidad entro al origen, o null si no se conoce
+     * @return vertices del camino; un solo nodo si origen y destino coinciden
+     */
+    public List<Nodo> camino(Nodo origen, Nodo destino, int salida, Vehiculo vehiculo, Nodo entrada) {
         IntUnaryOperator llegada = kilometros -> instanteTrasRecorrer(salida, kilometros, vehiculo);
         return camino(origen, destino, salida, llegada.applyAsInt(origen.distanciaManhattan(destino)),
-                llegada);
+                llegada, indiceDeEntrada(origen, salida, entrada));
     }
 
     /**
@@ -296,14 +385,16 @@ public final class Malla {
      * @param desde   minuto de salida
      * @param hasta   minuto de llegada por el camino en L
      * @param llegada minuto en que la unidad alcanza cada kilometro recorrido
+     * @param indiceEntrada unico vecino por el que puede salir del origen, o SIN_ENTRADA
      */
-    private int distancia(Nodo origen, Nodo destino, int desde, int hasta, IntUnaryOperator llegada) {
+    private int distancia(Nodo origen, Nodo destino, int desde, int hasta, IntUnaryOperator llegada,
+                          int indiceEntrada) {
         if (origen.equals(destino) || !rectanguloBloqueadoEntre(origen, destino, desde, hasta)) {
             return origen.distanciaManhattan(destino);
         }
         int[] padre = new int[TOTAL_NODOS];
         int[] pasos = new int[TOTAL_NODOS];
-        int ultimo = buscarCaminoMasCorto(origen, destino, llegada, padre, pasos);
+        int ultimo = buscarCaminoMasCorto(origen, destino, llegada, indiceEntrada, padre, pasos);
         return ultimo == NO_VISITADO ? DISTANCIA_SIN_CAMINO : pasos[ultimo] + 1;
     }
 
@@ -317,12 +408,13 @@ public final class Malla {
         return distancia < DISTANCIA_SIN_CAMINO;
     }
 
-    private List<Nodo> camino(Nodo origen, Nodo destino, int desde, int hasta, IntUnaryOperator llegada) {
+    private List<Nodo> camino(Nodo origen, Nodo destino, int desde, int hasta, IntUnaryOperator llegada,
+                              int indiceEntrada) {
         if (origen.equals(destino) || !rectanguloBloqueadoEntre(origen, destino, desde, hasta)) {
             return caminoEnL(origen, destino);
         }
         int[] padre = new int[TOTAL_NODOS];
-        int ultimo = buscarCaminoMasCorto(origen, destino, llegada, padre, new int[TOTAL_NODOS]);
+        int ultimo = buscarCaminoMasCorto(origen, destino, llegada, indiceEntrada, padre, new int[TOTAL_NODOS]);
         return ultimo == NO_VISITADO ? caminoEnL(origen, destino) : comprimir(armarCamino(padre, ultimo, destino));
     }
 
@@ -493,24 +585,28 @@ public final class Malla {
      * Busqueda en amplitud del camino mas corto sobre los nodos transitables. Como la cola avanza
      * kilometro a kilometro, todos los vecinos de un nodo se alcanzan en el mismo minuto y se
      * descartan los que esten bloqueados en ese minuto. El destino siempre se acepta: si esta
-     * bloqueado, la unidad da el ultimo paso desde el vecino transitable y el costo es finito.
+     * bloqueado, la unidad da el ultimo paso desde el vecino transitable y el costo es finito. Con
+     * un indice de entrada, el origen es un nodo bloqueado del que la unidad solo sale dando media
+     * vuelta: el unico primer paso permitido es ese vecino.
      *
-     * @param origen  nodo de partida, distinto del destino
-     * @param destino nodo de llegada
-     * @param llegada minuto en que la unidad alcanza cada kilometro recorrido
-     * @param padre   arreglo de salida: de que nodo se llego a cada uno
-     * @param pasos   arreglo de salida: kilometros recorridos hasta cada nodo
+     * @param origen        nodo de partida, distinto del destino
+     * @param destino       nodo de llegada
+     * @param llegada       minuto en que la unidad alcanza cada kilometro recorrido
+     * @param indiceEntrada unico vecino por el que puede salir del origen, o SIN_ENTRADA
+     * @param padre         arreglo de salida: de que nodo se llego a cada uno
+     * @param pasos         arreglo de salida: kilometros recorridos hasta cada nodo
      * @return indice del nodo desde el que se da el ultimo paso al destino, o NO_VISITADO si no hay camino
      */
-    private int buscarCaminoMasCorto(Nodo origen, Nodo destino, IntUnaryOperator llegada, int[] padre,
-                                     int[] pasos) {
+    private int buscarCaminoMasCorto(Nodo origen, Nodo destino, IntUnaryOperator llegada, int indiceEntrada,
+                                     int[] padre, int[] pasos) {
         Arrays.fill(padre, NO_VISITADO);
         // Cada nodo entra a la cola una sola vez, asi que un arreglo del tamano de la malla alcanza.
         int[] cola = new int[TOTAL_NODOS];
         int cabeza = 0;
         int fin = 0;
-        padre[indice(origen.getX(), origen.getY())] = RAIZ;
-        cola[fin++] = indice(origen.getX(), origen.getY());
+        int indiceOrigen = indice(origen.getX(), origen.getY());
+        padre[indiceOrigen] = RAIZ;
+        cola[fin++] = indiceOrigen;
         int pasoEvaluado = -1;
         long[] bloqueados = sinBloqueos;
         while (cabeza < fin) {
@@ -523,6 +619,9 @@ public final class Malla {
             for (int[] direccion : DIRECCIONES) {
                 int nuevoX = actual / ALTO_INDICE + direccion[0];
                 int nuevoY = actual % ALTO_INDICE + direccion[1];
+                if (actual == indiceOrigen && esSalidaVetada(nuevoX, nuevoY, indiceEntrada)) {
+                    continue;
+                }
                 if (nuevoX == destino.getX() && nuevoY == destino.getY()) {
                     return actual;
                 }
@@ -536,6 +635,39 @@ public final class Malla {
             }
         }
         return NO_VISITADO;
+    }
+
+    /**
+     * Durante la media vuelta, cualquier paso fuera del origen que no sea el de regreso al vecino de
+     * entrada atravesaria el nodo bloqueado o giraria a un lado.
+     */
+    private boolean esSalidaVetada(int x, int y, int indiceEntrada) {
+        return indiceEntrada != SIN_ENTRADA && (fueraDeMalla(x, y) || indice(x, y) != indiceEntrada);
+    }
+
+    /**
+     * Indice del vecino por el que la unidad tiene que salir del origen, si le toca media vuelta: el
+     * origen esta bloqueado en el minuto de salida y se sabe desde que vecino entro.
+     *
+     * @return indice del vecino de entrada, o SIN_ENTRADA si la salida es libre
+     */
+    private int indiceDeEntrada(Nodo origen, int salida, Nodo entrada) {
+        if (entrada == null || origen.distanciaManhattan(entrada) != 1
+                || fueraDeMalla(entrada.getX(), entrada.getY()) || !estaBloqueado(origen, salida)) {
+            return SIN_ENTRADA;
+        }
+        return indice(entrada.getX(), entrada.getY());
+    }
+
+    /**
+     * Vecino desde el que se llega al destino por el camino en L de {@link #caminoEnL}: el ultimo
+     * kilometro es sobre el eje y, salvo que origen y destino esten en la misma fila.
+     */
+    private static Nodo previoEnL(Nodo origen, Nodo destino) {
+        if (origen.getY() != destino.getY()) {
+            return new Nodo(destino.getX(), destino.getY() - Integer.signum(destino.getY() - origen.getY()));
+        }
+        return new Nodo(destino.getX() - Integer.signum(destino.getX() - origen.getX()), destino.getY());
     }
 
     private static List<Nodo> armarCamino(int[] padre, int ultimo, Nodo destino) {

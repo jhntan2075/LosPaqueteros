@@ -118,9 +118,9 @@ public final class CalculadoraTiempos {
         int incumplimientos = 0;
         int holguraMinima = Integer.MAX_VALUE;
         int idVehiculo = ruta.getVehiculo().getId();
-        Nodo actual = ruta.getOrigen().getUbicacion();
+        TrayectoUnidad trayecto = new TrayectoUnidad(escenario, ruta.getVehiculo(), ruta.getOrigen().getUbicacion());
         for (Entrega entrega : ruta.getSecuencia()) {
-            int tramo = distancia(escenario, actual, entrega.getDestino(), reloj, ruta.getVehiculo());
+            int tramo = trayecto.viajarA(entrega.getDestino(), reloj);
             distanciaTotal += tramo;
             reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj,
                     minutosDeViaje(tramo, ruta.getVehiculo()));
@@ -132,11 +132,10 @@ public final class CalculadoraTiempos {
                 holguraMinima = holgura;
             }
             reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj, escenario.getTiempoServicio());
-            actual = entrega.getDestino();
+            trayecto.salirEn(reloj);
         }
         if (ruta.getDestino() != null) {
-            int tramoFinal = distancia(escenario, actual, ruta.getDestino().getUbicacion(), reloj,
-                    ruta.getVehiculo());
+            int tramoFinal = trayecto.viajarA(ruta.getDestino().getUbicacion(), reloj);
             distanciaTotal += tramoFinal;
             reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj,
                     minutosDeViaje(tramoFinal, ruta.getVehiculo()));
@@ -205,22 +204,34 @@ public final class CalculadoraTiempos {
         List<Tramo> tramos = new ArrayList<>();
         int reloj = salida;
         int idVehiculo = vehiculo.getId();
-        Nodo actual = inicio;
+        TrayectoUnidad trayecto = new TrayectoUnidad(escenario, vehiculo, inicio);
         for (Entrega entrega : secuencia) {
-            int distancia = distancia(escenario, actual, entrega.getDestino(), reloj, vehiculo);
+            Nodo actual = trayecto.getActual();
+            int distancia = trayecto.viajarA(entrega.getDestino(), reloj);
             int llegada = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj, minutosDeViaje(distancia, vehiculo));
             tramos.add(new Tramo(TipoTramo.VIAJE_A_ENTREGA, actual, entrega.getDestino(), reloj, llegada,
-                    distancia, entrega.getIdPedido(), entrega.getCantidad(),
-                    camino(escenario, actual, entrega.getDestino(), reloj, vehiculo)));
+                    distancia, entrega.getIdPedido(), entrega.getCantidad(), trayecto.caminoDelTramo()));
             reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, llegada, escenario.getTiempoServicio());
             tramos.add(new Tramo(TipoTramo.SERVICIO, entrega.getDestino(), entrega.getDestino(), llegada,
                     reloj, 0, entrega.getIdPedido(), 0));
-            actual = entrega.getDestino();
+            trayecto.salirEn(reloj);
         }
         if (destino != null) {
-            tramos.add(trazarViaje(escenario, vehiculo, actual, destino, TipoTramo.RETORNO, reloj));
+            tramos.add(trazarRetorno(trayecto, vehiculo, destino, reloj));
         }
         return tramos;
+    }
+
+    /**
+     * Tramo de retorno al almacen con la media vuelta que pueda tocarle al salir de la ultima entrega.
+     */
+    private static Tramo trazarRetorno(TrayectoUnidad trayecto, Vehiculo vehiculo, Nodo destino, int salida) {
+        Nodo origen = trayecto.getActual();
+        int distancia = trayecto.viajarA(destino, salida);
+        int llegada = CalendarioTurnos.avanzarConPausa(vehiculo.getId(), salida,
+                minutosDeViaje(distancia, vehiculo));
+        return new Tramo(TipoTramo.RETORNO, origen, destino, salida, llegada, distancia, Tramo.SIN_PEDIDO, 0,
+                trayecto.caminoDelTramo());
     }
 
     /**
