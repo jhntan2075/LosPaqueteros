@@ -9,6 +9,7 @@ import pe.pucp.paqtracker.modelo.SolucionRuteo;
 import pe.pucp.paqtracker.modelo.Vehiculo;
 import pe.pucp.paqtracker.util.CalculadoraTiempos;
 import pe.pucp.paqtracker.util.CalendarioTurnos;
+import pe.pucp.paqtracker.util.TrayectoUnidad;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -300,20 +301,19 @@ public final class Reparador {
      * @return numero de entregas que llegan tarde
      */
     private int contarIncumplimientos(List<Entrega> secuencia, Ruta ruta) {
-        Nodo actual = ruta.getOrigen().getUbicacion();
+        TrayectoUnidad trayecto = new TrayectoUnidad(escenario, ruta.getVehiculo(), ruta.getOrigen().getUbicacion());
         int reloj = escenario.getInstanteActual();
         int idVehiculo = ruta.getVehiculo().getId();
         int incumplimientos = 0;
         for (Entrega entrega : secuencia) {
-            int tramo = CalculadoraTiempos.distancia(escenario, actual, entrega.getDestino(), reloj,
-                    ruta.getVehiculo());
+            int tramo = trayecto.viajarA(entrega.getDestino(), reloj);
             reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj,
                     CalculadoraTiempos.minutosDeViaje(tramo, ruta.getVehiculo()));
             if (reloj > entrega.getHoraLimite()) {
                 incumplimientos++;
             }
             reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj, escenario.getTiempoServicio());
-            actual = entrega.getDestino();
+            trayecto.salirEn(reloj);
         }
         return incumplimientos;
     }
