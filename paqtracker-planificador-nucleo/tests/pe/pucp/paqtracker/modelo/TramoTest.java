@@ -68,6 +68,41 @@ class TramoTest {
         assertEquals(viajeRecto().getCamino(), desplazado.getCamino());
     }
 
+    @Test
+    void kilometrosEn_duranteElRefrigerio_laUnidadNoAvanza() {
+        Tramo tramo = viajeConRefrigerio();
+
+        assertEquals(2, tramo.kilometrosEn(20));
+        assertEquals(4, tramo.kilometrosEn(40));
+        assertEquals(4, tramo.kilometrosEn(70));
+        assertEquals(4, tramo.kilometrosEn(100));
+        assertEquals(7, tramo.kilometrosEn(130));
+        assertEquals(10, tramo.kilometrosEn(160));
+    }
+
+    @Test
+    void fraccionRecorridaEn_conRefrigerio_reparteSoloElTiempoEnMarcha() {
+        Tramo tramo = viajeConRefrigerio();
+
+        assertEquals(0.4, tramo.fraccionRecorridaEn(40.0), 1e-9);
+        assertEquals(0.4, tramo.fraccionRecorridaEn(85.5), 1e-9);
+        assertEquals(0.45, tramo.fraccionRecorridaEn(105.0), 1e-9);
+    }
+
+    @Test
+    void restoDesde_antesDelRefrigerio_conservaLaPausaDesplazada() {
+        Tramo resto = viajeConRefrigerio().restoDesde(20, DETENCION);
+
+        assertEquals(List.of(new Pausa(40 + DETENCION, 100 + DETENCION)), resto.getPausas());
+        assertEquals(List.of(new Pausa(40, 50)), viajeConRefrigerio().recortarHasta(50).getPausas());
+    }
+
+    /** 10 km en 100 minutos de marcha con el refrigerio de 40 a 100: llega en el minuto 160. */
+    private static Tramo viajeConRefrigerio() {
+        return new Tramo(TipoTramo.VIAJE_A_ENTREGA, new Nodo(0, 0), new Nodo(10, 0), 0, 160, 10,
+                ID_PEDIDO, CANTIDAD, List.of(new Nodo(0, 0), new Nodo(10, 0)), List.of(new Pausa(40, 100)));
+    }
+
     private static Tramo viajeRecto() {
         return new Tramo(TipoTramo.VIAJE_A_ENTREGA, new Nodo(0, 0), new Nodo(10, 0), 0, 100, 10,
                 ID_PEDIDO, CANTIDAD, List.of(new Nodo(0, 0), new Nodo(10, 0)));

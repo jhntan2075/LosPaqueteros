@@ -1,6 +1,8 @@
 package pe.pucp.paqtracker.util;
 
 import org.junit.jupiter.api.Test;
+import pe.pucp.paqtracker.modelo.Pausa;
+import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -15,6 +17,29 @@ class CalendarioTurnosTest {
 
     private static final int GRUPO_CERO = 0;
     private static final int GRUPO_DOS = 2;
+
+    @Test
+    void pausasAlAvanzar_cualquierTramo_sumanLoQueAvanzarConPausaAgregaALaLlegada() {
+        int[] duraciones = {1, 15, 59, 60, 61, 240, 470};
+        for (int id = 0; id < 8; id++) {
+            for (int instante = 0; instante < 2 * 1440; instante += 7) {
+                for (int duracion : duraciones) {
+                    int detenida = CalendarioTurnos.pausasAlAvanzar(id, instante, duracion).stream()
+                            .mapToInt(Pausa::duracion).sum();
+                    assertEquals(CalendarioTurnos.avanzarConPausa(id, instante, duracion),
+                            instante + duracion + detenida, "id " + id + " instante " + instante + " duracion " + duracion);
+                }
+            }
+        }
+    }
+
+    @Test
+    void pausasAlAvanzar_partidaEnPlenoRefrigerio_esperaHastaQueTermine() {
+        int inicio = CalendarioTurnos.refrigerioInicio(GRUPO_CERO, 500);
+
+        assertEquals(List.of(new Pausa(inicio + 10, inicio + 60)),
+                CalendarioTurnos.pausasAlAvanzar(GRUPO_CERO, inicio + 10, 30));
+    }
 
     @Test
     void turnoInicio_instanteEnMedioDeTurno_devuelveInicioDelTurnoVigente() {

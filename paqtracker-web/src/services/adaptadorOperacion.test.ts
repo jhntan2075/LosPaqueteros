@@ -1,7 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { INICIO_MS, datosOperacion, mensajeEstado, pedidoApi, unidadApi } from '../test/fabricas';
-import type { MensajeEventoApi } from '../types/api';
-import { adaptarEvento, construirDatosOperacion } from './adaptadorOperacion';
+import type { MensajeEventoApi, TramoEnCursoApi } from '../types/api';
+import { adaptarEvento, construirDatosOperacion, fraccionRecorrida } from './adaptadorOperacion';
+
+describe('avance de una unidad en su tramo', () => {
+  const MIN = 60_000;
+  // 100 min de marcha con el refrigerio de 40 a 100: sale en INICIO_MS y llega 160 min después.
+  const tramo: TramoEnCursoApi = {
+    tipo: 'VIAJE_A_ENTREGA',
+    origen: { x: 0, y: 0 },
+    destino: { x: 10, y: 0 },
+    tiempoSalidaSimulado: INICIO_MS,
+    tiempoLlegadaEstimado: INICIO_MS + 160 * MIN,
+    codigoPedido: null,
+    camino: [{ x: 0, y: 0 }, { x: 10, y: 0 }],
+    pausas: [{ inicioMs: INICIO_MS + 40 * MIN, finMs: INICIO_MS + 100 * MIN }],
+  };
+
+  it('se queda quieta durante el refrigerio y reparte el resto a velocidad constante', () => {
+    expect(fraccionRecorrida(tramo, INICIO_MS + 20 * MIN)).toBeCloseTo(0.2);
+    expect(fraccionRecorrida(tramo, INICIO_MS + 40 * MIN)).toBeCloseTo(0.4);
+    expect(fraccionRecorrida(tramo, INICIO_MS + 90 * MIN)).toBeCloseTo(0.4);
+    expect(fraccionRecorrida(tramo, INICIO_MS + 130 * MIN)).toBeCloseTo(0.7);
+    expect(fraccionRecorrida(tramo, INICIO_MS + 200 * MIN)).toBe(1);
+  });
+
+  it('sin pausas reparte el tramo entero, como antes', () => {
+    expect(fraccionRecorrida({ ...tramo, pausas: undefined }, INICIO_MS + 80 * MIN)).toBeCloseTo(0.5);
+  });
+});
 
 const evento = (sobrescribir: Partial<MensajeEventoApi>): MensajeEventoApi => ({
   id: 'ev-1',
