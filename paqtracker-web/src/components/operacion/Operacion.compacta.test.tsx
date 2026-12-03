@@ -106,6 +106,8 @@ describe('Panel derecho compacto', () => {
         ...base.pedidos,
         '#1001': {
           ...base.pedidos['#1001'],
+          // La instantánea de la rúbrica no trae cliente; la búsqueda de abajo lo necesita.
+          cliente: 'Cliente 1',
           horaLimiteFecha: new Date(base.reloj.getTime() + 20 * 60_000),
           fracciones: [
             {
