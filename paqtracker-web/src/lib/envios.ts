@@ -106,6 +106,7 @@ export type FiltroPedidos =
   | 'AJUSTADOS'
   | 'HOLGADOS';
 export type OrdenPedidos = 'HORA_LIMITE' | 'LLEGADA' | 'SALIDA';
+export type SentidoOrden = 'ASC' | 'DESC';
 
 /** Fracciones que siguen contando para el pedido: las liberadas por una avería quedan solo en su historia. */
 export const fraccionesVigentes = (pedido: PedidoOperacion) => pedido.fracciones.filter((f) => f.estado !== 'LIBERADA');
@@ -161,14 +162,16 @@ export function listarPedidos(
   termino: string,
   orden: OrdenPedidos,
   ahora: Date,
+  sentido: SentidoOrden = 'ASC',
 ): PedidoOperacion[] {
+  const signo = sentido === 'ASC' ? 1 : -1;
   return pedidos
     .filter((p) => PASA_FILTRO[filtro](p, ahora.getTime()) && coincide(p, termino))
     .sort((a, b) => {
       const va = valorOrden(a, orden);
       const vb = valorOrden(b, orden);
       if (va === null || vb === null) return va === vb ? a.codigo.localeCompare(b.codigo) : va === null ? 1 : -1;
-      return va - vb || a.codigo.localeCompare(b.codigo);
+      return (va - vb) * signo || a.codigo.localeCompare(b.codigo);
     });
 }
 
