@@ -16,6 +16,7 @@ import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.ServicioEjecucio
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoConsultarDetallePedido;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoConsultarPedidos;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoImportarBloqueos;
+import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoImportarMantenimiento;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoImportarPedidos;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoRegistrarPedido;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.dto.RespuestaDetallePedido;
@@ -36,22 +37,26 @@ public class ControladorPedidos {
     private final CasoUsoRegistrarPedido casoUsoRegistrar;
     private final CasoUsoImportarPedidos casoUsoImportar;
     private final CasoUsoImportarBloqueos casoUsoImportarBloqueos;
+    private final CasoUsoImportarMantenimiento casoUsoImportarMantenimiento;
     private final CasoUsoConsultarPedidos casoUsoConsultar;
     private final CasoUsoConsultarDetallePedido casoUsoDetalle;
 
     /**
-     * @param casoUsoRegistrar        CU-01
-     * @param casoUsoImportar         CU-02
-     * @param casoUsoImportarBloqueos carga de bloqueos
-     * @param casoUsoConsultar        CU-04
-     * @param casoUsoDetalle          CU-04, detalle con trazabilidad
+     * @param casoUsoRegistrar             CU-01
+     * @param casoUsoImportar              CU-02
+     * @param casoUsoImportarBloqueos      carga de bloqueos
+     * @param casoUsoImportarMantenimiento carga de planes de mantenimiento para una simulacion
+     * @param casoUsoConsultar             CU-04
+     * @param casoUsoDetalle               CU-04, detalle con trazabilidad
      */
     public ControladorPedidos(CasoUsoRegistrarPedido casoUsoRegistrar, CasoUsoImportarPedidos casoUsoImportar,
                               CasoUsoImportarBloqueos casoUsoImportarBloqueos,
+                              CasoUsoImportarMantenimiento casoUsoImportarMantenimiento,
                               CasoUsoConsultarPedidos casoUsoConsultar, CasoUsoConsultarDetallePedido casoUsoDetalle) {
         this.casoUsoRegistrar = casoUsoRegistrar;
         this.casoUsoImportar = casoUsoImportar;
         this.casoUsoImportarBloqueos = casoUsoImportarBloqueos;
+        this.casoUsoImportarMantenimiento = casoUsoImportarMantenimiento;
         this.casoUsoConsultar = casoUsoConsultar;
         this.casoUsoDetalle = casoUsoDetalle;
     }
@@ -111,6 +116,19 @@ public class ControladorPedidos {
                                                  @RequestParam("mes") String mes,
                                                  @RequestParam(value = "lote", required = false) String lote) {
         return casoUsoImportarBloqueos.ejecutar(mes, leer(archivo), vacioANulo(lote));
+    }
+
+    /**
+     * Plan de mantenimiento preventivo opcional para una simulacion; se pueden subir varios archivos al mismo lote.
+     *
+     * @param archivo archivo mant.preventivo*.txt, lineas aaaammdd:TA01
+     * @param lote    lote ya subido al que se agrega este archivo, o vacio para crear uno nuevo
+     * @return intervenciones validas y errores por linea
+     */
+    @PostMapping("/archivos/mantenimiento")
+    public RespuestaImportacion importarMantenimiento(@RequestParam("file") MultipartFile archivo,
+                                                      @RequestParam(value = "lote", required = false) String lote) {
+        return casoUsoImportarMantenimiento.ejecutar(archivo.getOriginalFilename(), leer(archivo), vacioANulo(lote));
     }
 
     private static String vacioANulo(String texto) {

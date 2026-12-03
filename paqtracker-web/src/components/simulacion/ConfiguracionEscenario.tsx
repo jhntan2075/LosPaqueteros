@@ -6,7 +6,7 @@ import { VELOCIDAD_POR_DEFECTO, VELOCIDADES, minutosReales } from '../../config/
 import { mensajeDeError, useEjecuciones } from '../../hooks/useEjecuciones';
 import { cn } from '../../lib/clases';
 import { formatearFechaLarga, formatearMiles } from '../../lib/formato';
-import { NOMBRE_REGISTRO, mesDeArchivo, subirArchivo } from '../../services/servicioArchivos';
+import { ARCHIVO_POR_MES, NOMBRE_REGISTRO, mesDeArchivo, subirArchivo } from '../../services/servicioArchivos';
 import type { ComposicionFlotaApi, EjecucionApi, EstadoEjecucionApi } from '../../types/api';
 import { IndicadorRadio } from '../layout/IndicadorRadio';
 import { SelectorVelocidad } from './SelectorVelocidad';
@@ -26,6 +26,7 @@ const ESCENARIOS: { valor: EscenarioSimulacion; titulo: string; descripcion: str
 const ARCHIVOS: { tipo: TipoArchivo; etiqueta: string }[] = [
   { tipo: 'pedidos', etiqueta: 'Pedidos (ventas.AAAAMM.txt)' },
   { tipo: 'bloqueos', etiqueta: 'Bloqueos (bloqueo.AAMM.txt)' },
+  { tipo: 'mantenimiento', etiqueta: 'Mantenimiento preventivo (mant.preventivo*.txt)' },
 ];
 
 const FLOTA = [
@@ -72,6 +73,7 @@ const Seccion: React.FC<{ numero?: string; titulo: string; resumen: React.ReactN
 const VACIO_POR_TIPO: Record<TipoArchivo, string> = {
   pedidos: 'Sube un archivo por mes del periodo',
   bloqueos: 'Opcional · sin archivo la simulación no tiene bloqueos',
+  mantenimiento: 'Opcional · sin archivo se usa el plan del sistema',
 };
 
 /** "mes 202603" o "meses 202603, 202604", para los avisos. */
@@ -101,17 +103,22 @@ const RanuraArchivo: React.FC<{
   const entrada = useRef<HTMLInputElement>(null);
   const id = `archivo-${tipo}`;
   const hayArchivos = archivos.length > 0;
+  const porMes = ARCHIVO_POR_MES[tipo];
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-body-sm font-medium text-neutral-700">
         {etiqueta}
       </label>
       {archivos.map((archivo) => (
-        <FilaArchivo key={archivo.mes} tipo={tipo} archivo={archivo} />
+        <FilaArchivo key={`${archivo.nombre}-${archivo.mes}`} tipo={tipo} archivo={archivo} />
       ))}
       <div className="flex h-8 w-full max-w-md items-center gap-2.5 rounded-control border border-dashed border-neutral-400 bg-neutral-50 pl-2.5 pr-0.5 text-body-sm">
         <span className="tabular-nums text-neutral-600">
-          {subiendo ? 'Validando en el servidor…' : hayArchivos ? 'Puedes agregar otros meses' : VACIO_POR_TIPO[tipo]}
+          {subiendo
+            ? 'Validando en el servidor…'
+            : hayArchivos
+              ? `Puedes agregar otros ${porMes ? 'meses' : 'archivos'}`
+              : VACIO_POR_TIPO[tipo]}
         </span>
         {hayArchivos && (
           <Boton variante="fantasma" tamano="sm" disabled={subiendo} onClick={onQuitar} className="ml-auto text-neutral-600">
@@ -125,7 +132,7 @@ const RanuraArchivo: React.FC<{
           onClick={() => entrada.current?.click()}
           className={cn('text-primary-600 hover:text-primary-700', !hayArchivos && 'ml-auto')}
         >
-          {hayArchivos ? 'Agregar mes' : 'Subir archivos'}
+          {hayArchivos ? (porMes ? 'Agregar mes' : 'Agregar archivo') : 'Subir archivos'}
         </Boton>
         <input
           ref={entrada}
@@ -151,7 +158,9 @@ const RanuraArchivo: React.FC<{
       )}
       {hayArchivos && (
         <Aviso tono="ok" compacto>
-          {`Guardado en la base para esta simulación (${textoMeses(archivos.map((a) => a.mes))}).`}
+          {porMes
+            ? `Guardado en la base para esta simulación (${textoMeses(archivos.map((a) => a.mes))}).`
+            : `Guardado en la base para esta simulación (${archivos.length} ${archivos.length === 1 ? 'archivo' : 'archivos'}).`}
         </Aviso>
       )}
     </div>
@@ -214,7 +223,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
   const [fecha, setFecha] = useState('');
   const [hora, setHora] = useState('00:00');
   // Archivos guardados por tipo, uno por mes; todos los de un tipo comparten el lote del primero.
-  const [archivos, setArchivos] = useState<Record<TipoArchivo, ArchivoCargado[]>>({ pedidos: [], bloqueos: [] });
+  const [archivos, setArchivos] = useState<Record<TipoArchivo, ArchivoCargado[]>>({ pedidos: [], bloqueos: [], mantenimiento: [] });
   // Último archivo rechazado por líneas inválidas: impide ejecutar hasta subir uno válido o quitarlo.
   const [rechazados, setRechazados] = useState<Partial<Record<TipoArchivo, ArchivoCargado>>>({});
   const [subiendo, setSubiendo] = useState<TipoArchivo | null>(null);
@@ -250,6 +259,14 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
 
   /** Mes de cada archivo elegido, o un mensaje de error si falta alguno o se repite. */
   const mesesElegidos = (tipo: TipoArchivo, elegidos: File[]): { archivo: File; mes: string }[] | string => {
+    // El mantenimiento trae la fecha en cada línea: cada archivo se distingue por su nombre.
+    if (!ARCHIVO_POR_MES[tipo]) {
+      const nombres = new Set(archivos[tipo].map((a) => a.nombre));
+      const ordenados = [...elegidos].sort((a, b) => a.name.localeCompare(b.name));
+      const repetido = ordenados.find((archivo) => nombres.has(archivo.name));
+      if (repetido) return `"${repetido.name}" ya se subió para esta simulación.`;
+      return ordenados.map((archivo) => ({ archivo, mes: '' }));
+    }
     // Solo un archivo suelto, sin otros meses cargados, puede tomar el mes de la fecha de inicio.
     const respaldo = elegidos.length === 1 && archivos[tipo].length === 0 && fecha ? fecha.slice(0, 7).replace('-', '') : null;
     const conMes: { archivo: File; mes: string }[] = [];
@@ -311,6 +328,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
         flota,
         lotePedidos: archivos.pedidos[0]?.lote ?? undefined,
         loteBloqueos: archivos.bloqueos[0]?.lote ?? undefined,
+        loteMantenimiento: archivos.mantenimiento[0]?.lote ?? undefined,
         factorAceleracion: velocidad,
       });
       onAbrir(ejecucion);
@@ -328,6 +346,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
     if (lista.length === 0) return 'sin archivo';
     if (lista.length === 1) return `${lista[0].registros} · ${lista[0].nombre}`;
     const total = lista.reduce((suma, a) => suma + a.registros, 0);
+    if (!ARCHIVO_POR_MES[tipo]) return `${total} · ${lista.length} archivos`;
     return `${total} · ${lista.length} meses (${lista[0].mes} a ${lista[lista.length - 1].mes})`;
   };
 
@@ -405,8 +424,8 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
                 <Seccion
                   numero="03"
                   titulo="Datos de la simulación"
-                  resumen={`${Object.keys(archivos).length}/2 archivos nuevos`}
-                  resumenPendiente={Object.keys(archivos).length === 0}
+                  resumen={`${ARCHIVOS.filter(({ tipo }) => archivos[tipo].length > 0).length}/${ARCHIVOS.length} con archivos`}
+                  resumenPendiente={ARCHIVOS.every(({ tipo }) => archivos[tipo].length === 0)}
                 >
                   {ARCHIVOS.map(({ tipo, etiqueta }) => (
                     <RanuraArchivo
@@ -423,7 +442,8 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
                   <Aviso tono="neutral">
                     El sistema no trae pedidos ni bloqueos precargados: sube un archivo por cada mes que cubra la
                     simulación (puedes elegir varios a la vez). El servidor valida cada línea con el mismo lector del
-                    planificador y guarda sus registros en la base solo para esta simulación.
+                    planificador y guarda sus registros en la base solo para esta simulación. El mantenimiento
+                    preventivo es opcional: puedes subir varios archivos y, sin ninguno, se usa el plan del sistema.
                   </Aviso>
                 </Seccion>
 
@@ -464,6 +484,10 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
                 <FilaResumen etiqueta="Inicio" valor={inicioValido ? formatearFechaLarga(inicio, false) : undefined} />
                 <FilaResumen etiqueta="Pedidos" valor={resumenArchivo('pedidos')} />
                 <FilaResumen etiqueta="Bloqueos" valor={resumenArchivo('bloqueos')} />
+                <FilaResumen
+                  etiqueta="Mantenimiento"
+                  valor={archivos.mantenimiento.length === 0 ? 'plan del sistema' : resumenArchivo('mantenimiento')}
+                />
                 <FilaResumen etiqueta="Flota" valor={`${flota.autos} autos · ${flota.motos} motos · ${flota.bicicletas} bicis`} />
                 <FilaResumen etiqueta="Velocidad" valor={`${opcionVelocidad.etiqueta} · ${opcionVelocidad.ritmo}`} />
                 <FilaResumen

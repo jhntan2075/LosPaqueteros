@@ -10,6 +10,7 @@ import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.CargadorDatosEsc
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.CreadorEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.MotorEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoBloqueos;
+import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoMantenimientoSubido;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoPedidos;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.TipoEscenario;
 import pe.pucp.paqtracker.modulos.planificacion.dominio.AlgoritmoPlanificacion;
@@ -31,6 +32,7 @@ public class CasoUsoEjecutarSimulacionPeriodo {
     private final PropiedadesDominio propiedades;
     private final PuertoPedidos pedidos;
     private final PuertoBloqueos bloqueos;
+    private final PuertoMantenimientoSubido mantenimiento;
 
     /**
      * @param cargadorDatos lector de los datos del periodo
@@ -39,16 +41,19 @@ public class CasoUsoEjecutarSimulacionPeriodo {
      * @param propiedades   parametros de la operacion
      * @param pedidos       pedidos guardados, donde el lote subido queda atado a la corrida
      * @param bloqueos      bloqueos guardados, donde el lote subido queda atado a la corrida
+     * @param mantenimiento planes de mantenimiento subidos, donde el lote queda atado a la corrida
      */
     public CasoUsoEjecutarSimulacionPeriodo(CargadorDatosEscenario cargadorDatos, CreadorEjecucion creador,
                                             MapeadorEjecucion mapeador, PropiedadesDominio propiedades,
-                                            PuertoPedidos pedidos, PuertoBloqueos bloqueos) {
+                                            PuertoPedidos pedidos, PuertoBloqueos bloqueos,
+                                  PuertoMantenimientoSubido mantenimiento) {
         this.cargadorDatos = cargadorDatos;
         this.creador = creador;
         this.mapeador = mapeador;
         this.propiedades = propiedades;
         this.pedidos = pedidos;
         this.bloqueos = bloqueos;
+        this.mantenimiento = mantenimiento;
     }
 
     /**
@@ -72,13 +77,16 @@ public class CasoUsoEjecutarSimulacionPeriodo {
                 solicitud.horaInicioOMedianoche(), dias,
                 solicitud.factorOPorDefecto(propiedades.ejecucion().factorPeriodo()), cargadorDatos.cargarRango(solicitud.fechaInicio(),
                         solicitud.horaInicioOMedianoche(), dias, solicitud.lotePedidos(),
-                        solicitud.loteBloqueos()),
+                        solicitud.loteBloqueos()).conLoteMantenimiento(solicitud.loteMantenimiento()),
                 solicitud.flotaOPorDefecto());
         if (solicitud.lotePedidos() != null) {
             pedidos.vincularLote(solicitud.lotePedidos(), id);
         }
         if (solicitud.loteBloqueos() != null) {
             bloqueos.vincularLote(solicitud.loteBloqueos(), id);
+        }
+        if (solicitud.loteMantenimiento() != null) {
+            mantenimiento.vincularLote(solicitud.loteMantenimiento(), id);
         }
         return mapeador.aRespuesta(motor);
     }

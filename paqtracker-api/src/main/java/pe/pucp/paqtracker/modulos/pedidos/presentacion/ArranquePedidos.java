@@ -9,6 +9,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.servicio.CargaPedidosSistema;
 import pe.pucp.paqtracker.modulos.pedidos.dominio.RepositorioBloqueo;
+import pe.pucp.paqtracker.modulos.pedidos.dominio.RepositorioMantenimientoSubido;
 import pe.pucp.paqtracker.modulos.pedidos.dominio.RepositorioPedido;
 
 /**
@@ -26,17 +27,21 @@ public class ArranquePedidos {
     private final CargaPedidosSistema carga;
     private final RepositorioPedido repositorio;
     private final RepositorioBloqueo repositorioBloqueos;
+    private final RepositorioMantenimientoSubido repositorioMantenimiento;
 
     /**
-     * @param carga               carga de los archivos de ventas del sistema
-     * @param repositorio         persistencia de pedidos
-     * @param repositorioBloqueos persistencia de los bloqueos subidos
+     * @param carga                    carga de los archivos de ventas del sistema
+     * @param repositorio              persistencia de pedidos
+     * @param repositorioBloqueos      persistencia de los bloqueos subidos
+     * @param repositorioMantenimiento persistencia de los planes de mantenimiento subidos
      */
     public ArranquePedidos(CargaPedidosSistema carga, RepositorioPedido repositorio,
-                           RepositorioBloqueo repositorioBloqueos) {
+                           RepositorioBloqueo repositorioBloqueos,
+                           RepositorioMantenimientoSubido repositorioMantenimiento) {
         this.carga = carga;
         this.repositorio = repositorio;
         this.repositorioBloqueos = repositorioBloqueos;
+        this.repositorioMantenimiento = repositorioMantenimiento;
     }
 
     /**
@@ -53,6 +58,11 @@ public class ArranquePedidos {
         int bloqueosHuerfanos = repositorioBloqueos.borrarLotesSinEjecucion();
         if (bloqueosHuerfanos > 0) {
             LOGGER.info("Se borraron {} bloqueos de archivos subidos que ninguna simulacion uso", bloqueosHuerfanos);
+        }
+        int mantenimientosHuerfanos = repositorioMantenimiento.borrarLotesSinEjecucion();
+        if (mantenimientosHuerfanos > 0) {
+            LOGGER.info("Se borraron {} mantenimientos de archivos subidos que ninguna simulacion uso",
+                    mantenimientosHuerfanos);
         }
     }
 }

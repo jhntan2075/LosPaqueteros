@@ -3,11 +3,11 @@
 /** Escenarios que se configuran aquí; el día a día corre en Operación. */
 export type EscenarioSimulacion = 'SIMULACION_PERIODO' | 'COLAPSO_LOGISTICO';
 
-export type TipoArchivo = 'pedidos' | 'bloqueos';
+export type TipoArchivo = 'pedidos' | 'bloqueos' | 'mantenimiento';
 
 export interface ArchivoCargado {
   nombre: string;
-  /** Mes al que se cargó, YYYYMM. */
+  /** Mes al que se cargó, YYYYMM. En mantenimiento, el que cubre el archivo (YYYYMM o YYYYMM-YYYYMM). */
   mes: string;
   registros: number;
   /** Números de línea (1-based) que no respetan el formato; con alguna, el servidor no guarda el archivo. */

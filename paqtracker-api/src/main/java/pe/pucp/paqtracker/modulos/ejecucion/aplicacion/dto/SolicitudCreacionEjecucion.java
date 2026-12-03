@@ -22,18 +22,30 @@ import java.time.LocalTime;
  *                          configurada del escenario
  * @param loteBloqueos  lote del archivo de bloqueos subido para esta corrida (POST /api/archivos/bloqueos), o null
  *                      para simular sin bloqueos subidos
+ * @param loteMantenimiento lote de los archivos de mantenimiento preventivo subidos para esta corrida
+ *                          (POST /api/archivos/mantenimiento), o null para usar el plan del sistema
  */
 public record SolicitudCreacionEjecucion(@NotNull String tipoEscenario, @NotNull LocalDate fechaInicio,
                                          @Positive Integer dias, String algoritmo, @Valid ComposicionFlota flota,
                                          LocalTime horaInicio, String lotePedidos, Double factorAceleracion,
-                                         String loteBloqueos) {
+                                         String loteBloqueos, String loteMantenimiento) {
 
     /**
      * Solicitud sin velocidad elegida ni bloqueos subidos: se usa la velocidad configurada del escenario.
      */
     public SolicitudCreacionEjecucion(String tipoEscenario, LocalDate fechaInicio, Integer dias, String algoritmo,
                                       ComposicionFlota flota, LocalTime horaInicio, String lotePedidos) {
-        this(tipoEscenario, fechaInicio, dias, algoritmo, flota, horaInicio, lotePedidos, null, null);
+        this(tipoEscenario, fechaInicio, dias, algoritmo, flota, horaInicio, lotePedidos, null, null, null);
+    }
+
+    /**
+     * Solicitud sin plan de mantenimiento subido: se usa el plan del sistema.
+     */
+    public SolicitudCreacionEjecucion(String tipoEscenario, LocalDate fechaInicio, Integer dias, String algoritmo,
+                                      ComposicionFlota flota, LocalTime horaInicio, String lotePedidos,
+                                      Double factorAceleracion, String loteBloqueos) {
+        this(tipoEscenario, fechaInicio, dias, algoritmo, flota, horaInicio, lotePedidos, factorAceleracion,
+                loteBloqueos, null);
     }
 
     /**
