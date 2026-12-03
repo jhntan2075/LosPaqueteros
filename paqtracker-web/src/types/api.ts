@@ -21,6 +21,13 @@ export interface TramoEnCursoApi {
   tiempoLlegadaEstimado: number;
   codigoPedido: string | null;
   camino: CoordenadaApi[];
+  /** Intervalos en que la unidad está detenida dentro del tramo (refrigerio). Falta en mensajes antiguos. */
+  pausas?: PausaEnTramoApi[];
+}
+
+export interface PausaEnTramoApi {
+  inicioMs: number;
+  finMs: number;
 }
 
 export interface ParadaPendienteApi {

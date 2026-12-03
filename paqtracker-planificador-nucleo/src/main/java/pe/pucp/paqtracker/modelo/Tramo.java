@@ -27,6 +27,7 @@ public final class Tramo {
     private final int idPedido;
     private final int cantidad;
     private final List<Nodo> camino;
+    private final List<Pausa> pausas;
 
     /**
      * Crea un tramo cuyo camino es el de Manhattan en L (primero el eje x).
@@ -61,6 +62,24 @@ public final class Tramo {
      */
     public Tramo(TipoTramo tipo, Nodo origen, Nodo destino, int salida, int llegada,
                  int distancia, int idPedido, int cantidad, List<Nodo> camino) {
+        this(tipo, origen, destino, salida, llegada, distancia, idPedido, cantidad, camino, List.of());
+    }
+
+    /**
+     * @param tipo      naturaleza del tramo
+     * @param origen    nodo de partida
+     * @param destino   nodo de llegada
+     * @param salida    instante de partida
+     * @param llegada   instante de llegada, con las pausas incluidas
+     * @param distancia kilometros recorridos en el tramo, considerando bloqueos
+     * @param idPedido  pedido que atiende el tramo, o {@link #SIN_PEDIDO}
+     * @param cantidad  paquetes que se entregan al terminar el tramo, cero si no hay entrega
+     * @param camino    vertices del camino real, de origen a destino (rodea los bloqueos vigentes)
+     * @param pausas    intervalos en que la unidad esta detenida dentro del tramo (refrigerio), en orden
+     * @throws IllegalArgumentException si la llegada es anterior a la salida o el camino esta vacio
+     */
+    public Tramo(TipoTramo tipo, Nodo origen, Nodo destino, int salida, int llegada,
+                 int distancia, int idPedido, int cantidad, List<Nodo> camino, List<Pausa> pausas) {
         if (llegada < salida) {
             throw new IllegalArgumentException(
                     "La llegada " + llegada + " es anterior a la salida " + salida);
@@ -77,6 +96,7 @@ public final class Tramo {
         this.idPedido = idPedido;
         this.cantidad = cantidad;
         this.camino = List.copyOf(camino);
+        this.pausas = List.copyOf(pausas);
     }
 
     /**
@@ -107,8 +127,28 @@ public final class Tramo {
     }
 
     /**
-     * Kilometros del camino que la unidad ya recorrio en el instante dado. Supone avance uniforme en
-     * el tiempo, igual que el visualizador al interpolar, y se queda en el ultimo nodo alcanzado.
+     * Fraccion del camino que la unidad ya recorrio en el instante dado. Avanza a velocidad constante
+     * mientras esta en marcha y se queda quieta durante sus pausas, igual que el reloj del planificador:
+     * repartir el tramo entero, pausa incluida, la dibujaba hasta una hora adelantada o atrasada y parecia
+     * cruzar bloqueos que en realidad esquivaba. El visualizador interpola con este mismo criterio.
+     *
+     * @param instante minuto absoluto, puede ser fraccionario
+     * @return fraccion recorrida, entre cero y uno
+     */
+    public double fraccionRecorridaEn(double instante) {
+        if (instante >= llegada) {
+            return 1.0;
+        }
+        if (instante <= salida) {
+            return 0.0;
+        }
+        double enMarcha = minutosEnMarchaHasta(llegada);
+        return enMarcha <= 0 ? 0.0 : minutosEnMarchaHasta(instante) / enMarcha;
+    }
+
+    /**
+     * Kilometros del camino que la unidad ya recorrio en el instante dado, con el criterio de
+     * {@link #fraccionRecorridaEn}. Se queda en el ultimo nodo alcanzado.
      *
      * @param instante instante a consultar
      * @return kilometros recorridos, entre cero y la longitud del camino
@@ -121,7 +161,15 @@ public final class Tramo {
         if (instante <= salida) {
             return 0;
         }
-        return (int) ((long) longitud * (instante - salida) / (llegada - salida));
+        long enMarcha = Math.round(minutosEnMarchaHasta(llegada));
+        return enMarcha <= 0 ? 0 : (int) (longitud * Math.round(minutosEnMarchaHasta(instante)) / enMarcha);
+    }
+
+    /**
+     * @return intervalos en que la unidad esta detenida dentro del tramo, inmodificables
+     */
+    public List<Pausa> getPausas() {
+        return pausas;
     }
 
     /**
@@ -144,7 +192,8 @@ public final class Tramo {
         int kilometros = kilometrosEn(instante);
         boolean viaje = tipo == TipoTramo.VIAJE_A_ENTREGA;
         return new Tramo(tipo, origen, puntoDelCamino(kilometros), salida, instante, kilometros,
-                viaje ? SIN_PEDIDO : idPedido, viaje ? 0 : cantidad, caminoHasta(kilometros));
+                viaje ? SIN_PEDIDO : idPedido, viaje ? 0 : cantidad, caminoHasta(kilometros),
+                pausasEntre(salida, instante, 0));
     }
 
     /**
@@ -159,7 +208,7 @@ public final class Tramo {
         int kilometros = kilometrosEn(instante);
         return new Tramo(tipo, puntoDelCamino(kilometros), destino, instante + desplazamiento,
                 llegada + desplazamiento, Math.max(0, distancia - kilometros), idPedido, cantidad,
-                caminoDesde(kilometros));
+                caminoDesde(kilometros), pausasEntre(instante, llegada, desplazamiento));
     }
 
     /**
@@ -168,7 +217,29 @@ public final class Tramo {
      */
     public Tramo desplazar(int desplazamiento) {
         return new Tramo(tipo, origen, destino, salida + desplazamiento, llegada + desplazamiento, distancia,
-                idPedido, cantidad, camino);
+                idPedido, cantidad, camino, pausasEntre(salida, llegada, desplazamiento));
+    }
+
+    /** Minutos en marcha desde la salida hasta el instante: lo transcurrido menos lo detenido. */
+    private double minutosEnMarchaHasta(double instante) {
+        double detenida = 0.0;
+        for (Pausa pausa : pausas) {
+            detenida += pausa.transcurridaEn(instante);
+        }
+        return instante - salida - detenida;
+    }
+
+    /** Parte de las pausas que cae entre dos instantes, desplazada en el tiempo. */
+    private List<Pausa> pausasEntre(int desde, int hasta, int desplazamiento) {
+        List<Pausa> recortadas = new ArrayList<>();
+        for (Pausa pausa : pausas) {
+            int inicio = Math.max(pausa.inicio(), desde);
+            int fin = Math.min(pausa.fin(), hasta);
+            if (inicio < fin) {
+                recortadas.add(new Pausa(inicio, fin).desplazar(desplazamiento));
+            }
+        }
+        return recortadas;
     }
 
     private int longitudCamino() {

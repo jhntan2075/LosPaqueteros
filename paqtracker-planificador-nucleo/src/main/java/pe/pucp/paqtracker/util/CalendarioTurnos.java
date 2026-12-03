@@ -1,6 +1,9 @@
 package pe.pucp.paqtracker.util;
 
 import pe.pucp.paqtracker.modelo.ConfiguracionDominio;
+import pe.pucp.paqtracker.modelo.Pausa;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Aritmetica de turnos y refrigerio (LE-023/LE-024). Los turnos duran 8 horas
@@ -123,6 +126,34 @@ public final class CalendarioTurnos {
             return t + duracion + ConfiguracionDominio.MINUTOS_REFRIGERIO;
         }
         return t + duracion;
+    }
+
+    /**
+     * Pausas que {@link #avanzarConPausa} intercala en un tramo: la espera si la unidad parte en pleno
+     * refrigerio y el refrigerio que cae a mitad de camino. La llegada es siempre el instante de partida
+     * mas la duracion mas lo que suman estas pausas. Sirve para ubicar a la unidad en el tramo; no se usa
+     * en la busqueda, que solo necesita la llegada.
+     *
+     * @param idVehiculo identificador de la unidad
+     * @param instante   minuto absoluto de inicio del tramo
+     * @param duracion   duracion del tramo sin contar el refrigerio, en minutos
+     * @return pausas en orden; vacia si el tramo no toca el refrigerio
+     */
+    public static List<Pausa> pausasAlAvanzar(int idVehiculo, int instante, int duracion) {
+        List<Pausa> pausas = new ArrayList<>();
+        int inicioRefrigerio = refrigerioInicio(idVehiculo, instante);
+        int t = instante;
+        if (inicioRefrigerio <= t && t < inicioRefrigerio + ConfiguracionDominio.MINUTOS_REFRIGERIO) {
+            t = inicioRefrigerio + ConfiguracionDominio.MINUTOS_REFRIGERIO;
+            pausas.add(new Pausa(instante, t));
+            if (t < turnoFin(inicioRefrigerio)) {
+                inicioRefrigerio = refrigerioInicio(idVehiculo, t);
+            }
+        }
+        if (t < inicioRefrigerio && inicioRefrigerio < t + duracion) {
+            pausas.add(new Pausa(inicioRefrigerio, inicioRefrigerio + ConfiguracionDominio.MINUTOS_REFRIGERIO));
+        }
+        return pausas;
     }
 
     private CalendarioTurnos() {

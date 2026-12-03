@@ -9,6 +9,7 @@ import type {
   MensajeEventoApi,
   PedidoEnMapaApi,
   TipoEventoApi,
+  TramoEnCursoApi,
   UnidadEnMapaApi,
 } from '../types/api';
 import type { Coordenada } from '../types/domain';
@@ -136,6 +137,21 @@ export function adaptarPedido(pedido: PedidoEnMapaApi, ahoraMs: number): PedidoO
 }
 
 /**
+ * Fracción del camino recorrida: la unidad avanza a velocidad constante y se queda quieta durante sus pausas
+ * (refrigerio), igual que el reloj del planificador. Repartir el tramo entero, pausa incluida, la dibujaba
+ * hasta una hora adelantada o atrasada, y parecía cruzar bloqueos que en realidad esquivaba.
+ */
+export function fraccionRecorrida(tramo: TramoEnCursoApi, ahoraMs: number): number {
+  const { tiempoSalidaSimulado: salida, tiempoLlegadaEstimado: llegada } = tramo;
+  if (ahoraMs >= llegada) return 1;
+  if (ahoraMs <= salida) return 0;
+  const detenida = (hasta: number) =>
+    (tramo.pausas ?? []).reduce((total, p) => total + Math.max(0, Math.min(hasta, p.finMs) - p.inicioMs), 0);
+  const enMarcha = llegada - salida - detenida(llegada);
+  return enMarcha <= 0 ? 0 : (ahoraMs - salida - detenida(ahoraMs)) / enMarcha;
+}
+
+/**
  * Posición y ruta pendiente de una unidad en el instante simulado: se interpola sobre el camino del
  * tramo en curso y se le añade lo que la API indica que queda después de ese tramo.
  */
@@ -155,9 +171,7 @@ function moverUnidad(
       : null;
     return { posicion, ruta: unidad.rutaRestante.map(coordenada), kmTramo };
   }
-  const duracion = tramo.tiempoLlegadaEstimado - tramo.tiempoSalidaSimulado;
-  const fraccion = duracion <= 0 ? 1 : (ahoraMs - tramo.tiempoSalidaSimulado) / duracion;
-  const { punto, tramo: segmento } = puntoEnRecorrido(tramo.camino, fraccion);
+  const { punto, tramo: segmento } = puntoEnRecorrido(tramo.camino, fraccionRecorrida(tramo, ahoraMs));
   // La ruta restante de la API empieza en la posición de la instantánea y pasa por el destino del
   // tramo en curso: lo que sigue a ese destino son los tramos posteriores.
   const finTramo = unidad.rutaRestante.findIndex((p, i) => i > 0 && p.x === tramo.destino.x && p.y === tramo.destino.y);

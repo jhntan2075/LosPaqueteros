@@ -15,7 +15,9 @@ import java.util.List;
  * @param tiempoLlegadaEstimado llegada estimada, epoch en milisegundos simulados
  * @param codigoPedido          pedido que atiende el tramo, o null
  * @param camino                vertices del camino real, de origen a destino (rodea bloqueos)
+ * @param pausas                intervalos en que la unidad esta detenida dentro del tramo (refrigerio)
  */
 public record TramoEnCurso(String tipo, Coordenada origen, Coordenada destino, long tiempoSalidaSimulado,
-                           long tiempoLlegadaEstimado, String codigoPedido, List<Coordenada> camino) {
+                           long tiempoLlegadaEstimado, String codigoPedido, List<Coordenada> camino,
+                           List<PausaEnTramo> pausas) {
 }

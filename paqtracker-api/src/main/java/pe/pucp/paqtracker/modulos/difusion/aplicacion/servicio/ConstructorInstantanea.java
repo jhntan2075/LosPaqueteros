@@ -15,6 +15,7 @@ import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.ContextoInstantanea;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.Coordenada;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.MensajeEstadoEjecucion;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.ParadaPendiente;
+import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.PausaEnTramo;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.TramoEnCurso;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.UnidadEnMapa;
 import pe.pucp.paqtracker.simulacion.SimulacionEnCurso;
@@ -112,9 +113,9 @@ public class ConstructorInstantanea {
         return ruta;
     }
 
+    /** Avance sobre el camino con el reloj del planificador: la unidad no se mueve durante su refrigerio. */
     private static double avance(Tramo tramo, double minuto) {
-        double duracion = tramo.getLlegada() - tramo.getSalida();
-        return duracion <= 0 ? 1.0 : (minuto - tramo.getSalida()) / duracion;
+        return tramo.getLlegada() <= tramo.getSalida() ? 1.0 : tramo.fraccionRecorridaEn(minuto);
     }
 
     private UnidadEnMapa construirUnidad(Vehiculo vehiculo, UnidadEnTransito transito, double minuto,
@@ -161,7 +162,9 @@ public class ConstructorInstantanea {
         return new TramoEnCurso(tramo.getTipo().name(), RecorridoCamino.coordenada(tramo.getOrigen()),
                 RecorridoCamino.coordenada(tramo.getDestino()), lineaTiempo.aMilisegundos(tramo.getSalida()),
                 lineaTiempo.aMilisegundos(tramo.getLlegada()), pedido,
-                tramo.getCamino().stream().map(RecorridoCamino::coordenada).toList());
+                tramo.getCamino().stream().map(RecorridoCamino::coordenada).toList(),
+                tramo.getPausas().stream().map(pausa -> new PausaEnTramo(lineaTiempo.aMilisegundos(pausa.inicio()),
+                        lineaTiempo.aMilisegundos(pausa.fin()))).toList());
     }
 
     private AlmacenEnMapa construirAlmacen(Almacen almacen) {
