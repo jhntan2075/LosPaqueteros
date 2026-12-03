@@ -478,7 +478,10 @@ describe('Rúbrica · CIRCUNSTANCIAS · averías en el mapa', () => {
     const [lleno, perimetro] = anillo.getAttribute('stroke-dasharray')!.split(' ').map(Number);
     expect(lleno).toBeGreaterThan(0);
     expect(lleno).toBeLessThanOrEqual(perimetro);
-    expect(unidad.textContent).toMatch(/vuelve (hoy|mañana) \d{2}:\d{2}/);
+    // La hora de regreso se lee al pasar el mouse: en el mapa tapaba a las unidades vecinas.
+    expect(unidad.textContent).not.toMatch(/vuelve/);
+    pasarMouse(unidad);
+    expect(tooltip()).toMatch(/vuelve (hoy|mañana) \d{2}:\d{2}/);
   });
 });
 

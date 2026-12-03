@@ -213,7 +213,7 @@ describe('GridMap · rótulo de las unidades del borde derecho', () => {
   it('una averiada del borde derecho también se escribe a la izquierda', () => {
     const { container } = renderConDatos(<GridMap {...base} unidades={[enX(70, { estado: 'AVERIADA', averia })]} acotada />);
     const rotulos = textos(container).filter((t) => !t.closest('[data-averia]'));
-    expect(rotulos.length).toBe(2);
+    expect(rotulos.length).toBe(1);
     for (const rotulo of rotulos) {
       expect(rotulo.getAttribute('text-anchor')).toBe('end');
       expect(Number(rotulo.getAttribute('x'))).toBeLessThan(0);

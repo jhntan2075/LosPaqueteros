@@ -109,10 +109,12 @@ public class FabricaMotorEjecucion {
     public MotorEjecucion crear(ConfiguracionMotor configuracion, DatosEscenario datos, boolean detenerEnColapso,
                                 FuenteTramos tramos) {
         LineaTiempo lineaTiempo = datos.lineaTiempo();
+        FuenteMantenimiento fuenteMantenimiento = fuenteMantenimiento(configuracion.tipoEscenario(),
+                datos.loteMantenimiento());
         SimulacionEnCurso simulacion = servicioPlanificacion.prepararSimulacion(new SolicitudPreparacionSimulacion(
                 datos.pedidos(), datos.bloqueos(), configuracion.algoritmo(), propiedades.planificador().semilla(),
                 configuracion.saMinutos(), detenerEnColapso, configuracion.flota(), parametros.vigentes(),
-                mantenimientosEntre(lineaTiempo, datos.loteMantenimiento(), lineaTiempo.aFecha(0).toLocalDate(),
+                mantenimientosEntre(lineaTiempo, fuenteMantenimiento, lineaTiempo.aFecha(0).toLocalDate(),
                         lineaTiempo.aFecha(datos.horizonte()).toLocalDate())));
         int primerIdLibre = datos.pedidos().stream().mapToInt(Pedido::getId).max().orElse(-1) + 1;
         SeguimientoPedidos seguimiento = new SeguimientoPedidos(datos.lineaTiempo(), semaforo,
@@ -128,7 +130,7 @@ public class FabricaMotorEjecucion {
                 crearEjecutor(configuracion.id()));
         if (tramos != null) {
             motor.fijarAmpliador(ampliadorPorTramos(simulacion, lineaTiempo, datos.horizonte(),
-                    configuracion.dias(), tramos, datos.loteMantenimiento()));
+                    configuracion.dias(), tramos, fuenteMantenimiento));
         }
         return motor;
     }
@@ -139,7 +141,7 @@ public class FabricaMotorEjecucion {
      */
     private AmpliadorHorizonte ampliadorPorTramos(SimulacionEnCurso simulacion, LineaTiempo lineaTiempo,
                                                   int horizonteInicial, int diasPorTramo, FuenteTramos tramos,
-                                                  String loteMantenimiento) {
+                                                  FuenteMantenimiento fuenteMantenimiento) {
         LocalDate[] ultimoCubierto = {lineaTiempo.aFecha(horizonteInicial - 1).toLocalDate()};
         return horizonteActual -> {
             int nuevoHorizonte = horizonteActual + Math.max(1, diasPorTramo) * MINUTOS_DIA;
@@ -151,23 +153,37 @@ public class FabricaMotorEjecucion {
                 return Optional.empty();
             }
             servicioPlanificacion.ampliarSimulacion(simulacion, tramo.pedidos(), tramo.bloqueos(),
-                    mantenimientosEntre(lineaTiempo, loteMantenimiento, primerDia, ultimoDia));
+                    mantenimientosEntre(lineaTiempo, fuenteMantenimiento, primerDia, ultimoDia));
             ultimoCubierto[0] = ultimoDia;
             return Optional.of(new AmpliadorHorizonte.Ampliacion(nuevoHorizonte, tramo.pedidos()));
         };
     }
 
+    /** De donde salen los mantenimientos de una ejecucion, dia por dia. */
+    @FunctionalInterface
+    private interface FuenteMantenimiento {
+        List<MantenimientoFuente> entre(LocalDate desde, LocalDate hasta);
+    }
+
+    /**
+     * El dia a dia usa el plan del sistema. Las simulaciones no traen mantenimiento precargado, igual que los
+     * pedidos y bloqueos: solo el de los archivos subidos para la corrida, y sin archivos ninguno.
+     */
+    private FuenteMantenimiento fuenteMantenimiento(TipoEscenario tipo, String lote) {
+        if (tipo == TipoEscenario.DIA_A_DIA) {
+            return mantenimiento::entre;
+        }
+        return lote == null ? (desde, hasta) -> List.of() : (desde, hasta) -> mantenimientoSubido.entre(lote, desde, hasta);
+    }
+
     /**
      * Mantenimientos preventivos guardados entre dos dias, en la linea de tiempo de la ejecucion: cada unidad
-     * pasa en el taller su dia completo, de una medianoche a la siguiente. Con un lote subido para la corrida se
-     * usan solo sus archivos; sin lote, el plan del sistema.
+     * pasa en el taller su dia completo, de una medianoche a la siguiente.
      */
-    private List<VentanaMantenimiento> mantenimientosEntre(LineaTiempo lineaTiempo, String loteMantenimiento,
-                                                           LocalDate desde, LocalDate hasta) {
+    private static List<VentanaMantenimiento> mantenimientosEntre(LineaTiempo lineaTiempo, FuenteMantenimiento fuente,
+                                                                  LocalDate desde, LocalDate hasta) {
         ZoneId zona = lineaTiempo.getMinutoCero().getZone();
-        List<MantenimientoFuente> fuentes = loteMantenimiento == null ? mantenimiento.entre(desde, hasta)
-                : mantenimientoSubido.entre(loteMantenimiento, desde, hasta);
-        return fuentes.stream().map(m -> new VentanaMantenimiento(m.tipo(),
+        return fuente.entre(desde, hasta).stream().map(m -> new VentanaMantenimiento(m.tipo(),
                 m.correlativo(), (int) Math.floor(lineaTiempo.aMinuto(m.fecha().atStartOfDay(zona))),
                 (int) Math.floor(lineaTiempo.aMinuto(m.fecha().plusDays(1).atStartOfDay(zona))))).toList();
     }

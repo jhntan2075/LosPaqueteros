@@ -7,7 +7,7 @@ import type { ArchivoCargado, TipoArchivo } from '../types/simulacion';
 // varios archivos. Pedidos y bloqueos llevan uno por mes; el mantenimiento trae la fecha en cada línea:
 //   pedidos:       ventas.YYYYMM.txt          líneas ##d##h##m:x,y,cCLIENTE,cantidad,plazoHoras
 //   bloqueos:      bloqueo.YYMM.txt           líneas ##d##h##m-##d##h##m:x1,y1,x2,y2[,...]
-//   mantenimiento: mant.preventivo*.txt       líneas aaaammdd:TA01 (opcional; sin él, el plan del sistema)
+//   mantenimiento: mant.preventivo*.txt       líneas aaaammdd:TA01 (opcional; sin él, sin mantenimientos)
 
 export const NOMBRE_REGISTRO: Record<TipoArchivo, { singular: string; plural: string }> = {
   pedidos: { singular: 'pedido', plural: 'pedidos' },

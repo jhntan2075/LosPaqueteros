@@ -23,7 +23,7 @@ import java.time.LocalTime;
  * @param loteBloqueos  lote del archivo de bloqueos subido para esta corrida (POST /api/archivos/bloqueos), o null
  *                      para simular sin bloqueos subidos
  * @param loteMantenimiento lote de los archivos de mantenimiento preventivo subidos para esta corrida
- *                          (POST /api/archivos/mantenimiento), o null para usar el plan del sistema
+ *                          (POST /api/archivos/mantenimiento), o null para simular sin mantenimientos
  */
 public record SolicitudCreacionEjecucion(@NotNull String tipoEscenario, @NotNull LocalDate fechaInicio,
                                          @Positive Integer dias, String algoritmo, @Valid ComposicionFlota flota,
@@ -39,7 +39,7 @@ public record SolicitudCreacionEjecucion(@NotNull String tipoEscenario, @NotNull
     }
 
     /**
-     * Solicitud sin plan de mantenimiento subido: se usa el plan del sistema.
+     * Solicitud sin plan de mantenimiento subido: la simulacion no tiene mantenimientos.
      */
     public SolicitudCreacionEjecucion(String tipoEscenario, LocalDate fechaInicio, Integer dias, String algoritmo,
                                       ComposicionFlota flota, LocalTime horaInicio, String lotePedidos,

@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
  * una simulacion, con la misma validacion linea por linea que los pedidos y bloqueos. Si no tiene errores guarda
  * sus intervenciones como un lote propio que usa solo la simulacion que se crea con el. Un lote reune varios
  * archivos; una unidad no puede tener dos intervenciones el mismo dia en el lote. Es opcional: sin lote, la
- * simulacion usa el plan del sistema. Un lote que ninguna simulacion usa se borra al reiniciar la API.
+ * simulacion no tiene mantenimientos. Un lote que ninguna simulacion usa se borra al reiniciar la API.
  */
 @Service
 public class CasoUsoImportarMantenimiento {

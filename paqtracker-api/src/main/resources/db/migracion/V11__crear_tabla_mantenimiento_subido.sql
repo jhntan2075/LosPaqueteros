@@ -1,7 +1,7 @@
 -- Planes de mantenimiento preventivo subidos para una simulacion (POST /api/archivos/mantenimiento). Igual que
 -- los bloqueos, los archivos que se suben para una corrida quedan como un lote que usa solo la simulacion que se
 -- crea con el; un lote reune varios archivos mant.preventivo*.txt. Cada fila es una linea aaaammdd:TA01.
--- Sin lote, la simulacion usa el plan del sistema (tabla mantenimiento).
+-- Sin lote, la simulacion no tiene mantenimientos; el plan del sistema (tabla mantenimiento) es solo del dia a dia.
 -- ejecucion_id queda vacio hasta que una simulacion toma el lote; los lotes sin ejecucion se borran al arrancar.
 
 CREATE TABLE mantenimiento_subido (

@@ -23,6 +23,7 @@ import {
   COLOR_RUTA_PENDIENTE,
   COLOR_RUTA_RECORRIDA,
   InsigniaAveria,
+  InsigniaRefrigerio,
   InsigniaStockBajo,
   LineaBloqueo,
   MarcaBloqueo,
@@ -144,6 +145,15 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
           detalle={tipo === 1 ? `${SIMBOLO_AVERIA[tipo]}; anillo = lo que falta` : SIMBOLO_AVERIA[tipo]}
         />
       ))}
+      <Fila
+        simbolo={
+          <Simbolo caja="-12 -12 24 24">
+            <InsigniaRefrigerio restante={0.65} />
+          </Simbolo>
+        }
+        nombre="En refrigerio"
+        detalle="anillo = lo que falta"
+      />
       <Fila simbolo={<Simbolo caja="-14 -27 28 29"><PinDestino color={VERDE} /></Simbolo>} nombre="Destino holgado" detalle="color y forma = holgura" />
       <Fila simbolo={<Simbolo caja="-14 -27 28 29"><PinDestino color={AMBAR} /></Simbolo>} nombre="Destino ajustado" />
       <Fila simbolo={<Simbolo caja="-14 -27 28 29"><PinDestino color={ROJO} critico /></Simbolo>} nombre="Destino crítico" />

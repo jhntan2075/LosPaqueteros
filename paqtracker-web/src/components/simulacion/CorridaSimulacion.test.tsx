@@ -62,13 +62,13 @@ afterEach(() => {
 });
 
 describe('Simulación · mapa', () => {
-  it('dibuja la ciudad como hoja sobre azul, sin ejes, y con lienzo claro en los dos temas', () => {
+  it('dibuja la ciudad como hoja sobre azul, sin ejes, y con los ajustes del tema oscuro', () => {
     const { container } = corrida();
     const mapa = container.querySelector('[aria-roledescription="mapa"]')!;
     expect(mapa.className).toContain('bg-margen-mapa');
     expect(container.querySelector('rect[data-territorio]')).toBeTruthy();
     expect(container.querySelector('svg.absolute')!.textContent).not.toMatch(/\d+k/);
-    expect(container.querySelector('svg.lienzo-mapa.absolute')).toBeNull();
+    expect(container.querySelector('svg.lienzo-mapa.absolute')).toBeTruthy();
   });
 
   it('no repite sobre el mapa los indicadores de la barra', () => {
@@ -121,6 +121,16 @@ describe('Simulación · barra y panel', () => {
     vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta === CONSULTA_CELULAR, addEventListener() {}, removeEventListener() {} }));
     corrida();
     expect(screen.getByRole('tablist', { name: 'Paneles del mapa' }).getAttribute('aria-orientation')).toBe('horizontal');
+  });
+});
+
+describe('Simulación · solo mapa', () => {
+  it('oculta la barra y el panel, y "Mostrar paneles" los devuelve, como en Operación', () => {
+    corrida();
+    fireEvent.click(screen.getByRole('button', { name: 'Solo mapa' }));
+    expect(screen.queryByRole('tablist', { name: 'Paneles del mapa' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar paneles' }));
+    expect(pestanas().length).toBeGreaterThan(0);
   });
 });
 

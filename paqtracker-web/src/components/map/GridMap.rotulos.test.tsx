@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { datosRubrica, objetoMapa, prepararEntornoMapa } from '../../test/rubrica/escenario';
+import { AHORA_MS, datosRubrica, objetoMapa, prepararEntornoMapa } from '../../test/rubrica/escenario';
 import { renderConDatos } from '../../test/rubrica/montaje';
 import { ALMACENES } from '../../config/dominio';
 import { GridMap } from './GridMap';
@@ -74,9 +74,14 @@ describe('GridMap · rótulos sin encimarse', () => {
     }
   });
 
-  it('una unidad en refrigerio lleva el aviso junto a su código', () => {
-    const { container } = mapa([unidad('A-01', 35, 20, { estado: 'EN_REFRIGERIO' })]);
-    expect(objetoMapa(container, 'vehiculo:A-01')!.querySelector('[data-refrigerio]')!.textContent).toContain('🍽️');
+  it('una unidad en refrigerio lleva la insignia del tazón y su código; la hora en que vuelve va en el tooltip', () => {
+    const desde = new Date(AHORA_MS - 20 * 60_000);
+    const vuelve = new Date(AHORA_MS + 40 * 60_000);
+    const { container } = mapa([unidad('A-01', 35, 20, { estado: 'EN_REFRIGERIO', refrigerio: { desde, vuelve } })]);
+    const objeto = objetoMapa(container, 'vehiculo:A-01')!;
+    expect(objeto.querySelector('[data-refrigerio]')).not.toBeNull();
+    const textos = [...objeto.querySelectorAll('[data-rotulo-unidad] > text')].map((t) => t.textContent);
+    expect(textos).toEqual(['A-01']);
   });
 
   it('el stock de un almacén no queda bajo una unidad que está a su derecha (C22)', () => {

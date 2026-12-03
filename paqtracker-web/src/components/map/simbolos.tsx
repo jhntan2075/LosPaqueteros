@@ -152,6 +152,42 @@ export const InsigniaAveria: React.FC<{ tipo: 1 | 2 | 3; restante?: number }> = 
   );
 };
 
+/** Gris pizarra del refrigerio: algo planificado, no una incidencia (slate-600, 7,6:1 sobre blanco). */
+export const COLOR_REFRIGERIO = '#475569';
+
+/**
+ * Insignia de refrigerio centrada en (0, 0): tazón humeante blanco sobre círculo gris pizarra. Con `restante`
+ * (0–1), un anillo alrededor se vacía a medida que se acerca la hora en que la unidad vuelve a moverse.
+ */
+export const InsigniaRefrigerio: React.FC<{ restante?: number }> = ({ restante }) => {
+  const perimetro = 2 * Math.PI * RADIO_ANILLO;
+  return (
+    <g>
+      {restante !== undefined && (
+        <>
+          <circle r={RADIO_ANILLO} fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="2.5" filter={SOMBRA} />
+          <circle
+            r={RADIO_ANILLO}
+            fill="none"
+            stroke={COLOR_REFRIGERIO}
+            strokeWidth="2.5"
+            strokeDasharray={`${perimetro * Math.min(1, Math.max(0, restante))} ${perimetro}`}
+            transform="rotate(-90)"
+          />
+        </>
+      )}
+      <circle r="7" fill={COLOR_REFRIGERIO} />
+      {/* Vapor, palillos y tazón con su base. */}
+      <g fill="none" stroke="#FFFFFF" strokeWidth="0.9" strokeLinecap="round">
+        <path d="M-2.4 -4.6Q-3.2 -3.6 -2.4 -2.6M-0.6 -4.8Q-1.4 -3.8 -0.6 -2.8" />
+        <path d="M2.2 -5L1.2 -1.4M3.6 -4.6L2.4 -1.2" />
+      </g>
+      <path d="M-4.4 -1H4.4Q4.2 2.6 0 3.1Q-4.2 2.6 -4.4 -1Z" fill="#FFFFFF" />
+      <rect x="-1.6" y="3.3" width="3.2" height="1" rx="0.5" fill="#FFFFFF" />
+    </g>
+  );
+};
+
 /** Tramo bloqueado: aspa magenta sobre fondo claro, centrada en el punto medio del tramo. */
 export const MarcaBloqueo: React.FC = () => (
   <>

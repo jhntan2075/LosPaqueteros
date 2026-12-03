@@ -90,6 +90,8 @@ export interface UnidadOperacion {
   minutosOciosa?: number;
   /** Avería vigente, solo si la unidad está averiada. */
   averia?: AveriaUnidad;
+  /** Refrigerio en curso (pausa del tramo): desde cuándo y cuándo vuelve a moverse. */
+  refrigerio?: { desde: Date; vuelve: Date };
   /** Tramo que recorre ahora (viaje, servicio, retorno…); sin valor si está detenida en un almacén. */
   tramo?: TramoUnidad;
   /** Rescate en curso: la unidad se desvió para recoger la carga de una averiada (trasbordo). */

@@ -19,8 +19,8 @@ import java.util.Map;
  * @param entregadasPrevias  dia a dia: paquetes de cada pedido entregados antes de un reinicio (el pedido entra
  *                           solo con lo que falta)
  * @param resultadoPrevio    dia a dia: lo operado en el mes antes de un reinicio; VACIO en los demas casos
- * @param loteMantenimiento  lote de los planes de mantenimiento subidos para la corrida, o null para usar el plan
- *                           del sistema
+ * @param loteMantenimiento  lote de los planes de mantenimiento subidos para la corrida, o null: el dia a dia usa
+ *                           el plan del sistema y una simulacion queda sin mantenimientos
  */
 public record DatosEscenario(LineaTiempo lineaTiempo, int minutoInicial, int horizonte, List<Pedido> pedidos,
                              List<Bloqueo> bloqueos, String origenDatos, Map<Integer, Integer> entregadasPrevias,
@@ -37,7 +37,8 @@ public record DatosEscenario(LineaTiempo lineaTiempo, int minutoInicial, int hor
     }
 
     /**
-     * @param lote lote de los planes de mantenimiento subidos, o null para el plan del sistema
+     * @param lote lote de los planes de mantenimiento subidos, o null: el dia a dia usa el plan del sistema y
+     *             una simulacion queda sin mantenimientos
      * @return los mismos datos con ese plan de mantenimiento
      */
     public DatosEscenario conLoteMantenimiento(String lote) {
