@@ -31,6 +31,11 @@ export function usePanelDeTrabajo(datos: DatosOperacion, mapaRef: RefObject<Grid
     setDesdeEstado(false);
     nav.cerrar();
   };
+  /** Segundo clic en lo seleccionado del mapa: también suelta la cámara. */
+  const quitarSeleccion = () => {
+    setSiguiendo(null);
+    nav.quitarSeleccion();
+  };
   /** Elegir una pestaña a mano abre su lista sin el filtro de un total anterior. */
   const abrirPestana = (tipo: PestanaPanel) => {
     setDesdeEstado(false);
@@ -71,6 +76,7 @@ export function usePanelDeTrabajo(datos: DatosOperacion, mapaRef: RefObject<Grid
     focoDelMapa: objetos && objetos.dibujados > 0 ? objetos : null,
     abrirPestana,
     cerrarPanel,
+    quitarSeleccion,
     /** Lo que PanelLateral en columna necesita de todo lo anterior. */
     propsDelPanel: {
       foco,

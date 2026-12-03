@@ -184,6 +184,7 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
               mostrarCoordenadas
               foco={trabajo.focoDelMapa}
               onSeleccionar={elegirEnMapa}
+              onQuitarSeleccion={trabajo.quitarSeleccion}
               onAbrirIncidencias={() => abrirPestana('resumen')}
               onVistaMovida={() => trabajo.setSiguiendo(null)}
               controlesExtra={

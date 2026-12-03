@@ -107,6 +107,8 @@ interface GridMapProps {
   /** Pedidos en riesgo por nivel del semáforo de holgura. */
   riesgo: { rojo: number; ambar: number };
   onSeleccionar: (objeto: ObjetoMapa) => void;
+  /** Clic en el objeto ya seleccionado: lo deselecciona. Sin valor, el clic lo vuelve a seleccionar. */
+  onQuitarSeleccion?: () => void;
   onAbrirIncidencias: () => void;
   /** Píldora de averías: va a la flota, donde se ve el detalle de cada unidad. Sin valor, va a Incidencias. */
   onAbrirAverias?: () => void;
@@ -270,6 +272,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     controlesAlMargen = false,
     riesgo,
     onSeleccionar,
+    onQuitarSeleccion,
     onAbrirIncidencias,
     onAbrirAverias,
     onAbrirFlota,
@@ -486,7 +489,9 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     const fueClic = Math.hypot(e.clientX - a.inicioX, e.clientY - a.inicioY) <= TOLERANCIA_CLIC_PX;
     if (!fueClic || !a.objeto) return;
     const [tipo, codigo] = a.objeto.split(':');
-    if (tipo !== 'bloqueo') onSeleccionar({ tipo: tipo as 'pedido' | 'vehiculo' | 'almacen', codigo });
+    if (tipo === 'bloqueo') return;
+    if (onQuitarSeleccion && seleccion?.tipo === tipo && seleccion.codigo === codigo) onQuitarSeleccion();
+    else onSeleccionar({ tipo: tipo as 'pedido' | 'vehiculo' | 'almacen', codigo });
   };
 
   // Elegir una opción del buscador: se selecciona y el mapa se centra en ella.

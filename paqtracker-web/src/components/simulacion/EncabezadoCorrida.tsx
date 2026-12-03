@@ -1,6 +1,6 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, ChevronLeft, ChevronUp, FileText, Info, Pause, Play, Square, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, FileText, Info, Pause, Play, Square, TriangleAlert } from 'lucide-react';
 import { guardarPreferencia, leerPreferencia } from '../../lib/preferencias';
 import { ContextoRanuraRelojes } from '../layout/ranuraRelojes';
 import { DialogoConfirmacion } from '../modals/DialogoConfirmacion';
@@ -185,18 +185,19 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
           colapso ? 'bg-critical-600' : 'bg-primary-600',
         )}
       >
-        {/* Regreso al listado: es navegación, no un control de la corrida (esta sigue en curso para los demás). */}
-        <button
-          type="button"
+        {/* Regreso al listado: es navegación, no un control de la corrida (esta sigue en curso para los demás).
+            Lleva la caja de los demás botones de la franja: como texto suelto se confundía con el título. */}
+        <Boton
+          variante="secundario"
+          tamano="sm"
+          icono={ArrowLeft}
           onClick={onSalir}
           aria-label="Volver al listado de simulaciones"
           title="Volver al listado de simulaciones (la corrida sigue en curso)"
-          className={cn('-ml-1.5 inline-flex h-7 shrink-0 items-center gap-1 rounded-control pl-1 pr-2 font-semibold hover:bg-sobre-color/15', BOTON_FRANJA)}
+          className={cn('shrink-0 font-semibold', BOTON_FRANJA)}
         >
-          <ChevronLeft className="size-3.5" aria-hidden="true" />
           <span className="max-lg:sr-only">Simulaciones</span>
-        </button>
-        <span aria-hidden="true" className="h-4 w-px shrink-0 bg-sobre-color/40" />
+        </Boton>
         <h1 className="truncate text-body-sm font-semibold">{titulo}</h1>
         <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
           <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full bg-sobre-color', estado === 'EJECUCION' && 'motion-safe:animate-pulse')} />
