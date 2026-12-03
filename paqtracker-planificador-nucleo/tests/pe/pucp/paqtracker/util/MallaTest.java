@@ -6,6 +6,7 @@ import pe.pucp.paqtracker.modelo.Nodo;
 import pe.pucp.paqtracker.modelo.TipoVehiculo;
 import pe.pucp.paqtracker.modelo.Vehiculo;
 import org.junit.jupiter.api.Test;
+import java.util.ArrayList;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -215,6 +216,41 @@ class MallaTest {
 
         assertTrue(enBicicleta > 10, "la bicicleta deberia rodear, pero dio " + enBicicleta);
         assertEquals(10, enAuto);
+    }
+
+    @Test
+    void camino_bloqueoEmpiezaDuranteElRefrigerioSobreElNodo_tomaElRefrigerioFueraDelBloqueo() {
+        // Caso del 1-dic-2027: un auto del grupo 0 sale a las 01:30 y por el camino en L llega a (13,20) a las
+        // 02:00, justo al empezar su refrigerio; a las 02:20 se bloquea la fila y=20 entre x=10 y x=40.
+        Bloqueo fila = new Bloqueo(140, 316, Malla.nodosDeTramo(10, 20, 40, 20));
+        Malla malla = new Malla(List.of(fila));
+        Vehiculo auto = new Vehiculo(6, TipoVehiculo.AUTO, new Almacen(0, new Nodo(27, 14), true, 0));
+        Nodo origen = new Nodo(27, 14);
+        Nodo destino = new Nodo(13, 44);
+        int kilometrosAntesDelRefrigerio = 20;
+        int finDelRefrigerio = 180;
+
+        List<Nodo> nodos = expandir(malla.camino(origen, destino, 90, auto));
+
+        Nodo dondeCome = nodos.get(kilometrosAntesDelRefrigerio);
+        assertFalse(malla.estaBloqueado(dondeCome, finDelRefrigerio), "toma el refrigerio en " + dondeCome);
+        assertEquals(nodos.size() - 1, malla.distancia(origen, destino, 90, auto));
+    }
+
+    /** Todos los nodos del camino, kilometro a kilometro, a partir de sus vertices. */
+    private static List<Nodo> expandir(List<Nodo> vertices) {
+        List<Nodo> nodos = new ArrayList<>();
+        nodos.add(vertices.get(0));
+        for (int i = 1; i < vertices.size(); i++) {
+            Nodo actual = vertices.get(i - 1);
+            Nodo siguiente = vertices.get(i);
+            while (!actual.equals(siguiente)) {
+                actual = new Nodo(actual.getX() + Integer.signum(siguiente.getX() - actual.getX()),
+                        actual.getY() + Integer.signum(siguiente.getY() - actual.getY()));
+                nodos.add(actual);
+            }
+        }
+        return nodos;
     }
 
     @Test

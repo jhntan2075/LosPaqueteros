@@ -67,6 +67,10 @@ public final class Malla {
     private static final int SIN_ENTRADA = -1;
     private static final int[][] DIRECCIONES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
+    /** Posiciones de las mascaras de la busqueda: bloqueados al llegar al vecino y mientras espera en el nodo. */
+    private static final int MASCARA_PASO = 0;
+    private static final int MASCARA_ESPERA = 1;
+
     private final List<Bloqueo> bloqueos;
 
     /** Instantes en que el conjunto de bloqueos vigentes cambia, ordenados. */
@@ -484,6 +488,30 @@ public final class Malla {
         return mascara;
     }
 
+    /**
+     * Nodos bloqueados en algun minuto del intervalo, como mascara de bits. Casi siempre el intervalo cae
+     * en un solo tramo de tiempo y se reutiliza su mascara; solo si cruza un cambio se arma la union.
+     *
+     * @param desde primer minuto del intervalo
+     * @param hasta ultimo minuto del intervalo
+     * @return mascara de nodos intransitables en algun momento del intervalo; no debe modificarse
+     */
+    private long[] mascaraBloqueadosDurante(int desde, int hasta) {
+        int primero = tramoDe(desde);
+        int ultimo = tramoDe(hasta);
+        if (cambios.length == 0 || primero == ultimo) {
+            return mascaraBloqueadosEn(desde);
+        }
+        long[] union = nuevaMascara();
+        for (int tramo = Math.max(primero, 0); tramo <= ultimo; tramo++) {
+            long[] mascara = mascaraBloqueadosEn(cambios[tramo]);
+            for (int palabra = 0; palabra < union.length; palabra++) {
+                union[palabra] |= mascara[palabra];
+            }
+        }
+        return union;
+    }
+
     private long[] construirMascara(Set<Long> bloqueados) {
         long[] mascara = nuevaMascara();
         for (long nodo : bloqueados) {
@@ -587,7 +615,8 @@ public final class Malla {
      * descartan los que esten bloqueados en ese minuto. El destino siempre se acepta: si esta
      * bloqueado, la unidad da el ultimo paso desde el vecino transitable y el costo es finito. Con
      * un indice de entrada, el origen es un nodo bloqueado del que la unidad solo sale dando media
-     * vuelta: el unico primer paso permitido es ese vecino.
+     * vuelta: el unico primer paso permitido es ese vecino. Un nodo intermedio tampoco sirve si se
+     * bloquea mientras la unidad sigue sobre el, como cuando el refrigerio la detiene ahi.
      *
      * @param origen        nodo de partida, distinto del destino
      * @param destino       nodo de llegada
@@ -599,23 +628,24 @@ public final class Malla {
      */
     private int buscarCaminoMasCorto(Nodo origen, Nodo destino, IntUnaryOperator llegada, int indiceEntrada,
                                      int[] padre, int[] pasos) {
-        Arrays.fill(padre, NO_VISITADO);
-        // Cada nodo entra a la cola una sola vez, asi que un arreglo del tamano de la malla alcanza.
-        int[] cola = new int[TOTAL_NODOS];
-        int cabeza = 0;
-        int fin = 0;
         int indiceOrigen = indice(origen.getX(), origen.getY());
-        padre[indiceOrigen] = RAIZ;
-        cola[fin++] = indiceOrigen;
+        int[] cola = iniciarBusqueda(indiceOrigen, padre);
+        int cabeza = 0;
+        int fin = 1;
         int pasoEvaluado = -1;
-        long[] bloqueados = sinBloqueos;
+        long[][] mascaras = new long[2][];
         while (cabeza < fin) {
             int actual = cola[cabeza++];
-            // La cola sale ordenada por kilometros: el conjunto cambia solo al pasar al siguiente.
+            // La cola sale ordenada por kilometros: las mascaras cambian solo al pasar al siguiente.
             if (pasos[actual] + 1 != pasoEvaluado) {
                 pasoEvaluado = pasos[actual] + 1;
-                bloqueados = mascaraBloqueadosEn(llegada.applyAsInt(pasoEvaluado));
+                actualizarMascaras(mascaras, llegada, pasoEvaluado);
             }
+            // Si un bloqueo empieza con la unidad aun en el nodo (en su refrigerio, por ejemplo), no sale de el.
+            if (actual != indiceOrigen && estaBloqueado(mascaras[MASCARA_ESPERA], actual)) {
+                continue;
+            }
+            long[] bloqueados = mascaras[MASCARA_PASO];
             for (int[] direccion : DIRECCIONES) {
                 int nuevoX = actual / ALTO_INDICE + direccion[0];
                 int nuevoY = actual % ALTO_INDICE + direccion[1];
@@ -635,6 +665,31 @@ public final class Malla {
             }
         }
         return NO_VISITADO;
+    }
+
+    /**
+     * Prepara la busqueda en amplitud: ningun nodo visitado salvo el origen, que es el unico en la cola.
+     * Cada nodo entra a la cola una sola vez, asi que un arreglo del tamano de la malla alcanza.
+     *
+     * @return cola de la busqueda con el origen en la primera posicion
+     */
+    private static int[] iniciarBusqueda(int indiceOrigen, int[] padre) {
+        Arrays.fill(padre, NO_VISITADO);
+        padre[indiceOrigen] = RAIZ;
+        int[] cola = new int[TOTAL_NODOS];
+        cola[0] = indiceOrigen;
+        return cola;
+    }
+
+    /**
+     * Calcula las dos mascaras de un kilometro de la busqueda: los nodos bloqueados al llegar al
+     * kilometro {@code paso}, y los que se bloquean en algun momento entre la llegada al kilometro
+     * anterior y la salida de el, que es cuando la unidad sigue detenida sobre ese nodo.
+     */
+    private void actualizarMascaras(long[][] mascaras, IntUnaryOperator llegada, int paso) {
+        int llegadaAlPaso = llegada.applyAsInt(paso);
+        mascaras[MASCARA_PASO] = mascaraBloqueadosEn(llegadaAlPaso);
+        mascaras[MASCARA_ESPERA] = mascaraBloqueadosDurante(llegada.applyAsInt(paso - 1), llegadaAlPaso);
     }
 
     /**

@@ -215,8 +215,10 @@ public final class CalculadoraTiempos {
                     distancia, entrega.getIdPedido(), entrega.getCantidad(), trayecto.caminoDelTramo(),
                     CalendarioTurnos.pausasAlAvanzar(idVehiculo, reloj, minutos)));
             reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, llegada, escenario.getTiempoServicio());
+            // El refrigerio puede caer durante la entrega: se guarda para que el visor muestre la pausa.
             tramos.add(new Tramo(TipoTramo.SERVICIO, entrega.getDestino(), entrega.getDestino(), llegada,
-                    reloj, 0, entrega.getIdPedido(), 0));
+                    reloj, 0, entrega.getIdPedido(), 0, List.of(entrega.getDestino()),
+                    CalendarioTurnos.pausasAlAvanzar(idVehiculo, llegada, escenario.getTiempoServicio())));
             trayecto.salirEn(reloj);
         }
         if (destino != null) {

@@ -1062,7 +1062,8 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   // Al pasar el mouse sobre una unidad o un destino, su ruta se destaca como si estuviera seleccionada, para
   // distinguir rutas que comparten calle sin tener que hacer clic.
   const unidadesDestacadas = new Set([...unidadesResaltadas(seleccion, destinos), ...unidadesDePrevia(previa, destinos, unidades)]);
-  const enRuta = unidades.filter((u) => u.estado === 'EN_RUTA');
+  // Una unidad en refrigerio a mitad de su ruta conserva el dibujo de lo que le falta recorrer.
+  const enRuta = unidades.filter((u) => u.estado === 'EN_RUTA' || (u.estado === 'EN_REFRIGERIO' && u.tramo !== undefined));
   // Las rutas destacadas se dibujan al final para quedar encima de las demás.
   const ordenRutas = [...enRuta].sort((a, b) => Number(unidadesDestacadas.has(a.codigo)) - Number(unidadesDestacadas.has(b.codigo)));
 
