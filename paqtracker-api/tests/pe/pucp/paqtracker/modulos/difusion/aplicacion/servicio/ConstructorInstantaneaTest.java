@@ -3,6 +3,7 @@ package pe.pucp.paqtracker.modulos.difusion.aplicacion.servicio;
 import org.junit.jupiter.api.Test;
 import pe.pucp.paqtracker.modelo.Almacen;
 import pe.pucp.paqtracker.modelo.ConfiguracionDominio;
+import pe.pucp.paqtracker.modelo.EstadoVehiculo;
 import pe.pucp.paqtracker.modelo.Nodo;
 import pe.pucp.paqtracker.modelo.Ruta;
 import pe.pucp.paqtracker.modelo.TipoTramo;
@@ -13,6 +14,8 @@ import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.Coordenada;
 import pe.pucp.paqtracker.simulacion.UnidadEnTransito;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pruebas de la interpolacion de posicion: camino en L, primero el eje x y luego el y.
@@ -53,5 +56,33 @@ class ConstructorInstantaneaTest {
                 ConstructorInstantanea.rutaRestante(unidad, 5));
         assertEquals(List.of(new Coordenada(10, 5), new Coordenada(10, 10)),
                 ConstructorInstantanea.rutaRestante(unidad, 75));
+    }
+
+    @Test
+    void recorridoTerminado_llegoAlAlmacenAntesDelPasoSa_seMuestraDisponible() {
+        UnidadEnTransito unidad = transitoHasta(80);
+        unidad.getVehiculo().setEstado(EstadoVehiculo.EN_RUTA);
+
+        assertFalse(ConstructorInstantanea.recorridoTerminado(unidad.getVehiculo(), unidad, 79.5));
+        assertTrue(ConstructorInstantanea.recorridoTerminado(unidad.getVehiculo(), unidad, 80));
+        assertTrue(ConstructorInstantanea.recorridoTerminado(unidad.getVehiculo(), unidad, 95));
+    }
+
+    @Test
+    void recorridoTerminado_averiadaOSinTransito_noCambiaSuEstado() {
+        UnidadEnTransito unidad = transitoHasta(80);
+        unidad.getVehiculo().setEstado(EstadoVehiculo.AVERIADA);
+
+        assertFalse(ConstructorInstantanea.recorridoTerminado(unidad.getVehiculo(), unidad, 95));
+        assertFalse(ConstructorInstantanea.recorridoTerminado(unidad.getVehiculo(), null, 95));
+    }
+
+    private static UnidadEnTransito transitoHasta(int libreEn) {
+        Almacen central = ConfiguracionDominio.crearAlmacenes().get(0);
+        Ruta ruta = new Ruta(new Vehiculo(0, TipoVehiculo.AUTO, central), central);
+        ruta.setDestino(central);
+        List<Tramo> tramos = List.of(new Tramo(TipoTramo.RETORNO, new Nodo(0, 0), new Nodo(10, 0), 0, libreEn, 10,
+                Tramo.SIN_PEDIDO, 0));
+        return new UnidadEnTransito(ruta.getVehiculo(), ruta, 0, libreEn, tramos);
     }
 }

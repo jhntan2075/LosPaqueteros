@@ -145,14 +145,31 @@ public class ConstructorInstantanea {
                 }
             }
         }
-        Almacen origen = transito == null ? vehiculo.getPosicion() : transito.getOrigen();
+        boolean terminada = recorridoTerminado(vehiculo, transito, minuto);
+        Almacen origen = transito == null ? vehiculo.getPosicion()
+                : terminada ? transito.getDestino() : transito.getOrigen();
+        EstadoVehiculo estado = terminada ? EstadoVehiculo.DISPONIBLE_EN_ALMACEN : vehiculo.getEstado();
         AveriaEnCurso averia = vehiculo.getEstado() == EstadoVehiculo.AVERIADA
                 ? contexto.averias().get(vehiculo.getId()) : null;
         return new UnidadEnMapa(vehiculo.getId(), contexto.codigosFlota().codigo(vehiculo),
                 NomenclaturaOperacion.tipoUnidad(vehiculo.getTipo()), vehiculo.getCapacidad(), carga,
                 (double) carga / vehiculo.getCapacidad(), vehiculo.getVelocidad(),
-                vehiculo.getEstado().name(), NomenclaturaOperacion.codigoAlmacen(origen), ubicacion, tramoEnCurso,
+                estado.name(), NomenclaturaOperacion.codigoAlmacen(origen), ubicacion, tramoEnCurso,
                 rutaRestante, paradas, averia, distanciaRuta);
+    }
+
+    /**
+     * El motor libera las unidades solo en los pasos Sa: entre su llegada y el paso siguiente (hasta 30 minutos
+     * simulados) una unidad sigue EN_RUTA aunque ya este quieta en su almacen de destino. Para la vista ya esta
+     * disponible ahi; si no, se dibuja en el mapa como si esperara salir.
+     *
+     * @param vehiculo unidad
+     * @param transito su registro en transito, o null si no esta en ruta
+     * @param minuto   minuto simulado actual
+     * @return verdadero si la unidad termino su recorrido y solo espera a que el motor la libere
+     */
+    static boolean recorridoTerminado(Vehiculo vehiculo, UnidadEnTransito transito, double minuto) {
+        return transito != null && vehiculo.getEstado() == EstadoVehiculo.EN_RUTA && minuto >= transito.getLibreEn();
     }
 
     private TramoEnCurso construirTramo(Tramo tramo, LineaTiempo lineaTiempo) {
