@@ -41,7 +41,8 @@ describe('Rúbrica · MAPA · pantalla principal', () => {
     const central = posicionEnPantalla(objetoMapa(container, 'almacen:CENTRAL')!); // (27, 14) km
     const intermedio2 = posicionEnPantalla(objetoMapa(container, 'almacen:INTERMEDIO_2')!); // (57, 27) km
     const escala = (intermedio2.x - central.x) / 30;
-    const origen = { x: central.x - 27 * escala, y: central.y - 14 * escala };
+    // Esquina superior izquierda en pantalla: el nodo (0, 50), porque el origen (0,0) está abajo a la izquierda.
+    const origen = { x: central.x - 27 * escala, y: central.y - (50 - 14) * escala };
     const margenes = [origen.x, origen.y, ANCHO_MAPA - (origen.x + 70 * escala), ALTO_MAPA - (origen.y + 50 * escala)];
     margenes.forEach((m) => expect(m).toBeGreaterThanOrEqual(27.5));
     expect(margenes.some((m) => Math.abs(m - 28) <= 0.5 || Math.abs(m - 56) <= 0.5)).toBe(true);
@@ -80,13 +81,14 @@ describe('Rúbrica · MAPA · almacén principal', () => {
     const c = posicionEnPantalla(objetoMapa(container, 'almacen:CENTRAL')!);
     const i1 = posicionEnPantalla(objetoMapa(container, 'almacen:INTERMEDIO_1')!);
     const i2 = posicionEnPantalla(objetoMapa(container, 'almacen:INTERMEDIO_2')!);
-    // Proyección lineal y sin deformar: px/km igual en ambos ejes y entre todos los pares.
+    // Proyección lineal y sin deformar: px/km igual en ambos ejes y entre todos los pares. El origen (0,0)
+    // está abajo a la izquierda: a mayor y, más arriba en pantalla.
     const escalaX = (i2.x - c.x) / (57 - 27);
-    const escalaY = (i1.y - c.y) / (38 - 14);
+    const escalaY = (c.y - i1.y) / (38 - 14);
     expect(escalaX).toBeGreaterThan(0);
     expect(escalaY).toBeCloseTo(escalaX, 6);
     expect((c.x - i1.x) / (27 - 12)).toBeCloseTo(escalaX, 6);
-    expect((i2.y - c.y) / (27 - 14)).toBeCloseTo(escalaX, 6);
+    expect((c.y - i2.y) / (27 - 14)).toBeCloseTo(escalaX, 6);
   });
 
   it('C6 · el central tiene un ícono propio (relleno oscuro) que contrasta con el fondo blanco', () => {
@@ -220,8 +222,8 @@ describe('Rúbrica · MAPA · unidades de transporte', () => {
   it('C26 · el ícono indica la dirección del desplazamiento (rotación o espejo según el sentido)', () => {
     const { container } = montarOperacion();
     const imagen = objetoMapa(container, 'vehiculo:A-01')!.querySelector('image')!;
-    // A-01 va hacia el sur: el ícono, que mira al este, se gira 90°.
-    expect(imagen.getAttribute('transform') ?? '').toBe('rotate(90)');
+    // A-01 va hacia el norte (su y crece) y el norte está arriba: el ícono, que mira al este, se gira −90°.
+    expect(imagen.getAttribute('transform') ?? '').toBe('rotate(-90)');
   });
 
   it('C27 · el movimiento es fluido: entre cuadros de 100 ms no hay saltos ni retrocesos', () => {

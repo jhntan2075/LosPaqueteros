@@ -3,6 +3,7 @@ package pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio;
 import org.springframework.stereotype.Service;
 import pe.pucp.paqtracker.comun.excepcion.RecursoNoEncontradoException;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.MensajeEstadoEjecucion;
+import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.MensajeEventoEjecucion;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.PedidoEnMapa;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.AveriaProgramada;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.EstimacionAveria;
@@ -92,6 +93,14 @@ public class ServicioEjecucion {
      */
     public MensajeEstadoEjecucion instantanea(String id) {
         return registro.obtener(id).getUltimaInstantanea();
+    }
+
+    /**
+     * @param id identificador de la ejecucion
+     * @return eventos ya difundidos, el mas reciente primero, para quien se conecta tarde
+     */
+    public List<MensajeEventoEjecucion> eventos(String id) {
+        return registro.obtener(id).getEventosRecientes();
     }
 
     /**

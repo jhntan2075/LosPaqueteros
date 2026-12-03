@@ -1,18 +1,18 @@
 import React, { useState } from 'react';
-import { AlertTriangle, ChevronRight, Download, Package, Pause, Play, Route, SlidersHorizontal, X, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ChevronRight, ClipboardList, Download, Package, Pause, Play, Route, SlidersHorizontal, X, type LucideIcon } from 'lucide-react';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
+import { useVistaBitacora, type FiltroBitacora as Filtro } from '../../hooks/useVistaBitacora';
 import { cn } from '../../lib/clases';
 import type { CategoriaEvento, DatosOperacion, EventoBitacora, SeleccionPanel } from '../../types/operacion';
 import { TituloSeccion } from './comunes';
 
 // OP-09 · Bitácora de eventos (Figma 1:4555). Rediseñada con barra de severidad + ícono y etiqueta de categoría (A+B).
 
-type Filtro = 'TODOS' | CategoriaEvento;
-
 const FILTROS: { valor: Filtro; etiqueta: string }[] = [
   { valor: 'TODOS', etiqueta: 'Todos' },
   { valor: 'INCIDENCIA', etiqueta: 'Incidencias' },
   { valor: 'PLANIFICADOR', etiqueta: 'Planificador' },
+  { valor: 'PEDIDO', etiqueta: 'Pedidos' },
   { valor: 'ENTREGA', etiqueta: 'Entregas' },
   { valor: 'OPERACION', etiqueta: 'Operación' },
 ];
@@ -20,10 +20,10 @@ const FILTROS: { valor: Filtro; etiqueta: string }[] = [
 const ETIQUETA_CATEGORIA: Record<CategoriaEvento, string> = {
   INCIDENCIA: 'Incidencia',
   PLANIFICADOR: 'Planificador',
+  PEDIDO: 'Pedido',
   ENTREGA: 'Entrega',
   OPERACION: 'Operación',
 };
-
 const COLOR_BARRA: Record<EventoBitacora['color'], string> = {
   rojo: 'bg-critical-600',
   ambar: 'bg-warn-500',
@@ -34,6 +34,7 @@ const COLOR_BARRA: Record<EventoBitacora['color'], string> = {
 const ICONO_CATEGORIA: Record<CategoriaEvento, LucideIcon> = {
   INCIDENCIA: AlertTriangle,
   PLANIFICADOR: Route,
+  PEDIDO: ClipboardList,
   ENTREGA: Package,
   OPERACION: SlidersHorizontal,
 };
@@ -76,12 +77,18 @@ const coincideEvento = (evento: EventoBitacora, termino: string): boolean => {
 };
 
 /** Pestaña "Eventos" del panel lateral del mapa (Operación y corrida de simulación). */
-export const BitacoraEventos: React.FC<{ onSeleccionar: (seleccion: SeleccionPanel) => void }> = ({ onSeleccionar }) => {
-  const [filtro, setFiltro] = useState<Filtro>('TODOS');
+export const BitacoraEventos: React.FC<{
+  onSeleccionar: (seleccion: SeleccionPanel) => void;
+  /** Vista guardada por quien contiene la lista (ver useVistaBitacora); sin ella, la lista guarda la suya. */
+  vista?: ReturnType<typeof useVistaBitacora>;
+}> = ({ onSeleccionar, vista: vistaExterna }) => {
+  const vistaPropia = useVistaBitacora();
+  const [{ filtro, verTodos, termino }, setVista] = vistaExterna ?? vistaPropia;
+  const setFiltro = (valor: Filtro) => setVista((v) => ({ ...v, filtro: valor }));
+  const setVerTodos = (valor: boolean) => setVista((v) => ({ ...v, verTodos: valor }));
+  const setTermino = (valor: string) => setVista((v) => ({ ...v, termino: valor }));
   // "Pausar lista" fija los eventos visibles para leerlos sin que se desplacen con los nuevos.
   const [congelados, setCongelados] = useState<EventoBitacora[] | null>(null);
-  const [verTodos, setVerTodos] = useState(false);
-  const [termino, setTermino] = useState('');
 
   const datos = useDatosOperacion();
   const { eventos, reloj } = datos;

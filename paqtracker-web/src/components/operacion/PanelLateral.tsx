@@ -25,6 +25,7 @@ import { MarcaSemaforo } from '../map/simbolos';
 import { COLOR_HOLGURA } from '../pedidos/estilos';
 import { PuntoHolgura } from '../pedidos/iconos';
 import { BitacoraEventos } from './BitacoraEventos';
+import { useVistaBitacora } from '../../hooks/useVistaBitacora';
 import { Trazabilidad } from './Trazabilidad';
 import { RecuadroHolgura } from '../pedidos/RecuadroHolgura';
 import { Subpestanas, TituloSeccion } from './comunes';
@@ -677,6 +678,8 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
   const refPanel = useRef<HTMLElement>(null);
   const claveVista = seleccion.tipo === 'fraccion' ? `pedido:${seleccion.pedido}` : `${seleccion.tipo}:${'codigo' in seleccion ? seleccion.codigo : ''}`;
   const manejadoresDeFoco = useFocoDeDetalle(refPanel, claveVista, esDetalle);
+  // Abrir un detalle desde Eventos desmonta la lista: su filtro se guarda aquí para encontrarlo al volver.
+  const vistaBitacora = useVistaBitacora();
   // Elegir una fila solo muestra su objeto en el mapa; "Centrar en el mapa" sí acerca la cámara.
   const alElegirFila = onMostrar ?? onCentrar;
   return (
@@ -794,7 +797,7 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
         />
       )}
       {seleccion.tipo === 'almacenes' && <ListaAlmacenes resaltado={resaltado} onResaltar={resaltar} onSeleccionar={onSeleccionar} onCentrar={alElegirFila} />}
-      {seleccion.tipo === 'bitacora' && <BitacoraEventos onSeleccionar={onSeleccionar} />}
+      {seleccion.tipo === 'bitacora' && <BitacoraEventos onSeleccionar={onSeleccionar} vista={vistaBitacora} />}
       {registro.dialogo}
     </aside>
   );

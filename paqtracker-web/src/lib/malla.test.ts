@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { escalaMinimaPermitida, limitarVista, pasoCuadricula, puntoEnRecorrido, tramoOrtogonal, type Lienzo } from './malla';
+import { escalaMinimaPermitida, limitarVista, nodoEn, pasoCuadricula, proyectar, puntoEnRecorrido, tramoOrtogonal, type Lienzo } from './malla';
 
 describe('malla', () => {
+  it('proyectar deja el origen (0,0) abajo a la izquierda y la y crece hacia arriba', () => {
+    const vista = { escala: 10, x: 20, y: 30 };
+    expect(proyectar(vista, { x: 0, y: 0 })).toEqual({ x: 20, y: 30 + 50 * 10 });
+    expect(proyectar(vista, { x: 0, y: 50 })).toEqual({ x: 20, y: 30 });
+    expect(proyectar(vista, { x: 27, y: 14 }).y).toBeGreaterThan(proyectar(vista, { x: 12, y: 38 }).y);
+  });
+
+  it('nodoEn es la inversa de proyectar', () => {
+    const vista = { escala: 10, x: 20, y: 30 };
+    for (const nodo of [{ x: 0, y: 0 }, { x: 27, y: 14 }, { x: 70, y: 50 }]) {
+      const { x, y } = proyectar(vista, nodo);
+      expect(nodoEn(vista, x, y)).toEqual(nodo);
+    }
+  });
+
   it('tramoOrtogonal avanza primero en x y luego en y', () => {
     expect(tramoOrtogonal({ x: 1, y: 1 }, { x: 4, y: 5 })).toEqual([{ x: 1, y: 1 }, { x: 4, y: 1 }, { x: 4, y: 5 }]);
   });

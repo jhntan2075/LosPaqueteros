@@ -11,6 +11,8 @@ import {
   acercarEn,
   escalaDeEncuadre,
   escalaMinimaPermitida,
+  esquinaSuperiorIzquierda,
+  filaEnPantalla,
   limitarVista,
   nodoEn,
   pasoCuadricula,
@@ -299,6 +301,23 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   // sola con el tamaño del contenedor; una vista elegida se reajusta con limitarVista si el contenedor cambia.
   const [vistaUsuario, setVistaUsuario] = useState<Vista | null>(null);
   const vista = ancho > 0 && alto > 0 ? (vistaUsuario ? limitarVista(vistaUsuario, lienzo) : vistaCompleta(lienzo)) : null;
+  // Un clic en un objeto que abre el panel no reencuadra el mapa: el objeto sigue bajo el cursor y un segundo
+  // clic lo suelta. El clic deja anotada la vista que había; si el panel se abre, esa vista se congela y al
+  // cerrarlo, si nadie la movió, vuelve la vista completa. Abrir el panel de otro modo encuadra como siempre.
+  const [vistaDelClic, setVistaDelClic] = useState<Vista | null>(null);
+  const [panelVisto, setPanelVisto] = useState(anchoPanelDerecho);
+  const [vistaCongelada, setVistaCongelada] = useState<Vista | null>(null);
+  if (anchoPanelDerecho !== panelVisto) {
+    setPanelVisto(anchoPanelDerecho);
+    setVistaDelClic(null);
+    if (anchoPanelDerecho > panelVisto && vistaUsuario === null && vistaDelClic !== null) {
+      setVistaUsuario(vistaDelClic);
+      setVistaCongelada(vistaDelClic);
+    } else if (anchoPanelDerecho < panelVisto && vistaCongelada !== null && vistaUsuario === vistaCongelada) {
+      setVistaUsuario(null);
+      setVistaCongelada(null);
+    }
+  }
   const [isDragging, setIsDragging] = useState(false);
   const arrastreRef = useRef({ x: 0, y: 0, inicioX: 0, inicioY: 0, objeto: null as string | null, activo: false, avisado: false });
   // La rueda se registra una vez por ancho de panel: el aviso se lee de una ref para no usar uno viejo.
@@ -388,7 +407,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
       const necesaria = Math.max(centroX / kmAlBorde(punto.x, MALLA_ANCHO_KM), centroLibreY / kmAlBorde(punto.y, MALLA_ALTO_KM));
       escala = Math.max(escala, Math.min(necesaria, ESCALA_MAXIMA_AL_CENTRAR));
     }
-    animarA(limitarVista({ escala, x: centroX - punto.x * escala, y: centroLibreY - punto.y * escala }, lienzo));
+    animarA(limitarVista({ escala, x: centroX - punto.x * escala, y: centroLibreY - filaEnPantalla(punto.y) * escala }, lienzo));
     return true;
   };
   // Deja el nodo a la vista sin cambiar el zoom: solo desplaza si quedó fuera del área libre.
@@ -401,8 +420,23 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     // Con carriles de controles, lo que queda bajo ellos no cuenta como a la vista.
     const izquierda = Math.max(MARGEN_A_LA_VISTA_PX, compactos ? CARRIL_CONTROLES_PX : 0);
     if (x >= izquierda && x <= libre - izquierda && y >= arriba && y <= alto - abajo) return;
-    animarA(limitarVista({ ...vista, x: libre / 2 - punto.x * vista.escala, y: centroLibreY - punto.y * vista.escala }, lienzo));
+    animarA(limitarVista({ ...vista, x: libre / 2 - punto.x * vista.escala, y: centroLibreY - filaEnPantalla(punto.y) * vista.escala }, lienzo));
   };
+  // Con la vista congelada, el objeto elegido puede quedar bajo el panel recién abierto: solo entonces se desplaza.
+  const puntoSeleccion = posicionDeSeleccion(seleccion, unidades, destinos);
+  // Se lee de refs: el efecto corre solo al cambiar el panel; seguir a la unidad mientras se mueve es cosa de
+  // "Seguir en el mapa".
+  const mostrarRef = useRef(mostrar);
+  const puntoSeleccionRef = useRef(puntoSeleccion);
+  useEffect(() => {
+    mostrarRef.current = mostrar;
+    puntoSeleccionRef.current = puntoSeleccion;
+  });
+  useEffect(() => {
+    const punto = puntoSeleccionRef.current;
+    if (anchoPanelDerecho > 0 && punto) mostrarRef.current(punto);
+  }, [anchoPanelDerecho]);
+
   useImperativeHandle(ref, () => ({
     centrarEn,
     mostrar,
@@ -490,8 +524,12 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     if (!fueClic || !a.objeto) return;
     const [tipo, codigo] = a.objeto.split(':');
     if (tipo === 'bloqueo') return;
-    if (onQuitarSeleccion && seleccion?.tipo === tipo && seleccion.codigo === codigo) onQuitarSeleccion();
-    else onSeleccionar({ tipo: tipo as 'pedido' | 'vehiculo' | 'almacen', codigo });
+    if (onQuitarSeleccion && seleccion?.tipo === tipo && seleccion.codigo === codigo) {
+      onQuitarSeleccion();
+      return;
+    }
+    if (vistaUsuario === null) setVistaDelClic(vista);
+    onSeleccionar({ tipo: tipo as 'pedido' | 'vehiculo' | 'almacen', codigo });
   };
 
   // Elegir una opción del buscador: se selecciona y el mapa se centra en ella.
@@ -655,30 +693,33 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
         style={{ right: derechaControles }}
       >
         <button
+          type="button"
           onClick={() => acercarAlCentro(FACTOR_BOTON)}
           className="w-8 h-8 max-sm:size-11 flex items-center justify-center hover:bg-neutral-100 rounded-control text-neutral-600 hover:text-neutral-900 transition cursor-pointer"
           title="Acercar (+)"
           aria-label="Acercar"
         >
-          <ZoomIn className="size-4" />
+          <ZoomIn aria-hidden="true" className="size-4" />
         </button>
         <button
+          type="button"
           onClick={() => acercarAlCentro(1 / FACTOR_BOTON)}
           disabled={enEscalaMinima}
           className="w-8 h-8 max-sm:size-11 flex items-center justify-center hover:bg-neutral-100 rounded-control text-neutral-600 hover:text-neutral-900 transition cursor-pointer disabled:opacity-40 disabled:cursor-default disabled:hover:bg-transparent"
           title="Alejar (-)"
           aria-label="Alejar"
         >
-          <ZoomOut className="size-4" />
+          <ZoomOut aria-hidden="true" className="size-4" />
         </button>
         <div className="w-full h-px bg-neutral-200 my-0.5 max-sm:h-6 max-sm:w-px max-sm:my-0"></div>
         <button
+          type="button"
           onClick={verTodo}
           className="w-8 h-8 max-sm:size-11 flex items-center justify-center hover:bg-neutral-100 rounded-control text-neutral-600 hover:text-neutral-900 transition cursor-pointer"
           title="Ver la malla completa (0)"
           aria-label="Ver la malla completa"
         >
-          <Maximize2 className="size-3.5" />
+          <Maximize2 aria-hidden="true" className="size-3.5" />
         </button>
         <span className="text-body-sm tabular-nums text-center text-neutral-600 font-semibold block">
           {vista ? Math.round((vista.escala / escalaBase) * 100) : 100}%
@@ -707,7 +748,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
             title={compactos ? 'Capas y leyenda' : undefined}
             className={`${ESTILO_PILDORA} gap-1.5 hover:bg-neutral-50 ${compactos ? 'w-11 justify-center' : 'px-3 max-sm:px-2'} ${leyendaAbierta ? 'border-primary-600' : ''}`}
           >
-            <MapIcon className="size-3.5 text-neutral-600" />
+            <MapIcon aria-hidden="true" className="size-3.5 text-neutral-600" />
             <span className={compactos ? 'sr-only' : 'text-neutral-900 font-sans text-body-sm'}>Capas y leyenda</span>
           </button>
           <div className={`${ESTILO_PILDORA} ${filtrosActivos > 0 || filtrosAbiertos ? 'border-primary-600' : ''}`}>
@@ -889,6 +930,15 @@ function unidadesDePrevia(previa: ObjetoHover | null, destinos: DestinoMapa[], u
 /** Fracción de la avería que falta cumplir (1 al empezar, 0 al reincorporarse). */
 /** Separación vertical (px) entre el símbolo de un almacén y cada averiada que está en él. */
 const DESPLAZAMIENTO_EN_ALMACEN_PX = 28;
+
+/** Dónde está en la malla lo seleccionado, si se dibuja: la unidad, su destino o el almacén. */
+function posicionDeSeleccion(seleccion: ObjetoMapa | null, unidades: UnidadOperacion[], destinos: DestinoMapa[]): Coordenada | null {
+  if (!seleccion) return null;
+  if (seleccion.tipo === 'vehiculo') return unidades.find((u) => u.codigo === seleccion.codigo)?.posicion ?? null;
+  if (seleccion.tipo === 'almacen') return ALMACENES.find((a) => a.id === seleccion.codigo)?.ubicacion ?? null;
+  if (seleccion.tipo === 'pedido') return destinos.find((d) => d.pedido === seleccion.codigo)?.destino ?? null;
+  return null;
+}
 /** Distancia del centro de un almacén a su rótulo. */
 const ROTULO_ALMACEN_PX = 18;
 const ICONO = `scale(${ESCALA_ICONO})`;
@@ -1064,8 +1114,8 @@ function orientacionIcono(unidad: UnidadOperacion): string | undefined {
   const dx = siguiente.x - p.x;
   const dy = siguiente.y - p.y;
   if (Math.abs(dx) >= Math.abs(dy)) return dx < 0 ? 'scale(-1, 1)' : undefined;
-  // En pantalla la y crece hacia abajo (sur).
-  return dy > 0 ? 'rotate(90)' : 'rotate(-90)';
+  // La y de la malla crece hacia el norte, que en pantalla es arriba.
+  return dy > 0 ? 'rotate(-90)' : 'rotate(90)';
 }
 
 const CapasMapa: React.FC<CapasMapaProps> = ({
@@ -1087,7 +1137,8 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   // Movimiento fluido (C29): las unidades se deslizan entre dos tics del reloj.
   const svgRef = useRef<SVGSVGElement>(null);
   useDeslizamientoUnidades(svgRef, vista);
-  const origen = proyectar(vista, { x: 0, y: 0 });
+  // Esquina superior izquierda de la malla en pantalla: de ahí parten el territorio, la cuadrícula y los rótulos.
+  const origen = esquinaSuperiorIzquierda(vista);
   const paso = pasoCuadricula(vista.escala);
   const pasoPx = paso * vista.escala;
 
@@ -1377,7 +1428,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
         if (y < topeSuperior || y > lienzo.alto - 6) return null;
         return (
           <text key={`ry${i}`} x={xRotulosY} y={y} fill="#94A3B8" fontSize="12" textAnchor={anchorY} {...halo}>
-            {i * 10}k
+            {filaEnPantalla(i * 10)}k
           </text>
         );
       })}

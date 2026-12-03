@@ -71,7 +71,7 @@ function situacionDe(unidad: UnidadEnMapaApi, estado: UnidadOperacion['estado'])
 }
 
 const EVENTO: Record<TipoEventoApi, { titulo: string; categoria: CategoriaEvento; color: EventoBitacora['color'] }> = {
-  NUEVO_PEDIDO: { titulo: 'Pedido registrado', categoria: 'ENTREGA', color: 'gris' },
+  NUEVO_PEDIDO: { titulo: 'Pedido registrado', categoria: 'PEDIDO', color: 'gris' },
   PLAN_ACTUALIZADO: { titulo: 'Replanificación', categoria: 'PLANIFICADOR', color: 'azul' },
   PEDIDO_ENTREGADO: { titulo: 'Entrega realizada', categoria: 'ENTREGA', color: 'gris' },
   BLOQUEO_INICIADO: { titulo: 'Bloqueo iniciado', categoria: 'INCIDENCIA', color: 'ambar' },

@@ -14,6 +14,9 @@ const OPCIONES: { valor: PreferenciaTema; etiqueta: string; detalle?: string; ic
   { valor: 'automatico', etiqueta: 'Automático', detalle: 'Igual que el sistema', icono: Monitor },
 ];
 
+/** Tiempo en que se espera el clic que sigue al toque que cerró el menú. */
+const ESPERA_CLIC_MS = 1000;
+
 export const SelectorTema: React.FC = () => {
   const [preferencia, setPreferencia] = useTema();
   const [abierto, setAbierto] = useState(false);
@@ -23,12 +26,22 @@ export const SelectorTema: React.FC = () => {
   const idMenu = useId();
   const vigente = OPCIONES.find((o) => o.valor === preferencia) ?? OPCIONES[2];
 
-  // Al abrir, el foco va a la opción elegida; un clic fuera del selector lo cierra.
+  // Al abrir, el foco va a la opción elegida; un clic fuera del selector lo cierra y nada más. El menú cae
+  // sobre la franja de la corrida (velocidad, Detener): ese clic no debe llegar a lo que hay debajo, porque
+  // cambiaría la corrida para todos los que la observan.
   useEffect(() => {
     if (!abierto) return;
     opciones.current[OPCIONES.indexOf(vigente)]?.focus();
+    const tragarClic = (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
     const alTocar = (e: PointerEvent) => {
-      if (!contenedor.current?.contains(e.target as Node)) setAbierto(false);
+      if (contenedor.current?.contains(e.target as Node)) return;
+      setAbierto(false);
+      document.addEventListener('click', tragarClic, { capture: true, once: true });
+      // Un arrastre no termina en clic: el oyente no debe quedar esperando al siguiente.
+      setTimeout(() => document.removeEventListener('click', tragarClic, { capture: true }), ESPERA_CLIC_MS);
     };
     document.addEventListener('pointerdown', alTocar);
     return () => document.removeEventListener('pointerdown', alTocar);

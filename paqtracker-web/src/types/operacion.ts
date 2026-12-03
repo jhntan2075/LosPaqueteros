@@ -195,7 +195,7 @@ export interface BloqueoOperacion {
   rutasAfectadas: number;
 }
 
-export type CategoriaEvento = 'INCIDENCIA' | 'PLANIFICADOR' | 'ENTREGA' | 'OPERACION';
+export type CategoriaEvento = 'INCIDENCIA' | 'PLANIFICADOR' | 'PEDIDO' | 'ENTREGA' | 'OPERACION';
 
 export interface EventoBitacora {
   /** Identificador único del evento (lo asigna la API). */
