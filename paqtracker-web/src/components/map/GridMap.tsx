@@ -1014,7 +1014,8 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   // Unidades destacadas: la seleccionada, todas las que llevan el pedido seleccionado (F03, puede ir
   // fraccionado) o solo la que lleva la fracción seleccionada (F02).
   const unidadesDestacadas = unidadesResaltadas(seleccion, destinos);
-  const enRuta = unidades.filter((u) => u.estado === 'EN_RUTA');
+  // Una unidad en refrigerio a mitad de su ruta conserva el dibujo de lo que le falta recorrer.
+  const enRuta = unidades.filter((u) => u.estado === 'EN_RUTA' || (u.estado === 'EN_REFRIGERIO' && u.tramo !== undefined));
   // Las rutas destacadas se dibujan al final para quedar encima de las demás.
   const ordenRutas = [...enRuta].sort((a, b) => Number(unidadesDestacadas.has(a.codigo)) - Number(unidadesDestacadas.has(b.codigo)));
 

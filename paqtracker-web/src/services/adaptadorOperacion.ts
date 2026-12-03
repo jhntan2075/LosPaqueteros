@@ -151,6 +151,13 @@ export function fraccionRecorrida(tramo: TramoEnCursoApi, ahoraMs: number): numb
 }
 
 /**
+ * Indica si la unidad está en su refrigerio en el reloj interpolado: dentro de una pausa del tramo en curso.
+ * El servidor solo marca EN_REFRIGERIO a las unidades en un almacén; en ruta o entregando la pausa va en el tramo.
+ */
+export const enPausa = (tramo: TramoEnCursoApi | null | undefined, ahoraMs: number): boolean =>
+  (tramo?.pausas ?? []).some((p) => p.inicioMs <= ahoraMs && ahoraMs < p.finMs);
+
+/**
  * Posición y ruta pendiente de una unidad en el instante simulado: se interpola sobre el camino del
  * tramo en curso y se le añade lo que la API indica que queda después de ese tramo.
  */
@@ -197,7 +204,10 @@ function adaptarUnidad(unidad: UnidadEnMapaApi, pedidos: Record<string, PedidoOp
       nivel: pedido?.nivel ?? 'VERDE',
     };
   });
-  const estado = ESTADO_UNIDAD[unidad.estado] ?? 'DISPONIBLE';
+  const enRuta = unidad.estado === 'EN_RUTA' || unidad.estado === 'EN_ENTREGA';
+  const estado = enRuta && enPausa(unidad.tramoEnCurso, ahoraMs)
+    ? 'EN_REFRIGERIO'
+    : (ESTADO_UNIDAD[unidad.estado] ?? 'DISPONIBLE');
   const situacion = situacionDe(unidad, estado);
   return {
     codigo: unidad.codigo,
@@ -235,7 +245,7 @@ function adaptarUnidad(unidad: UnidadEnMapaApi, pedidos: Record<string, PedidoOp
     // Lo recorrido es la ruta total menos lo que falta: avanza suave entre instantáneas, como la posición.
     distanciaRecorridaKm: Math.max(0, (unidad.distanciaRutaKm ?? 0) - kmPorRecorrer),
     conductor: '—',
-    alimentacion: { hora: unidad.estado === 'EN_REFRIGERIO' ? 'ahora' : '—', cumplida: unidad.estado !== 'EN_REFRIGERIO' },
+    alimentacion: { hora: estado === 'EN_REFRIGERIO' ? 'ahora' : '—', cumplida: estado !== 'EN_REFRIGERIO' },
   };
 }
 

@@ -121,6 +121,28 @@ describe('adaptador de unidades', () => {
     expect(llegada.posicion).toEqual({ x: 10, y: 0 });
   });
 
+  it('en ruta o entregando se muestra en refrigerio solo mientras dura la pausa de su tramo', () => {
+    const MIN = 60_000;
+    const servicio: TramoEnCursoApi = {
+      tipo: 'SERVICIO',
+      origen: { x: 4, y: 4 },
+      destino: { x: 4, y: 4 },
+      tiempoSalidaSimulado: INICIO_MS,
+      tiempoLlegadaEstimado: INICIO_MS + 120 * MIN,
+      codigoPedido: '#1001',
+      camino: [{ x: 4, y: 4 }],
+      pausas: [{ inicioMs: INICIO_MS + 30 * MIN, finMs: INICIO_MS + 90 * MIN }],
+    };
+    const unidad = unidadApi({ estado: 'EN_ENTREGA', tramoEnCurso: servicio });
+    const [comiendo] = datosOperacion({ unidades: [unidad] }, INICIO_MS + 60 * MIN).flota;
+    expect(comiendo.estado).toBe('EN_REFRIGERIO');
+    expect(comiendo.situacion).toBe('EN_REFRIGERIO');
+    expect(comiendo.alimentacion.hora).toBe('ahora');
+    const [entregando] = datosOperacion({ unidades: [unidad] }, INICIO_MS + 90 * MIN).flota;
+    expect(entregando.estado).toBe('EN_RUTA');
+    expect(entregando.situacion).toBe('ENTREGANDO');
+  });
+
   it('incluye la avería vigente con sus instantes como fechas', () => {
     const [unidad] = datosOperacion({
       unidades: [
