@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { MALLA_ALTO_KM, MALLA_ANCHO_KM } from '../../config/dominio';
 import { useTamanoElemento } from '../../hooks/useTamanoElemento';
-import { pasoCuadricula, proyectar, vistaCompleta, vistaDeLimites, type Vista } from '../../lib/malla';
+import { esquinaSuperiorIzquierda, pasoCuadricula, vistaCompleta, vistaDeLimites, type Vista } from '../../lib/malla';
 import type { Coordenada } from '../../types/domain';
 
 // Vista fija (sin zoom ni arrastre) de la malla de 70 × 50 km, limitada a su contenedor: muestra la
@@ -57,7 +57,8 @@ export const MiniMapaMalla: React.FC<MiniMapaMallaProps> = ({ alto, margen = 40,
 
 const CuadriculaMalla: React.FC<{ vista: Vista }> = ({ vista }) => {
   const paso = pasoCuadricula(vista.escala);
-  const origen = proyectar(vista, { x: 0, y: 0 });
+  // Esquina superior izquierda de la malla en pantalla: de ahí parten el fondo y la cuadrícula.
+  const origen = esquinaSuperiorIzquierda(vista);
   const ancho = MALLA_ANCHO_KM * vista.escala;
   const alto = MALLA_ALTO_KM * vista.escala;
   return (

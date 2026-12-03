@@ -122,7 +122,7 @@ export function vistaDeLimites(puntos: Coordenada[], lienzo: Lienzo, extensionMi
     {
       escala,
       x: izquierdo(lienzo) + anchoUtil / 2 - centroX * escala,
-      y: superior(lienzo) + altoUtil / 2 - centroY * escala,
+      y: superior(lienzo) + altoUtil / 2 - filaEnPantalla(centroY) * escala,
     },
     lienzo,
   );
@@ -137,12 +137,25 @@ export function acercarEn(vista: Vista, factor: number, px: number, py: number, 
   );
 }
 
-export const proyectar = (vista: Vista, { x, y }: Coordenada) => ({ x: vista.x + x * vista.escala, y: vista.y + y * vista.escala });
+/**
+ * Fila de pantalla (km desde el borde superior) de una coordenada y de la malla. El origen (0,0) de la ciudad
+ * está en el extremo inferior izquierdo y la y crece hacia el norte; en pantalla crece hacia abajo. La vista
+ * guarda en `y` el borde superior de la malla, así zoom, arrastre y límites no dependen del sentido del eje.
+ */
+export const filaEnPantalla = (y: number) => MALLA_ALTO_KM - y;
+
+export const proyectar = (vista: Vista, { x, y }: Coordenada) => ({
+  x: vista.x + x * vista.escala,
+  y: vista.y + filaEnPantalla(y) * vista.escala,
+});
+
+/** Esquina superior izquierda de la malla en pantalla: el nodo (0, MALLA_ALTO_KM). */
+export const esquinaSuperiorIzquierda = (vista: Vista) => ({ x: vista.x, y: vista.y });
 
 /** Nodo de la malla más cercano a un punto de pantalla, o null si cae fuera de la malla. */
 export function nodoEn(vista: Vista, px: number, py: number): Coordenada | null {
   const x = Math.round((px - vista.x) / vista.escala);
-  const y = Math.round((py - vista.y) / vista.escala);
+  const y = filaEnPantalla(Math.round((py - vista.y) / vista.escala));
   return x >= 0 && x <= MALLA_ANCHO_KM && y >= 0 && y <= MALLA_ALTO_KM ? { x, y } : null;
 }
 

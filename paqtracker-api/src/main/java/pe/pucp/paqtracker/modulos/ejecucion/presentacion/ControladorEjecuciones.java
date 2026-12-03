@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import pe.pucp.paqtracker.comun.excepcion.SolicitudInvalidaException;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.MensajeEstadoEjecucion;
+import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.MensajeEventoEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso.CasoUsoControlarEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso.CasoUsoEjecutarColapso;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso.CasoUsoEjecutarDiaADia;
@@ -109,6 +110,17 @@ public class ControladorEjecuciones {
     @GetMapping("/{id}/estado")
     public MensajeEstadoEjecucion estado(@PathVariable String id) {
         return servicioEjecucion.instantanea(id);
+    }
+
+    /**
+     * Bitacora de quien se conecta tarde: los eventos ya difundidos; los siguientes llegan por STOMP.
+     *
+     * @param id identificador de la ejecucion
+     * @return eventos ya difundidos, el mas reciente primero
+     */
+    @GetMapping("/{id}/eventos")
+    public List<MensajeEventoEjecucion> eventos(@PathVariable String id) {
+        return servicioEjecucion.eventos(id);
     }
 
     /**

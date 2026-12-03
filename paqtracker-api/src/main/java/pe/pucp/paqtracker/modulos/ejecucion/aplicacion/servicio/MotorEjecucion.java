@@ -17,6 +17,7 @@ import pe.pucp.paqtracker.modelo.Vehiculo;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.AveriaEnCurso;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.ContextoInstantanea;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.MensajeEstadoEjecucion;
+import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.MensajeEventoEjecucion;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.PedidoEnMapa;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.servicio.CodigosFlota;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.servicio.NomenclaturaOperacion;
@@ -101,6 +102,8 @@ public final class MotorEjecucion {
     private final Map<Integer, AveriaEnCurso> averiasEnCurso = new HashMap<>();
     private volatile EstadoEjecucion estado = EstadoEjecucion.CONFIGURADA;
     private volatile MensajeEstadoEjecucion ultimaInstantanea;
+    /** Eventos ya difundidos, para quien abre la ejecucion tarde. */
+    private final HistorialEventos historialEventos = new HistorialEventos();
     /** Plan vigente tras la ultima planificacion que termino sin colapso; null hasta la primera. */
     private volatile PlanEstable planEstable;
     private int siguientePaso;
@@ -756,7 +759,7 @@ public final class MotorEjecucion {
     }
 
     private void evento(String tipo, String mensaje, long instanteMs, Map<String, Object> detalle) {
-        difusion.difundirEvento(configuracion.id(), tipo, mensaje, instanteMs, detalle);
+        historialEventos.agregar(difusion.difundirEvento(configuracion.id(), tipo, mensaje, instanteMs, detalle));
     }
 
     /** Guarda el resultado parcial si paso el intervalo desde el ultimo guardado. */
@@ -826,5 +829,12 @@ public final class MotorEjecucion {
      */
     public MensajeEstadoEjecucion getUltimaInstantanea() {
         return ultimaInstantanea;
+    }
+
+    /**
+     * @return eventos ya difundidos, el mas reciente primero; acotados a {@link HistorialEventos#CAPACIDAD_POR_DEFECTO}
+     */
+    public List<MensajeEventoEjecucion> getEventosRecientes() {
+        return historialEventos.recientes();
     }
 }

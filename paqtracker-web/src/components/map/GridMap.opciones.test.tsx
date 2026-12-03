@@ -129,7 +129,10 @@ describe('GridMap · encuadre acotado', () => {
     );
   it('con acotada solo se dibuja el territorio 70 × 50: con borde, y la cuadrícula no sale de él', () => {
     const { container } = renderConDatos(<GridMap {...base} destinos={esquinas} acotada />);
-    const [origen, fin] = esquinas.map(({ pedido }) => posicionEnPantalla(objetoMapa(container, `pedido:${pedido}`)!));
+    // (0,0) es el extremo inferior izquierdo de la ciudad y (70,50) el superior derecho.
+    const [suroeste, noreste] = esquinas.map(({ pedido }) => posicionEnPantalla(objetoMapa(container, `pedido:${pedido}`)!));
+    const origen = { x: suroeste.x, y: noreste.y };
+    const fin = { x: noreste.x, y: suroeste.y };
     const territorio = container.querySelector('rect[data-territorio]')!;
     const medida = (atributo: string) => Number(territorio.getAttribute(atributo));
     expect(medida('x')).toBeCloseTo(origen.x, 1);

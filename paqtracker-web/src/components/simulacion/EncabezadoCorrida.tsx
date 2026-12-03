@@ -271,18 +271,27 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
         )}
 
         {/* Detalle: lo que no cabe en la franja (periodo, leyenda de marcas, duración estimada y los tiempos que salen de la barra). */}
-        <span ref={contenedorDetalle} className="relative shrink-0">
+        <span ref={contenedorDetalle} className="group relative shrink-0">
           <button
             type="button"
             aria-expanded={detalleAbierto}
             aria-haspopup="dialog"
             aria-label={duracionFueraDeVentana ? `Detalle de la corrida: la duración estimada se sale de ${ventana}` : 'Detalle de la corrida'}
-            title={duracionFueraDeVentana ? `La simulación de periodo debe durar entre ${ventana}` : 'Detalle de la corrida'}
+            title={duracionFueraDeVentana ? undefined : 'Detalle de la corrida'}
             onClick={() => setDetalleAbierto((abierto) => !abierto)}
             className={cn('grid size-7 place-items-center rounded-full border border-sobre-color/60 hover:bg-sobre-color/15', BOTON_FRANJA)}
           >
             {duracionFueraDeVentana ? <TriangleAlert className="size-3.5" aria-hidden="true" /> : <Info className="size-3.5" aria-hidden="true" />}
           </button>
+          {/* El aviso se ve al pasar el mouse o con foco, sin esperar el globo del navegador (el lector ya lo lee en aria-label). */}
+          {duracionFueraDeVentana && !detalleAbierto && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-0 top-9 z-20 hidden w-60 rounded-control bg-inverso px-2.5 py-1.5 text-body-sm text-sobre-inverso shadow-overlay group-focus-within:block group-hover:block"
+            >
+              A esta velocidad la corrida dura {duracion}: la simulación de periodo debe durar entre {ventana}.
+            </span>
+          )}
           {detalleAbierto && (
             <div
               role="dialog"

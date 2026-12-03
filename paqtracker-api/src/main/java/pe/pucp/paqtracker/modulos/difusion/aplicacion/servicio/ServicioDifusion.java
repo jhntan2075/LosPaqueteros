@@ -49,10 +49,13 @@ public class ServicioDifusion {
      * @param mensaje             texto para la bitacora
      * @param timestampSimuladoMs instante simulado del evento
      * @param detalle             datos adicionales
+     * @return evento difundido, para que la ejecucion lo guarde y lo entregue a quien llegue tarde
      */
-    public void difundirEvento(String ejecucionId, String tipo, String mensaje, long timestampSimuladoMs,
-                               Map<String, Object> detalle) {
-        puertoDifusion.publicarEvento(new MensajeEventoEjecucion(UUID.randomUUID().toString(), ejecucionId, tipo,
-                mensaje, timestampSimuladoMs, detalle));
+    public MensajeEventoEjecucion difundirEvento(String ejecucionId, String tipo, String mensaje,
+                                                 long timestampSimuladoMs, Map<String, Object> detalle) {
+        MensajeEventoEjecucion evento = new MensajeEventoEjecucion(UUID.randomUUID().toString(), ejecucionId, tipo,
+                mensaje, timestampSimuladoMs, detalle);
+        puertoDifusion.publicarEvento(evento);
+        return evento;
     }
 }

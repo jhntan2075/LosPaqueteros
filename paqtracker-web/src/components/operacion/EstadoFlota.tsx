@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronRight, X } from 'lucide-react';
 import { UNIDADES, type TipoUnidad } from '../../config/dominio';
-import { ESTADO_UNIDAD, NOMBRE_CARGA, RANGO_OCUPACION } from '../../config/glosario';
+import { ESTADO_UNIDAD, NOMBRE_CARGA, RANGO_OCUPACION, SITUACION_UNIDAD } from '../../config/glosario';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useDesplazarAResaltado } from '../../hooks/useDesplazarAResaltado';
 import { useListaEstable } from '../../hooks/useListaEstable';
@@ -654,6 +654,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
                 const alDestino = kmAlDestino(u);
                 const desdeOrigen = kmDesdeOrigen(u);
                 const seleccionada = unidadResaltada === u.codigo;
+                const entregando = u.estado === 'EN_RUTA' && u.situacion === 'ENTREGANDO';
                 const objeto: SeleccionResaltable = { tipo: 'vehiculo', codigo: u.codigo };
                 // Primer clic: la marca en la lista y en el mapa, y la centra; con la fila ya marcada, abre su detalle.
                 const elegir = () => {
@@ -681,7 +682,9 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
                         <span className="flex items-center gap-2 w-full">
                           <img src={iconoDeUnidad(u).href} alt="" className="block -my-1 shrink-0" />
                           <span className="font-semibold text-neutral-900 whitespace-nowrap">{u.codigo}</span>
-                          <span className={cn(CLASE_ESTADO[u.estado], 'truncate')}>{ESTADO_UNIDAD[u.estado]}</span>
+                          <span className={cn(CLASE_ESTADO[u.estado], 'truncate')}>
+                            {entregando ? SITUACION_UNIDAD.ENTREGANDO : ESTADO_UNIDAD[u.estado]}
+                          </span>
                           <span className={`ml-auto flex items-center gap-1.5 tabular-nums whitespace-nowrap ${TEXTO_SEMAFORO[nivel]}`}>
                             {porcentaje === null ? (
                               '—'
@@ -693,7 +696,13 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
                             )}
                           </span>
                         </span>
-                        {u.tramo && paraLlegar !== null && desdeSalida !== null ? (
+                        {entregando && u.tramo && paraLlegar !== null ? (
+                          // El servicio es un tramo sin recorrido: "0 km" y "salió" confundían; importa cuándo termina.
+                          <span className="pl-10 text-body-sm tabular-nums text-neutral-600">
+                            {u.pedidoEnEntrega ? `${u.pedidoEnEntrega} en ` : 'En '}({Math.round(u.tramo.destino.x)},{Math.round(u.tramo.destino.y)}) · termina{' '}
+                            {formatearHora(u.tramo.llegada)} · en {formatearDuracion(paraLlegar)}
+                          </span>
+                        ) : u.tramo && paraLlegar !== null && desdeSalida !== null ? (
                           <>
                             <span className="pl-10 flex flex-wrap items-baseline gap-x-1.5 text-body-sm text-neutral-600 tabular-nums">
                               <span className="font-medium text-neutral-700">

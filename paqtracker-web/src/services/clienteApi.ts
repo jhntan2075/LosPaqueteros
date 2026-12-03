@@ -4,6 +4,7 @@ import type {
   ErrorApi,
   ImportacionApi,
   MensajeEstadoApi,
+  MensajeEventoApi,
   PedidoApi,
   ParametrosDominioApi,
   PlanEstableApi,
@@ -103,6 +104,8 @@ export const clienteApi = {
     enviarJson<EjecucionApi>(`/ejecuciones/${encodeURIComponent(id)}/velocidad`, { factorAceleracion }),
   /** Última instantánea: la pide quien se conecta tarde, antes de suscribirse al tópico. */
   estado: (id: string) => solicitar<MensajeEstadoApi>(`/ejecuciones/${encodeURIComponent(id)}/estado`),
+  /** Eventos ya difundidos, el más reciente primero: la bitácora de quien se conecta tarde. */
+  eventos: (id: string) => solicitar<MensajeEventoApi[]>(`/ejecuciones/${encodeURIComponent(id)}/eventos`),
   /** Última planificación estable (G08–G10); 404 si la ejecución aún no planificó. */
   planEstable: (id: string) => solicitar<PlanEstableApi>(`/ejecuciones/${encodeURIComponent(id)}/plan-estable`),
 

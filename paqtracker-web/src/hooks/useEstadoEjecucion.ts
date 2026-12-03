@@ -3,17 +3,31 @@ import { ErrorDeApi, clienteApi } from '../services/clienteApi';
 import { suscribir } from '../services/clienteStomp';
 import type { MensajeEstadoApi, MensajeEventoApi } from '../types/api';
 
-// Estado en vivo de una ejecución: al montarse pide la última instantánea por REST (quien se conecta
-// tarde ve el estado actual de inmediato) y luego se suscribe a los tópicos de estado y eventos de esa
-// ejecución. Sin polling: las actualizaciones llegan solo por STOMP.
+// Estado en vivo de una ejecución: al montarse pide por REST la última instantánea y los eventos ya
+// difundidos (quien se conecta tarde ve el estado actual y la bitácora desde antes de entrar) y luego se
+// suscribe a los tópicos de estado y eventos de esa ejecución. Sin polling: lo nuevo llega solo por STOMP.
 
-const MAXIMO_EVENTOS = 300;
+/** Igual que el historial que guarda la API por ejecución. */
+const MAXIMO_EVENTOS = 1000;
+
+/**
+ * Une eventos sin repetir (el historial REST y STOMP pueden traer el mismo) y los deja del más reciente al
+ * más antiguo por hora simulada: en un mismo paso el servidor puede difundirlos fuera de orden. A igual hora
+ * se conserva el orden de llegada.
+ */
+export function unirEventos(nuevos: MensajeEventoApi[], actuales: MensajeEventoApi[]): MensajeEventoApi[] {
+  const vistos = new Set<string>();
+  return [...nuevos, ...actuales]
+    .filter((e) => (vistos.has(e.id) ? false : (vistos.add(e.id), true)))
+    .sort((a, b) => b.timestampSimuladoMs - a.timestampSimuladoMs)
+    .slice(0, MAXIMO_EVENTOS);
+}
 
 export interface EstadoEjecucion {
   mensaje: MensajeEstadoApi | null;
   /** Instante real (Date.now) en que llegó la instantánea, para interpolar desde ahí. */
   recibidoEnMs: number;
-  /** Eventos recibidos desde que se abrió la vista, el más reciente primero. */
+  /** Eventos de la ejecución (los ya difundidos al abrir la vista y los que llegan), el más reciente primero. */
   eventos: MensajeEventoApi[];
   error: string | null;
 }
@@ -51,14 +65,22 @@ export function useEstadoEjecucion(ejecucionId: string | null): EstadoEjecucion 
         setEstado((anterior) => ({ ...deEsta(anterior), error: texto }));
       });
 
-    const cancelarEstado = suscribir(`/topic/ejecuciones/${ejecucionId}/estado`, (cuerpo) => aplicar(cuerpo as MensajeEstadoApi));
-    const cancelarEventos = suscribir(`/topic/ejecuciones/${ejecucionId}/eventos`, (cuerpo) => {
+    const agregarEventos = (nuevos: MensajeEventoApi[]) => {
       if (!vigente) return;
       setEstado((anterior) => {
         const previo = deEsta(anterior);
-        return { ...previo, eventos: [cuerpo as MensajeEventoApi, ...previo.eventos].slice(0, MAXIMO_EVENTOS) };
+        return { ...previo, eventos: unirEventos(nuevos, previo.eventos) };
       });
-    });
+    };
+
+    // Sin historial (API anterior o ejecución ya cerrada) la bitácora sigue con lo que llegue por STOMP.
+    clienteApi
+      .eventos(ejecucionId)
+      .then(agregarEventos)
+      .catch(() => undefined);
+
+    const cancelarEstado = suscribir(`/topic/ejecuciones/${ejecucionId}/estado`, (cuerpo) => aplicar(cuerpo as MensajeEstadoApi));
+    const cancelarEventos = suscribir(`/topic/ejecuciones/${ejecucionId}/eventos`, (cuerpo) => agregarEventos([cuerpo as MensajeEventoApi]));
 
     return () => {
       vigente = false;

@@ -38,7 +38,8 @@ export const SelectorVelocidad: React.FC<SelectorVelocidadProps> = ({
           className={cn(
             'rounded-[5px] px-2.5 text-body-sm font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-60',
             compacto ? 'h-6' : 'h-7',
-            marcada ? 'bg-superficie text-primary-700 shadow-sm' : 'text-neutral-600 hover:text-neutral-900',
+            // Relleno de marca: con blanco sobre gris claro no se distinguía cuál estaba activa en el tema claro.
+            marcada ? 'bg-primary-600 text-sobre-color shadow-sm' : 'text-neutral-600 hover:text-neutral-900',
           )}
         >
           {opcion.etiqueta}

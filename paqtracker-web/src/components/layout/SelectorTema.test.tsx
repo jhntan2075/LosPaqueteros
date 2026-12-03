@@ -79,4 +79,27 @@ describe('SelectorTema', () => {
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /Cambiar tema/ }));
   });
+
+  it('el clic afuera que cierra el menú no llega a lo que hay debajo (velocidad, Detener)', () => {
+    simularSistema(false);
+    const alDetener = vi.fn();
+    render(
+      <>
+        <SelectorTema />
+        <button type="button" onClick={alDetener}>
+          Detener
+        </button>
+      </>,
+    );
+    abrir();
+    const detener = screen.getByRole('button', { name: 'Detener' });
+    fireEvent.pointerDown(detener);
+    fireEvent.click(detener);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(alDetener).not.toHaveBeenCalled();
+    // Cerrado el menú, el siguiente clic funciona como siempre.
+    fireEvent.pointerDown(detener);
+    fireEvent.click(detener);
+    expect(alDetener).toHaveBeenCalledTimes(1);
+  });
 });

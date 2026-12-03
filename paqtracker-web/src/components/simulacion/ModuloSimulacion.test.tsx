@@ -36,6 +36,7 @@ beforeEach(() => {
   // sin mock, intentaría una conexión de red real. Se deja pendiente para siempre (no es lo que se prueba
   // aquí) y sin tópicos reales.
   vi.spyOn(clienteApi, 'estado').mockReturnValue(new Promise(() => {}));
+  vi.spyOn(clienteApi, 'eventos').mockReturnValue(new Promise(() => {}));
   vi.spyOn(clienteStomp, 'suscribir').mockReturnValue(() => {});
 });
 
