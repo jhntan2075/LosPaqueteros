@@ -1,15 +1,17 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { ALMACENES, type IdAlmacen } from '../../config/dominio';
-import { alertaStockBajo, NOMBRE_STOCK, STOCK_CENTRAL } from '../../config/glosario';
+import { alertaStockBajo, NOMBRE_STOCK } from '../../config/glosario';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useDesplazarAResaltado } from '../../hooks/useDesplazarAResaltado';
+import { cn } from '../../lib/clases';
 import { buscarPedido, enviosDeAlmacen, VENTANA_PANEL_HORAS, type SeleccionResaltable } from '../../lib/envios';
 import { formatearHora } from '../../lib/formato';
 import { FONDO_STOCK, TEXTO_STOCK } from '../../lib/semaforo';
 import type { Coordenada } from '../../types/domain';
 import type { Fraccion, SeleccionPanel } from '../../types/operacion';
 import { MarcaSemaforo } from '../map/simbolos';
-import { TituloSeccion } from './comunes';
+import { Subpestanas, TituloSeccion } from './comunes';
 import { FilaFraccion, type ContextoFraccion } from './FilaFraccion';
 
 // Pestaña "Almacenes" del panel (rúbrica 91.EvaSw E18, E19, F05) y las listas de envíos de cada almacén
@@ -22,12 +24,40 @@ interface ListaAlmacenesProps {
   onCentrar: (punto: Coordenada) => void;
 }
 
-/** Contadores compactos de una fila: lo que va en camino, lo que sale pronto y lo entregado. */
-const Contadores: React.FC<{ enCamino: number; porSalir: number; entregadas: number }> = ({ enCamino, porSalir, entregadas }) => (
-  <span className="text-body-sm text-neutral-600 tabular-nums">
-    ↗ {enCamino} en camino · ⏱ {porSalir} por salir · ✓ {entregadas} entregados
-  </span>
-);
+/** Rejilla fija de 3 celdas alineadas entre los tres almacenes (en camino, por salir, entregados). */
+const Contadores: React.FC<{ enCamino: number; porSalir: number; entregadas: number; sobreFondo?: boolean }> = ({
+  enCamino,
+  porSalir,
+  entregadas,
+  sobreFondo = false,
+}) => {
+  const etiquetaEntregados = entregadas === 1 ? 'entregado' : 'entregados';
+  const celdas = [
+    { valor: enCamino, etiqueta: 'en camino' },
+    { valor: porSalir, etiqueta: 'por salir' },
+    { valor: entregadas, etiqueta: etiquetaEntregados },
+  ];
+  return (
+    <span className="grid w-full grid-cols-3 gap-1.5 pt-0.5">
+      {celdas.map(({ valor, etiqueta }) => (
+        <span
+          key={etiqueta}
+          className={cn(
+            'flex flex-col gap-0.5 rounded-control border px-2 py-1.5 text-left tabular-nums',
+            sobreFondo
+              ? 'border-neutral-200 bg-superficie'
+              : valor > 0
+                ? 'border-neutral-200 bg-neutral-50'
+                : 'border-neutral-200 bg-neutral-50/60',
+          )}
+        >
+          <span className={cn('text-title leading-5', valor > 0 ? 'text-neutral-900' : 'text-neutral-600')}>{valor}</span>{' '}
+          <span className={cn('truncate text-body-sm leading-[14px]', valor > 0 ? 'font-medium text-neutral-700' : 'text-neutral-600')}>{etiqueta}</span>
+        </span>
+      ))}
+    </span>
+  );
+};
 
 export const ListaAlmacenes: React.FC<ListaAlmacenesProps> = ({ resaltado, onResaltar, onSeleccionar, onCentrar }) => {
   const datos = useDatosOperacion();
@@ -39,11 +69,21 @@ export const ListaAlmacenes: React.FC<ListaAlmacenesProps> = ({ resaltado, onRes
     [datos],
   );
 
+  const intermedios = datos.almacenes.filter((a) => a.id !== 'CENTRAL' && a.stock != null && a.capacidad != null);
+  const stockTotal = intermedios.reduce((s, a) => s + (a.stock ?? 0), 0);
+  const capacidadTotal = intermedios.reduce((s, a) => s + (a.capacidad ?? 0), 0);
+  const resumenDerecha =
+    capacidadTotal > 0 ? `${stockTotal}/${capacidadTotal} paq. · envíos ${VENTANA_PANEL_HORAS} h` : `envíos · ${VENTANA_PANEL_HORAS} h`;
+
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto">
-      <section aria-label="Lista de almacenes" className="px-3 pt-2.5 pb-1.5 flex flex-col gap-1.5">
-        <TituloSeccion derecha={`envíos · ${VENTANA_PANEL_HORAS} h`}>Stock y envíos</TituloSeccion>
-        <ul ref={listaRef} className="flex flex-col gap-1">
+    <div className="flex flex-1 min-h-0 flex-col">
+      <div className="shrink-0 border-b border-neutral-200 bg-superficie px-3 pt-2.5 pb-2 flex flex-col gap-0.5">
+        <TituloSeccion derecha={resumenDerecha}>Stock y envíos</TituloSeccion>
+        <p className="text-body-sm tabular-nums text-neutral-600">Recarga automática de intermedios: 23:59</p>
+      </div>
+
+      <section aria-label="Lista de almacenes" className="flex-1 min-h-0 overflow-y-auto px-3 py-2.5">
+        <ul ref={listaRef} className="flex flex-col gap-2.5">
           {ALMACENES.map((almacen) => {
             const estado = datos.almacenes.find((a) => a.id === almacen.id);
             const central = almacen.id === 'CENTRAL';
@@ -51,6 +91,7 @@ export const ListaAlmacenes: React.FC<ListaAlmacenesProps> = ({ resaltado, onRes
             const conStock = !central && estado?.stock != null && estado.capacidad != null && nivel !== null;
             const porcentaje = conStock ? Math.round(((estado.stock as number) / (estado.capacidad as number)) * 100) : null;
             const seleccionado = codigoResaltado === almacen.id;
+            const stockBajo = Boolean(estado?.stockBajo);
             const { enCamino, porSalir, entregadas } = envios[almacen.id];
             const objeto: SeleccionResaltable = { tipo: 'almacen', codigo: almacen.id };
             return (
@@ -58,7 +99,14 @@ export const ListaAlmacenes: React.FC<ListaAlmacenesProps> = ({ resaltado, onRes
                 key={almacen.id}
                 data-almacen={almacen.id}
                 aria-current={seleccionado ? 'true' : undefined}
-                className={`flex items-stretch rounded-control border ${seleccionado ? 'border-primary-600 bg-primary-50' : 'border-neutral-200'}`}
+                className={cn(
+                  'flex items-stretch rounded-control border transition',
+                  seleccionado
+                    ? 'border-primary-600 bg-primary-50 ring-1 ring-inset ring-primary-600'
+                    : stockBajo
+                      ? 'border-critical-600/40 bg-critical-50'
+                      : 'border-neutral-200 bg-superficie',
+                )}
               >
                 <button
                   type="button"
@@ -70,49 +118,59 @@ export const ListaAlmacenes: React.FC<ListaAlmacenesProps> = ({ resaltado, onRes
                       onCentrar(almacen.ubicacion);
                     }
                   }}
-                  className="flex-1 min-w-0 px-2.5 py-2 flex flex-col gap-1 text-left text-body-sm rounded-l-control hover:bg-neutral-50"
+                  className="flex-1 min-w-0 px-3 py-2.5 flex flex-col gap-2 text-left text-body-sm rounded-l-control hover:bg-neutral-50/70"
                 >
                   <span className="flex items-center gap-2 w-full">
-                    {conStock && nivel ? (
-                      <MarcaSemaforo nivel={nivel} titulo={NOMBRE_STOCK[nivel]} stock />
-                    ) : (
-                      <span aria-hidden="true" className="size-2 rounded-sm bg-neutral-900 shrink-0" />
-                    )}
+                    {conStock && nivel && <MarcaSemaforo nivel={nivel} titulo={NOMBRE_STOCK[nivel]} stock />}
                     <span className="font-semibold text-neutral-900">{almacen.nombre}</span>
-                    {/* El Central no tiene tope: lo dice la línea de abajo. */}
-                    {!central && (
-                      <span className={`ml-auto tabular-nums whitespace-nowrap ${conStock && nivel ? TEXTO_STOCK[nivel] : 'text-neutral-600'}`}>
-                        {conStock ? `${estado.stock}/${estado.capacidad} · ${porcentaje} %` : '—'}
-                      </span>
-                    )}
+                    <span className="tabular-nums text-neutral-600">
+                      ({almacen.ubicacion.x},{almacen.ubicacion.y})
+                    </span>
                   </span>
-                  {conStock && nivel ? (
-                    <span className="h-1 bg-neutral-200 rounded-full overflow-hidden" aria-hidden="true">
-                      <span className={`block h-full rounded-full ${FONDO_STOCK[nivel]}`} style={{ width: `${Math.min(100, porcentaje ?? 0)}%` }} />
+                  {central ? (
+                    <span className="flex items-baseline justify-between gap-2 w-full">
+                      <span className="text-title leading-6 text-neutral-900">Sin tope</span>
+                      <span className="text-body-sm text-neutral-600">Abastece a toda la red</span>
                     </span>
                   ) : (
-                    central && <span className="text-body-sm text-neutral-600">{STOCK_CENTRAL}</span>
+                    <span className="flex flex-col gap-1.5 w-full">
+                      <span className="flex items-baseline justify-between gap-2 w-full">
+                        <span className={cn('text-title leading-6 tabular-nums', conStock && nivel ? TEXTO_STOCK[nivel] : 'text-neutral-600')}>
+                          {conStock ? `${estado.stock}/${estado.capacidad}` : '—'}
+                          {conStock && <span className="text-body-sm font-medium text-neutral-600"> · {porcentaje} %</span>}
+                        </span>
+                        {conStock && nivel && <span className="text-body-sm text-neutral-600">{NOMBRE_STOCK[nivel]}</span>}
+                      </span>
+                      {conStock && nivel && (
+                        <span className="h-2 bg-neutral-200 rounded-full overflow-hidden" aria-hidden="true">
+                          <span className={cn('block h-full rounded-full', FONDO_STOCK[nivel])} style={{ width: `${Math.min(100, porcentaje ?? 0)}%` }} />
+                        </span>
+                      )}
+                    </span>
                   )}
-                  {/* La alerta baja de renglón entera si no cabe junto a los contadores. */}
-                  <span className="flex flex-wrap items-center gap-x-2">
-                    <Contadores enCamino={enCamino.length} porSalir={porSalir.length} entregadas={entregadas.length} />
-                    {estado?.stockBajo && <span className="ml-auto whitespace-nowrap text-body-sm font-medium text-neutral-900">! {alertaStockBajo()}</span>}
-                  </span>
+                  {stockBajo && (
+                    <span className="text-body-sm font-medium text-critical-700">! {alertaStockBajo()} · recarga a las 23:59</span>
+                  )}
+                  <Contadores enCamino={enCamino.length} porSalir={porSalir.length} entregadas={entregadas.length} sobreFondo={seleccionado || stockBajo} />
                 </button>
                 <button
                   type="button"
                   onClick={() => onSeleccionar(objeto)}
                   aria-label={`Ver detalle del almacén ${almacen.nombre}`}
-                  className="w-7 max-sm:w-11 shrink-0 flex items-center justify-center text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50 rounded-r-control border-l border-neutral-200"
+                  title="Ver detalle del almacén"
+                  className="flex w-7 max-sm:w-11 shrink-0 items-center justify-center rounded-r-control text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
                 >
-                  ›
+                  <ChevronRight className="size-4" aria-hidden="true" />
                 </button>
               </li>
             );
           })}
         </ul>
-        <p className="text-body-sm text-neutral-600">Un clic marca el almacén en el mapa; otro clic, o ›, abre su detalle.</p>
       </section>
+
+      <div className="shrink-0 border-t border-neutral-200 bg-superficie px-3 py-1.5">
+        <p className="text-body-sm text-neutral-600">Clic: ubica en el mapa · 2.º clic o flecha: detalle</p>
+      </div>
     </div>
   );
 };
@@ -147,20 +205,7 @@ export const EnviosAlmacen: React.FC<{ almacen: IdAlmacen; onSeleccionar: (selec
   ];
   return (
     <section aria-label="Envíos del almacén" className="border-b border-neutral-200">
-      <div className="h-7 px-3 flex items-center gap-3 border-b border-neutral-200 text-body-sm overflow-x-auto" role="tablist" aria-label="Envíos del almacén">
-        {opciones.map(({ valor, etiqueta }) => (
-          <button
-            key={valor}
-            type="button"
-            role="tab"
-            aria-selected={vista === valor}
-            onClick={() => setVista(valor)}
-            className={`font-sans whitespace-nowrap ${vista === valor ? 'font-semibold text-neutral-900' : 'text-neutral-600 hover:text-neutral-900'}`}
-          >
-            {etiqueta}
-          </button>
-        ))}
-      </div>
+      <Subpestanas opciones={opciones} activa={vista} onCambiar={setVista} etiqueta="Envíos del almacén" />
       <div role="tabpanel" className="px-3 py-1.5">
         {lista.length === 0 ? (
           <p className="text-body-sm text-neutral-600">{VACIO[vista](desde)}</p>

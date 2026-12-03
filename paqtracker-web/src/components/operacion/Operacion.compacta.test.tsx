@@ -42,6 +42,20 @@ describe('Panel derecho compacto', () => {
     expect(fila('CENTRAL').match(/Sin tope/g)).toHaveLength(1);
     expect(fila('CENTRAL').match(/Central/g)).toHaveLength(1);
     expect(fila('INTERMEDIO_1').match(/Intermedio/g)).toHaveLength(1);
+    expect(container.textContent).toContain('23:59');
+    expect(fila('CENTRAL')).toContain('(27,14)');
+    expect(container.textContent).not.toMatch(/[↗⏱✓]/);
+  });
+
+  it('Almacenes resalta con tinte suave el intermedio con stock bajo y muestra las 3 celdas de envíos', () => {
+    const { container } = panel({ seleccion: { tipo: 'almacenes' } });
+    const intermedio1 = container.querySelector('[data-almacen="INTERMEDIO_1"]')!;
+    const intermedio2 = container.querySelector('[data-almacen="INTERMEDIO_2"]')!;
+    expect(intermedio2.className).toContain('bg-critical-50');
+    expect(intermedio2.textContent).toContain('Stock bajo');
+    expect(intermedio1.textContent).toContain('0 en camino');
+    expect(intermedio1.textContent).toContain('0 por salir');
+    expect(intermedio1.textContent).toContain('0 entregados');
   });
 
   it('Flota arranca con los filtros plegados y el orden a la vista', () => {
@@ -83,8 +97,36 @@ describe('Panel derecho compacto', () => {
     panel({});
     expect(screen.getByRole('meter', { name: 'Carga a bordo de auto' })).toBeTruthy();
     expect(document.body.textContent).toContain('2 de 4 en ruta (50 %)');
+    expect(document.body.textContent).toContain('Carga a bordo total: 78 %');
     expect(screen.queryByText(/Requiere atención/)).toBeNull();
     expect(screen.queryByText(/unidad averiada|unidades averiadas/)).toBeNull();
+  });
+
+  it('Flota permite buscar por código o tipo, filtrar en un clic y distinguir unidades detenidas', () => {
+    panel({});
+    expect(document.body.textContent).toContain('Clic: ubica en el mapa · 2.º clic o flecha: detalle');
+
+    const filaBici = document.querySelector('[data-fila-unidad="B-01"]')!;
+    const filaAutoDisp = document.querySelector('[data-fila-unidad="A-02"]')!;
+    expect(filaBici.textContent).toContain('Avería tipo 1');
+    expect(filaAutoDisp.textContent).toContain('Disponible en almacén');
+
+    // Buscador por código o tipo y botón para limpiar.
+    const buscador = screen.getByLabelText('Buscar unidad') as HTMLInputElement;
+    fireEvent.change(buscador, { target: { value: 'moto' } });
+    expect([...document.querySelectorAll('[data-unidad]')].map((b) => b.getAttribute('data-unidad'))).toEqual(['M-01']);
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar búsqueda' }));
+    expect(buscador.value).toBe('');
+    expect(document.querySelectorAll('[data-unidad]')).toHaveLength(4);
+
+    // Accesos rápidos en un clic.
+    const rapidos = within(screen.getByRole('group', { name: 'Accesos rápidos de flota' }));
+    const botonLlenas = rapidos.getByRole('button', { name: '1 al 100 %' });
+    fireEvent.click(botonLlenas);
+    expect([...document.querySelectorAll('[data-unidad]')].map((b) => b.getAttribute('data-unidad'))).toEqual(['M-01']);
+    expect(screen.getByRole('status', { name: 'Filtros activos' }).textContent).toContain('Al 100 % de carga');
+    fireEvent.click(botonLlenas);
+    expect(document.querySelectorAll('[data-unidad]')).toHaveLength(4);
   });
 
   it('Pedidos arranca con los filtros plegados, con buscador y orden a la vista', () => {

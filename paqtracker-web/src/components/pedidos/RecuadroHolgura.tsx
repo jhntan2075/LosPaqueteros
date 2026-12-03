@@ -34,7 +34,9 @@ export const RecuadroHolgura: React.FC<RecuadroHolguraProps> = ({ nivel, holgura
         <span className={`tabular-nums text-kpi ${COLOR_HOLGURA[nivel]}`}>{holgura}</span>
       </div>
       <div className="flex flex-col items-end text-body-sm">
-        <span className={`tabular-nums ${COLOR_HOLGURA[nivel]}`}>{Math.round(fraccion * 100)} % del plazo total</span>
+        <span className={`tabular-nums ${COLOR_HOLGURA[nivel]}`}>
+          {nivel === 'CERRADO' ? 'Entrega completada' : `${Math.round(fraccion * 100)} % del plazo total`}
+        </span>
         <span className="font-sans text-neutral-600">
           {NOMBRE_HOLGURA[nivel]}
           {nivel !== 'CERRADO' && ` · ${RANGO_HOLGURA[nivel]}`}

@@ -176,8 +176,8 @@ const TAM: Record<FormaBarra, number> = { riel: 44, tablero: 36, fila: 32 };
 const TAM_COMPACTO = 26;
 
 const CLASE_BARRA: Record<FormaBarra, string> = {
-  riel: 'min-h-0 w-full flex-1 flex-col gap-1 overflow-y-auto px-1 py-1.5',
-  tablero: 'min-w-0 flex-1 items-stretch px-1 py-1.5',
+  riel: 'min-h-0 w-full flex-1 flex-col gap-1 overflow-y-auto p-1',
+  tablero: 'min-w-0 flex-1 items-stretch p-1',
   fila: 'w-full items-stretch border-t border-neutral-200 py-1',
 };
 
@@ -222,7 +222,7 @@ export const BarraInstrumentos: React.FC<BarraInstrumentosProps> = ({ forma, act
               title={conAtajos ? `${descripcion} (${indice + 1})` : descripcion}
               onClick={() => onSeleccionar(tipo)}
               className={cn(
-                'group relative flex flex-col items-center rounded-card outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600',
+                'group relative flex flex-col items-center rounded-control outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600',
                 CLASE_PESTANA[forma],
                 compacta && 'py-0.5',
                 // Azul 50 y borde: sobre el azul 100 de la barra superior, el verde y el ámbar no llegan a 4,5:1.

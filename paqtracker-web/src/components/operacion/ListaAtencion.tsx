@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight } from 'lucide-react';
 import { admisionDeAverias } from '../../hooks/useAverias';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useListaEstable } from '../../hooks/useListaEstable';
@@ -87,9 +87,7 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
           <span className="font-sans text-body-sm text-neutral-600">{a.detalle}</span>
         </span>
         {a.momento && <span className="shrink-0 text-body-sm font-semibold tabular-nums text-critical-600">{a.momento}</span>}
-        <span aria-hidden="true" className="shrink-0 text-neutral-400">
-          ›
-        </span>
+        <ChevronRight className="size-4 shrink-0 text-neutral-500" aria-hidden="true" />
       </button>
     </li>
   );

@@ -35,6 +35,7 @@ const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'o
 interface CorridaSimulacionProps {
   ejecucion: EjecucionApi;
   onSalir: () => void;
+  onCambioInforme?: (abierto: boolean) => void;
 }
 
 export const CorridaSimulacion: React.FC<CorridaSimulacionProps> = (props) => {
@@ -47,7 +48,7 @@ export const CorridaSimulacion: React.FC<CorridaSimulacionProps> = (props) => {
   );
 };
 
-const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }> = ({ ejecucion, onSalir, recibidoEnMs }) => {
+const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }> = ({ ejecucion, onSalir, onCambioInforme, recibidoEnMs }) => {
   const datos = useDatosOperacion();
   const { detener, cambiarVelocidad, pausar, reanudar, error: errorDetener } = useControlEjecucion(ejecucion.id);
   const conectado = useConexionStomp();
@@ -125,8 +126,13 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
     setDiagnosticoCerrado(false);
   };
 
+  const abrirInforme = (abierto: boolean) => {
+    setVerInforme(abierto);
+    onCambioInforme?.(abierto);
+  };
+
   if (verInforme) {
-    return <InformeCorrida ejecucion={ejecucion} estado={estado} onVolverACorrida={() => setVerInforme(false)} onNuevaCorrida={onSalir} />;
+    return <InformeCorrida ejecucion={ejecucion} estado={estado} onVolverACorrida={() => abrirInforme(false)} onNuevaCorrida={onSalir} />;
   }
 
   return (
@@ -145,7 +151,7 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
         onDetener={detener}
         errorDetener={errorDetener}
         onSalir={onSalir}
-        onVerInforme={() => setVerInforme(true)}
+        onVerInforme={() => abrirInforme(true)}
         conectado={conectado}
         onCambiarVelocidad={cambiarVelocidad}
         onAlternarPausa={estado === 'PAUSADA' ? reanudar : pausar}
@@ -227,7 +233,7 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
               diaColapso={dia}
               onCerrar={() => setDiagnosticoCerrado(true)}
               onEstadoCompleto={() => abrirPestana('resumen')}
-              onVerInforme={() => setVerInforme(true)}
+              onVerInforme={() => abrirInforme(true)}
             />
           ) : (
             <PanelLateral

@@ -1,12 +1,13 @@
 import React, { useRef, useState } from 'react';
+import { AlertTriangle, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { cn } from '../../lib/clases';
-import { ALMACENES, CORTE_OCUPACION, UNIDADES } from '../../config/dominio';
+import { ALMACENES, UNIDADES } from '../../config/dominio';
 import { alertaStockBajo, NOMBRE_CARGA, NOMBRE_STOCK, SITUACION_UNIDAD, etiquetaPlazo, nombreAveria } from '../../config/glosario';
 import { admisionDeAverias, useAveriaPendiente } from '../../hooks/useAverias';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useFocoDeDetalle } from '../../hooks/useFocoDeDetalle';
 import { useTrazabilidadPedido } from '../../hooks/useTrazabilidadPedido';
-import { capitalizar, formatearHora, formatearMomento } from '../../lib/formato';
+import { capitalizar, formatearHora, formatearKm, formatearMomento } from '../../lib/formato';
 import { destinoCargaAveriada, distanciaDesdeOrigen, fueraDelAlmacen, motivoRescate, nombreUnidad, textoRescate, unidadPorCodigo } from '../../lib/operacion';
 import { BORDE_SEMAFORO, BORDE_STOCK, FONDO_SEMAFORO, FONDO_STOCK, TEXTO_SEMAFORO, TEXTO_STOCK, nivelDeOcupacion } from '../../lib/semaforo';
 import { turnoVigente } from '../../lib/turnos';
@@ -26,7 +27,7 @@ import { PuntoHolgura } from '../pedidos/iconos';
 import { BitacoraEventos } from './BitacoraEventos';
 import { Trazabilidad } from './Trazabilidad';
 import { RecuadroHolgura } from '../pedidos/RecuadroHolgura';
-import { TituloSeccion } from './comunes';
+import { Subpestanas, TituloSeccion } from './comunes';
 import { useRegistroAveria, type AbrirRegistroAveria } from '../../hooks/useRegistroAveria';
 import { ListaIncidencias } from './ListaIncidencias';
 import { PestanaEstado } from './PestanaEstado';
@@ -80,56 +81,48 @@ interface PanelLateralProps {
 const Semaforo: React.FC<{ nivel: NivelHolgura }> = ({ nivel }) => <PuntoHolgura nivel={nivel} />;
 
 const Dato: React.FC<{ etiqueta: string; valor: React.ReactNode }> = ({ etiqueta, valor }) => (
-  <div className="h-6 px-3 flex items-center justify-between gap-3 text-body-sm">
-    <span className="font-sans text-neutral-600 whitespace-nowrap">{etiqueta}</span>
-    <span className="tabular-nums text-neutral-900 whitespace-nowrap truncate">{valor}</span>
+  <div className="min-h-6 px-3 py-0.5 flex items-baseline justify-between gap-3 text-body-sm">
+    <span className="font-sans text-neutral-600 whitespace-nowrap shrink-0">{etiqueta}</span>
+    <span className="tabular-nums text-neutral-900 text-right min-w-0 break-words">{valor}</span>
   </div>
 );
 
-const Subpestanas = <T extends string>({ opciones, activa, onCambiar, derecha }: {
-  opciones: { valor: T; etiqueta: string }[];
-  activa: T;
-  onCambiar: (valor: T) => void;
-  derecha?: React.ReactNode;
-}) => (
-  <div className="h-7 px-3 flex items-center gap-3.5 border-b border-neutral-200 text-body-sm" role="tablist">
-    {opciones.map(({ valor, etiqueta }) => (
-      <button
-        key={valor}
-        type="button"
-        role="tab"
-        aria-selected={activa === valor}
-        onClick={() => onCambiar(valor)}
-        className={`font-sans ${activa === valor ? 'font-semibold text-neutral-900' : 'text-neutral-600 hover:text-neutral-900'}`}
-      >
-        {etiqueta}
-      </button>
-    ))}
-    {derecha && <span className="ml-auto tabular-nums text-neutral-600">{derecha}</span>}
-  </div>
-);
+type TonoEstado = 'critico' | 'aviso' | 'neutro';
 
-const EncabezadoObjeto: React.FC<{ onVolver: () => void; onCerrar?: () => void; titulo: React.ReactNode; estado: string; etiquetaVolver?: string }> = ({
-  onVolver,
-  onCerrar,
-  titulo,
-  estado,
-  etiquetaVolver,
-}) => (
-  <div className="px-3 py-2.5 border-b border-neutral-200 flex flex-col gap-1.5">
-    <div className="flex items-center justify-between">
+const CLASE_TONO_ESTADO: Record<TonoEstado, string> = {
+  critico: 'border-critical-600/30 bg-critical-50 text-critical-700',
+  aviso: 'border-warn-500/30 bg-warn-50 text-warn-700',
+  neutro: 'border-neutral-200 bg-neutral-50 text-neutral-900',
+};
+
+const EncabezadoObjeto: React.FC<{
+  onVolver: () => void;
+  onCerrar?: () => void;
+  titulo: React.ReactNode;
+  estado: string;
+  estadoTono?: TonoEstado;
+  etiquetaVolver?: string;
+}> = ({ onVolver, onCerrar, titulo, estado, estadoTono = 'neutro', etiquetaVolver }) => (
+  <div className="px-3 pt-2 pb-2.5 border-b border-neutral-200 bg-superficie flex flex-col gap-1.5 shrink-0">
+    <div className="flex items-center justify-between gap-2">
       {/* Miga: dice adónde vuelve (la pestaña o el detalle anterior), no un "Volver" genérico. */}
       <button
         type="button"
         onClick={onVolver}
         aria-label={etiquetaVolver ? `Volver a ${etiquetaVolver}` : 'Volver'}
-        className="min-h-6 font-sans text-body-sm text-primary-600 hover:underline"
+        className="inline-flex min-h-7 max-sm:min-h-11 items-center gap-0.5 -ml-1 px-1 rounded-control font-sans text-body-sm font-medium text-primary-600 hover:bg-primary-50/60 hover:underline"
       >
-        ‹ {etiquetaVolver ?? 'Volver'}
+        <ChevronLeft className="size-3.5 shrink-0" aria-hidden="true" />
+        <span>{etiquetaVolver ?? 'Volver'}</span>
       </button>
       {onCerrar && (
-        <button type="button" onClick={onCerrar} aria-label="Cerrar panel" className="size-6 rounded-control text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900">
-          ✕
+        <button
+          type="button"
+          onClick={onCerrar}
+          aria-label="Cerrar panel"
+          className="flex size-7 max-sm:size-11 items-center justify-center rounded-control text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+        >
+          <X className="size-4" aria-hidden="true" />
         </button>
       )}
     </div>
@@ -137,7 +130,9 @@ const EncabezadoObjeto: React.FC<{ onVolver: () => void; onCerrar?: () => void; 
       <h3 tabIndex={-1} data-titulo-detalle className="tabular-nums text-title-sm text-neutral-900 flex items-center gap-2 rounded-control">
         {titulo}
       </h3>
-      <span className="ml-auto border border-neutral-200 rounded px-1.5 py-0.5 font-sans font-medium text-body-sm text-neutral-900">{estado}</span>
+      <span className={cn('ml-auto border rounded-control px-2 py-0.5 font-sans font-medium text-body-sm whitespace-nowrap', CLASE_TONO_ESTADO[estadoTono])}>
+        {estado}
+      </span>
     </div>
   </div>
 );
@@ -146,7 +141,7 @@ const EncabezadoObjeto: React.FC<{ onVolver: () => void; onCerrar?: () => void; 
 type PropsDetalle = Omit<PanelLateralProps, 'seleccion' | 'onCerrar'> & { onCerrar?: () => void };
 
 const Acciones: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="min-h-8 py-1 px-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-neutral-200 text-body-sm shrink-0">{children}</div>
+  <div className="min-h-10 py-1.5 px-3 bg-superficie flex flex-wrap items-center gap-2 border-t border-neutral-200 text-body-sm shrink-0">{children}</div>
 );
 
 const formatoSoles = (monto: number) => `S/ ${monto.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}`;
@@ -175,19 +170,28 @@ const DetallePedido: React.FC<{ pedido: PedidoOperacion; fraccionResaltada?: str
   const km = distanciaDesdeOrigen(datos, pedido);
   return (
     <>
-      <EncabezadoObjeto onVolver={volver} onCerrar={onCerrar} titulo={`Pedido ${pedido.codigo}`} estado={pedido.estado} etiquetaVolver={etiquetaVolver} />
+      <EncabezadoObjeto
+        onVolver={volver}
+        onCerrar={onCerrar}
+        titulo={`Pedido ${pedido.codigo}`}
+        estado={pedido.estado}
+        estadoTono={pedido.nivel === 'ROJO' ? 'critico' : pedido.nivel === 'AMBAR' ? 'aviso' : 'neutro'}
+        etiquetaVolver={etiquetaVolver}
+      />
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="p-3 border-b border-neutral-200">
           <RecuadroHolgura nivel={pedido.nivel} holgura={pedido.holgura} holguraMinutos={pedido.holguraMinutos} plazoHoras={pedido.plazoHoras} />
         </div>
-        <div className="py-1 border-b border-neutral-200">
-          <Dato etiqueta="Cliente" valor={pedido.cliente} />
-          <Dato etiqueta="Cantidad" valor={`${pedido.cantidad} paq.`} />
+        <div className="py-1.5 border-b border-neutral-200 flex flex-col gap-0.5">
           <Dato etiqueta="Tipo de entrega" valor={etiquetaPlazo(pedido.plazoHoras)} />
           <Dato etiqueta="Registrado" valor={pedido.registrado} />
           <Dato etiqueta="Hora límite" valor={pedido.horaLimite} />
           <Dato etiqueta="Llegada estimada" valor={pedido.eta} />
           <Dato etiqueta="Destino" valor={`(${pedido.destino.x},${pedido.destino.y})`} />
+        </div>
+        <div className="py-1.5 border-b border-neutral-200 flex flex-col gap-0.5">
+          <Dato etiqueta="Cliente" valor={pedido.cliente} />
+          <Dato etiqueta="Cantidad" valor={`${pedido.cantidad} paq.`} />
           {pedido.fracciones.length > 0 ? (
             <FraccionesDelPedido pedido={pedido} resaltada={fraccionResaltada} onSeleccionar={onSeleccionar} />
           ) : portadoras.length > 1 ? (
@@ -195,17 +199,18 @@ const DetallePedido: React.FC<{ pedido: PedidoOperacion; fraccionResaltada?: str
               <span className="font-sans text-neutral-600">Unidades asignadas · pedido fraccionado en {portadoras.length}</span>
               <ul aria-label="Unidades asignadas" className="flex flex-col">
                 {portadoras.map(({ unidad: u, parada }) => (
-                  <li key={u.codigo}>
+                  <li key={u.codigo} className="border-b border-neutral-100 last:border-b-0">
                     <button
                       type="button"
                       onClick={() => onSeleccionar({ tipo: 'vehiculo', codigo: u.codigo })}
-                      className="w-full h-6 flex items-center gap-2 tabular-nums text-neutral-900 hover:underline"
+                      className="w-full min-h-7 py-1 flex items-center gap-2 tabular-nums text-neutral-900 hover:bg-neutral-50 rounded-control px-1 -mx-1"
                     >
-                      <span>{nombreUnidad(u)}</span>
+                      <span className="font-medium">{nombreUnidad(u)}</span>
                       <span className="text-neutral-600">
                         {parada.cantidad} de {pedido.cantidad} paq.
                       </span>
                       <span className="ml-auto text-neutral-600">llega {parada.eta}</span>
+                      <ChevronRight className="size-3.5 shrink-0 text-neutral-400" aria-hidden="true" />
                     </button>
                   </li>
                 ))}
@@ -216,8 +221,15 @@ const DetallePedido: React.FC<{ pedido: PedidoOperacion; fraccionResaltada?: str
               etiqueta="Unidad asignada"
               valor={
                 unidad ? (
-                  <button type="button" onClick={() => onSeleccionar({ tipo: 'vehiculo', codigo: unidad.codigo })} className="hover:underline">
-                    {nombreUnidad(unidad)} · {unidad.carga}/{unidad.capacidad}
+                  <button
+                    type="button"
+                    onClick={() => onSeleccionar({ tipo: 'vehiculo', codigo: unidad.codigo })}
+                    className="inline-flex items-center gap-1 font-medium text-primary-600 hover:underline"
+                  >
+                    <span>
+                      {nombreUnidad(unidad)} · {unidad.carga}/{unidad.capacidad} paq.
+                    </span>
+                    <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
                   </button>
                 ) : (
                   'Sin asignar'
@@ -232,9 +244,9 @@ const DetallePedido: React.FC<{ pedido: PedidoOperacion; fraccionResaltada?: str
         <Trazabilidad hitos={hitos} />
       </div>
       <Acciones>
-        <button type="button" onClick={() => onCentrar(pedido.destino)} className="font-sans font-medium text-primary-600 hover:underline">
+        <Boton variante="secundario" tamano="sm" onClick={() => onCentrar(pedido.destino)}>
           Centrar en el mapa
-        </button>
+        </Boton>
       </Acciones>
     </>
   );
@@ -254,7 +266,7 @@ const FraccionesDelPedido: React.FC<{ pedido: PedidoOperacion; resaltada?: strin
   return (
     <div className="px-3 py-1 flex flex-col gap-0.5 text-body-sm">
       <span className="font-sans text-neutral-600">
-        {total > 1 ? `Fracciones · el pedido va en ${new Set(pedido.fracciones.map((f) => f.unidad)).size} unidades` : 'Unidad y horarios'}
+        {total > 1 ? `Fracciones · repartido en ${new Set(pedido.fracciones.map((f) => f.unidad)).size} unidades` : 'Unidad y horarios'}
       </span>
       <ul aria-label="Fracciones del pedido" className="flex flex-col">
         {pedido.fracciones.map((f) => (
@@ -269,7 +281,11 @@ const FraccionesDelPedido: React.FC<{ pedido: PedidoOperacion; resaltada?: strin
           />
         ))}
       </ul>
-      {resaltada && <p className="text-body-sm text-primary-600">En el mapa se resalta solo la ruta de la fracción {resaltada}.</p>}
+      {resaltada ? (
+        <p className="text-body-sm text-primary-600">En el mapa se resalta solo la ruta de la fracción {resaltada}.</p>
+      ) : (
+        total > 1 && <p className="text-body-sm text-neutral-600">Toca una fracción para aislar su ruta en el mapa.</p>
+      )}
     </div>
   );
 };
@@ -278,36 +294,39 @@ const FraccionesDelPedido: React.FC<{ pedido: PedidoOperacion; resaltada?: strin
 
 
 const Paradas: React.FC<{ unidad: UnidadOperacion; onSeleccionar: PanelLateralProps['onSeleccionar'] }> = ({ unidad, onSeleccionar }) => (
-  <section className="px-3 pt-2.5 pb-1.5 flex flex-col gap-1.5">
+  <section className="px-3 pt-2.5 pb-2 flex flex-col gap-1.5">
     <TituloSeccion derecha={unidad.totalParadas > 0 ? `${unidad.totalParadas} ${unidad.totalParadas === 1 ? 'parada' : 'paradas'}` : undefined}>
       Próximas paradas
     </TituloSeccion>
     {unidad.paradas.length === 0 && <p className="font-sans text-body-sm text-neutral-600">Sin paradas asignadas.</p>}
-    {unidad.paradas.map((p) => (
-      <button
-        key={p.pedido}
-        type="button"
-        onClick={() => onSeleccionar({ tipo: 'pedido', codigo: p.pedido })}
-        className="h-6 flex items-center gap-2 text-body-sm hover:bg-neutral-50 -mx-1 px-1 rounded"
-      >
-        <Semaforo nivel={p.nivel} />
-        <span className="tabular-nums font-semibold text-neutral-900">{p.pedido}</span>
-        <span className="tabular-nums text-neutral-600">
-          ({p.destino.x},{p.destino.y})
-        </span>
-        <span className="tabular-nums text-neutral-900">{p.cantidad} paq.</span>
-        <span className="ml-auto tabular-nums text-neutral-600">llega {p.eta}</span>
-        <span className={`tabular-nums font-medium ${COLOR_HOLGURA[p.nivel]}`}>{p.holgura}</span>
-      </button>
-    ))}
+    <div className="flex flex-col">
+      {unidad.paradas.map((p) => (
+        <button
+          key={p.pedido}
+          type="button"
+          onClick={() => onSeleccionar({ tipo: 'pedido', codigo: p.pedido })}
+          className="min-h-8 py-1.5 flex items-center gap-1.5 text-body-sm border-b border-neutral-100 last:border-b-0 hover:bg-neutral-50 -mx-1 px-1 rounded-control"
+        >
+          <Semaforo nivel={p.nivel} />
+          <span className="tabular-nums font-semibold text-neutral-900">{p.pedido}</span>
+          <span className="tabular-nums text-neutral-600">
+            ({p.destino.x},{p.destino.y})
+          </span>
+          <span className="tabular-nums text-neutral-900">{p.cantidad} paq.</span>
+          <span className="ml-auto tabular-nums text-neutral-600 whitespace-nowrap">llega {p.eta}</span>
+          <span className={`tabular-nums font-medium whitespace-nowrap ${COLOR_HOLGURA[p.nivel]}`}>{p.holgura}</span>
+          <ChevronRight className="size-3.5 shrink-0 text-neutral-400" aria-hidden="true" />
+        </button>
+      ))}
+    </div>
   </section>
 );
 
 /** Recuadro de la avería vigente, con el mismo formato que los recuadros de holgura y ocupación. */
 const RecuadroAveria: React.FC<{ unidad: UnidadOperacion; reloj: Date }> = ({ unidad, reloj }) => (
-  <div className="border border-critical-600 bg-critical-50 rounded-control px-3 py-2 flex flex-col gap-1 text-body-sm">
-    <span className="flex items-center gap-1.5 font-semibold text-body text-critical-600">
-      <span aria-hidden="true">✕</span> Averiada{unidad.averia && ` · ${nombreAveria(unidad.averia.tipo)}`}
+  <div className="border border-critical-600/50 bg-critical-50 rounded-control px-3 py-2 flex flex-col gap-1 text-body-sm">
+    <span className="flex items-center gap-1.5 font-semibold text-body text-critical-700">
+      <AlertTriangle className="size-4 shrink-0" aria-hidden="true" /> Averiada{unidad.averia && ` · ${nombreAveria(unidad.averia.tipo)}`}
     </span>
     {unidad.averia ? (
       <>
@@ -348,8 +367,8 @@ const DetalleVehiculo: React.FC<
   const nivel = nivelDeOcupacion(unidad.carga, unidad.capacidad);
   const fraccion = unidad.capacidad === 0 ? 0 : unidad.carga / unidad.capacidad;
   const enRojo = unidad.paradas.filter((p) => p.nivel === 'ROJO').length;
-  // El servidor solo informa si la unidad está en refrigerio ahora; no hay hora programada que mostrar.
-  const alimentacion = unidad.alimentacion.cumplida ? 'No' : 'En curso';
+  const refrigerio = unidad.alimentacion.cumplida ? 'No (en servicio)' : 'En curso ahora';
+  const estadoTono: TonoEstado = averiada ? 'critico' : unidad.estado === 'EN_MANTENIMIENTO' || Boolean(unidad.rescate) ? 'aviso' : 'neutro';
   return (
     <>
       <EncabezadoObjeto
@@ -363,8 +382,10 @@ const DetalleVehiculo: React.FC<
           </>
         }
         estado={SITUACION_UNIDAD[unidad.situacion]}
+        estadoTono={estadoTono}
       />
       <Subpestanas
+        etiqueta="Detalle de unidad"
         opciones={[
           { valor: 'resumen', etiqueta: 'Resumen' },
           { valor: 'ruta', etiqueta: 'Ruta' },
@@ -395,10 +416,10 @@ const DetalleVehiculo: React.FC<
                 </div>
               )}
               <div className={`border rounded-control px-3 pt-2 pb-2.5 flex flex-col gap-2 ${BORDE_SEMAFORO[nivel]}`}>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex flex-col">
                     <span className="flex items-center gap-2 font-sans text-body-sm text-neutral-600">
-                      <MarcaSemaforo nivel={nivel} /> ocupación · {NOMBRE_CARGA[nivel].toLowerCase()}
+                      <MarcaSemaforo nivel={nivel} /> ocupación
                     </span>
                     <span className={`tabular-nums text-kpi ${TEXTO_SEMAFORO[nivel]}`}>
                       {unidad.carga}/{unidad.capacidad}
@@ -406,52 +427,99 @@ const DetalleVehiculo: React.FC<
                   </div>
                   <div className="flex flex-col items-end text-body-sm">
                     <span className={`tabular-nums ${TEXTO_SEMAFORO[nivel]}`}>{Math.round(fraccion * 100)} % de capacidad</span>
-                    <span className="font-sans text-neutral-600">
-                      ámbar desde {Math.round(CORTE_OCUPACION.ambar * 1000) / 10} %, rojo desde{' '}
-                      {Math.round(CORTE_OCUPACION.rojo * 1000) / 10} %
-                    </span>
+                    <span className="font-sans text-neutral-600">{NOMBRE_CARGA[nivel]}</span>
                   </div>
                 </div>
-                <div className="h-1 bg-neutral-200 rounded-full overflow-hidden">
+                <div className="h-2 bg-neutral-200 rounded-full overflow-hidden">
                   <div className={`h-full rounded-full ${FONDO_SEMAFORO[nivel]}`} style={{ width: `${Math.min(100, fraccion * 100)}%` }} />
                 </div>
               </div>
             </div>
-            <div className="py-1 border-b border-neutral-200">
+            <div className="py-1.5 border-b border-neutral-200 flex flex-col gap-0.5">
               <Dato etiqueta="Tipo / velocidad" valor={`${capitalizar(parametros.nombre)} · ${parametros.velocidadKmH} km/h`} />
-              <Dato etiqueta="Turno vigente" valor={turno.actual} />
-              <Dato etiqueta="Próximo turno" valor={turno.siguiente} />
-              <Dato etiqueta="En refrigerio" valor={alimentacion} />
-              {unidad.pedidoEnEntrega && <Dato etiqueta="Entregando ahora" valor={unidad.pedidoEnEntrega} />}
+              <Dato etiqueta="Turno vigente" valor={`${turno.actual} · prox. ${turno.siguiente}`} />
+              <Dato etiqueta="Refrigerio" valor={refrigerio} />
+              {unidad.pedidoEnEntrega && (
+                <Dato
+                  etiqueta="Entregando ahora"
+                  valor={
+                    <button
+                      type="button"
+                      onClick={() => onSeleccionar({ tipo: 'pedido', codigo: unidad.pedidoEnEntrega! })}
+                      className="inline-flex items-center gap-1 font-medium text-primary-600 hover:underline"
+                    >
+                      <span>{unidad.pedidoEnEntrega}</span>
+                      <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
+                    </button>
+                  }
+                />
+              )}
               <Dato etiqueta="Pedidos a bordo" valor={`${unidad.paradas.length}${enRojo > 0 ? ` · ${enRojo} ${enRojo === 1 ? 'crítico' : 'críticos'}` : ''}`} />
               <Dato etiqueta="Origen de carga" valor={ALMACENES.find((a) => a.id === unidad.origen)!.nombre} />
             </div>
           </>
         )}
+        {pestana === 'ruta' && (
+          <section className="px-3 py-2.5 border-b border-neutral-200 flex flex-col gap-1.5" aria-label="Estado de la ruta">
+            <TituloSeccion>Estado de la ruta</TituloSeccion>
+            <div className="-mx-3 flex flex-col gap-0.5">
+              {unidad.tramo ? (
+                <>
+                  <Dato
+                    etiqueta="Tramo actual"
+                    valor={`(${Math.round(unidad.tramo.origen.x)},${Math.round(unidad.tramo.origen.y)}) → (${Math.round(unidad.tramo.destino.x)},${Math.round(unidad.tramo.destino.y)})`}
+                  />
+                  <Dato
+                    etiqueta="Horario del tramo"
+                    valor={`salió ${formatearHora(unidad.tramo.salida)} · llega ${formatearHora(unidad.tramo.llegada)}`}
+                  />
+                </>
+              ) : (
+                <Dato etiqueta="Tramo actual" valor="Sin tramo en curso" />
+              )}
+              {(unidad.distanciaRecorridaKm > 0 || unidad.kmPorRecorrer > 0) && (
+                <Dato
+                  etiqueta="Distancia total"
+                  valor={`recorrió ${formatearKm(unidad.distanciaRecorridaKm)} · faltan ${formatearKm(unidad.kmPorRecorrer)}`}
+                />
+              )}
+            </div>
+          </section>
+        )}
         {(pestana === 'resumen' || pestana === 'ruta') && <Paradas unidad={unidad} onSeleccionar={onSeleccionar} />}
         {pestana === 'ruta' && unidad.ruta.length > 0 && (
-          <p className="px-3 py-1.5 tabular-nums text-body-sm text-neutral-600">
-            {unidad.ruta.map((p) => `(${p.x},${p.y})`).join(' → ')}
-          </p>
+          <section className="px-3 pt-2.5 pb-3 border-t border-neutral-200 flex flex-col gap-1.5" aria-label="Recorrido planificado">
+            <TituloSeccion derecha={`${unidad.ruta.length} ${unidad.ruta.length === 1 ? 'nodo' : 'nodos'}`}>
+              Recorrido planificado
+            </TituloSeccion>
+            <p className="tabular-nums text-body-sm text-neutral-600 leading-relaxed">
+              {unidad.ruta.map((p) => `(${p.x},${p.y})`).join(' → ')}
+            </p>
+          </section>
         )}
       </div>
       <Acciones>
-        <button type="button" onClick={() => onCentrar(unidad.posicion)} className="font-sans font-medium text-primary-600 hover:underline">
+        <Boton variante="secundario" tamano="sm" onClick={() => onCentrar(unidad.posicion)}>
           Centrar en el mapa
-        </button>
+        </Boton>
         {onSeguir && fueraDelAlmacen(unidad) && (
-          <Boton variante="secundario" tamano="sm" aria-pressed={siguiendo === unidad.codigo} onClick={() => onSeguir(siguiendo === unidad.codigo ? null : unidad.codigo)}>
+          <Boton
+            variante={siguiendo === unidad.codigo ? 'primario' : 'secundario'}
+            tamano="sm"
+            aria-pressed={siguiendo === unidad.codigo}
+            onClick={() => onSeguir(siguiendo === unidad.codigo ? null : unidad.codigo)}
+          >
             {siguiendo === unidad.codigo ? 'Dejar de seguir' : 'Seguir en el mapa'}
           </Boton>
         )}
         {!averiada &&
           !pendiente &&
           (admision.admite ? (
-            <button type="button" onClick={() => onRegistrarAveria(unidad.codigo)} className="font-medium text-critical-600 hover:underline">
+            <Boton variante="peligro-secundario" tamano="sm" className="ml-auto" onClick={() => onRegistrarAveria(unidad.codigo)}>
               Registrar avería
-            </button>
+            </Boton>
           ) : (
-            <span className="text-neutral-600">{admision.motivo}</span>
+            <span className="ml-auto text-neutral-600">{admision.motivo}</span>
           ))}
       </Acciones>
     </>
@@ -478,6 +546,7 @@ const DetalleAlmacen: React.FC<{ codigo: string } & PropsDetalle> = ({
   const nivel = estado?.nivelStock ?? null;
   const conStock = !central && estado?.stock != null && estado.capacidad != null && nivel !== null;
   const fraccion = conStock ? (estado.stock as number) / (estado.capacidad as number) : 0;
+  const stockBajo = Boolean(estado?.stockBajo);
   const salieron = datos.flota.filter((u) => u.origen === almacen.id && fueraDelAlmacen(u));
   return (
     <>
@@ -486,13 +555,19 @@ const DetalleAlmacen: React.FC<{ codigo: string } & PropsDetalle> = ({
         onCerrar={onCerrar}
         titulo={`Almacén ${almacen.nombre}`}
         estado={central ? 'Central' : 'Intermedio'}
+        estadoTono={stockBajo ? 'critico' : 'neutro'}
         etiquetaVolver={etiquetaVolver}
       />
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="p-3 border-b border-neutral-200">
           {conStock && nivel ? (
-            <div className={`border rounded-control px-3 pt-2 pb-2.5 flex flex-col gap-2 ${BORDE_STOCK[nivel]}`}>
-              <div className="flex items-center justify-between">
+            <div
+              className={cn(
+                'border rounded-control px-3 pt-2 pb-2.5 flex flex-col gap-2',
+                stockBajo ? 'border-critical-600/40 bg-critical-50' : BORDE_STOCK[nivel],
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex flex-col">
                   <span className="flex items-center gap-2 text-body-sm text-neutral-600">
                     <MarcaSemaforo nivel={nivel} stock /> stock
@@ -506,56 +581,61 @@ const DetalleAlmacen: React.FC<{ codigo: string } & PropsDetalle> = ({
                   <span className="text-neutral-600">{NOMBRE_STOCK[nivel]}</span>
                 </div>
               </div>
-              <div className="h-1 bg-neutral-200 rounded-full overflow-hidden">
+              <div className="h-2 bg-neutral-200 rounded-full overflow-hidden">
                 <div className={`h-full rounded-full ${FONDO_STOCK[nivel]}`} style={{ width: `${Math.min(100, fraccion * 100)}%` }} />
               </div>
-              {estado.stockBajo && (
-                <p role="status" className="text-body-sm font-medium text-neutral-900">
-                  ! {alertaStockBajo()}: se repone a las 23:59.
+              {stockBajo && (
+                <p role="status" className="text-body-sm font-medium text-critical-700">
+                  ! {alertaStockBajo()} · recarga a las 23:59
                 </p>
               )}
             </div>
           ) : (
-            <p className="text-body-sm text-neutral-600">
-              {central ? 'Stock ilimitado: abastece a toda la red y no se agota.' : 'Sin datos de stock en este momento.'}
-            </p>
+            <div className="rounded-control border border-neutral-200 bg-neutral-50 px-3 py-2 flex flex-col gap-0.5">
+              <span className="text-title leading-6 text-neutral-900">{central ? 'Sin tope' : '—'}</span>
+              <span className="text-body-sm text-neutral-600">
+                {central ? 'Abastece a toda la red y no se agota.' : 'Sin datos de stock en este momento.'}
+              </span>
+            </div>
           )}
         </div>
-        <div className="py-1 border-b border-neutral-200">
+        <div className="py-1.5 border-b border-neutral-200 flex flex-col gap-0.5">
           <Dato etiqueta="Ubicación" valor={`(${almacen.ubicacion.x},${almacen.ubicacion.y})`} />
-          {!central && <Dato etiqueta="Recarga" valor="a su capacidad, cada día a las 23:59" />}
+          {!central && <Dato etiqueta="Recarga" valor="Automática a su capacidad (23:59)" />}
           <Dato etiqueta="Unidades en ruta desde aquí" valor={salieron.length} />
         </div>
         <EnviosAlmacen almacen={almacen.id} onSeleccionar={onSeleccionar} />
-        <section className="px-3 pt-2.5 pb-1.5 flex flex-col gap-1.5">
+        <section className="px-3 pt-2.5 pb-2 flex flex-col gap-1.5">
           <TituloSeccion derecha={salieron.length > 0 ? salieron.length : undefined}>Unidades que salieron de aquí</TituloSeccion>
           {salieron.length === 0 && <p className="text-body-sm text-neutral-600">Ninguna unidad en ruta salió de este almacén.</p>}
-          {salieron.map((u) => (
-            <button
-              key={u.codigo}
-              type="button"
-              onClick={() => onSeleccionar({ tipo: 'vehiculo', codigo: u.codigo })}
-              className="h-6 flex items-center gap-2 text-body-sm hover:bg-neutral-50 -mx-1 px-1 rounded"
-            >
-              <span className="font-semibold text-neutral-900">{nombreUnidad(u)}</span>
-              {u.estado === 'AVERIADA' ? (
-                <span className="text-critical-600">averiada</span>
-              ) : (
-                <span className="tabular-nums text-neutral-600">
-                  {u.carga}/{u.capacidad} · {u.paradas.length} {u.paradas.length === 1 ? 'parada' : 'paradas'}
-                </span>
-              )}
-              <span className="ml-auto text-neutral-600" aria-hidden="true">
-                ›
-              </span>
-            </button>
-          ))}
+          <div className="flex flex-col">
+            {salieron.map((u) => (
+              <button
+                key={u.codigo}
+                type="button"
+                onClick={() => onSeleccionar({ tipo: 'vehiculo', codigo: u.codigo })}
+                className="min-h-8 py-1.5 flex items-center gap-2 text-body-sm border-b border-neutral-100 last:border-b-0 hover:bg-neutral-50 -mx-1 px-1 rounded-control"
+              >
+                <span className="font-semibold text-neutral-900">{nombreUnidad(u)}</span>
+                {u.estado === 'AVERIADA' ? (
+                  <span className="font-medium text-critical-700">
+                    Averiada{u.averia ? ` · tipo ${u.averia.tipo}` : ''}
+                  </span>
+                ) : (
+                  <span className="tabular-nums text-neutral-600">
+                    {u.carga}/{u.capacidad} · {u.paradas.length} {u.paradas.length === 1 ? 'parada' : 'paradas'}
+                  </span>
+                )}
+                <ChevronRight className="ml-auto size-4 shrink-0 text-neutral-400" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
         </section>
       </div>
       <Acciones>
-        <button type="button" onClick={() => onCentrar(almacen.ubicacion)} className="font-medium text-primary-600 hover:underline">
+        <Boton variante="secundario" tamano="sm" onClick={() => onCentrar(almacen.ubicacion)}>
           Centrar en el mapa
-        </button>
+        </Boton>
       </Acciones>
     </>
   );
@@ -620,16 +700,22 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
           type="button"
           onClick={volverAEstado}
           aria-label="Volver a Estado"
-          className="min-h-7 shrink-0 self-start px-3 font-sans text-body-sm text-primary-600 hover:underline"
+          className="inline-flex min-h-7 max-sm:min-h-11 shrink-0 self-start items-center gap-0.5 px-3 font-sans text-body-sm font-medium text-primary-600 hover:underline"
         >
-          ‹ Estado
+          <ChevronLeft className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>Estado</span>
         </button>
       )}
       {!esDetalle && !enColumna && (
         <div className="h-9 px-3 flex items-center border-b border-neutral-200 shrink-0">
           <h2 className="font-sans text-title-sm text-neutral-900">{TITULO_PESTANA[seleccion.tipo]}</h2>
-          <button type="button" onClick={onCerrar} aria-label="Cerrar panel" className="ml-auto size-6 rounded-control text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900">
-            ✕
+          <button
+            type="button"
+            onClick={onCerrar}
+            aria-label="Cerrar panel"
+            className="ml-auto flex size-7 max-sm:size-11 items-center justify-center rounded-control text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+          >
+            <X className="size-4" aria-hidden="true" />
           </button>
         </div>
       )}

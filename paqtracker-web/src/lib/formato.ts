@@ -9,6 +9,9 @@ export const formatearAntiguedad = (segundos: number) => (segundos < 60 ? `${seg
 /** 94.25 → "94,3 %"; recibe un porcentaje de 0 a 100. */
 export const formatearPorcentaje = (valor: number) => `${valor.toFixed(1).replace('.', ',')} %`;
 
+/** "12 km", "3,5 km". */
+export const formatearKm = (km: number) => `${(Math.round(km * 10) / 10).toString().replace('.', ',')} km`;
+
 /** "HH:MM" de una fecha. */
 export const formatearHora = (fecha: Date) => `${dosDigitos(fecha.getHours())}:${dosDigitos(fecha.getMinutes())}`;
 

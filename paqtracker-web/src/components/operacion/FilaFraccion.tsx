@@ -1,6 +1,8 @@
 import React from 'react';
+import { ChevronRight } from 'lucide-react';
 import { ALMACENES } from '../../config/dominio';
-import { MARCA_ESTADO_FRACCION, NOMBRE_ESTADO_FRACCION } from '../../config/glosario';
+import { NOMBRE_ESTADO_FRACCION } from '../../config/glosario';
+import { cn } from '../../lib/clases';
 import { minutosEntre } from '../../lib/envios';
 import { formatearDuracion, formatearHora } from '../../lib/formato';
 import type { Coordenada } from '../../types/domain';
@@ -17,6 +19,13 @@ const COLOR_ESTADO: Record<EstadoFraccion, string> = {
   EN_CAMINO: 'text-primary-600',
   ENTREGADA: 'text-ok-700',
   LIBERADA: 'text-neutral-600',
+};
+
+const PUNTO_ESTADO: Record<EstadoFraccion, string> = {
+  PROGRAMADA: 'border border-neutral-500 bg-superficie',
+  EN_CAMINO: 'bg-primary-600',
+  ENTREGADA: 'bg-ok-600',
+  LIBERADA: 'border border-neutral-400 bg-neutral-200',
 };
 
 const nombreAlmacen = (id: Fraccion['origen']) => ALMACENES.find((a) => a.id === id)?.nombre ?? id;
@@ -53,32 +62,35 @@ interface FilaFraccionProps {
 export const FilaFraccion: React.FC<FilaFraccionProps> = ({ fraccion: f, total, contexto, ahora, destino, resaltada = false, completa = false, onElegir }) => {
   const contenido = (
     <>
-      <span className="flex items-center gap-1.5 w-full">
-        <span aria-hidden="true" className={`w-3.5 text-center ${COLOR_ESTADO[f.estado]}`}>
-          {MARCA_ESTADO_FRACCION[f.estado]}
-        </span>
+      <span className="col-start-1 row-start-1 flex items-center gap-1.5 min-w-0">
+        <span aria-hidden="true" className={cn('size-2 rounded-full shrink-0', PUNTO_ESTADO[f.estado])} />
         <span className="tabular-nums font-semibold text-neutral-900">{total > 1 ? f.codigo : f.pedido}</span>
         <span className="tabular-nums text-neutral-600 truncate">
           · {f.cantidad} paq. · {f.unidad}
         </span>
-        <span className={`ml-auto whitespace-nowrap ${COLOR_ESTADO[f.estado]}`}>{NOMBRE_ESTADO_FRACCION[f.estado]}</span>
+        <span className={cn('ml-auto whitespace-nowrap font-medium', COLOR_ESTADO[f.estado])}>{NOMBRE_ESTADO_FRACCION[f.estado]}</span>
       </span>
-      <span className={`pl-5 text-body-sm text-neutral-600 tabular-nums ${completa ? '' : 'truncate'}`}>{segundaLinea(f, contexto, ahora, destino)}</span>
+      {onElegir && <ChevronRight className="col-start-2 row-start-1 row-span-2 size-4 shrink-0 self-center text-neutral-400" aria-hidden="true" />}
+      <span className={cn('col-start-1 row-start-2 pl-3.5 text-body-sm text-neutral-600 tabular-nums', completa ? '' : 'truncate')}>
+        {segundaLinea(f, contexto, ahora, destino)}
+      </span>
     </>
   );
-  const base = 'w-full py-1 -mx-1 px-1 rounded flex flex-col gap-px text-left text-body-sm';
+  const base = cn(
+    'w-full py-1.5 -mx-1 px-1.5 rounded-control grid items-center gap-x-1.5 gap-y-0.5 text-left text-body-sm',
+    onElegir ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1',
+  );
   return (
-    <li data-fraccion={f.codigo} aria-current={resaltada ? 'true' : undefined}>
+    <li data-fraccion={f.codigo} aria-current={resaltada ? 'true' : undefined} className="border-b border-neutral-100 last:border-b-0">
       {onElegir ? (
         <button
           type="button"
           onClick={() => onElegir(f)}
-          className={`${base} ${resaltada ? 'bg-primary-50 ring-1 ring-primary-600' : 'hover:bg-neutral-50'}`}
+          className={cn(base, resaltada ? 'bg-primary-50 ring-1 ring-primary-600' : 'hover:bg-neutral-50 transition')}
         >
           {contenido}
         </button>
       ) : (
-        // Solo lectura (detalle de Pedidos): sin acción, no se presenta como botón.
         <div className={base}>{contenido}</div>
       )}
     </li>

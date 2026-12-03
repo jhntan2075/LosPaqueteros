@@ -96,8 +96,8 @@ describe('Rúbrica · tiempos de la simulación', () => {
       ['Fecha y hora simulada', 'Tiempo simulado transcurrido', 'Tiempo real transcurrido / Restante'].forEach((etiqueta) =>
         expect(tiempos.getByText(etiqueta)).toBeTruthy(),
       );
-      // El reloj simulado usa un tamaño mayor que el resto (18 px frente a 11–14 px).
-      expect(tiempos.getByText(/6 ene 2026/).classList.contains('text-title')).toBe(true);
+      // El reloj simulado usa el mayor tamaño del bloque (14 px frente a 11–13 px), alineado con Operación diaria.
+      expect(tiempos.getByText(/6 ene 2026/).classList.contains('text-title-sm')).toBe(true);
       // Y el avance de la corrida en días, en la franja.
       expect(screen.getByRole('progressbar', { name: 'Avance de la corrida' }).getAttribute('aria-valuenow')).toBe('22');
     } finally {
@@ -141,10 +141,10 @@ describe('Rúbrica · C16 · presentación de los tiempos', () => {
     expect(simulado.getByText('Tiempo simulado transcurrido')).toBeTruthy();
     expect(real.getByText('Fecha y hora real')).toBeTruthy();
     expect(real.getByText('Tiempo real transcurrido / Restante')).toBeTruthy();
-    // Etiquetas 11 px < transcurridos 13 px < fecha-hora real 14 px < fecha-hora simulada 18 px (tokens de la escala).
+    // Etiquetas 11 px < transcurridos 12 px < fecha-hora real 13 px < fecha-hora simulada 14 px (tokens de la escala).
     expect(simulado.getByText('Fecha y hora simulada').classList.contains('text-caption')).toBe(true);
-    expect(simulado.getByText(/1 d 02 h/).classList.contains('text-body')).toBe(true);
-    expect(real.getByText(/\d{4} · \d{2}:\d{2}:\d{2}/).classList.contains('text-title-sm')).toBe(true);
-    expect(simulado.getByText(/6 ene 2026/).classList.contains('text-title')).toBe(true);
+    expect(simulado.getByText(/1 d 02 h/).classList.contains('text-body-sm')).toBe(true);
+    expect(real.getByText(/\d{4} · \d{2}:\d{2}:\d{2}/).classList.contains('text-body')).toBe(true);
+    expect(simulado.getByText(/6 ene 2026/).classList.contains('text-title-sm')).toBe(true);
   });
 });

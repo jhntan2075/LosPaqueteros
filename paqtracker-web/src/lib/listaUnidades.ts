@@ -1,3 +1,4 @@
+import { UNIDADES } from '../config/dominio';
 import type { UnidadOperacion } from '../types/operacion';
 
 // Orden, búsqueda y filtro de la lista de unidades del panel (E06–E09, E11, E13–E17). Funciones puras: la
@@ -97,4 +98,13 @@ export function enRangosKm(u: UnidadOperacion, rangos: ReadonlySet<IdRangoKm>): 
   if (rangos.size === 0) return true;
   const km = kmAlDestino(u);
   return km !== null && RANGOS_KM.some((r) => rangos.has(r.id) && km >= r.desde && km < r.hasta);
+}
+
+/** Búsqueda instantánea por código (`A-01`) o tipo de unidad (`auto`, `moto`, `bicicleta`/`bici`). */
+export function coincideUnidad(u: Pick<UnidadOperacion, 'codigo' | 'tipo'>, termino: string): boolean {
+  const q = termino.trim().toLowerCase();
+  if (q === '') return true;
+  const nombreTipo = UNIDADES[u.tipo].nombre.toLowerCase();
+  const aliasTipo = u.tipo === 'BICICLETA' ? 'bici' : '';
+  return u.codigo.toLowerCase().includes(q) || nombreTipo.includes(q) || (aliasTipo !== '' && aliasTipo.includes(q));
 }

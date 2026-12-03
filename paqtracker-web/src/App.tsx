@@ -67,8 +67,9 @@ export default function App() {
   const segundosActualizado = useSegundosDesde(diaADia.recibidoEnMs);
 
   const conectado = useConexionStomp();
-  // Hueco de la barra superior donde la corrida de Simulación pinta sus relojes.
+  // Hueco de la barra superior donde la corrida de Simulación pinta sus relojes, solo cuando hay corrida abierta.
   const [ranuraRelojes, setRanuraRelojes] = useState<HTMLElement | null>(null);
+  const [corridaActiva, setCorridaActiva] = useState(false);
   const sinDatos = <EstadoConexion titulo="Operación día a día" error={diaADia.error} />;
   // En Simulación manda el reloj de la corrida: el del día a día se oculta para no mostrar dos relojes.
   const relojDiaADia = datos && tabActiva !== 'simulacion' ? datos.reloj : null;
@@ -83,7 +84,7 @@ export default function App() {
             relojSimulado={relojDiaADia ? formatearFechaLarga(relojDiaADia) : undefined}
             turno={relojDiaADia ? turnoVigente(relojDiaADia).actual : undefined}
             conectado={conectado}
-            ranuraRelojes={setRanuraRelojes}
+            ranuraRelojes={corridaActiva ? setRanuraRelojes : undefined}
           />
 
           <ContextoRanuraRelojes.Provider value={ranuraRelojes}>
@@ -118,7 +119,7 @@ export default function App() {
 
                 {/* Simulación queda montada aunque se cambie de pestaña: la corrida elegida no se pierde */}
                 <div className={tabActiva === 'simulacion' ? 'flex-1 flex flex-col min-h-0 min-w-0' : 'hidden'}>
-                  <ModuloSimulacion />
+                  <ModuloSimulacion onCorridaActiva={setCorridaActiva} />
                 </div>
 
                 {tabActiva === 'metricas' && (datos ? <ModuloMetricas datos={datos} /> : sinDatos)}

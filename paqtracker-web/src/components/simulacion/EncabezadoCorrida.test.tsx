@@ -140,6 +140,7 @@ describe('EncabezadoCorrida', () => {
       );
       expect(within(hueco).getByRole('region', { name: 'Simulado' })).toBeTruthy();
       expect(within(hueco).getByRole('region', { name: 'Real' })).toBeTruthy();
+      expect(within(hueco).getByRole('group', { name: 'Tiempos de la corrida' }).className).toContain('h-10');
       expect(container.querySelector('[data-tiempos]')).toBeNull();
     } finally {
       hueco.remove();

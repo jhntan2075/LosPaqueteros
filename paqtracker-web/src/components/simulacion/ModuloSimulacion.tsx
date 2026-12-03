@@ -14,12 +14,23 @@ import { ResultadoHistorico } from './ResultadoHistorico';
 // compartir o recargar y abre esa misma corrida directamente, sin pasar por la lista — "cualquier
 // dispositivo puede ver cualquier corrida" vale también para quien todavía no tiene la pestaña abierta.
 
-export const ModuloSimulacion: React.FC = () => {
+interface ModuloSimulacionProps {
+  onCorridaActiva?: (activa: boolean) => void;
+}
+
+export const ModuloSimulacion: React.FC<ModuloSimulacionProps> = ({ onCorridaActiva }) => {
   const [ejecucionId, fijarEjecucionId] = useParametroUrl('ejecucion');
   const [ejecucion, setEjecucion] = useState<EjecucionApi | null>(null);
+  const [enInforme, setEnInforme] = useState(false);
   // El error queda con el id al que corresponde: así no hace falta limpiarlo a mano al cambiar de id,
   // solo se muestra mientras sigue siendo el que está en la URL (ver `errorActual` más abajo).
   const [error, setError] = useState<{ id: string; mensaje: string } | null>(null);
+
+  const corridaActiva = Boolean(ejecucion && !ejecucion.historica && !enInforme);
+  useEffect(() => {
+    onCorridaActiva?.(corridaActiva);
+  }, [corridaActiva, onCorridaActiva]);
+  useEffect(() => () => onCorridaActiva?.(false), [onCorridaActiva]);
 
   // La URL trae un id que el estado local todavía no tiene: llegada directa al enlace, o recarga de
   // la página con una corrida abierta. Se busca una sola vez por id (si cambia a otro, se busca de nuevo).
@@ -42,10 +53,12 @@ export const ModuloSimulacion: React.FC = () => {
   const errorActual = error?.id === ejecucionId ? error.mensaje : null;
 
   const abrir = (nueva: EjecucionApi) => {
+    setEnInforme(false);
     setEjecucion(nueva);
     fijarEjecucionId(nueva.id, { empujar: true });
   };
   const salir = () => {
+    setEnInforme(false);
     setEjecucion(null);
     fijarEjecucionId(null, { empujar: true });
   };
@@ -83,5 +96,5 @@ export const ModuloSimulacion: React.FC = () => {
   if (ejecucion.historica) {
     return <ResultadoHistorico ejecucion={ejecucion} onSalir={salir} />;
   }
-  return <CorridaSimulacion key={ejecucion.id} ejecucion={ejecucion} onSalir={salir} />;
+  return <CorridaSimulacion key={ejecucion.id} ejecucion={ejecucion} onSalir={salir} onCambioInforme={setEnInforme} />;
 };

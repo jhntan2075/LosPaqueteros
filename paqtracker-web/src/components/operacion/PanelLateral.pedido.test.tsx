@@ -173,3 +173,37 @@ describe('Volver desde un detalle', () => {
     expect(panel().getByRole('heading', { name: 'Almacén Central' })).toBeTruthy();
   });
 });
+
+describe('Mejoras de detalles (vehículo, almacén y fracciones)', () => {
+  it('en Vehículo: Posición queda fuera del tablist, Ruta muestra tramo y distancia, y Entregando ahora navega al pedido', () => {
+    const a01 = mensajeRubrica().unidades!.find((u) => u.codigo === 'A-01')!;
+    const servicio = { ...a01.tramoEnCurso!, tipo: 'SERVICIO' as const, origen: { x: 27, y: 24 }, destino: { x: 27, y: 24 }, camino: [{ x: 27, y: 24 }] };
+    montarOperacion({
+      datos: datosCon({ a01: { ubicacionActual: { x: 27, y: 24 }, tramoEnCurso: servicio, rutaRestante: [{ x: 27, y: 24 }] } }),
+    });
+    tocar(objetoMapa(document.body, 'vehiculo:A-01')!);
+
+    const tablist = panel().getByRole('tablist', { name: 'Detalle de unidad' });
+    expect(tablist.textContent).not.toContain('Posición');
+    expect(panel().getByText('Posición (27,24)')).toBeTruthy();
+
+    fireEvent.click(panel().getByRole('button', { name: '#1001' }));
+    expect(panel().getByRole('heading', { name: 'Pedido #1001' })).toBeTruthy();
+
+    fireEvent.click(panel().getByRole('button', { name: 'Volver a A-01' }));
+    fireEvent.click(panel().getByRole('tab', { name: 'Ruta' }));
+    expect(panel().getByRole('region', { name: 'Estado de la ruta' }).textContent).toContain('Tramo actual');
+    expect(panel().getByRole('region', { name: 'Recorrido planificado' }).textContent).toContain('1 nodo');
+  });
+
+  it('en Almacén: Central muestra Sin tope, Intermedio 2 resalta stock bajo y EnviosAlmacen no usa ⏱ ↗ ✓', () => {
+    const { container } = montarOperacion();
+    tocar(objetoMapa(container, 'almacen:CENTRAL')!);
+    expect(panel().getByText('Sin tope')).toBeTruthy();
+
+    tocar(objetoMapa(container, 'almacen:INTERMEDIO_2')!);
+    expect(panel().getByText(/recarga a las 23:59/)).toBeTruthy();
+    expect(panel().getByText('Automática a su capacidad (23:59)')).toBeTruthy();
+    expect(panel().getByRole('region', { name: 'Envíos del almacén' }).textContent).not.toMatch(/[↗⏱✓↺]/);
+  });
+});

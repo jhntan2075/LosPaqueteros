@@ -45,3 +45,40 @@ export const FilaConBarra: React.FC<{
     <div className={clases}>{contenido}</div>
   );
 };
+
+export const Subpestanas = <T extends string>({
+  opciones,
+  activa,
+  onCambiar,
+  etiqueta,
+  derecha,
+}: {
+  opciones: { valor: T; etiqueta: string }[];
+  activa: T;
+  onCambiar: (valor: T) => void;
+  etiqueta: string;
+  derecha?: React.ReactNode;
+}) => (
+  <div className="px-3 flex items-center gap-3 border-b border-neutral-200 bg-superficie shrink-0">
+    <div className="flex flex-1 min-w-0 items-center gap-3.5 overflow-x-auto text-body-sm" role="tablist" aria-label={etiqueta}>
+      {opciones.map(({ valor, etiqueta: texto }) => {
+        const seleccionada = activa === valor;
+        return (
+          <button
+            key={valor}
+            type="button"
+            role="tab"
+            aria-selected={seleccionada}
+            onClick={() => onCambiar(valor)}
+            className={`h-8 whitespace-nowrap border-b-2 font-sans transition-colors ${
+              seleccionada ? 'border-primary-600 font-semibold text-neutral-900' : 'border-transparent text-neutral-600 hover:text-neutral-900'
+            }`}
+          >
+            {texto}
+          </button>
+        );
+      })}
+    </div>
+    {derecha && <span className="shrink-0 tabular-nums text-body-sm text-neutral-600 whitespace-nowrap">{derecha}</span>}
+  </div>
+);
