@@ -81,10 +81,11 @@ const enviarJson = <T>(ruta: string, cuerpo?: unknown) =>
     body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
   });
 
-const subirArchivo = (ruta: string, archivo: File, mes: string, lote?: string) => {
+const subirArchivo = (ruta: string, archivo: File, mes: string | null, lote?: string) => {
   const formulario = new FormData();
   formulario.append('file', archivo);
-  formulario.append('mes', mes);
+  // El plan de mantenimiento trae sus fechas en cada línea: no lleva mes.
+  if (mes !== null) formulario.append('mes', mes);
   // Con lote, el servidor agrega este mes al lote ya subido en lugar de crear uno nuevo.
   if (lote) formulario.append('lote', lote);
   return solicitar<ImportacionApi>(ruta, { method: 'POST', body: formulario });
@@ -152,6 +153,8 @@ export const clienteApi = {
   subirVentas: (archivo: File, mes: string, lote?: string) => subirArchivo('/archivos/pedidos', archivo, mes, lote),
   subirBloqueos: (archivo: File, mes: string, lote?: string) =>
     subirArchivo('/archivos/bloqueos', archivo, mes, lote),
+  /** Plan de mantenimiento preventivo opcional (mant.preventivo*.txt); con lote, se agrega a los ya subidos. */
+  subirMantenimiento: (archivo: File, lote?: string) => subirArchivo('/archivos/mantenimiento', archivo, null, lote),
 };
 
 /** Estado de la sesión que devuelve GET /api/sesion. */

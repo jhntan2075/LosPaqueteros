@@ -238,18 +238,17 @@ describe('Rúbrica · MAPA · unidades de transporte', () => {
     }
   });
 
-  it('C28 · la carga de la unidad se ve en números en el mapa y en porcentaje al pasar el mouse', () => {
+  it('C28 · la carga de la unidad se ve en números y porcentaje al pasar el mouse', () => {
     const { container } = montarOperacion();
     const a01 = objetoMapa(container, 'vehiculo:A-01')!;
-    expect(a01.textContent).toContain('20/24');
     pasarMouse(a01);
     expect(tooltip()).toContain('Carga 20/24 · 83 %');
   });
 
-  it('revisión 5D · el rótulo de cada unidad lleva su código, para identificarla sin pasar el mouse', () => {
+  it('revisión 5D · el rótulo de cada unidad lleva solo su código, para identificarla sin pasar el mouse', () => {
     const { container } = montarOperacion();
-    expect(objetoMapa(container, 'vehiculo:A-01')!.textContent).toContain('A-01 · 20/24');
-    expect(objetoMapa(container, 'vehiculo:M-01')!.textContent).toContain('M-01 · 8/8');
+    expect(objetoMapa(container, 'vehiculo:A-01')!.querySelector('[data-rotulo-unidad] text')!.textContent).toBe('A-01');
+    expect(objetoMapa(container, 'vehiculo:M-01')!.querySelector('[data-rotulo-unidad] text')!.textContent).toBe('M-01');
   });
 
   it('revisión 5D · el tooltip del destino da la hora máxima de entrega, los paquetes que faltan y quién llega', () => {
@@ -277,11 +276,12 @@ describe('Rúbrica · MAPA · unidades de transporte', () => {
     expect(color(7)).toBe(COLOR_SEMAFORO.AMBAR);
     expect(color(9)).toBe(COLOR_SEMAFORO.ROJO);
     expect(color(0, 'AVERIADA')).toBe(COLOR_AVERIADA_SIN_TIPO);
-    // En el mapa, la barra de carga de A-01 (83 %) es ámbar y la de M-01 (100 %) roja.
+    // En el mapa, el ícono de A-01 (83 %) es ámbar y el de M-01 (100 %) rojo.
     const { container } = montarOperacion();
-    const barra = (codigo: string) => objetoMapa(container, `vehiculo:${codigo}`)!.querySelectorAll('rect')[1].getAttribute('fill');
-    expect(barra('A-01')).toBe(COLOR_SEMAFORO.AMBAR);
-    expect(barra('M-01')).toBe(COLOR_SEMAFORO.ROJO);
+    const iconoEnMapa = (codigo: string) =>
+      decodeURIComponent(objetoMapa(container, `vehiculo:${codigo}`)!.querySelector('image:not([href*="halo"])')!.getAttribute('href')!);
+    expect(iconoEnMapa('A-01')).toContain(COLOR_SEMAFORO.AMBAR);
+    expect(iconoEnMapa('M-01')).toContain(COLOR_SEMAFORO.ROJO);
     // Una unidad vacía en ruta lleva el ícono hueco (cuerpo blanco, contorno gris); averiada sigue en rojo.
     const icono = (estado: 'EN_RUTA' | 'AVERIADA') =>
       decodeURIComponent(iconoDeUnidad({ tipo: 'BICICLETA', estado, carga: 0, capacidad: 4 }).href);

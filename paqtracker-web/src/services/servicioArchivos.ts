@@ -2,16 +2,21 @@ import { clienteApi } from './clienteApi';
 import type { ArchivoCargado, TipoArchivo } from '../types/simulacion';
 
 // Archivos de entrada de una simulación. Se suben a paqtracker-api, que los valida línea por línea
-// (CU-02) con el mismo lector del planificador y los guarda solo si no tienen errores. Pedidos y bloqueos
-// quedan en la base como un lote que usa solo la corrida que se crea con él; un lote reúne varios meses,
-// un archivo por mes. Cada archivo corresponde a un mes:
-//   pedidos:  ventas.YYYYMM.txt    líneas ##d##h##m:x,y,cCLIENTE,cantidad,plazoHoras
-//   bloqueos: bloqueo.YYMM.txt     líneas ##d##h##m-##d##h##m:x1,y1,x2,y2[,...]
+// (CU-02) con el mismo lector del planificador y los guarda solo si no tienen errores. Pedidos, bloqueos y
+// mantenimiento quedan en la base como un lote que usa solo la corrida que se crea con él; un lote reúne
+// varios archivos. Pedidos y bloqueos llevan uno por mes; el mantenimiento trae la fecha en cada línea:
+//   pedidos:       ventas.YYYYMM.txt          líneas ##d##h##m:x,y,cCLIENTE,cantidad,plazoHoras
+//   bloqueos:      bloqueo.YYMM.txt           líneas ##d##h##m-##d##h##m:x1,y1,x2,y2[,...]
+//   mantenimiento: mant.preventivo*.txt       líneas aaaammdd:TA01 (opcional; sin él, el plan del sistema)
 
 export const NOMBRE_REGISTRO: Record<TipoArchivo, { singular: string; plural: string }> = {
   pedidos: { singular: 'pedido', plural: 'pedidos' },
   bloqueos: { singular: 'bloqueo', plural: 'bloqueos' },
+  mantenimiento: { singular: 'mantenimiento', plural: 'mantenimientos' },
 };
+
+/** Tipos cuyos archivos van uno por mes; el mantenimiento se distingue por el nombre del archivo. */
+export const ARCHIVO_POR_MES: Record<TipoArchivo, boolean> = { pedidos: true, bloqueos: true, mantenimiento: false };
 
 /**
  * Mes (YYYYMM) de un archivo: del nombre si sigue la convención (ventas.202703.txt, bloqueo.2703.txt
@@ -26,12 +31,20 @@ export function mesDeArchivo(nombre: string, respaldo: string | null): string | 
 }
 
 /**
- * Sube el archivo de un mes. Sin lote, el servidor crea uno nuevo; con lote, agrega el mes a ese lote para que
- * la simulación reciba varios meses (rechaza un mes que el lote ya trae).
+ * Sube un archivo. Sin lote, el servidor crea uno nuevo; con lote, agrega el archivo a ese lote para que la
+ * simulación reciba varios (rechaza un mes, o un mantenimiento, que el lote ya trae). El mes no se usa en el
+ * mantenimiento.
  */
 export async function subirArchivo(tipo: TipoArchivo, archivo: File, mes: string, lote?: string | null): Promise<ArchivoCargado> {
-  const subir = tipo === 'pedidos' ? clienteApi.subirVentas : clienteApi.subirBloqueos;
-  const respuesta = lote ? await subir(archivo, mes, lote) : await subir(archivo, mes);
+  const respuesta =
+    tipo === 'mantenimiento'
+      ? lote
+        ? await clienteApi.subirMantenimiento(archivo, lote)
+        : await clienteApi.subirMantenimiento(archivo)
+      : await (async () => {
+          const subir = tipo === 'pedidos' ? clienteApi.subirVentas : clienteApi.subirBloqueos;
+          return lote ? subir(archivo, mes, lote) : subir(archivo, mes);
+        })();
   return {
     nombre: archivo.name,
     mes: respuesta.mes,

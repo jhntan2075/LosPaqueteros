@@ -14,6 +14,8 @@ import pe.pucp.paqtracker.modulos.difusion.aplicacion.servicio.CodigosFlota;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.servicio.ServicioDifusion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.DatosEscenario;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoMantenimiento;
+import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoMantenimiento.MantenimientoFuente;
+import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoMantenimientoSubido;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoPedidos;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.RepositorioEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.TipoEscenario;
@@ -50,6 +52,7 @@ public class FabricaMotorEjecucion {
     private final FuenteParametrosDominio parametros;
     private final PuertoPedidos pedidos;
     private final PuertoMantenimiento mantenimiento;
+    private final PuertoMantenimientoSubido mantenimientoSubido;
     private final JsonMapper json;
     private final Clock relojPared;
 
@@ -62,13 +65,15 @@ public class FabricaMotorEjecucion {
      * @param parametros            parametros del dominio vigentes, que cada ejecucion copia al crearse
      * @param pedidos               pedidos guardados, donde el dia a dia escribe su avance
      * @param mantenimiento         plan de mantenimiento preventivo guardado
+     * @param mantenimientoSubido   planes de mantenimiento subidos para una simulacion
      * @param json                  serializacion de los parametros que se guardan con cada ejecucion
      * @param relojPared            reloj real
      */
     public FabricaMotorEjecucion(ServicioPlanificacion servicioPlanificacion, ServicioDifusion servicioDifusion,
                                  RepositorioEjecucion repositorio, PropiedadesDominio propiedades,
                                  FuenteRangosSemaforo semaforo, FuenteParametrosDominio parametros,
-                                 PuertoPedidos pedidos, PuertoMantenimiento mantenimiento, JsonMapper json,
+                                 PuertoPedidos pedidos, PuertoMantenimiento mantenimiento,
+                                 PuertoMantenimientoSubido mantenimientoSubido, JsonMapper json,
                                  Clock relojPared) {
         this.servicioPlanificacion = servicioPlanificacion;
         this.servicioDifusion = servicioDifusion;
@@ -78,6 +83,7 @@ public class FabricaMotorEjecucion {
         this.parametros = parametros;
         this.pedidos = pedidos;
         this.mantenimiento = mantenimiento;
+        this.mantenimientoSubido = mantenimientoSubido;
         this.json = json;
         this.relojPared = relojPared;
     }
@@ -106,7 +112,7 @@ public class FabricaMotorEjecucion {
         SimulacionEnCurso simulacion = servicioPlanificacion.prepararSimulacion(new SolicitudPreparacionSimulacion(
                 datos.pedidos(), datos.bloqueos(), configuracion.algoritmo(), propiedades.planificador().semilla(),
                 configuracion.saMinutos(), detenerEnColapso, configuracion.flota(), parametros.vigentes(),
-                mantenimientosEntre(lineaTiempo, lineaTiempo.aFecha(0).toLocalDate(),
+                mantenimientosEntre(lineaTiempo, datos.loteMantenimiento(), lineaTiempo.aFecha(0).toLocalDate(),
                         lineaTiempo.aFecha(datos.horizonte()).toLocalDate())));
         int primerIdLibre = datos.pedidos().stream().mapToInt(Pedido::getId).max().orElse(-1) + 1;
         SeguimientoPedidos seguimiento = new SeguimientoPedidos(datos.lineaTiempo(), semaforo,
@@ -122,7 +128,7 @@ public class FabricaMotorEjecucion {
                 crearEjecutor(configuracion.id()));
         if (tramos != null) {
             motor.fijarAmpliador(ampliadorPorTramos(simulacion, lineaTiempo, datos.horizonte(),
-                    configuracion.dias(), tramos));
+                    configuracion.dias(), tramos, datos.loteMantenimiento()));
         }
         return motor;
     }
@@ -132,7 +138,8 @@ public class FabricaMotorEjecucion {
      * del plan guardado. Se detiene en el primer tramo sin pedidos, que marca el fin de los datos.
      */
     private AmpliadorHorizonte ampliadorPorTramos(SimulacionEnCurso simulacion, LineaTiempo lineaTiempo,
-                                                  int horizonteInicial, int diasPorTramo, FuenteTramos tramos) {
+                                                  int horizonteInicial, int diasPorTramo, FuenteTramos tramos,
+                                                  String loteMantenimiento) {
         LocalDate[] ultimoCubierto = {lineaTiempo.aFecha(horizonteInicial - 1).toLocalDate()};
         return horizonteActual -> {
             int nuevoHorizonte = horizonteActual + Math.max(1, diasPorTramo) * MINUTOS_DIA;
@@ -144,7 +151,7 @@ public class FabricaMotorEjecucion {
                 return Optional.empty();
             }
             servicioPlanificacion.ampliarSimulacion(simulacion, tramo.pedidos(), tramo.bloqueos(),
-                    mantenimientosEntre(lineaTiempo, primerDia, ultimoDia));
+                    mantenimientosEntre(lineaTiempo, loteMantenimiento, primerDia, ultimoDia));
             ultimoCubierto[0] = ultimoDia;
             return Optional.of(new AmpliadorHorizonte.Ampliacion(nuevoHorizonte, tramo.pedidos()));
         };
@@ -152,12 +159,15 @@ public class FabricaMotorEjecucion {
 
     /**
      * Mantenimientos preventivos guardados entre dos dias, en la linea de tiempo de la ejecucion: cada unidad
-     * pasa en el taller su dia completo, de una medianoche a la siguiente.
+     * pasa en el taller su dia completo, de una medianoche a la siguiente. Con un lote subido para la corrida se
+     * usan solo sus archivos; sin lote, el plan del sistema.
      */
-    private List<VentanaMantenimiento> mantenimientosEntre(LineaTiempo lineaTiempo, LocalDate desde,
-                                                           LocalDate hasta) {
+    private List<VentanaMantenimiento> mantenimientosEntre(LineaTiempo lineaTiempo, String loteMantenimiento,
+                                                           LocalDate desde, LocalDate hasta) {
         ZoneId zona = lineaTiempo.getMinutoCero().getZone();
-        return mantenimiento.entre(desde, hasta).stream().map(m -> new VentanaMantenimiento(m.tipo(),
+        List<MantenimientoFuente> fuentes = loteMantenimiento == null ? mantenimiento.entre(desde, hasta)
+                : mantenimientoSubido.entre(loteMantenimiento, desde, hasta);
+        return fuentes.stream().map(m -> new VentanaMantenimiento(m.tipo(),
                 m.correlativo(), (int) Math.floor(lineaTiempo.aMinuto(m.fecha().atStartOfDay(zona))),
                 (int) Math.floor(lineaTiempo.aMinuto(m.fecha().plusDays(1).atStartOfDay(zona))))).toList();
     }

@@ -808,8 +808,67 @@ interface CapasMapaProps {
 /** Ámbar del rótulo de una unidad que rescata: el warn-700 de la paleta (texto sobre blanco con contraste AA). */
 const COLOR_RESCATE = '#B44D08';
 
-/** Lo que sigue al código en el rótulo de una unidad en ruta: su carga, o a quién está rescatando. */
-const complementoRotulo = (u: UnidadOperacion) => (u.rescate ? rotuloRescate(u.rescate) : `${u.carga}/${u.capacidad}`);
+/** Aviso de refrigerio junto al código de la unidad y en su tooltip. */
+const EMOJI_REFRIGERIO = '🍽️';
+
+/** Distancia (px) a la que dos unidades que van en el mismo sentido se dibujan una al lado de la otra. */
+const JUNTAS_PX = 14;
+/** Ya juntas, se separan solo al alejarse más que esto: así el grupo no se arma y desarma con cada tic. */
+const SEPARADAS_PX = 24;
+/** Separación (px) entre los centros de las unidades de un grupo. */
+const PASO_GRUPO_PX = 18;
+/** Alto (px) de cada rótulo en la columna de un grupo que avanza en vertical. */
+const ALTO_ROTULO_GRUPO_PX = 14;
+
+/** Lugar de una unidad dentro de su grupo: corrimiento del ícono y de su rótulo, en px. */
+interface LugarEnGrupo {
+  dx: number;
+  dy: number;
+  rotuloDx: number;
+  rotuloDy: number;
+}
+
+/**
+ * Unidades que coinciden en la misma calle y sentido se dibujan pegadas, una al costado de otra (en
+ * perpendicular a la marcha), en lugar de encimarse. `previos` recuerda el grupo de cada unidad en el render
+ * anterior (código → código del primero del grupo) y se actualiza: con ese recuerdo el grupo se deshace recién
+ * cuando se alejan de verdad. Las que avanzan en vertical quedan lado a lado y sus códigos en columna a la derecha.
+ */
+function agruparUnidades(unidades: UnidadOperacion[], vista: Vista, previos: Map<string, string>): Map<string, LugarEnGrupo> {
+  const items = [...unidades]
+    .sort((a, b) => a.codigo.localeCompare(b.codigo))
+    .map((u) => ({ u, p: proyectar(vista, u.posicion), sentido: orientacionIcono(u) ?? '' }));
+  const grupos: (typeof items)[] = [];
+  for (const item of items) {
+    const anterior = previos.get(item.u.codigo);
+    const cabe = (grupo: typeof items) => {
+      const primero = grupo[0];
+      const umbral = anterior === primero.u.codigo ? SEPARADAS_PX : JUNTAS_PX;
+      return primero.sentido === item.sentido && Math.hypot(primero.p.x - item.p.x, primero.p.y - item.p.y) < umbral;
+    };
+    const grupo = grupos.find((g) => g[0].u.codigo === anterior && cabe(g)) ?? grupos.find(cabe);
+    if (grupo) grupo.push(item);
+    else grupos.push([item]);
+  }
+  previos.clear();
+  const lugares = new Map<string, LugarEnGrupo>();
+  for (const grupo of grupos) {
+    if (grupo.length < 2) continue;
+    const vertical = grupo[0].sentido.startsWith('rotate');
+    const medio = (grupo.length - 1) / 2;
+    grupo.forEach(({ u }, i) => {
+      previos.set(u.codigo, grupo[0].u.codigo);
+      const corrimiento = (i - medio) * PASO_GRUPO_PX;
+      lugares.set(
+        u.codigo,
+        vertical
+          ? { dx: corrimiento, dy: 0, rotuloDx: medio * PASO_GRUPO_PX - corrimiento, rotuloDy: (i - medio) * ALTO_ROTULO_GRUPO_PX }
+          : { dx: 0, dy: corrimiento, rotuloDx: 0, rotuloDy: 0 },
+      );
+    });
+  }
+  return lugares;
+}
 
 /** Unidades cuya ruta se destaca al pasar el mouse: la unidad misma, o las que llevan o entregan el pedido. */
 function unidadesDePrevia(previa: ObjetoHover | null, destinos: DestinoMapa[], unidades: UnidadOperacion[]): string[] {
@@ -904,7 +963,9 @@ function contenidoTooltip(
         ? (destinoCargaAveriada(u, reloj) ?? undefined)
         : u.rescate
           ? [textoRescate(u.rescate), motivoRescate(u.rescate)]
-          : u.pedidoEnEntrega
+          : u.estado === 'EN_REFRIGERIO'
+            ? `${EMOJI_REFRIGERIO} ${SITUACION_UNIDAD.EN_REFRIGERIO}`
+            : u.pedidoEnEntrega
             ? `Entregando ${u.pedidoEnEntrega}`
             : SITUACION_UNIDAD[u.situacion],
       color: colorDeUnidad(u),
@@ -1098,10 +1159,16 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
       : [
           ...enCalle.map((unidad) => ({ unidad, desplazamientoY: 0 })),
           ...enAlmacen.map(({ unidad, fila }) => ({ unidad, desplazamientoY: DESPLAZAMIENTO_EN_ALMACEN_PX * (fila + 1) })),
-        ].map(({ unidad, desplazamientoY }) => {
+        ].flatMap(({ unidad, desplazamientoY }) => {
           const { x, y } = proyectar(vista, unidad.posicion);
           const centro = y + desplazamientoY;
-          return { x0: x - 11, y0: centro - 11, x1: x + 11, y1: centro + 11, de: unidad.codigo };
+          // El rótulo de la unidad tiene sitio fijo a su derecha: el del almacén lo esquiva a él.
+          const rotuloX = x + iconoDeUnidad(unidad).medioAnchoVisible + 4;
+          const ancho = Math.max(24, (unidad.codigo.length + 3) * ANCHO_LETRA_ROTULO_PX);
+          return [
+            { x0: x - 11, y0: centro - 11, x1: x + 11, y1: centro + 11, de: unidad.codigo },
+            { x0: rotuloX, y0: centro - 10, x1: rotuloX + ancho, y1: centro + 8, de: unidad.codigo },
+          ];
         });
 
   // C22: nombre y stock de cada almacén, a la derecha de su símbolo y, si ahí se saldría o quedaría sobre una
@@ -1134,79 +1201,29 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
     return todos.map((a) => ({ ...a, posicion: posiciones.get(a.almacen.id)! }));
   })();
 
-  /** Medidas del rótulo de una unidad: código y barra de carga, o la insignia de avería con su código y regreso. */
-  const medidasRotulo = (u: UnidadOperacion) => {
-    const averiada = u.estado === 'AVERIADA';
-    const rotuloX = iconoDeUnidad(u).medioAnchoVisible + (unidadSeleccionada(u.codigo) ? 6 : 4);
-    const vuelve = averiada && u.averia ? `vuelve ${formatearMomento(u.averia.vuelve, reloj)}` : '';
-    if (!averiada) {
-      return { rotuloX, vuelve, ancho: Math.max(24, `${u.codigo} · ${complementoRotulo(u)}`.length * ANCHO_LETRA_ROTULO_PX), arriba: 10, abajo: 8 };
-    }
-    return u.averia
-      ? { rotuloX, vuelve, ancho: 23 + Math.max(u.codigo.length, vuelve.length) * ANCHO_LETRA_ROTULO_PX, arriba: 12, abajo: 14 }
-      : { rotuloX, vuelve, ancho: `${u.codigo} · averiada`.length * ANCHO_LETRA_ROTULO_PX, arriba: 10, abajo: 8 };
-  };
-
-  // C22/C28: cada rótulo de unidad busca un sitio libre (a un lado u otro, y más arriba o abajo) sin tapar
-  // otros símbolos ni rótulos. Primero la seleccionada y las averiadas, que son las que más se miran.
-  const posicionesRotulo = (() => {
-    if (!capas.unidades) return new Map<string, { lado: 1 | -1; dy: number }>();
-    const todas = [
-      ...enCalle.map((unidad) => ({ unidad, desplazamientoY: 0 })),
-      ...enAlmacen.map(({ unidad, fila }) => ({ unidad, desplazamientoY: DESPLAZAMIENTO_EN_ALMACEN_PX * (fila + 1) })),
-    ].map((u) => {
-      const { x, y } = proyectar(vista, u.unidad.posicion);
-      return { ...u, x, y: y + u.desplazamientoY };
-    });
-    const prioridad = (u: UnidadOperacion) => (unidadSeleccionada(u.codigo) ? 0 : u.estado === 'AVERIADA' ? 1 : 2);
-    todas.sort((a, b) => prioridad(a.unidad) - prioridad(b.unidad) || a.unidad.codigo.localeCompare(b.unidad.codigo));
-
-    const estorbos = iconosUnidad();
-    if (capas.almacenes) {
-      for (const { x, y, ancho, posicion } of rotulosAlmacen) {
-        const x0 = x + posicion.dx - (posicion.anclaje === 'end' ? ancho : posicion.anclaje === 'middle' ? ancho / 2 : 0);
-        estorbos.push(
-          { x0: x - 12, y0: y - 12, x1: x + 12, y1: y + 12 },
-          { x0, y0: y + posicion.dy - 15, x1: x0 + ancho, y1: y + posicion.dy + 3 },
-        );
-      }
-    }
-    if (capas.destinos) {
-      for (const d of destinos) {
-        const { x, y } = proyectar(vista, d.destino);
-        estorbos.push({ x0: x - 7, y0: y - 20, x1: x + 7, y1: y });
-      }
-    }
-
-    return colocarRotulos(
-      todas.map(({ unidad, x, y }) => {
-        const { rotuloX, ancho, arriba, abajo } = medidasRotulo(unidad);
-        const paso = arriba + abajo + 1;
-        const candidatos = [0, 1, -1, 2, -2].flatMap((nivel) =>
-          ([1, -1] as const).map((lado) => {
-            const dy = nivel * paso;
-            const x0 = lado === 1 ? x + rotuloX : x - rotuloX - ancho;
-            return { valor: { lado, dy }, caja: { x0, y0: y + dy - arriba, x1: x0 + ancho, y1: y + dy + abajo } };
-          }),
-        );
-        return { id: unidad.codigo, candidatos };
-      }),
-      estorbos,
-      marco,
-    );
-  })();
+  // Unidades que van juntas por la misma calle y en el mismo sentido: se dibujan una al costado de la otra.
+  const gruposPrevios = useRef(new Map<string, string>());
+  const lugaresEnGrupo = agruparUnidades(enCalle, vista, gruposPrevios.current);
 
   const dibujarUnidad = (u: UnidadOperacion, desplazamientoY: number) => {
     const { x, y } = proyectar(vista, u.posicion);
-    const capacidad = u.capacidad;
     const averiada = u.estado === 'AVERIADA';
+    const refrigerio = u.estado === 'EN_REFRIGERIO';
     const color = colorDeUnidad(u);
     const seleccionada = unidadSeleccionada(u.codigo);
     const icono = iconoDeUnidad(u);
-    const { rotuloX, vuelve } = medidasRotulo(u);
-    const { lado, dy } = posicionesRotulo.get(u.codigo) ?? { lado: 1, dy: 0 };
+    // El rótulo va siempre en el mismo sitio, a la derecha del ícono: no salta cuando otra unidad se cruza.
+    const rotuloX = icono.medioAnchoVisible + (seleccionada ? 6 : 4);
+    const vuelve = averiada && u.averia ? `vuelve ${formatearMomento(u.averia.vuelve, reloj)}` : '';
+    const lugar = lugaresEnGrupo.get(u.codigo) ?? { dx: 0, dy: 0, rotuloDx: 0, rotuloDy: 0 };
+    // Solo si no cabe antes del borde derecho del lienzo va a la izquierda: depende de la posición de la unidad,
+    // nunca de las demás, así que no salta cuando otra se cruza.
+    const anchoRotulo =
+      averiada && u.averia
+        ? 23 + Math.max(u.codigo.length, vuelve.length) * ANCHO_LETRA_ROTULO_PX
+        : (u.codigo.length + (averiada ? 11 : refrigerio ? 3 : 0) + (u.rescate ? rotuloRescate(u.rescate).length + 3 : 0)) * ANCHO_LETRA_ROTULO_PX;
+    const lado = x + lugar.dx + lugar.rotuloDx + rotuloX + anchoRotulo > lienzo.ancho - 4 ? -1 : 1;
     const anclaje = lado === -1 ? 'end' : undefined;
-    const barraX = lado === -1 ? -rotuloX - 24 : rotuloX;
     return (
       // El grupo exterior lo mueve useDeslizamientoUnidades (reescribe su transform); el desplazamiento
       // bajo un almacén va en el grupo interior para no perderse.
@@ -1221,6 +1238,11 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
         data-ky={u.posicion.y}
       >
         <g transform={desplazamientoY === 0 ? undefined : `translate(0, ${desplazamientoY})`} data-en-almacen={desplazamientoY === 0 ? undefined : true}>
+        {/* Corrimiento dentro del grupo de unidades juntas; se anima para que el grupo se forme sin saltos. */}
+        <g
+          data-grupo-unidades={lugar.dx !== 0 || lugar.dy !== 0 ? true : undefined}
+          style={{ transform: `translate(${lugar.dx}px, ${lugar.dy}px)`, transition: 'transform 250ms ease-out' }}
+        >
           <AreaClic />
           {seleccionada && <image href={haloSeleccion} x={-15} y={-15} width={30} height={30} />}
           <image
@@ -1231,7 +1253,11 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
             height={icono.alto}
             transform={averiada ? undefined : orientacionIcono(u)}
           />
-          <g data-rotulo-unidad transform={`translate(0, ${dy})`}>
+          {/* En un grupo vertical los códigos van en columna junto al borde del grupo (derecho o izquierdo). */}
+          <g
+            data-rotulo-unidad
+            transform={`translate(${lado === 1 ? lugar.rotuloDx : -lugar.rotuloDx - 2 * lugar.dx}, ${lugar.rotuloDy})`}
+          >
           {averiada ? (
             u.averia ? (
               // Ícono · insignia del tipo con el anillo de lo que falta · código y hora de regreso.
@@ -1254,20 +1280,18 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
               </text>
             )
           ) : (
-            <>
-              {/* El código identifica la unidad sin pasar el mouse; la carga la acompaña en gris (C28). Si está
-                  rescatando a una averiada, en su lugar dice a quién, para que el desvío no parezca un error. */}
-              <text x={lado * rotuloX} textAnchor={anclaje} y="-1" fill="#334155" fontSize="12" fontWeight="600" {...halo}>
-                {u.codigo}
-                <tspan fill={u.rescate ? COLOR_RESCATE : '#64748B'} fontWeight={u.rescate ? 600 : 500}>
-                  {` · ${complementoRotulo(u)}`}
-                </tspan>
-              </text>
-              <rect x={barraX} y="4" width="24" height="3" rx="1.5" fill="#CBD5E1" />
-              <rect x={barraX} y="4" width={24 * (u.carga / capacidad)} height="3" rx="1.5" fill={color} />
-            </>
+            // Solo el código identifica la unidad (la carga está en el color del ícono y en el tooltip). En
+            // refrigerio lleva el aviso; si rescata a una averiada, dice a quién, para que el desvío no parezca un error.
+            <text x={lado * rotuloX} textAnchor={anclaje} y="4" fill="#334155" fontSize="12" fontWeight="600" {...halo}>
+              {u.codigo}
+              {refrigerio && (
+                <tspan data-refrigerio>{` ${EMOJI_REFRIGERIO}`}</tspan>
+              )}
+              {u.rescate && <tspan fill={COLOR_RESCATE}>{` · ${rotuloRescate(u.rescate)}`}</tspan>}
+            </text>
           )}
           </g>
+        </g>
         </g>
       </g>
     );

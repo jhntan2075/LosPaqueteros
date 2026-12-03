@@ -204,14 +204,11 @@ describe('GridMap · rótulo de las unidades del borde derecho', () => {
   const textos = (contenedor: HTMLElement) => [...objetoMapa(contenedor, `vehiculo:${base1.codigo}`)!.querySelectorAll('text')];
   const averia = { tipo: 1 as const, desde: new Date('2026-03-03T08:00:00'), vuelve: new Date('2026-03-03T10:00:00') };
 
-  it('si no cabe a la derecha, la carga se escribe a la izquierda', () => {
+  it('si no cabe a la derecha, el código se escribe a la izquierda', () => {
     const { container } = renderConDatos(<GridMap {...base} unidades={[enX(70)]} acotada />);
-    const [carga] = textos(container);
-    expect(carga.getAttribute('text-anchor')).toBe('end');
-    expect(Number(carga.getAttribute('x'))).toBeLessThan(0);
-    const barras = [...objetoMapa(container, `vehiculo:${base1.codigo}`)!.querySelectorAll('rect')];
-    expect(barras.length).toBe(2);
-    for (const barra of barras) expect(Number(barra.getAttribute('x')) + 24).toBeLessThan(0);
+    const [codigo] = textos(container);
+    expect(codigo.getAttribute('text-anchor')).toBe('end');
+    expect(Number(codigo.getAttribute('x'))).toBeLessThan(0);
   });
   it('una averiada del borde derecho también se escribe a la izquierda', () => {
     const { container } = renderConDatos(<GridMap {...base} unidades={[enX(70, { estado: 'AVERIADA', averia })]} acotada />);

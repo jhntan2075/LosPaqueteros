@@ -19,10 +19,31 @@ import java.util.Map;
  * @param entregadasPrevias  dia a dia: paquetes de cada pedido entregados antes de un reinicio (el pedido entra
  *                           solo con lo que falta)
  * @param resultadoPrevio    dia a dia: lo operado en el mes antes de un reinicio; VACIO en los demas casos
+ * @param loteMantenimiento  lote de los planes de mantenimiento subidos para la corrida, o null para usar el plan
+ *                           del sistema
  */
 public record DatosEscenario(LineaTiempo lineaTiempo, int minutoInicial, int horizonte, List<Pedido> pedidos,
                              List<Bloqueo> bloqueos, String origenDatos, Map<Integer, Integer> entregadasPrevias,
-                             ResultadoEjecucion resultadoPrevio) {
+                             ResultadoEjecucion resultadoPrevio, String loteMantenimiento) {
+
+    /**
+     * Datos que usan el plan de mantenimiento del sistema.
+     */
+    public DatosEscenario(LineaTiempo lineaTiempo, int minutoInicial, int horizonte, List<Pedido> pedidos,
+                          List<Bloqueo> bloqueos, String origenDatos, Map<Integer, Integer> entregadasPrevias,
+                          ResultadoEjecucion resultadoPrevio) {
+        this(lineaTiempo, minutoInicial, horizonte, pedidos, bloqueos, origenDatos, entregadasPrevias,
+                resultadoPrevio, null);
+    }
+
+    /**
+     * @param lote lote de los planes de mantenimiento subidos, o null para el plan del sistema
+     * @return los mismos datos con ese plan de mantenimiento
+     */
+    public DatosEscenario conLoteMantenimiento(String lote) {
+        return new DatosEscenario(lineaTiempo, minutoInicial, horizonte, pedidos, bloqueos, origenDatos,
+                entregadasPrevias, resultadoPrevio, lote);
+    }
 
     /** Pedidos de los archivos del sistema. */
     public static final String ORIGEN_SISTEMA = "SISTEMA";
@@ -51,6 +72,6 @@ public record DatosEscenario(LineaTiempo lineaTiempo, int minutoInicial, int hor
      */
     public DatosEscenario conResultadoPrevio(ResultadoEjecucion previo) {
         return new DatosEscenario(lineaTiempo, minutoInicial, horizonte, pedidos, bloqueos, origenDatos,
-                entregadasPrevias, previo);
+                entregadasPrevias, previo, loteMantenimiento);
     }
 }
