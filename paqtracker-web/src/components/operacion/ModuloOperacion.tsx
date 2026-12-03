@@ -182,6 +182,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
             mostrarCoordenadas
             foco={trabajo.focoDelMapa}
             onSeleccionar={nav.elegirEnMapa}
+            onQuitarSeleccion={trabajo.quitarSeleccion}
             onAbrirIncidencias={() => abrirPestana('resumen')}
             onHoverCoordenada={onHoverCoordenada}
             onVistaMovida={() => setSiguiendo(null)}

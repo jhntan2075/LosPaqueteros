@@ -70,6 +70,11 @@ export interface NavegacionPanel {
   cerrar: () => void;
   /** Quita la selección: cierra el detalle (y vuelve a la última pestaña) y la marca del mapa; sin detalle, solo la marca. */
   limpiar: () => void;
+  /**
+   * Segundo clic en el objeto seleccionado del mapa: deja todo como antes del primero. Si el panel estaba
+   * cerrado, lo cierra; si mostraba una pestaña, vuelve a ella.
+   */
+  quitarSeleccion: () => void;
 }
 
 export function useNavegacionPanel({ pestana, abrirPestana, cerrarPanel, pestanaInicial = 'incidencias', titulos = TITULO_PESTANA }: Opciones): NavegacionPanel {
@@ -130,6 +135,9 @@ export function useNavegacionPanel({ pestana, abrirPestana, cerrarPanel, pestana
     abrirPestana(ultimaPestana);
   };
 
+  // Con el detalle abierto sobre el panel cerrado no hay pestaña a la que volver.
+  const quitarSeleccion = () => (detalle !== null && pestana === null ? cerrar() : limpiar());
+
   const anterior = pila[pila.length - 1];
   return {
     detalle,
@@ -145,5 +153,6 @@ export function useNavegacionPanel({ pestana, abrirPestana, cerrarPanel, pestana
     volver,
     cerrar,
     limpiar,
+    quitarSeleccion,
   };
 }

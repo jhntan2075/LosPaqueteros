@@ -33,4 +33,30 @@ describe('useNavegacionPanel', () => {
     expect(result.current.resaltado).toBeNull();
     expect(abrirPestana).not.toHaveBeenCalled();
   });
+
+  it('quitarSeleccion de un detalle abierto con el panel cerrado vuelve a cerrar el panel', () => {
+    const abrirPestana = vi.fn();
+    const cerrarPanel = vi.fn();
+    const { result } = renderHook(() => useNavegacionPanel({ pestana: null, abrirPestana, cerrarPanel }));
+    act(() => result.current.elegirEnMapa({ tipo: 'vehiculo', codigo: 'A-01' }));
+    expect(result.current.panelAbierto).toBe(true);
+    act(() => result.current.quitarSeleccion());
+    expect(result.current.detalle).toBeNull();
+    expect(result.current.seleccionMapa).toBeNull();
+    expect(result.current.panelAbierto).toBe(false);
+    expect(cerrarPanel).toHaveBeenCalled();
+    expect(abrirPestana).not.toHaveBeenCalled();
+  });
+
+  it('quitarSeleccion de un detalle abierto sobre una pestaña vuelve a esa pestaña', () => {
+    const abrirPestana = vi.fn();
+    const cerrarPanel = vi.fn();
+    const { result } = renderHook(() => useNavegacionPanel({ pestana: 'pedidos', abrirPestana, cerrarPanel }));
+    act(() => result.current.elegirEnMapa({ tipo: 'vehiculo', codigo: 'A-01' }));
+    act(() => result.current.quitarSeleccion());
+    expect(result.current.detalle).toBeNull();
+    expect(result.current.seleccionMapa).toBeNull();
+    expect(abrirPestana).toHaveBeenCalledWith('pedidos');
+    expect(cerrarPanel).not.toHaveBeenCalled();
+  });
 });
