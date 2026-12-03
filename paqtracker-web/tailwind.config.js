@@ -55,9 +55,9 @@ export const paletaOscura = {
 // Colores por función, para lo que no es un tono de la escala:
 //  fondo          lienzo de la aplicación.
 //  superficie     tarjetas, paneles y diálogos (antes `bg-white`).
-//  lienzo-mapa    fondo del mapa; blanco en los dos temas porque los símbolos tienen colores fijos.
-//  fuera-mapa     marco que rodea la ciudad en Operación: no es territorio. En claro se funde con el margen; en
-//                 oscuro es parte de la misma hoja blanca.
+//  lienzo-mapa    fondo del mapa: blanco en claro, azul noche en oscuro. Los símbolos conservan su color y
+//                 llevan contorno blanco, así que se distinguen igual sobre el fondo oscuro.
+//  fuera-mapa     marco que rodea la ciudad en Operación: no es territorio. En los dos temas se funde con el margen.
 //  margen-mapa    ancho que sobra junto al mapa de Operación: azul muy claro; en oscuro es el fondo.
 //  borde-mapa     filete que marca dónde termina la ciudad, sin contorno oscuro.
 //  calle-mapa     cuadrícula de Operación.
@@ -84,11 +84,11 @@ export const semanticos = {
   oscuro: {
     fondo: '#0B1120',
     superficie: '#111A2C',
-    'lienzo-mapa': '#FFFFFF',
-    'fuera-mapa': '#FFFFFF',
+    'lienzo-mapa': '#0F1729',
+    'fuera-mapa': '#0B1120',
     'margen-mapa': '#0B1120',
-    'borde-mapa': '#BFD0F2',
-    'calle-mapa': '#E4EBF7',
+    'borde-mapa': '#2A3A5C',
+    'calle-mapa': '#1E293B',
     inverso: '#E8ECF3',
     'sobre-inverso': '#0D152E',
     'sobre-color': '#0B1120',

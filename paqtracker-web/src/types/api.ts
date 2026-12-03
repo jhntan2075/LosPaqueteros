@@ -294,7 +294,7 @@ export interface SolicitudEjecucionApi {
   lotePedidos?: string;
   /** Lote del archivo de bloqueos subido para esta corrida; sin él, la corrida no tiene bloqueos. */
   loteBloqueos?: string;
-  /** Lote de los planes de mantenimiento subidos para esta corrida; sin él, se usa el plan del sistema. */
+  /** Lote de los planes de mantenimiento subidos para esta corrida; sin él, la corrida no tiene mantenimientos. */
   loteMantenimiento?: string;
   /** Velocidad k elegida (una de VELOCIDADES); sin ella, la configurada en el servidor. */
   factorAceleracion?: number;

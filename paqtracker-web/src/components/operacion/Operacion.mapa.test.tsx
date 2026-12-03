@@ -103,15 +103,15 @@ describe('Hoja blanca sobre azul', () => {
     expect(calles.every((c) => c.getAttribute('class') === 'stroke-calle-mapa')).toBe(true);
   });
 
-  it('el fondo es azul muy claro y no gris; en tema oscuro la ciudad y su marco son una sola hoja blanca', () => {
+  it('el fondo es azul muy claro y no gris; en tema oscuro la ciudad es azul noche y su marco se funde con el fondo', () => {
     expect(semanticos.claro['margen-mapa']).toBe('#E9F0FF');
     expect(semanticos.claro['fuera-mapa']).toBe('#E9F0FF');
-    expect(semanticos.oscuro['fuera-mapa']).toBe('#FFFFFF');
-    for (const tema of ['claro', 'oscuro'] as const) {
-      expect(semanticos[tema]['lienzo-mapa']).toBe('#FFFFFF');
-      expect(semanticos[tema]['borde-mapa']).toBe('#BFD0F2');
-      expect(semanticos[tema]['calle-mapa']).toBe('#E4EBF7');
-    }
+    expect(semanticos.claro['lienzo-mapa']).toBe('#FFFFFF');
+    expect(semanticos.claro['borde-mapa']).toBe('#BFD0F2');
+    expect(semanticos.claro['calle-mapa']).toBe('#E4EBF7');
+    expect(semanticos.oscuro['lienzo-mapa']).toBe('#0F1729');
+    expect(semanticos.oscuro['fuera-mapa']).toBe(semanticos.oscuro['margen-mapa']);
+    expect(semanticos.oscuro['calle-mapa']).not.toBe(semanticos.oscuro['lienzo-mapa']);
   });
 
   it('bloqueos y averías llegan a 3:1 sobre las calles (D03, D12)', () => {

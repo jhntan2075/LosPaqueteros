@@ -43,6 +43,7 @@ import {
   CENTRO_CABEZA_PIN,
   COLOR_EN_ENTREGA,
   InsigniaAveria,
+  InsigniaRefrigerio,
   InsigniaStockBajo,
   COLOR_BLOQUEO,
   MarcaBloqueo,
@@ -808,8 +809,6 @@ interface CapasMapaProps {
 /** Ámbar del rótulo de una unidad que rescata: el warn-700 de la paleta (texto sobre blanco con contraste AA). */
 const COLOR_RESCATE = '#B44D08';
 
-/** Aviso de refrigerio junto al código de la unidad y en su tooltip. */
-const EMOJI_REFRIGERIO = '🍽️';
 
 /** Distancia (px) a la que dos unidades que van en el mismo sentido se dibujan una al lado de la otra. */
 const JUNTAS_PX = 14;
@@ -964,7 +963,7 @@ function contenidoTooltip(
         : u.rescate
           ? [textoRescate(u.rescate), motivoRescate(u.rescate)]
           : u.estado === 'EN_REFRIGERIO'
-            ? `${EMOJI_REFRIGERIO} ${SITUACION_UNIDAD.EN_REFRIGERIO}`
+            ? u.refrigerio ? `${SITUACION_UNIDAD.EN_REFRIGERIO} · vuelve ${formatearMomento(u.refrigerio.vuelve, reloj)}` : SITUACION_UNIDAD.EN_REFRIGERIO
             : u.pedidoEnEntrega
             ? `Entregando ${u.pedidoEnEntrega}`
             : SITUACION_UNIDAD[u.situacion],
@@ -1214,14 +1213,14 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
     const icono = iconoDeUnidad(u);
     // El rótulo va siempre en el mismo sitio, a la derecha del ícono: no salta cuando otra unidad se cruza.
     const rotuloX = icono.medioAnchoVisible + (seleccionada ? 6 : 4);
-    const vuelve = averiada && u.averia ? `vuelve ${formatearMomento(u.averia.vuelve, reloj)}` : '';
     const lugar = lugaresEnGrupo.get(u.codigo) ?? { dx: 0, dy: 0, rotuloDx: 0, rotuloDy: 0 };
     // Solo si no cabe antes del borde derecho del lienzo va a la izquierda: depende de la posición de la unidad,
-    // nunca de las demás, así que no salta cuando otra se cruza.
+    // nunca de las demás, así que no salta cuando otra se cruza. La hora de regreso (avería o refrigerio) va
+    // solo en el tooltip: en el mapa tapaba a las unidades vecinas.
     const anchoRotulo =
-      averiada && u.averia
-        ? 23 + Math.max(u.codigo.length, vuelve.length) * ANCHO_LETRA_ROTULO_PX
-        : (u.codigo.length + (averiada ? 11 : refrigerio ? 3 : 0) + (u.rescate ? rotuloRescate(u.rescate).length + 3 : 0)) * ANCHO_LETRA_ROTULO_PX;
+      (averiada && u.averia) || refrigerio
+        ? 23 + u.codigo.length * ANCHO_LETRA_ROTULO_PX
+        : (u.codigo.length + (averiada ? 11 : 0) + (u.rescate ? rotuloRescate(u.rescate).length + 3 : 0)) * ANCHO_LETRA_ROTULO_PX;
     const lado = x + lugar.dx + lugar.rotuloDx + rotuloX + anchoRotulo > lienzo.ancho - 4 ? -1 : 1;
     const anclaje = lado === -1 ? 'end' : undefined;
     return (
@@ -1260,18 +1259,15 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           >
           {averiada ? (
             u.averia ? (
-              // Ícono · insignia del tipo con el anillo de lo que falta · código y hora de regreso.
+              // Ícono · insignia del tipo con el anillo de lo que falta · código (la hora de regreso, en el tooltip).
               <>
                 <g transform={`translate(${lado * (rotuloX + 9)}, 0)`} data-averia={u.averia.tipo}>
                   <g transform={ICONO}>
                     <InsigniaAveria tipo={u.averia.tipo} restante={fraccionRestante(u.averia.desde, u.averia.vuelve, reloj)} />
                   </g>
                 </g>
-                <text x={lado * (rotuloX + 23)} textAnchor={anclaje} y="-1" fill={color} fontSize="12" fontWeight="600" {...halo}>
+                <text x={lado * (rotuloX + 23)} textAnchor={anclaje} y="4" fill={color} fontSize="12" fontWeight="600" {...halo}>
                   {u.codigo}
-                </text>
-                <text x={lado * (rotuloX + 23)} textAnchor={anclaje} y="11" fill="#475569" fontSize="12" {...halo}>
-                  {vuelve}
                 </text>
               </>
             ) : (
@@ -1279,14 +1275,23 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
                 {u.codigo} · averiada
               </text>
             )
+          ) : refrigerio ? (
+            // Ícono · tazón con el anillo de lo que falta de la pausa · código (la hora en que vuelve, en el tooltip).
+            <>
+              <g transform={`translate(${lado * (rotuloX + 9)}, 0)`} data-refrigerio>
+                <g transform={ICONO}>
+                  <InsigniaRefrigerio restante={u.refrigerio ? fraccionRestante(u.refrigerio.desde, u.refrigerio.vuelve, reloj) : undefined} />
+                </g>
+              </g>
+              <text x={lado * (rotuloX + 23)} textAnchor={anclaje} y="4" fill="#334155" fontSize="12" fontWeight="600" {...halo}>
+                {u.codigo}
+              </text>
+            </>
           ) : (
-            // Solo el código identifica la unidad (la carga está en el color del ícono y en el tooltip). En
-            // refrigerio lleva el aviso; si rescata a una averiada, dice a quién, para que el desvío no parezca un error.
+            // Solo el código identifica la unidad (la carga está en el color del ícono y en el tooltip). Si
+            // rescata a una averiada, dice a quién, para que el desvío no parezca un error.
             <text x={lado * rotuloX} textAnchor={anclaje} y="4" fill="#334155" fontSize="12" fontWeight="600" {...halo}>
               {u.codigo}
-              {refrigerio && (
-                <tspan data-refrigerio>{` ${EMOJI_REFRIGERIO}`}</tspan>
-              )}
               {u.rescate && <tspan fill={COLOR_RESCATE}>{` · ${rotuloRescate(u.rescate)}`}</tspan>}
             </text>
           )}
@@ -1297,9 +1302,9 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
     );
   };
 
-  // Operación (acotada) usa el lienzo claro en los dos temas; el resto conserva los ajustes oscuros.
+  // En tema oscuro el lienzo, la cuadrícula, los rótulos y sus halos pasan a tonos oscuros (clase lienzo-mapa).
   return (
-    <svg ref={svgRef} className={`${lienzo.acotada ? '' : 'lienzo-mapa '}absolute inset-0 w-full h-full`}>
+    <svg ref={svgRef} className="lienzo-mapa absolute inset-0 w-full h-full">
       {territorio && (
         <>
           {/* La ciudad es una hoja blanca con un filete claro. El marco que la rodea evita que un símbolo del borde

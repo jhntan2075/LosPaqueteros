@@ -14,7 +14,8 @@ import type { EscenarioSimulacion, EstadoCorrida, MarcaAvance } from '../../type
 import { EstadoConexion } from '../layout/EstadoConexion';
 import { GridMap, type DestinoMapa, type GridMapHandle } from '../map/GridMap';
 import { AreaMapaPanel } from '../operacion/AreaMapaPanel';
-import { AvisosAveria, ColumnaAvisos, PildoraResaltado, PildoraSiguiendo } from '../operacion/AvisosMapa';
+import { Focus } from 'lucide-react';
+import { AvisosAveria, ColumnaAvisos, Pildora, PildoraResaltado, PildoraSiguiendo } from '../operacion/AvisosMapa';
 import { PanelLateral } from '../operacion/PanelLateral';
 import { Boton } from '../ui';
 import { DiagnosticoColapso } from './DiagnosticoColapso';
@@ -64,6 +65,8 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
   });
   const trabajo = usePanelDeTrabajo(datos, mapaRef, nav);
   const [verInforme, setVerInforme] = useState(false);
+  // "Solo mapa", como en Operación: oculta la barra de pestañas y el panel para ver la ciudad completa.
+  const [enfoque, setEnfoque] = useState(false);
   // El diagnóstico se abre solo al detectar el colapso; el usuario puede cerrarlo y reabrirlo.
   const [diagnosticoCerrado, setDiagnosticoCerrado] = useState(false);
 
@@ -99,8 +102,10 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
   const dejarDiagnostico = () => {
     if (colapso) setDiagnosticoCerrado(true);
   };
+  /** Abrir una pestaña sale de Solo mapa. */
   const abrirPestana = (tipo: PestanaPanel) => {
     dejarDiagnostico();
+    setEnfoque(false);
     trabajo.abrirPestana(tipo);
   };
   const elegirEnMapa = (objeto: SeleccionResaltable) => {
@@ -109,11 +114,13 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
   };
   // Desde un aviso del mapa: abre el detalle de la unidad y la deja a la vista.
   const verUnidad = (codigo: string) => {
+    setEnfoque(false);
     elegirEnMapa({ tipo: 'vehiculo', codigo });
     const unidad = datos.flota.find((u) => u.codigo === codigo);
     if (unidad) mapaRef.current?.mostrar(unidad.posicion);
   };
   const reabrirDiagnostico = () => {
+    setEnfoque(false);
     trabajo.cerrarPanel();
     setDiagnosticoCerrado(false);
   };
@@ -146,6 +153,7 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
       <div className="flex min-h-[320px] flex-1 flex-col max-sm:min-h-[480px]">
       <AreaMapaPanel
         panelAbierto={nav.panelAbierto || verDiagnostico}
+        enfoque={enfoque}
         enDetalle={nav.detalle !== null}
         pestanaActiva={nav.pestanaActiva}
         marcada={verDiagnostico ? null : nav.pestanaActiva}
@@ -172,6 +180,18 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
               onSeleccionar={elegirEnMapa}
               onAbrirIncidencias={() => abrirPestana('resumen')}
               onVistaMovida={() => trabajo.setSiguiendo(null)}
+              controlesExtra={
+                <button
+                  type="button"
+                  onClick={() => setEnfoque((activo) => !activo)}
+                  aria-pressed={enfoque}
+                  aria-label="Solo mapa"
+                  title="Solo mapa"
+                  className={`w-8 h-8 max-sm:size-11 flex items-center justify-center rounded-control transition cursor-pointer hover:bg-neutral-100 hover:text-neutral-900 ${enfoque ? 'bg-primary-50 text-primary-600' : 'text-neutral-600'}`}
+                >
+                  <Focus aria-hidden="true" className="size-4" />
+                </button>
+              }
             />
             <ColumnaAvisos solape={solape}>
               {/* Terminada la corrida el servidor deja de difundir: la antigüedad del dato ya no indica un problema. */}
@@ -190,6 +210,14 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
               <AvisosAveria flota={datos.flota} onVer={verUnidad} />
               {trabajo.objetos && <PildoraResaltado etiqueta={trabajo.objetos.etiqueta} conEsc={false} onQuitar={() => trabajo.setFoco(null)} />}
               {trabajo.siguiendo && <PildoraSiguiendo codigo={trabajo.siguiendo} onDejar={() => trabajo.setSiguiendo(null)} />}
+              {enfoque && (
+                <Pildora>
+                  <span>Solo mapa</span>
+                  <button type="button" onClick={() => setEnfoque(false)} className="min-h-6 rounded-full px-2 font-medium text-primary-700 hover:bg-primary-50">
+                    Mostrar paneles
+                  </button>
+                </Pildora>
+              )}
             </ColumnaAvisos>
           </>
         )}

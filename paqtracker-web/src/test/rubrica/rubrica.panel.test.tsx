@@ -271,9 +271,8 @@ describe('Rúbrica · panel · unidades de transporte', () => {
     expect(estadoA01).not.toEqual(estadoB01);
     expect(estadoB01).toMatch(/Averiada/i);
     expect(panel().getByText(/Averiada · /)).toBeTruthy();
-    // En el mapa, la averiada lleva la insignia de su tipo y la hora a la que vuelve.
+    // En el mapa, la averiada lleva la insignia de su tipo; la hora a la que vuelve, en el tooltip.
     expect(objetoMapa(container, 'vehiculo:B-01')!.querySelector('[data-averia="1"]')).toBeTruthy();
-    expect(objetoMapa(container, 'vehiculo:B-01')!.textContent).toContain('vuelve');
   });
 });
 

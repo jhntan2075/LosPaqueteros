@@ -210,6 +210,7 @@ function adaptarUnidad(unidad: UnidadEnMapaApi, pedidos: Record<string, PedidoOp
     ? 'EN_REFRIGERIO'
     : (ESTADO_UNIDAD[unidad.estado] ?? 'DISPONIBLE');
   const situacion = situacionDe(unidad, estado);
+  const pausa = (unidad.tramoEnCurso?.pausas ?? []).find((p) => p.inicioMs <= ahoraMs && ahoraMs < p.finMs);
   return {
     codigo: unidad.codigo,
     tipo: unidad.tipo,
@@ -228,6 +229,7 @@ function adaptarUnidad(unidad: UnidadEnMapaApi, pedidos: Record<string, PedidoOp
           trasladoCentral: unidad.averia.trasladoCentralMs === null ? null : new Date(unidad.averia.trasladoCentralMs),
         }
       : undefined,
+    refrigerio: estado === 'EN_REFRIGERIO' && pausa ? { desde: new Date(pausa.inicioMs), vuelve: new Date(pausa.finMs) } : undefined,
     ruta,
     tramo: unidad.tramoEnCurso
       ? {

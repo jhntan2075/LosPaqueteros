@@ -23,12 +23,12 @@ const montar = (acotada: boolean) =>
   )
 
 describe('GridMap · lienzo según la pantalla', () => {
-  it('el mapa de Operación no aplica los ajustes oscuros del lienzo, pero conserva su fondo claro', () => {
+  it('el mapa de Operación aplica los ajustes del tema oscuro y su territorio lleva el lienzo del tema', () => {
     const { container } = montar(true)
     const svg = container.querySelector('svg.absolute')
     expect(svg).toBeTruthy()
-    expect(svg!.classList.contains('lienzo-mapa')).toBe(false)
-    // Fuera de la ciudad va un marco de otro color; el territorio lleva el lienzo claro.
+    expect(svg!.classList.contains('lienzo-mapa')).toBe(true)
+    // Fuera de la ciudad va un marco de otro color; el territorio lleva el lienzo del tema.
     expect(container.querySelector('div.relative.bg-fuera-mapa')).toBeTruthy()
     expect(container.querySelector('rect[data-territorio]')!.classList.contains('fill-lienzo-mapa')).toBe(true)
   })

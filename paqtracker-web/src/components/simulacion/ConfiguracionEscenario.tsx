@@ -73,7 +73,7 @@ const Seccion: React.FC<{ numero?: string; titulo: string; resumen: React.ReactN
 const VACIO_POR_TIPO: Record<TipoArchivo, string> = {
   pedidos: 'Sube un archivo por mes del periodo',
   bloqueos: 'Opcional · sin archivo la simulación no tiene bloqueos',
-  mantenimiento: 'Opcional · sin archivo se usa el plan del sistema',
+  mantenimiento: 'Opcional · sin archivo la simulación no tiene mantenimientos',
 };
 
 /** "mes 202603" o "meses 202603, 202604", para los avisos. */
@@ -440,10 +440,10 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
                     />
                   ))}
                   <Aviso tono="neutral">
-                    El sistema no trae pedidos ni bloqueos precargados: sube un archivo por cada mes que cubra la
+                    El sistema no trae pedidos, bloqueos ni mantenimientos precargados: sube un archivo por cada mes que cubra la
                     simulación (puedes elegir varios a la vez). El servidor valida cada línea con el mismo lector del
                     planificador y guarda sus registros en la base solo para esta simulación. El mantenimiento
-                    preventivo es opcional: puedes subir varios archivos y, sin ninguno, se usa el plan del sistema.
+                    preventivo es opcional: puedes subir varios archivos y, sin ninguno, no hay mantenimientos.
                   </Aviso>
                 </Seccion>
 
@@ -486,7 +486,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
                 <FilaResumen etiqueta="Bloqueos" valor={resumenArchivo('bloqueos')} />
                 <FilaResumen
                   etiqueta="Mantenimiento"
-                  valor={archivos.mantenimiento.length === 0 ? 'plan del sistema' : resumenArchivo('mantenimiento')}
+                  valor={resumenArchivo('mantenimiento')}
                 />
                 <FilaResumen etiqueta="Flota" valor={`${flota.autos} autos · ${flota.motos} motos · ${flota.bicicletas} bicis`} />
                 <FilaResumen etiqueta="Velocidad" valor={`${opcionVelocidad.etiqueta} · ${opcionVelocidad.ritmo}`} />

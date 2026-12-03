@@ -116,12 +116,13 @@ describe('paleta oscura: contraste WCAG', () => {
     expect(contraste(fg, bg)).toBeGreaterThanOrEqual(3)
   })
 
-  it('el lienzo del mapa es claro también en el tema oscuro y los símbolos contrastan ≥ 3:1', () => {
-    const lienzo = semanticos.oscuro['lienzo-mapa']
-    expect(lienzo).toBeDefined()
+  it('los símbolos del mapa contrastan ≥ 3:1 con el lienzo claro, y su contorno blanco con el oscuro', () => {
     ;[...Object.values(COLOR_SEMAFORO), ...Object.values(COLOR_AVERIA), COLOR_BLOQUEO, '#0F172A'].forEach((color) =>
-      expect(contraste(color, lienzo)).toBeGreaterThanOrEqual(3),
+      expect(contraste(color, semanticos.claro['lienzo-mapa'])).toBeGreaterThanOrEqual(3),
     )
+    // En oscuro, los símbolos con significado llevan contorno blanco: ese contorno es el que los separa del fondo.
+    expect(contraste('#FFFFFF', semanticos.oscuro['lienzo-mapa'])).toBeGreaterThanOrEqual(3)
+    expect(contraste(semanticos.oscuro['calle-mapa'], semanticos.oscuro['lienzo-mapa'])).toBeGreaterThan(1)
   })
 
   it('cada tono claro tiene su par oscuro (mismas claves)', () => {

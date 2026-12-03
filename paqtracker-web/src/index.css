@@ -50,7 +50,9 @@ body {
 :root.oscuro .lienzo-mapa [stroke="#E2E8F0"] { stroke: #1E293B; }
 :root.oscuro .lienzo-mapa rect[stroke="#CBD5E1"] { stroke: #3C4A64; }
 :root.oscuro .lienzo-mapa text[fill="#0F172A"],
+:root.oscuro .lienzo-mapa text[fill="#334155"],
 :root.oscuro .lienzo-mapa text[fill="#475569"] { fill: #DCE1EA; }
+:root.oscuro .lienzo-mapa text[fill="#64748B"] { fill: #A7B2C6; }
 :root.oscuro .lienzo-mapa text[fill="#94A3B8"] { fill: #8592AD; }
 :root.oscuro .lienzo-mapa text[stroke="#FFFFFF"] { stroke: #0F1729; }
 :root.oscuro .lienzo-mapa [stroke="#1E40AF"] { stroke: #6F96FF; }

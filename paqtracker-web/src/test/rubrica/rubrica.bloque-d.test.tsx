@@ -114,7 +114,8 @@ describe('Bloque D · D11 · avería tipo 2 o 3 en el almacén central', () => {
     const desplazado = unidad.querySelector('[data-en-almacen]')!;
     expect(posicionEnPantalla(desplazado).y).toBeGreaterThanOrEqual(26);
     expect(unidad.textContent).toContain('M-02');
-    expect(unidad.textContent).toMatch(/vuelve/);
+    // La hora de regreso va en el tooltip, no en el mapa: tapaba a las unidades vecinas.
+    expect(unidad.textContent).not.toMatch(/vuelve/);
   });
 
   it('la averiada en la calle (tipo 1) sigue en su punto, sin desplazamiento', () => {
