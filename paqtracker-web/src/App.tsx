@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { TopNavbar, type TabModulo } from './components/layout/TopNavbar';
 import { ProveedorAvisos } from './components/layout/Avisos';
+import { ContextoRanuraRelojes } from './components/layout/ranuraRelojes';
 import { EstadoConexion } from './components/layout/EstadoConexion';
 import { ModuloOperacion } from './components/operacion/ModuloOperacion';
 import { ModuloPedidos } from './components/pedidos/ModuloPedidos';
@@ -66,6 +67,8 @@ export default function App() {
   const segundosActualizado = useSegundosDesde(diaADia.recibidoEnMs);
 
   const conectado = useConexionStomp();
+  // Hueco de la barra superior donde la corrida de Simulación pinta sus relojes.
+  const [ranuraRelojes, setRanuraRelojes] = useState<HTMLElement | null>(null);
   const sinDatos = <EstadoConexion titulo="Operación día a día" error={diaADia.error} />;
   // En Simulación manda el reloj de la corrida: el del día a día se oculta para no mostrar dos relojes.
   const relojDiaADia = datos && tabActiva !== 'simulacion' ? datos.reloj : null;
@@ -80,8 +83,10 @@ export default function App() {
             relojSimulado={relojDiaADia ? formatearFechaLarga(relojDiaADia) : undefined}
             turno={relojDiaADia ? turnoVigente(relojDiaADia).actual : undefined}
             conectado={conectado}
+            ranuraRelojes={setRanuraRelojes}
           />
 
+          <ContextoRanuraRelojes.Provider value={ranuraRelojes}>
           <ContextoDatosOperacion.Provider value={datos}>
             <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
               <main className="flex-1 relative flex overflow-hidden bg-superficie">
@@ -122,6 +127,7 @@ export default function App() {
               </main>
             </div>
           </ContextoDatosOperacion.Provider>
+          </ContextoRanuraRelojes.Provider>
         </div>
       </ProveedorAverias>
     </ProveedorAvisos>

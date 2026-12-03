@@ -4,6 +4,17 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Simulación: relojes en la barra superior y una sola franja (web)
+
+- Los dos pares de tiempos (fecha-hora simulada con su transcurrido, fecha-hora real con su transcurrido / restante)
+  pasan a la barra superior, como los relojes de Operación; la fila de tarjetas desaparece y el mapa gana ~55 px
+  de alto. Tamaños con tokens de la escala (18 · 14 · 13 · 11 px); sin hueco en la barra (celular) van en línea.
+- La franja de la corrida es una sola línea de 44 px: regreso al listado ("‹ Simulaciones", antes el botón "Otras
+  simulaciones"), título y estado, **pausar / reanudar** (usa `/pausar` e `/iniciar` de la API; nuevo estado
+  "Pausada"), avance con % , detalle (ⓘ), velocidad y "Detener" al extremo.
+- El cursor del avance ya no lleva rótulo propio, que se pisaba con el rótulo "D5" al final de la corrida.
+- Pendiente (necesita historial de instantáneas en el servidor): revisar instantes anteriores de la corrida.
+
 ### Almacenes intermedios: sin unidades varadas (planificador)
 
 - Una unidad solo vuelve a un intermedio si su stock proyectado alcanza para llenarla; antes bastaba con que fuera

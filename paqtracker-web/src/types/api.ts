@@ -290,8 +290,10 @@ export interface SolicitudEjecucionApi {
   dias?: number;
   algoritmo?: 'GA' | 'IACO';
   flota?: ComposicionFlotaApi;
-  /** Lote del archivo de pedidos subido para esta corrida; sin él, solo pedidos del sistema. */
+  /** Lote del archivo de pedidos subido para esta corrida. */
   lotePedidos?: string;
+  /** Lote del archivo de bloqueos subido para esta corrida; sin él, la corrida no tiene bloqueos. */
+  loteBloqueos?: string;
   /** Velocidad k elegida (una de VELOCIDADES); sin ella, la configurada en el servidor. */
   factorAceleracion?: number;
 }
@@ -373,7 +375,7 @@ export interface ImportacionApi {
   errores: string[];
   lineasInvalidas: number[];
   guardado: boolean;
-  /** Pedidos: lote para enviarlo al crear la simulación. Null en bloqueos o si no se guardó. */
+  /** Lote de pedidos o bloqueos para enviarlo al crear la simulación. Null si no se guardó. */
   lote: string | null;
 }
 

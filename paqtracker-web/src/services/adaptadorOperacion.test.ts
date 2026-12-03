@@ -317,3 +317,66 @@ describe('adaptarEvento (bitácora)', () => {
     });
   });
 });
+
+describe('rescates por avería (trasbordo)', () => {
+  const averiada = unidadApi({
+    id: 2,
+    codigo: 'B-03',
+    tipo: 'BICICLETA',
+    estado: 'AVERIADA',
+    ubicacionActual: { x: 20, y: 10 },
+    averia: { tipo: 3, desdeMs: INICIO_MS, reincorporacionMs: INICIO_MS + 3_600_000, trasladoCentralMs: null },
+  });
+  const tramo = (tipo: 'VIAJE_A_TRASBORDO' | 'TRASVASE', desde: { x: number; y: number }) => ({
+    tipo,
+    origen: desde,
+    destino: { x: 20, y: 10 },
+    tiempoSalidaSimulado: INICIO_MS,
+    tiempoLlegadaEstimado: INICIO_MS + 600_000,
+    codigoPedido: null,
+    camino: tipo === 'TRASVASE' ? [] : [desde, { x: 20, y: 10 }],
+  });
+  const receptora = (tipoTramo: 'VIAJE_A_TRASBORDO' | 'TRASVASE') =>
+    unidadApi({
+      id: 1,
+      codigo: 'A-06',
+      estado: 'EN_RUTA',
+      ubicacionActual: tipoTramo === 'TRASVASE' ? { x: 20, y: 10 } : { x: 12, y: 10 },
+      tramoEnCurso: tramo(tipoTramo, tipoTramo === 'TRASVASE' ? { x: 20, y: 10 } : { x: 12, y: 10 }),
+      rutaRestante: [{ x: 12, y: 10 }, { x: 20, y: 10 }],
+    });
+  const trasbordo = evento({
+    tipo: 'TRASBORDO',
+    detalle: { unidadReceptora: 'A-06', unidadAveriada: 'B-03', pedidos: ['#1023', '#1024'], ubicacion: { x: 20, y: 10 } },
+  });
+
+  it('la unidad que va al trasbordo sabe a quién rescata, por qué avería y para qué pedidos', () => {
+    const datos = construirDatosOperacion(mensajeEstado({ unidades: [receptora('VIAJE_A_TRASBORDO'), averiada] }), INICIO_MS, [trasbordo]);
+    const a06 = datos.flota.find((u) => u.codigo === 'A-06')!;
+    expect(a06.rescate).toEqual({ unidadAveriada: 'B-03', tipoAveria: 3, pedidos: ['#1023', '#1024'], recibiendo: false });
+    expect(datos.flota.find((u) => u.codigo === 'B-03')!.rescatadaPor).toEqual(['A-06']);
+  });
+
+  it('sin el evento (vista abierta a mitad de la corrida) reconoce a la averiada por el punto del trasbordo', () => {
+    const datos = construirDatosOperacion(mensajeEstado({ unidades: [receptora('TRASVASE'), averiada] }), INICIO_MS, []);
+    expect(datos.flota.find((u) => u.codigo === 'A-06')!.rescate).toEqual({ unidadAveriada: 'B-03', tipoAveria: 3, pedidos: [], recibiendo: true });
+  });
+
+  it('una unidad que no rescata no lleva datos de rescate', () => {
+    const datos = construirDatosOperacion(mensajeEstado({ unidades: [unidadApi(), averiada] }), INICIO_MS, [trasbordo]);
+    expect(datos.flota.every((u) => !u.rescate && !u.rescatadaPor)).toBe(true);
+  });
+});
+
+describe('respaldo por avería', () => {
+  it('la averiada sabe qué unidades salieron del almacén con sus pedidos', () => {
+    const averiada = unidadApi({
+      codigo: 'B-03',
+      estado: 'AVERIADA',
+      averia: { tipo: 2, desdeMs: INICIO_MS, reincorporacionMs: INICIO_MS + 3_600_000, trasladoCentralMs: null },
+    });
+    const avisoAveria = evento({ tipo: 'UNIDAD_AVERIADA', detalle: { unidad: 'B-03', tipo: 2, unidadesRespaldo: ['M-04'], pedidosRespaldados: ['#1'] } });
+    const datos = construirDatosOperacion(mensajeEstado({ unidades: [averiada] }), INICIO_MS, [avisoAveria]);
+    expect(datos.flota[0].respaldadaPor).toEqual(['M-04']);
+  });
+});

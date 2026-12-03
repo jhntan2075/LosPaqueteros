@@ -6,6 +6,7 @@ import type { EstadoCorrida } from '../../types/simulacion';
 
 export const ESTADO_CORRIDA: Record<EstadoCorrida, { texto: string; tono: Tono; punto?: true | 'pulso'; contorno?: boolean }> = {
   EJECUCION: { texto: 'En ejecución', tono: 'primary', punto: 'pulso' },
+  PAUSADA: { texto: 'Pausada', tono: 'warn', punto: true },
   COMPLETADA: { texto: 'Completada', tono: 'ok', punto: true },
   DETENIDA: { texto: 'Detenida', tono: 'warn', punto: true },
   COLAPSO: { texto: 'Colapso detectado', tono: 'critical', punto: true, contorno: true },

@@ -100,3 +100,24 @@ describe('Barra superior · celular', () => {
     expect(salir).toHaveBeenCalled();
   });
 });
+
+describe('Barra superior · relojes de la corrida de Simulación', () => {
+  it('en Simulación ofrece el hueco donde la corrida pinta sus relojes y reduce marca y pestañas a íconos', () => {
+    const hueco = vi.fn();
+    render(<TopNavbar tabActiva="simulacion" onCambiarTab={() => {}} ranuraRelojes={hueco} />);
+    expect(hueco).toHaveBeenCalledWith(expect.any(HTMLElement));
+    // Las pestañas inactivas dejan solo el ícono (el nombre queda para el lector de pantalla); la activa conserva el suyo.
+    const nav = within(navegacion()!);
+    expect(within(nav.getByRole('button', { name: 'Operación' })).getByText('Operación').className).toBe('sr-only');
+    expect(within(nav.getByRole('button', { name: 'Simulación' })).getByText('Simulación').className).toContain('lg:not-sr-only');
+  });
+
+  it('fuera de Simulación, o en celular, no ofrece el hueco', () => {
+    const hueco = vi.fn();
+    const { rerender } = render(<TopNavbar tabActiva="operacion" onCambiarTab={() => {}} ranuraRelojes={hueco} />);
+    expect(hueco).not.toHaveBeenCalled();
+    celular();
+    rerender(<TopNavbar tabActiva="simulacion" onCambiarTab={() => {}} ranuraRelojes={hueco} />);
+    expect(hueco).not.toHaveBeenCalled();
+  });
+});

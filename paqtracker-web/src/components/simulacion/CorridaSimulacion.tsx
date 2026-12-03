@@ -14,7 +14,7 @@ import type { EscenarioSimulacion, EstadoCorrida, MarcaAvance } from '../../type
 import { EstadoConexion } from '../layout/EstadoConexion';
 import { GridMap, type DestinoMapa, type GridMapHandle } from '../map/GridMap';
 import { AreaMapaPanel } from '../operacion/AreaMapaPanel';
-import { ColumnaAvisos, PildoraResaltado, PildoraSiguiendo } from '../operacion/AvisosMapa';
+import { AvisosAveria, ColumnaAvisos, PildoraResaltado, PildoraSiguiendo } from '../operacion/AvisosMapa';
 import { PanelLateral } from '../operacion/PanelLateral';
 import { Boton } from '../ui';
 import { DiagnosticoColapso } from './DiagnosticoColapso';
@@ -48,7 +48,7 @@ export const CorridaSimulacion: React.FC<CorridaSimulacionProps> = (props) => {
 
 const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }> = ({ ejecucion, onSalir, recibidoEnMs }) => {
   const datos = useDatosOperacion();
-  const { detener, cambiarVelocidad, error: errorDetener } = useControlEjecucion(ejecucion.id);
+  const { detener, cambiarVelocidad, pausar, reanudar, error: errorDetener } = useControlEjecucion(ejecucion.id);
   const conectado = useConexionStomp();
   const segundosActualizado = useSegundosDesde(recibidoEnMs);
   const mapaRef = useRef<GridMapHandle>(null);
@@ -76,7 +76,9 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
         ? llegoAlHorizonte
           ? 'COMPLETADA'
           : 'DETENIDA'
-        : 'EJECUCION';
+        : datos.estadoEjecucion === 'PAUSADA'
+          ? 'PAUSADA'
+          : 'EJECUCION';
   const colapso = estado === 'COLAPSO';
   const verDiagnostico = colapso && !diagnosticoCerrado && !nav.panelAbierto;
   const dia = `${datos.reloj.getDate()} ${MESES[datos.reloj.getMonth()]}`;
@@ -104,6 +106,12 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
   const elegirEnMapa = (objeto: SeleccionResaltable) => {
     dejarDiagnostico();
     nav.elegirEnMapa(objeto);
+  };
+  // Desde un aviso del mapa: abre el detalle de la unidad y la deja a la vista.
+  const verUnidad = (codigo: string) => {
+    elegirEnMapa({ tipo: 'vehiculo', codigo });
+    const unidad = datos.flota.find((u) => u.codigo === codigo);
+    if (unidad) mapaRef.current?.mostrar(unidad.posicion);
   };
   const reabrirDiagnostico = () => {
     trabajo.cerrarPanel();
@@ -133,10 +141,12 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
         onVerInforme={() => setVerInforme(true)}
         conectado={conectado}
         onCambiarVelocidad={cambiarVelocidad}
+        onAlternarPausa={estado === 'PAUSADA' ? reanudar : pausar}
       />
       <div className="flex min-h-[320px] flex-1 flex-col max-sm:min-h-[480px]">
       <AreaMapaPanel
         panelAbierto={nav.panelAbierto || verDiagnostico}
+        enDetalle={nav.detalle !== null}
         pestanaActiva={nav.pestanaActiva}
         marcada={verDiagnostico ? null : nav.pestanaActiva}
         onAbrirPestana={abrirPestana}
@@ -177,6 +187,7 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
                   Ver diagnóstico del colapso
                 </Boton>
               )}
+              <AvisosAveria flota={datos.flota} onVer={verUnidad} />
               {trabajo.objetos && <PildoraResaltado etiqueta={trabajo.objetos.etiqueta} conEsc={false} onQuitar={() => trabajo.setFoco(null)} />}
               {trabajo.siguiendo && <PildoraSiguiendo codigo={trabajo.siguiendo} onDejar={() => trabajo.setSiguiendo(null)} />}
             </ColumnaAvisos>

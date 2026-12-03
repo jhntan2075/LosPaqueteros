@@ -77,4 +77,13 @@ describe('BarraInstrumentos', () => {
     fireEvent.keyDown(pestana(/^Pedidos/), { key: 'End' });
     expect(onSeleccionar).toHaveBeenLastCalledWith('bitacora');
   });
+
+  it('en tablero con onOcultar muestra el botón de cierre en su esquina derecha', () => {
+    const onOcultar = vi.fn();
+    montar({ forma: 'tablero', activa: 'resumen', onOcultar, conAtajos: true });
+    const boton = screen.getByRole('button', { name: 'Ocultar panel' });
+    expect(boton.getAttribute('title')).toBe('Ocultar panel ( ] )');
+    fireEvent.click(boton);
+    expect(onOcultar).toHaveBeenCalledTimes(1);
+  });
 });

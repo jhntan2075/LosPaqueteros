@@ -194,22 +194,27 @@ describe('Simulación · franjas', () => {
   it('la franja de modo es el título, dice el estado una sola vez y reúne las acciones', () => {
     const { container } = corrida();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Simulación 5 días');
-    expect(franja(container).getByRole('button', { name: 'Otras simulaciones' })).toBeTruthy();
+    expect(franja(container).getByRole('button', { name: 'Volver al listado de simulaciones' })).toBeTruthy();
     expect(franja(container).getByRole('button', { name: 'Detener simulación' })).toBeTruthy();
     expect(screen.getAllByText('En ejecución')).toHaveLength(1);
+    // La duración estimada y la leyenda de marcas están en el detalle, que se abre desde la franja.
+    expect(franja(container).queryByText('Duración estimada 40:00')).toBeNull();
+    fireEvent.click(franja(container).getByRole('button', { name: 'Detalle de la corrida' }));
     expect(franja(container).getByText('Duración estimada 40:00')).toBeTruthy();
   });
 
-  it('el avance va junto a los tiempos, en el mismo encabezado', () => {
+  it('el avance va en la franja y los tiempos, sin hueco en la barra superior, en línea debajo de ella', () => {
     const { container } = corrida();
-    const encabezado = within(container.querySelector('header')!);
-    expect(encabezado.getByRole('progressbar', { name: 'Avance de la corrida' })).toBeTruthy();
-    expect(encabezado.getByRole('region', { name: 'Simulado' })).toBeTruthy();
-    expect(encabezado.getByRole('region', { name: 'Real' })).toBeTruthy();
+    expect(franja(container).getByRole('progressbar', { name: 'Avance de la corrida' })).toBeTruthy();
+    const tiempos = within(container.querySelector<HTMLElement>('[data-tiempos="en-linea"]')!);
+    expect(tiempos.getByRole('region', { name: 'Simulado' })).toBeTruthy();
+    expect(tiempos.getByRole('region', { name: 'Real' })).toBeTruthy();
   });
 
   it('avisa si la duración estimada se sale de la ventana de 30 a 60 min', () => {
     const { container } = corrida({ factorAceleracion: 3600 });
+    // El aviso se ve en el botón de detalle sin abrirlo, y el detalle dice cuánto se sale.
+    fireEvent.click(franja(container).getByRole('button', { name: /^Detalle de la corrida: la duración estimada se sale de/ }));
     expect(franja(container).getByText('Duración estimada 02:00, fuera de 30–60 min')).toBeTruthy();
   });
 

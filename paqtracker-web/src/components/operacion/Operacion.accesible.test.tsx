@@ -67,14 +67,15 @@ describe('Estado · bloques de holgura', () => {
     const pedidos = Object.fromEntries(Object.values(datos.pedidos).map((p) => [p.codigo, { ...p, nivel: 'VERDE' as const }]));
     renderConDatos(<PestanaEstado foco={null} {...manejadores} />, { ...datos, pedidos });
     expect(total('Críticos').getAttribute('aria-label')).toBe('Críticos: 0');
-    expect(total('Críticos').className).not.toContain('bg-critical-600');
-    expect(total('Ajustados').className).not.toContain('bg-warn-700');
-    expect(total('Holgados').className).toContain('bg-ok-700');
+    expect(total('Críticos').className).not.toContain('bg-critical-50');
+    expect(total('Ajustados').className).not.toContain('bg-warn-50');
+    expect(total('Holgados').className).toContain('bg-ok-50');
+    expect(total('Holgados').className).not.toContain('bg-ok-700');
     expect(total('Críticos').parentElement!.className).toContain('grid-cols-3');
   });
 });
 
-describe('Panel flotante (bajo 1280 px)', () => {
+describe('Panel flotante (escritorio y tableta)', () => {
   const medios = (...ciertas: string[]) =>
     vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: ciertas.includes(consulta), addEventListener() {}, removeEventListener() {} }));
   const controles = () => screen.getByRole('button', { name: 'Acercar' }).parentElement!;
@@ -83,27 +84,31 @@ describe('Panel flotante (bajo 1280 px)', () => {
   it('con el panel abierto, los controles del mapa se corren fuera de él', () => {
     medios(CONSULTA_PANELES_FLOTANTES);
     operacion('resumen');
-    expect(parseInt(controles().style.right, 10)).toBeGreaterThan(100);
-  });
-
-  it('cerrado, en pantalla ancha o en celular, quedan en su esquina', () => {
-    medios(CONSULTA_PANELES_FLOTANTES);
-    operacion('vivo');
-    expect(controles().style.right).toBe('8px');
+    expect(controles().style.right).toBe('384px');
     cleanup();
     medios();
     operacion('resumen');
-    expect(controles().style.right).toBe('8px');
+    expect(controles().style.right).toBe('384px');
+  });
+
+  it('cerrado, los controles respetan la barra flotante; en celular quedan en su esquina', () => {
+    medios(CONSULTA_PANELES_FLOTANTES);
+    operacion('vivo');
+    expect(controles().style.right).toBe('108px');
+    cleanup();
+    medios();
+    operacion('vivo');
+    expect(controles().style.right).toBe('108px');
     cleanup();
     medios(CONSULTA_PANELES_FLOTANTES, CONSULTA_CELULAR);
     operacion('resumen');
     expect(controles().style.right).toBe('16px');
   });
 
-  it('abrir y cerrar el panel no deja los controles desplazados', () => {
+  it('entrar a Solo mapa libera los controles hasta el margen de 12 px', () => {
     medios(CONSULTA_PANELES_FLOTANTES);
     operacion('resumen');
     fireEvent.keyDown(window, { key: 'f' });
-    expect(controles().style.right).toBe('8px');
+    expect(controles().style.right).toBe('12px');
   });
 });

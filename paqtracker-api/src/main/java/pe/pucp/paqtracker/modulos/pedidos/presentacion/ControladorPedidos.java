@@ -90,23 +90,31 @@ public class ControladorPedidos {
     /**
      * @param archivo archivo ventas.YYYYMM.txt
      * @param mes     mes del archivo, YYYYMM
+     * @param lote    lote ya subido al que se agrega este mes, o vacio para crear uno nuevo
      * @return registros validos y errores por linea
      */
     @PostMapping("/archivos/pedidos")
     public RespuestaImportacion importar(@RequestParam("file") MultipartFile archivo,
-                                         @RequestParam("mes") String mes) {
-        return casoUsoImportar.ejecutar(mes, leer(archivo));
+                                         @RequestParam("mes") String mes,
+                                         @RequestParam(value = "lote", required = false) String lote) {
+        return casoUsoImportar.ejecutar(mes, leer(archivo), vacioANulo(lote));
     }
 
     /**
      * @param archivo archivo bloqueo.YYMM.txt
      * @param mes     mes del archivo, YYYYMM
+     * @param lote    lote ya subido al que se agrega este mes, o vacio para crear uno nuevo
      * @return bloqueos validos y errores por linea
      */
     @PostMapping("/archivos/bloqueos")
     public RespuestaImportacion importarBloqueos(@RequestParam("file") MultipartFile archivo,
-                                                 @RequestParam("mes") String mes) {
-        return casoUsoImportarBloqueos.ejecutar(mes, leer(archivo));
+                                                 @RequestParam("mes") String mes,
+                                                 @RequestParam(value = "lote", required = false) String lote) {
+        return casoUsoImportarBloqueos.ejecutar(mes, leer(archivo), vacioANulo(lote));
+    }
+
+    private static String vacioANulo(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.trim();
     }
 
     private static byte[] leer(MultipartFile archivo) {

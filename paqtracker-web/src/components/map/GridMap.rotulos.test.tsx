@@ -38,10 +38,10 @@ const rotuloDe = (contenedor: HTMLElement, codigo: string) => {
 const seCruzan = (a: Caja, b: Caja) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
 describe('GridMap · rótulos sin encimarse', () => {
-  it('tres unidades en el mismo nodo muestran las tres cargas separadas', () => {
+  it('tres unidades en el mismo nodo muestran su código y carga sin encimarse', () => {
     const { container } = mapa([unidad('A-01', 35, 20), unidad('A-02', 35, 20), unidad('A-03', 35, 20)]);
     const cajas = ['A-01', 'A-02', 'A-03'].map((c) => rotuloDe(container, c));
-    cajas.forEach((c) => expect(c.texto).toMatch(/^\d+\/\d+$/));
+    cajas.forEach((c, i) => expect(c.texto).toMatch(new RegExp(`^A-0${i + 1} · \\d+/\\d+$`)));
     expect(seCruzan(cajas[0], cajas[1])).toBe(false);
     expect(seCruzan(cajas[0], cajas[2])).toBe(false);
     expect(seCruzan(cajas[1], cajas[2])).toBe(false);

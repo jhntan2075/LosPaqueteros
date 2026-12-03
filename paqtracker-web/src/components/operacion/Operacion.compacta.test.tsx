@@ -98,6 +98,72 @@ describe('Panel derecho compacto', () => {
     expect(criticos.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('Pedidos muestra holgura y límite, accesos rápidos en un clic, sentido de orden y cliente al buscar', () => {
+    const base = datosRubrica();
+    const conFraccion = {
+      ...base,
+      pedidos: {
+        ...base.pedidos,
+        '#1001': {
+          ...base.pedidos['#1001'],
+          horaLimiteFecha: new Date(base.reloj.getTime() + 20 * 60_000),
+          fracciones: [
+            {
+              codigo: '#1001·1',
+              pedido: '#1001',
+              indice: 1,
+              unidad: 'A-01',
+              origen: 'CENTRAL' as const,
+              cantidad: 3,
+              salida: new Date(base.reloj.getTime() - 10 * 60_000),
+              llegada: new Date(base.reloj.getTime() + 30 * 60_000),
+              estado: 'EN_CAMINO' as const,
+            },
+          ],
+        },
+        '#1002': {
+          ...base.pedidos['#1002'],
+          horaLimiteFecha: new Date(base.reloj.getTime() + 5 * 60_000),
+        },
+      },
+    };
+    renderConDatos(
+      <PanelLateral variante="columna" seleccion={{ tipo: 'pedidos' }} onSeleccionar={nada} onCerrar={nada} onCentrar={nada} />,
+      conFraccion,
+    );
+    const fila1001 = document.querySelector('[data-pedido="#1001"]')!;
+    const fila1002 = document.querySelector('[data-pedido="#1002"]')!;
+    expect(fila1001.textContent).toContain('lím.');
+    expect(fila1001.textContent).toContain('03:00');
+    expect(fila1002.textContent).toContain('límite');
+    expect(fila1002.textContent).toContain('02:30');
+
+    // Acceso rápido en 1 clic sin desplegar Filtrar lista (y segundo clic lo quita).
+    const rapidos = within(screen.getByRole('group', { name: 'Accesos rápidos de pedidos' }));
+    const botonCritico = rapidos.getByRole('button', { name: '1 crítico' });
+    expect(rapidos.queryByRole('button', { name: '1 en espera' })).toBeTruthy();
+    fireEvent.click(botonCritico);
+    expect(document.querySelectorAll('[data-pedido]')).toHaveLength(1);
+    expect(document.querySelector('[data-pedido="#1002"]')).toBeTruthy();
+    fireEvent.click(botonCritico);
+    expect(document.querySelectorAll('[data-pedido]').length).toBeGreaterThan(1);
+
+    // Sentido de orden ascendente/descendente.
+    const ordenAntes = [...document.querySelectorAll('[data-pedido]')].map((e) => e.getAttribute('data-pedido'));
+    expect(ordenAntes[0]).toBe('#1002');
+    fireEvent.click(screen.getByRole('button', { name: 'Orden ascendente, cambiar a descendente' }));
+    const ordenDespues = [...document.querySelectorAll('[data-pedido]')].map((e) => e.getAttribute('data-pedido'));
+    expect(ordenDespues[0]).toBe('#1003');
+    expect(ordenDespues.at(-1)).toBe('#1002');
+
+    // Al buscar por cliente, muestra el cliente en la fila y ofrece botón para limpiar.
+    const buscador = screen.getByLabelText('Buscar en la lista de pedidos') as HTMLInputElement;
+    fireEvent.change(buscador, { target: { value: 'Cliente 1' } });
+    expect(document.querySelector('[data-pedido="#1001"]')!.textContent).toContain('Cliente: Cliente 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar búsqueda' }));
+    expect(buscador.value).toBe('');
+  });
+
   it('Simulación no pliega nada', () => {
     panel({ variante: 'flotante' });
     expect(grupo('Filtrar unidades')).toBeTruthy();

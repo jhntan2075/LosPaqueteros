@@ -21,8 +21,8 @@ import { montarOperacion, renderConDatos } from './montaje';
 // Rúbrica c.1inf54.26-2 · "MAPA ENLAZADO AL PANEL BIDIRECCIONAL" (48–54) y "PANEL" (59–76). Las brechas
 // van con `it.fails` (ver rubrica.mapa.test.tsx).
 
-/** El panel ya no tapa el mapa: se centra en el lienzo completo. */
-const CENTRO_LIBRE = { x: ANCHO_MAPA / 2, y: ALTO_MAPA / 2 };
+/** Con el panel abierto flotante (360 px + 12 px de margen), "Centrar en el mapa" centra en el área libre. */
+const CENTRO_LIBRE = { x: (ANCHO_MAPA - 372) / 2, y: ALTO_MAPA / 2 };
 
 beforeEach(() => {
   prepararEntornoMapa();

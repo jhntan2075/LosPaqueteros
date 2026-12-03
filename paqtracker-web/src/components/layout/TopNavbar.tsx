@@ -16,6 +16,11 @@ interface TopNavbarProps {
   relojSimulado?: string;
   turno?: string;
   conectado?: boolean;
+  /**
+   * Recibe el hueco de la barra donde la corrida de Simulación pinta sus relojes; se pide solo en esa
+   * pestaña. Sin él (o en celular) los relojes de la corrida van en línea bajo su franja.
+   */
+  ranuraRelojes?: (hueco: HTMLElement | null) => void;
 }
 
 export const TopNavbar: React.FC<TopNavbarProps> = ({
@@ -24,11 +29,14 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   relojSimulado,
   turno,
   conectado = true,
+  ranuraRelojes,
 }) => {
   // Sin sesión (API sin login o pruebas que montan la barra sola) no hay botón Salir.
   const sesion = useSesion();
   // En celular los módulos, el tema y Salir van en un menú; en la barra quedan el reloj y la conexión.
   const celular = useConsultaMedios(CONSULTA_CELULAR);
+  // En Simulación los relojes de la corrida ocupan buena parte de la barra: marca y pestañas se reducen a íconos.
+  const conRelojesDeCorrida = tabActiva === 'simulacion' && !celular && ranuraRelojes !== undefined;
   const menuItems = [
     { id: 'operacion' as TabModulo, label: 'Operación', icon: LayoutGrid },
     { id: 'pedidos' as TabModulo, label: 'Pedidos', icon: Package },
@@ -69,7 +77,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
         {/* Isotipo y Nombre */}
         <div className="flex items-center gap-2 shrink-0">
           <img src={logo} alt="" aria-hidden="true" className="h-[30px] w-auto" />
-          <span className="font-sans font-semibold text-title-sm text-neutral-900 tracking-tight hidden lg:inline">
+          <span className={`font-sans font-semibold text-title-sm text-neutral-900 tracking-tight hidden ${conRelojesDeCorrida ? '2xl:inline' : 'lg:inline'}`}>
             PaqTracker
           </span>
         </div>
@@ -100,7 +108,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
                   strokeWidth={esActivo ? 2.2 : 1.8}
                 />
                 {/* Si falta ancho quedan los íconos: primero se esconden los nombres de los otros módulos. */}
-                <span className={esActivo ? 'sr-only lg:not-sr-only' : 'sr-only xl:not-sr-only'}>{item.label}</span>
+                <span className={esActivo ? 'sr-only lg:not-sr-only' : conRelojesDeCorrida ? 'sr-only' : 'sr-only xl:not-sr-only'}>{item.label}</span>
               </button>
             );
           })}
@@ -110,8 +118,10 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
 
       {/* 2. Lado Derecho: Reloj, Turno, Estado de Conexión, Tema y Salir */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0 ml-2">
-        {/* Relojes de la operación día a día y real (en Simulación van en el encabezado de la corrida) */}
+        {/* Relojes de la operación día a día y real */}
         {relojSimulado && <RelojesBarra operacion={relojSimulado} />}
+        {/* Relojes de la corrida de Simulación: la corrida los pinta aquí (ContextoRanuraRelojes). */}
+        {conRelojesDeCorrida && <div ref={ranuraRelojes} className="contents" />}
 
         {/* Turno */}
         {turno && (

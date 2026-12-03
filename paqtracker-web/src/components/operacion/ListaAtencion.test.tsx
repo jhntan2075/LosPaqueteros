@@ -35,7 +35,7 @@ describe('ListaAtencion · por tema, con lo urgente primero', () => {
   it('ofrece registrar una avería cuando la ejecución lo admite, aunque no haya ninguna', () => {
     const onRegistrarAveria = vi.fn();
     montar({ ...datosRubrica({ tipoEscenario: 'DIA_A_DIA' }), flota: [], pedidos: {}, bloqueos: [], almacenes: [] }, { onRegistrarAveria });
-    expect(screen.getByText('Ninguna unidad averiada.')).toBeTruthy();
+    expect(screen.getByText('Sin averías, stock bajo ni pedidos críticos.')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Stock bajo' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '+ Registrar avería' }));
     expect(onRegistrarAveria).toHaveBeenCalled();

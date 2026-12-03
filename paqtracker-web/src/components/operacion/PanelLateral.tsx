@@ -7,11 +7,11 @@ import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useFocoDeDetalle } from '../../hooks/useFocoDeDetalle';
 import { useTrazabilidadPedido } from '../../hooks/useTrazabilidadPedido';
 import { capitalizar, formatearHora, formatearMomento } from '../../lib/formato';
-import { distanciaDesdeOrigen, fueraDelAlmacen, nombreUnidad, unidadPorCodigo } from '../../lib/operacion';
+import { destinoCargaAveriada, distanciaDesdeOrigen, fueraDelAlmacen, motivoRescate, nombreUnidad, textoRescate, unidadPorCodigo } from '../../lib/operacion';
 import { BORDE_SEMAFORO, BORDE_STOCK, FONDO_SEMAFORO, FONDO_STOCK, TEXTO_SEMAFORO, TEXTO_STOCK, nivelDeOcupacion } from '../../lib/semaforo';
 import { turnoVigente } from '../../lib/turnos';
 import type { Coordenada } from '../../types/domain';
-import type { EstadoUnidad, PedidoOperacion, SeleccionPanel, UnidadOperacion } from '../../types/operacion';
+import type { EstadoUnidad, PedidoOperacion, RescateUnidad, SeleccionPanel, UnidadOperacion } from '../../types/operacion';
 import { TITULO_OPERACION, TITULO_PESTANA } from '../../hooks/useNavegacionPanel';
 import { buscarPedido, type FiltroPedidos, type SeleccionResaltable } from '../../lib/envios';
 import { Boton } from '../ui';
@@ -321,6 +321,15 @@ const RecuadroAveria: React.FC<{ unidad: UnidadOperacion; reloj: Date }> = ({ un
     ) : (
       <span className="text-neutral-600">Fuera de servicio hasta su reincorporación.</span>
     )}
+    {destinoCargaAveriada(unidad, reloj) && <span className="text-neutral-900">{destinoCargaAveriada(unidad, reloj)}.</span>}
+  </div>
+);
+
+/** Rescate en curso: explica por qué la unidad se desvió hacia una averiada (trasbordo de carga). */
+const RecuadroRescate: React.FC<{ rescate: RescateUnidad }> = ({ rescate }) => (
+  <div role="status" className="border border-warn-500 bg-warn-50 rounded-control px-3 py-2 flex flex-col gap-1 text-body-sm">
+    <span className="font-semibold text-body text-warn-700">{textoRescate(rescate)}</span>
+    <span className="text-neutral-900">{motivoRescate(rescate)}.</span>
   </div>
 );
 
@@ -369,6 +378,7 @@ const DetalleVehiculo: React.FC<
           <>
             <div className="p-3 border-b border-neutral-200 flex flex-col gap-2">
               {averiada && <RecuadroAveria unidad={unidad} reloj={reloj} />}
+              {unidad.rescate && <RecuadroRescate rescate={unidad.rescate} />}
               {pendiente && (
                 <div className="border border-primary-100 bg-primary-50 rounded-control px-3 py-2 flex items-center gap-2 text-body-sm text-primary-700">
                   <p role="status">

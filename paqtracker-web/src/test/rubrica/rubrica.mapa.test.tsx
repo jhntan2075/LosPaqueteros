@@ -36,15 +36,15 @@ describe('Rúbrica · MAPA · pantalla principal', () => {
   it('C2 · el mapa (malla completa 70 × 50 km) es la pantalla principal de Operación', () => {
     const { container } = montarOperacion();
     expect(container.querySelector('svg.absolute')).toBeTruthy();
-    // La malla completa cabe en el lienzo con un margen mínimo para que ningún símbolo del borde se corte: sus
-    // cuatro bordes quedan a 28 px o más, y a 28 px exactos en al menos un eje. No hay rótulos de ejes.
+    // La malla completa cabe en el lienzo libre (descontando la barra flotante de 84 + 12 px) sin recortes:
+    // sus cuatro bordes quedan a ≥ 28 px, y al tope en al menos un eje (28 px del marco o 56 px del carril de controles).
     const central = posicionEnPantalla(objetoMapa(container, 'almacen:CENTRAL')!); // (27, 14) km
     const intermedio2 = posicionEnPantalla(objetoMapa(container, 'almacen:INTERMEDIO_2')!); // (57, 27) km
     const escala = (intermedio2.x - central.x) / 30;
     const origen = { x: central.x - 27 * escala, y: central.y - 14 * escala };
     const margenes = [origen.x, origen.y, ANCHO_MAPA - (origen.x + 70 * escala), ALTO_MAPA - (origen.y + 50 * escala)];
     margenes.forEach((m) => expect(m).toBeGreaterThanOrEqual(27.5));
-    expect(margenes.some((m) => Math.abs(m - 28) <= 0.5)).toBe(true);
+    expect(margenes.some((m) => Math.abs(m - 28) <= 0.5 || Math.abs(m - 56) <= 0.5)).toBe(true);
     expect(container.querySelector('svg.absolute')!.textContent).not.toMatch(/\d+k/);
     // Los tres almacenes se ven en la vista inicial.
     ['CENTRAL', 'INTERMEDIO_1', 'INTERMEDIO_2'].forEach((id) => expect(objetoMapa(container, `almacen:${id}`)).toBeTruthy());
@@ -246,6 +246,30 @@ describe('Rúbrica · MAPA · unidades de transporte', () => {
     expect(tooltip()).toContain('Carga 20/24 · 83 %');
   });
 
+  it('revisión 5D · el rótulo de cada unidad lleva su código, para identificarla sin pasar el mouse', () => {
+    const { container } = montarOperacion();
+    expect(objetoMapa(container, 'vehiculo:A-01')!.textContent).toContain('A-01 · 20/24');
+    expect(objetoMapa(container, 'vehiculo:M-01')!.textContent).toContain('M-01 · 8/8');
+  });
+
+  it('revisión 5D · el tooltip del destino da la hora máxima de entrega, los paquetes que faltan y quién llega', () => {
+    const datos = datosRubrica();
+    const { container } = montarOperacion();
+    pasarMouse(objetoMapa(container, 'pedido:#1002')!);
+    expect(tooltip()).toContain(`Entregar antes de ${datos.pedidos['#1002'].horaLimite}`);
+    expect(tooltip()).toContain(`Por entregar: 3 de ${datos.pedidos['#1002'].cantidad} paquetes`);
+    expect(tooltip()).toContain('Llega: M-01');
+    expect(tooltip()).not.toContain('tramo bloqueado');
+  });
+
+  it('revisión 5D · si el destino cae dentro de un tramo bloqueado, el tooltip lo dice (no es que la unidad cruce el bloqueo)', () => {
+    // #1002 va a (50,27): el bloqueo (48,27)–(53,27) lo contiene.
+    const datos = datosRubrica({ bloqueos: [{ id: 9, puntos: [{ x: 48, y: 27 }, { x: 53, y: 27 }], inicioMs: 0, finMs: Number.MAX_SAFE_INTEGER }] });
+    const { container } = montarOperacion({ datos });
+    pasarMouse(objetoMapa(container, 'pedido:#1002')!);
+    expect(tooltip()).toContain('Destino dentro de un tramo bloqueado');
+  });
+
   it('C29 · la carga de la unidad usa semáforo + vacío: vacío 0, verde < 70 %, ámbar ≥ 70 %, rojo ≥ 90 %; la averiada usa el color de su avería', () => {
     const color = (carga: number, estado: 'EN_RUTA' | 'AVERIADA' = 'EN_RUTA') => colorDeUnidad({ carga, capacidad: 10, estado });
     expect(color(0)).toBe(COLOR_SEMAFORO.VACIO);
@@ -286,6 +310,18 @@ describe('Rúbrica · MAPA · línea de la ruta', () => {
     fireEvent.pointerUp(a01, { button: 0, clientX: 50, clientY: 50, pointerId: 1 });
     const destacada = rutas(container).find((r) => r.getAttribute('stroke') === '#1E40AF');
     expect(Number(destacada?.getAttribute('stroke-width'))).toBe(3);
+  });
+
+  it('revisión 5D · al pasar el mouse por una unidad o su destino, su ruta se destaca sin hacer clic', () => {
+    const { container } = montarOperacion();
+    const destacadas = () => rutas(container).filter((r) => r.getAttribute('stroke') === '#1E40AF');
+    expect(destacadas()).toHaveLength(0);
+    pasarMouse(objetoMapa(container, 'vehiculo:A-01')!);
+    expect(destacadas()).toHaveLength(1);
+    fireEvent.pointerLeave(container.querySelector('.cursor-grab')!);
+    expect(destacadas()).toHaveLength(0);
+    pasarMouse(objetoMapa(container, 'pedido:#1002')!);
+    expect(destacadas()).toHaveLength(1);
   });
 
   it('C32 · los colores de la ruta tienen leyenda (tramo recorrido y pendiente con el mismo trazo que el mapa)', () => {

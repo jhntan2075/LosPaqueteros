@@ -13,15 +13,15 @@ export interface ArchivoCargado {
   /** Números de línea (1-based) que no respetan el formato; con alguna, el servidor no guarda el archivo. */
   lineasInvalidas: number[];
   guardado: boolean;
-  /** Pedidos: lote en la base que usará solo esta corrida. Null en bloqueos. */
+  /** Lote en la base (pedidos o bloqueos) que usará solo esta corrida. Null si no se guardó. */
   lote: string | null;
 }
 
 /**
- * Estado de la corrida para el encabezado: en ejecución, colapsada, completada (llegó a su horizonte)
- * o detenida (alguien la detuvo antes de su horizonte).
+ * Estado de la corrida para el encabezado: en ejecución, pausada (el reloj se detuvo y se puede reanudar),
+ * colapsada, completada (llegó a su horizonte) o detenida (alguien la detuvo antes de su horizonte).
  */
-export type EstadoCorrida = 'EJECUCION' | 'COLAPSO' | 'COMPLETADA' | 'DETENIDA';
+export type EstadoCorrida = 'EJECUCION' | 'PAUSADA' | 'COLAPSO' | 'COMPLETADA' | 'DETENIDA';
 
 /** Marca sobre la línea de avance: minuto simulado desde el inicio de la corrida. */
 export interface MarcaAvance {

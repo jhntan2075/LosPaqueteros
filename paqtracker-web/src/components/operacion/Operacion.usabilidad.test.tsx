@@ -71,6 +71,14 @@ describe('Estado · bloqueos activos', () => {
     expect(onCentrar).toHaveBeenCalledWith({ x: 15, y: 25 });
   });
 
+  it('sin alertas urgentes y con 1 o 2 bloqueos, nace desplegado para evitar un clic', () => {
+    const onCentrar = montar({ ...datosRubrica(), flota: [], pedidos: {}, almacenes: [], bloqueos: [bloqueo] });
+    const seccion = within(screen.getByRole('region', { name: 'Bloqueos activos' }));
+    expect(seccion.getByRole('button', { name: /Bloqueos activos\s*1/ }).getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(seccion.getByRole('button', { name: /Bloqueo \(10,20\)–\(20,20\)/ }));
+    expect(onCentrar).toHaveBeenCalledWith({ x: 15, y: 20 });
+  });
+
   it('sin bloqueos no hay sección y no cuentan como urgentes', () => {
     montar({ ...datosRubrica(), bloqueos: [] });
     expect(screen.queryByRole('region', { name: 'Bloqueos activos' })).toBeNull();

@@ -176,13 +176,13 @@ const TAM: Record<FormaBarra, number> = { riel: 44, tablero: 36, fila: 32 };
 const TAM_COMPACTO = 26;
 
 const CLASE_BARRA: Record<FormaBarra, string> = {
-  riel: 'h-full w-full flex-col gap-1 overflow-y-auto border-l border-neutral-200 py-1.5',
+  riel: 'min-h-0 w-full flex-1 flex-col gap-1 overflow-y-auto px-1 py-1.5',
   tablero: 'min-w-0 flex-1 items-stretch px-1 py-1.5',
   fila: 'w-full items-stretch border-t border-neutral-200 py-1',
 };
 
 const CLASE_PESTANA: Record<FormaBarra, string> = {
-  riel: 'mx-0.5 shrink-0 py-1.5',
+  riel: 'shrink-0 py-1.5',
   // A 320 px cada pestaña toma el ancho de su nombre: repartido por igual, "Almacenes" no cabe.
   tablero: 'min-w-0 flex-1 py-1 max-[359px]:flex-auto',
   fila: 'mx-px min-w-0 flex-1 py-0.5',
@@ -257,6 +257,7 @@ export const BarraInstrumentos: React.FC<BarraInstrumentosProps> = ({ forma, act
           type="button"
           onClick={onOcultar}
           aria-label="Ocultar panel"
+          title={conAtajos ? 'Ocultar panel ( ] )' : 'Ocultar panel'}
           className="flex min-w-8 items-center justify-center text-neutral-600 outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600"
         >
           <X className="size-4" aria-hidden="true" />

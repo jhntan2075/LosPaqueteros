@@ -141,4 +141,12 @@ describe('filtros por holgura', () => {
     expect(codigos('AJUSTADOS')).toEqual(['P-A']);
     expect(codigos('HOLGADOS')).toEqual(['P-V']);
   });
+
+  it('ordena ascendente o descendente por hora límite dejando los empates ordenados por código', () => {
+    const t1 = new Date(AHORA.getTime() + 10 * 60_000);
+    const t2 = new Date(AHORA.getTime() + 30 * 60_000);
+    const ordenados = [pedido('P-2', [], { horaLimiteFecha: t2 }), pedido('P-1', [], { horaLimiteFecha: t1 })];
+    expect(listarPedidos(ordenados, 'TODOS', '', 'HORA_LIMITE', AHORA, 'ASC').map((p) => p.codigo)).toEqual(['P-1', 'P-2']);
+    expect(listarPedidos(ordenados, 'TODOS', '', 'HORA_LIMITE', AHORA, 'DESC').map((p) => p.codigo)).toEqual(['P-2', 'P-1']);
+  });
 });

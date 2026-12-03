@@ -1,14 +1,14 @@
 import React, { useEffect, useRef } from 'react';
-import { CONSULTA_CELULAR, CONSULTA_PANELES_FLOTANTES, useConsultaMedios } from '../../hooks/useConsultaMedios';
+import { CONSULTA_CELULAR, useConsultaMedios } from '../../hooks/useConsultaMedios';
 import { useTamanoElemento } from '../../hooks/useTamanoElemento';
-import { columnasOperacion, solapeDelPanel } from '../../lib/columnasOperacion';
+import { reservaPanelDerecho } from '../../lib/columnasOperacion';
 import type { PestanaPanel } from '../../types/operacion';
 import { BarraInstrumentos } from './BarraInstrumentos';
 import { LenguetaPanel } from './LenguetaPanel';
 
-// Espacio de trabajo de un mapa, el mismo en Operación y en la corrida: el mapa llena su columna (dónde) y a la
-// derecha hay un solo panel; cerrado, es la barra de pestañas con sus cifras. Bajo 1280 px el panel flota sobre el
-// mapa y en celular la barra va debajo y el panel abierto ocupa todo.
+// Espacio de trabajo de un mapa, el mismo en Operación y en la corrida: el mapa llena el 100 % del área (dónde)
+// y a la derecha flota el panel con márgenes uniformes de 12 px (cerrado es la barra de pestañas centrada
+// verticalmente; abierto se expande a hoja lateral flotante). En celular la barra va debajo y el panel ocupa todo.
 
 interface AreaMapaPanelProps {
   /** Título de la pantalla para el lector, si ninguna otra parte lo dice. */
@@ -16,6 +16,8 @@ interface AreaMapaPanelProps {
   panelAbierto: boolean;
   /** "Solo mapa": sin barra ni panel. */
   enfoque?: boolean;
+  /** El panel muestra el detalle de un objeto: volver a pulsar la pestaña activa regresa a su lista en vez de cerrar. */
+  enDetalle?: boolean;
   /** Pestaña a la que vuelve el foco cuando un cambio de disposición lo pierde. */
   pestanaActiva: PestanaPanel;
   /** Pestaña marcada con el panel abierto; por defecto la activa. null: ninguna. */
@@ -24,7 +26,7 @@ interface AreaMapaPanelProps {
   onCerrarPanel: () => void;
   /** La pantalla tiene atajos de teclado y los anuncia. */
   conAtajos?: boolean;
-  /** Mapa y lo que flota sobre él; `solape` es el ancho que tapa el panel flotante. */
+  /** Mapa y lo que flota sobre él; `solape` es el ancho ocupado desde el borde derecho (panel + margen). */
   mapa: (zona: { solape: number; celular: boolean }) => React.ReactNode;
   /** Contenido del panel abierto, bajo las pestañas. */
   panel: React.ReactNode;
@@ -35,6 +37,7 @@ export const AreaMapaPanel: React.FC<AreaMapaPanelProps> = ({
   titulo,
   panelAbierto,
   enfoque = false,
+  enDetalle = false,
   pestanaActiva,
   marcada = pestanaActiva,
   onAbrirPestana,
@@ -44,8 +47,6 @@ export const AreaMapaPanel: React.FC<AreaMapaPanelProps> = ({
   panel,
   children,
 }) => {
-  // Con poco ancho el panel se superpone al mapa.
-  const flotantes = useConsultaMedios(CONSULTA_PANELES_FLOTANTES);
   // En celular todo se apila: mapa y barra de pestañas; el panel abierto ocupa toda el área.
   const celular = useConsultaMedios(CONSULTA_CELULAR);
 
@@ -62,36 +63,72 @@ export const AreaMapaPanel: React.FC<AreaMapaPanelProps> = ({
     (enElMapa ?? buscar(`[data-zona="trabajo"] [data-pestana="${pestanaActiva}"]`))?.focus();
   }, [panelAbierto, enfoque, pestanaActiva]);
 
-  const columnas = columnasOperacion({ panelAbierto, flotantes, enfoque });
-  // Bajo 1280 px el panel flota sobre el mapa: el encuadre, sus controles y sus avisos usan lo que queda libre.
   const tamanoArea = useTamanoElemento(refArea);
-  const solape = flotantes && !celular && panelAbierto && !enfoque ? solapeDelPanel(tamanoArea.ancho) : 0;
+  // Tanto la barra cerrada como el panel abierto flotan sobre el mapa: encuadre, controles y avisos usan el área libre.
+  const solape = reservaPanelDerecho({ panelAbierto, enfoque, celular, ancho: tamanoArea.ancho });
+  // Pulsar de nuevo la pestaña activa en su vista raíz repliega el panel; desde un detalle vuelve a la lista.
+  const elegirPestana = (pestana: PestanaPanel) => {
+    if (panelAbierto && !enDetalle && marcada === pestana) onCerrarPanel();
+    else onAbrirPestana(pestana);
+  };
 
   const zonaMapa = (
-    // El mapa llena toda su columna: la ciudad queda al centro, sin deformarse, y los controles en los márgenes.
-    <div key="mapa" data-zona="mapa" onFocus={() => (zonaConFoco.current = 'mapa')} className={`relative flex min-h-0 min-w-0 overflow-hidden ${celular ? 'flex-1' : ''}`}>
+    // El mapa llena toda el área: la ciudad se encuadra en lo que sigue libre a la izquierda del panel flotante.
+    <div
+      key="mapa"
+      data-zona="mapa"
+      onFocus={() => (zonaConFoco.current = 'mapa')}
+      className={`relative flex min-h-0 min-w-0 overflow-hidden ${celular ? 'flex-1' : 'h-full w-full'}`}
+    >
       {mapa({ solape, celular })}
     </div>
   );
+
   const zonaTrabajo = (
-    <div key="trabajo" data-zona="trabajo" onFocus={() => (zonaConFoco.current = 'trabajo')} className={`flex min-h-0 min-w-0 ${celular ? 'shrink-0' : 'justify-end'} ${flotantes ? '' : 'relative'}`}>
+    <div
+      key="trabajo"
+      data-zona="trabajo"
+      onFocus={() => (zonaConFoco.current = 'trabajo')}
+      className={
+        celular ? 'flex min-h-0 min-w-0 shrink-0' : 'pointer-events-none absolute inset-0 z-30 min-h-0 min-w-0'
+      }
+    >
       {!enfoque &&
         (panelAbierto ? (
-          <div
-            className={`flex h-full min-h-0 flex-col border-l border-neutral-200 bg-superficie ${
-              celular
-                ? 'absolute inset-0 z-40'
-                : flotantes
-                  ? 'absolute inset-y-0 right-0 z-30 w-[min(360px,calc(100%-72px))] shadow-overlay'
-                  : 'relative w-full'
-            }`}
-          >
-            {!celular && <LenguetaPanel etiqueta="Ocultar panel" titulo={conAtajos ? 'Ocultar panel ( ] )' : 'Ocultar panel'} onClick={onCerrarPanel} />}
-            <BarraInstrumentos forma="tablero" activa={marcada} conAtajos={conAtajos} onSeleccionar={onAbrirPestana} onOcultar={celular ? onCerrarPanel : undefined} />
-            {panel}
-          </div>
+          celular ? (
+            <div className="absolute inset-0 z-40 flex h-full min-h-0 flex-col bg-superficie">
+              <BarraInstrumentos
+                forma="tablero"
+                activa={marcada}
+                conAtajos={conAtajos}
+                onSeleccionar={elegirPestana}
+                onOcultar={onCerrarPanel}
+              />
+              {panel}
+            </div>
+          ) : (
+            <div
+              data-sin-zoom
+              onPointerDown={(e) => e.stopPropagation()}
+              className="pointer-events-auto absolute inset-y-3 right-3 w-[min(360px,calc(100%-72px))]"
+            >
+              <LenguetaPanel etiqueta="Ocultar panel" titulo={conAtajos ? 'Ocultar panel ( ] )' : 'Ocultar panel'} onClick={onCerrarPanel} />
+              <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-card border border-neutral-200 bg-superficie shadow-overlay">
+                <BarraInstrumentos forma="tablero" activa={marcada} conAtajos={conAtajos} onSeleccionar={elegirPestana} />
+                {panel}
+              </div>
+            </div>
+          )
+        ) : celular ? (
+          <BarraInstrumentos forma="fila" activa={null} conAtajos={conAtajos} onSeleccionar={onAbrirPestana} />
         ) : (
-          <BarraInstrumentos forma={celular ? 'fila' : 'riel'} activa={null} conAtajos={conAtajos} onSeleccionar={onAbrirPestana} />
+          <div
+            data-sin-zoom
+            onPointerDown={(e) => e.stopPropagation()}
+            className="pointer-events-auto absolute right-3 top-1/2 flex max-h-[calc(100%-24px)] w-[84px] -translate-y-1/2 flex-col overflow-hidden rounded-card border border-neutral-200 bg-superficie shadow-overlay"
+          >
+            <BarraInstrumentos forma="riel" activa={null} conAtajos={conAtajos} onSeleccionar={onAbrirPestana} />
+          </div>
         ))}
     </div>
   );
@@ -99,13 +136,8 @@ export const AreaMapaPanel: React.FC<AreaMapaPanelProps> = ({
   return (
     <div ref={refArea} data-area className="relative flex-1 min-h-0 min-w-0 bg-fondo [container-type:size]">
       {titulo && <h1 className="sr-only">{titulo}</h1>}
-      {/* 100cqh es el alto del área, que ya descuenta las barras de arriba. Las claves conservan el mapa al reordenar. */}
-      <div
-        className={celular ? 'flex h-full flex-col' : 'grid h-full'}
-        style={celular ? undefined : { gridTemplateRows: 'minmax(0,1fr)', gridTemplateColumns: columnas }}
-      >
-        {[zonaMapa, zonaTrabajo]}
-      </div>
+      {/* Las claves conservan el mapa montado entre cambios de estado. */}
+      <div className={celular ? 'flex h-full flex-col' : 'relative h-full w-full'}>{[zonaMapa, zonaTrabajo]}</div>
       {children}
     </div>
   );
