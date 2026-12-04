@@ -39,8 +39,9 @@ public class CasoUsoCancelarAveria {
      * @throws OperacionNoPermitidaException si ya estaba cancelada o el motor ya la aplico
      */
     public void ejecutar(String ejecucionId, long averiaId) {
+        String idRegistro = servicioEjecucion.idRegistro(ejecucionId);
         AveriaRegistrada averia = repositorio.buscar(averiaId)
-                .filter(registrada -> registrada.ejecucionId().equals(ejecucionId))
+                .filter(registrada -> registrada.ejecucionId().equals(idRegistro))
                 .orElseThrow(() -> new RecursoNoEncontradoException("avería", averiaId + " en la ejecución "
                         + ejecucionId));
         if (averia.canceladaEn() != null) {

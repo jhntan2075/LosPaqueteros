@@ -4,6 +4,12 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Corregido: registro de averías en el día a día
+
+- La avería se aplicaba, pero la API respondía 500 y la web mostraba "No se pudo registrar la avería": se guardaba
+  con el id en memoria (`dia-a-dia`) y la clave foránea de la tabla `averia` exige la fila del mes
+  (`dia-a-dia-AAAAMM`). Ahora se guarda con la fila del mes, y la cancelación la busca por ese mismo id.
+
 ### Día a día: pedidos por archivo (API y web)
 
 - `POST /api/pedidos/archivo` registra en el día a día todos los pedidos de un archivo con el formato del curso
@@ -27,7 +33,8 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 - Los bloqueos se guardan en la tabla `bloqueo` con el lote `dia-a-dia` y un reinicio de la API los recupera.
   `limpiar-dia-a-dia.sh` también los borra.
 - Eventos STOMP `BLOQUEO_REGISTRADO` y `RUTA_RECALCULADA`; hito "Ruta recalculada por bloqueo" en los pedidos.
-- Web: "+ Registrar bloqueo" en Incidencias › Bloqueos activos, con las pestañas "A mano" y "Desde archivo".
+- Web: "+ Registrar bloqueo" en la pestaña Estado de Operación (sección "Bloqueos activos", visible en el día a día
+  aunque no haya bloqueos), con las pestañas "A mano" y "Desde archivo".
 
 ### Desvío de unidades en ruta hacia pedidos urgentes (núcleo, API y web)
 
