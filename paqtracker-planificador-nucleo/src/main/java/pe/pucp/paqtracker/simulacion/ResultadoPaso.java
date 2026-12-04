@@ -25,6 +25,7 @@ public final class ResultadoPaso {
     private final boolean colapsoDeclarado;
     private final List<AveriaAplicada> averiasAplicadas;
     private final List<Vehiculo> unidadesReincorporadas;
+    private final List<Desvio> desvios;
 
     /**
      * @param instante            instante del reloj del paso
@@ -37,11 +38,14 @@ public final class ResultadoPaso {
      * @param colapsoDeclarado    verdadero si el colapso se declaro en este paso
      * @param averiasAplicadas    averias que se aplicaron en el paso
      * @param unidadesReincorporadas unidades averiadas que volvieron a operar en el paso
+     * @param desvios             unidades en ruta desviadas hacia un pedido urgente en el paso
      */
     ResultadoPaso(int instante, List<Pedido> pedidosIncorporados, List<Tramo> entregasCompletadas,
                   List<Vehiculo> unidadesLiberadas, List<UnidadEnTransito> unidadesDespachadas,
                   long tiempoComputoMs, double fitness, boolean colapsoDeclarado,
-                  List<AveriaAplicada> averiasAplicadas, List<Vehiculo> unidadesReincorporadas) {
+                  List<AveriaAplicada> averiasAplicadas, List<Vehiculo> unidadesReincorporadas,
+                  List<Desvio> desvios) {
+        this.desvios = List.copyOf(desvios);
         this.instante = instante;
         this.pedidosIncorporados = List.copyOf(pedidosIncorporados);
         this.entregasCompletadas = List.copyOf(entregasCompletadas);
@@ -105,5 +109,13 @@ public final class ResultadoPaso {
      */
     public List<Vehiculo> getUnidadesReincorporadas() {
         return unidadesReincorporadas;
+    }
+
+    /**
+     * @return unidades en ruta desviadas en el paso hacia un pedido urgente; su recorrido ya reemplazo al
+     *         anterior en las unidades en transito
+     */
+    public List<Desvio> getDesvios() {
+        return desvios;
     }
 }

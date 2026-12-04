@@ -54,6 +54,10 @@ import java.util.function.LongFunction;
  * Una averia inmoviliza solo a su unidad, que el planificador deja de ver hasta
  * reincorporarse; el resto de la flota sigue (LE-incidencias, CU-13).
  *
+ * Tras despachar el plan, un pedido de la cola que las unidades libres ya no
+ * entregan a tiempo puede tomarlo una unidad en ruta con la carga que lleva,
+ * cediendo entregas de plazo holgado ({@link GestorDesvio}).
+ *
  * Guarda la configuracion y las operaciones de cada paso; el estado que cambia
  * entre pasos vive en {@link SimulacionEnCurso}. {@link #simular} corre la
  * simulacion completa de una vez (experimentacion) y {@link #iniciar} entrega
@@ -85,6 +89,20 @@ public final class Orquestador {
 
     /** Ventanas de mantenimiento preventivo de cada unidad, por su identificador. */
     private Map<Integer, List<MantenimientoProgramado>> mantenimientos = Map.of();
+
+    /** Verdadero si las unidades en ruta pueden desviarse a un pedido urgente; activo por defecto. */
+    private boolean desvioEnRuta = true;
+
+    /**
+     * Activa o desactiva el desvio de unidades en ruta hacia pedidos urgentes. Esta activo por defecto en todos
+     * los escenarios; apagarlo deja el comportamiento anterior, en que solo las unidades libres en un almacen
+     * reciben pedidos nuevos.
+     *
+     * @param activo verdadero para permitir el desvio
+     */
+    public void fijarDesvioEnRuta(boolean activo) {
+        this.desvioEnRuta = activo;
+    }
 
     /**
      * Programa el mantenimiento preventivo de la flota: en cada ventana la unidad queda en el taller y no
@@ -401,7 +419,7 @@ public final class Orquestador {
                 resultado.registrarColapso(ColapsoLogistico.porPlazoVencidoSinDespacho(entrega.getIdPedido(),
                         entrega.getHoraLimite()));
                 resultado.getDetalleIncumplimientos().add(String.format(
-                        "pedido %d: hora limite %d, liberado por averia y no fue entregado",
+                        "pedido %d: hora limite %d, liberado por averia o desvio y no fue entregado",
                         entrega.getIdPedido(), entrega.getHoraLimite()));
             }
         }
@@ -1061,16 +1079,34 @@ public final class Orquestador {
      * @return unidades del reparto, o lista vacia si no se puede cubrir a tiempo
      */
     private List<Vehiculo> buscarRepartoATiempo(Pedido pedido, int instante, EscenarioOperativo escenario) {
-        List<Vehiculo> candidatas = new ArrayList<>();
+        return buscarReparto(pedido, instante, escenario, Set.of(), new HashMap<>());
+    }
+
+    /**
+     * Como {@link #buscarRepartoATiempo}, sin contar las unidades ya reservadas para otros pedidos ni el stock
+     * que esos pedidos ya comprometieron.
+     *
+     * @param pedido      pedido a cubrir
+     * @param instante    instante de salida supuesto
+     * @param escenario   escenario con la malla vigente
+     * @param reservadas  unidades libres que no se pueden usar
+     * @param stockUsado  paquetes ya comprometidos por almacen; se actualiza con el reparto encontrado
+     * @return unidades del reparto, o lista vacia si no se puede cubrir a tiempo
+     */
+    private List<Vehiculo> buscarReparto(Pedido pedido, int instante, EscenarioOperativo escenario,
+                                         Set<Vehiculo> reservadas, Map<Integer, Integer> stockUsado) {
+        Map<Vehiculo, Integer> llegadas = new IdentityHashMap<>();
         for (Vehiculo vehiculo : flota) {
-            if (vehiculo.estaDisponible()
-                    && estimarLlegada(vehiculo, pedido, instante, escenario) <= pedido.getHoraLimite()) {
-                candidatas.add(vehiculo);
+            if (vehiculo.estaDisponible() && !reservadas.contains(vehiculo)) {
+                int llegada = estimarLlegada(vehiculo, pedido, instante, escenario);
+                if (llegada <= pedido.getHoraLimite()) {
+                    llegadas.put(vehiculo, llegada);
+                }
             }
         }
+        List<Vehiculo> candidatas = new ArrayList<>(llegadas.keySet());
         candidatas.sort(Comparator.comparingInt(Vehiculo::getCapacidad).reversed()
-                .thenComparingInt(vehiculo -> estimarLlegada(vehiculo, pedido, instante, escenario)));
-        Map<Integer, Integer> stockUsado = new HashMap<>();
+                .thenComparingInt(llegadas::get).thenComparingInt(Vehiculo::getId));
         List<Vehiculo> reparto = new ArrayList<>();
         int restante = pedido.getCantidad();
         for (Vehiculo vehiculo : candidatas) {
@@ -1455,6 +1491,99 @@ public final class Orquestador {
             }
         }
         return unidades;
+    }
+
+    /**
+     * Desvia unidades en ruta hacia los pedidos de la cola que las unidades libres ya no alcanzan a entregar a
+     * tiempo saliendo en el ciclo siguiente ({@link #pedidosEnRiesgo}). Se llama despues de despachar el plan,
+     * asi que solo atiende lo que el plan y el rescate dejaron. Recorre esos pedidos por hora limite: el mas
+     * critico elige primero. Cada unidad se desvia a lo sumo una vez por paso.
+     *
+     * @param cola      cola de pedidos tras el despacho; se retiran los pedidos cubiertos
+     * @param enRuta    unidades en transito; se reemplaza el recorrido de las desviadas
+     * @param instante  instante actual del reloj
+     * @param resultado resultado agregado a actualizar
+     * @return desvios aplicados, uno por unidad desviada
+     */
+    List<Desvio> desviarEnRuta(List<Pedido> cola, List<UnidadEnTransito> enRuta, int instante,
+                               ResultadoSimulacion resultado) {
+        if (!desvioEnRuta || cola.isEmpty() || enRuta.isEmpty()) {
+            return List.of();
+        }
+        List<Pedido> enRiesgo = pedidosEnRiesgo(cola, instante);
+        if (enRiesgo.isEmpty()) {
+            return List.of();
+        }
+        GestorDesvio gestor = new GestorDesvio(escenarioDirecto(instante), saMinutos);
+        Set<Vehiculo> desviadas = Collections.newSetFromMap(new IdentityHashMap<>());
+        List<Desvio> desvios = new ArrayList<>();
+        for (Pedido pedido : enRiesgo) {
+            List<GestorDesvio.Plan> planes = gestor.cubrir(pedido, enRuta, desviadas);
+            for (GestorDesvio.Plan plan : planes) {
+                desvios.add(aplicarDesvio(plan, instante, enRuta, resultado));
+                desviadas.add(plan.nuevo().getVehiculo());
+            }
+            if (!planes.isEmpty()) {
+                resultado.sumarEntregas(1);
+                resultado.registrarDesvio(planes.size());
+                cola.remove(pedido);
+            }
+        }
+        return desvios;
+    }
+
+    /**
+     * Pedidos de la cola que la flota libre no cubre a tiempo saliendo en el ciclo siguiente. La flota libre se
+     * reparte entre todos: recorriendo la cola por hora limite, cada pedido reserva las unidades libres que lo
+     * cubren (de mayor capacidad primero, con el stock de cada almacen) y el siguiente solo cuenta con las que
+     * quedan. Evaluar cada pedido contra toda la flota libre, como el rescate, hacia que las mismas motocicletas
+     * parecieran cubrir a todos los pedidos urgentes a la vez y nadie se desviara.
+     *
+     * @param cola     cola de pedidos
+     * @param instante instante actual del reloj
+     * @return pedidos sin cobertura de la flota libre, por hora limite
+     */
+    private List<Pedido> pedidosEnRiesgo(List<Pedido> cola, int instante) {
+        int salida = instante + saMinutos;
+        EscenarioOperativo escenario = escenarioDirecto(salida);
+        Set<Vehiculo> reservadas = Collections.newSetFromMap(new IdentityHashMap<>());
+        Map<Integer, Integer> stockReservado = new HashMap<>();
+        List<Pedido> porVencimiento = new ArrayList<>(cola);
+        porVencimiento.sort(Comparator.comparingInt(Pedido::getHoraLimite));
+        List<Pedido> enRiesgo = new ArrayList<>();
+        for (Pedido pedido : porVencimiento) {
+            if (pedido.getHoraLimite() <= instante) {
+                continue;
+            }
+            Map<Integer, Integer> stockUsado = new HashMap<>(stockReservado);
+            List<Vehiculo> cobertura = buscarReparto(pedido, salida, escenario, reservadas, stockUsado);
+            if (cobertura.isEmpty()) {
+                enRiesgo.add(pedido);
+            } else {
+                reservadas.addAll(cobertura);
+                stockReservado = stockUsado;
+            }
+        }
+        return enRiesgo;
+    }
+
+    /**
+     * Reemplaza el recorrido de la unidad desviada y ajusta las metricas: kilometros y costo por la diferencia
+     * de recorrido, la nueva llegada de lo que se queda a bordo, el margen de la porcion tomada y el retiro de
+     * las cedidas, que vuelven a planificarse y se cuentan de nuevo al salir. No se toca el stock: la porcion
+     * tomada sale de la carga a bordo, ya descontada, y las cedidas se descuentan al salir con producto nuevo.
+     */
+    private Desvio aplicarDesvio(GestorDesvio.Plan plan, int instante, List<UnidadEnTransito> enRuta,
+                                 ResultadoSimulacion resultado) {
+        Vehiculo vehiculo = plan.nuevo().getVehiculo();
+        Map<Entrega, Integer> previas = llegadasPendientes(plan.anterior(), plan.inicio());
+        Map<Entrega, Integer> nuevas = new IdentityHashMap<>();
+        Map<Entrega, Vehiculo> portadoras = new IdentityHashMap<>();
+        reemplazar(plan.anterior(), plan.nuevo(), enRuta, nuevas, portadoras, resultado);
+        reprogramarLlegadas(previas, nuevas, portadoras, instante, vehiculo, resultado);
+        Entrega tomada = plan.tomada();
+        resultado.registrarMargenEntrega(tomada.getHoraLimite() - nuevas.get(tomada), tomada.getCantidad());
+        return new Desvio(instante, plan.nuevo(), tomada, liberar(plan.cedidas()));
     }
 
     /**

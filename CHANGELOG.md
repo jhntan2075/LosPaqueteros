@@ -4,6 +4,22 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Desvío de unidades en ruta hacia pedidos urgentes (núcleo, API y web)
+
+- Nuevo `GestorDesvio` (fuera del GA/IACO, como el trasbordo): si un pedido de la cola queda sin cobertura de la
+  flota libre, una o más unidades en ruta lo entregan con su carga a bordo y ceden entregas de plazo holgado, que
+  vuelven a planificarse. Solo se cede una entrega si su hora límite supera a la del pedido urgente en al menos
+  120 min y, saliendo de nuevo en el ciclo siguiente, aún le sobran 120 min. Un pedido se cubre entero o no se
+  desvía ninguna unidad. Lo que se queda a bordo y llegaba a tiempo sigue llegando a tiempo.
+- La cobertura de la flota libre se calcula repartiéndola entre los pedidos por hora límite. Antes cada pedido se
+  evaluaba contra toda la flota libre y las mismas motos parecían cubrirlos a todos.
+- Activo por defecto en todos los escenarios (`Orquestador.fijarDesvioEnRuta(false)` lo apaga).
+  `ResultadoPaso.getDesvios()`, contadores `pedidosDesviados` y `unidadesDesviadas` en `ResultadoSimulacion`.
+- API: evento STOMP `DESVIO` e hitos "Despachado por desvío", "Cedido por desvío" y "Ruta recalculada por desvío".
+  Web: el evento aparece en la bitácora.
+- Las dos rondas de la prueba OpeDiaDia, reproducidas en el núcleo (`OrquestadorDesvioTest`): 11 de 16 pedidos
+  urgentes llegaban tarde; con el desvío, ninguno, y los pedidos de 36 h cedidos se reentregan a tiempo.
+
 ### Día a día: tabla de envíos limpia (API e infraestructura)
 
 - La API ya no carga los archivos de ventas del curso al arrancar (`CargaPedidosSistema` eliminada) y el día a día

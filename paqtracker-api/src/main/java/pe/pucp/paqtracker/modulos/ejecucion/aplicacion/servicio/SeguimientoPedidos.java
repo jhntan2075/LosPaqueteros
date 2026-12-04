@@ -19,6 +19,7 @@ import pe.pucp.paqtracker.modulos.ejecucion.dominio.AvancePedido;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.EstadoAvance;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.EstadoPedido;
 import pe.pucp.paqtracker.simulacion.AveriaAplicada;
+import pe.pucp.paqtracker.simulacion.Desvio;
 import pe.pucp.paqtracker.simulacion.ResultadoPaso;
 import pe.pucp.paqtracker.simulacion.SimulacionEnCurso;
 import pe.pucp.paqtracker.simulacion.Trasbordo;
@@ -134,7 +135,8 @@ public final class SeguimientoPedidos {
 
     /**
      * Actualiza los estados con lo ocurrido en un paso: pedidos que ingresan, partes que se entregan,
-     * partes que una averia libera o retrasa y partes que salen. Un pedido grande puede repartirse en
+     * partes que una averia libera o retrasa, partes que salen y partes que cambian de unidad o de llegada por
+     * el desvio de una unidad en ruta. Un pedido grande puede repartirse en
      * varias unidades; se da por entregado cuando llega su ultima parte.
      *
      * @param paso resultado del paso
@@ -152,6 +154,7 @@ public final class SeguimientoPedidos {
         for (UnidadEnTransito unidad : paso.getUnidadesDespachadas()) {
             registrarSalida(unidad, paso.getInstante(), completados);
         }
+        paso.getDesvios().forEach(this::registrarDesvio);
         if (paso.huboPlanificacion()) {
             ultimoTaMs = paso.getTiempoComputoMs();
         }
@@ -380,6 +383,71 @@ public final class SeguimientoPedidos {
         }
     }
 
+    /**
+     * Refleja el desvio de una unidad en ruta hacia un pedido urgente: las partes que cede vuelven a esperar
+     * despacho, la porcion del pedido urgente sale en ella con su carga a bordo y las partes que se quedan toman
+     * su nueva llegada.
+     */
+    private void registrarDesvio(Desvio desvio) {
+        UnidadEnTransito recorrido = desvio.recorrido();
+        String codigo = codigosFlota.codigo(recorrido.getVehiculo());
+        int instante = desvio.instante();
+        Entrega tomada = desvio.tomada();
+        String urgente = NomenclaturaOperacion.codigoPedido(tomada.getIdPedido());
+        for (Entrega cedida : desvio.cedidas()) {
+            retirarParte(cedida, codigo, instante, "Cedido por desvío", cedida.getCantidad()
+                    + " paquetes vuelven a planificarse: la unidad " + codigo + " se desvía para atender el pedido "
+                    + urgente + ", de plazo más corto");
+        }
+        boolean tomadaRegistrada = false;
+        for (Tramo tramo : recorrido.getTramos()) {
+            if (!tramo.esEntrega() || tramo.getLlegada() <= instante) {
+                continue;
+            }
+            if (!tomadaRegistrada && tramo.getIdPedido() == tomada.getIdPedido()
+                    && tramo.getCantidad() == tomada.getCantidad()) {
+                tomadaRegistrada = true;
+                registrarTomada(tramo, recorrido, codigo, instante);
+            } else {
+                registrarRutaRecalculada(tramo, codigo, instante, urgente);
+            }
+        }
+    }
+
+    private void registrarTomada(Tramo tramo, UnidadEnTransito recorrido, String codigo, int instante) {
+        Seguimiento seguimiento = pedidos.get(tramo.getIdPedido());
+        if (seguimiento == null || seguimiento.estado == EstadoPedido.ENTREGADO) {
+            return;
+        }
+        iniciarParte(seguimiento, tramo, codigo, NomenclaturaOperacion.codigoAlmacen(recorrido.getOrigen()), instante);
+        seguimiento.hito(instante, "Despachado por desvío", tramo.getCantidad() + " paquetes en " + codigo
+                + ", que estaba en ruta y se desvía con su carga a bordo; llegada estimada "
+                + lineaTiempo.formatear(tramo.getLlegada()));
+    }
+
+    private void registrarRutaRecalculada(Tramo tramo, String codigo, int instante, String urgente) {
+        Seguimiento seguimiento = pedidos.get(tramo.getIdPedido());
+        if (seguimiento == null || seguimiento.estado == EstadoPedido.ENTREGADO) {
+            return;
+        }
+        cambiados.add(tramo.getIdPedido());
+        seguimiento.actualizarEta(tramo.getLlegada());
+        seguimiento.fraccionActiva(codigo).ifPresent(fraccion -> fraccion.llegada = tramo.getLlegada());
+        seguimiento.hito(instante, "Ruta recalculada por desvío", "La unidad " + codigo + " atiende antes el pedido "
+                + urgente + "; nueva llegada estimada " + lineaTiempo.formatear(tramo.getLlegada()));
+    }
+
+    /** Una parte sale en una unidad: el pedido pasa a estar en transito y suma su fraccion. */
+    private void iniciarParte(Seguimiento seguimiento, Tramo tramo, String codigo, String codigoAlmacen, int salida) {
+        seguimiento.estado = EstadoPedido.EN_TRANSITO;
+        cambiados.add(tramo.getIdPedido());
+        seguimiento.unidad = codigo;
+        seguimiento.eta = Math.max(seguimiento.eta, tramo.getLlegada());
+        seguimiento.partesEnCamino++;
+        seguimiento.fracciones.add(new Fraccion(seguimiento.fracciones.size() + 1, codigo, codigoAlmacen,
+                tramo.getCantidad(), salida, tramo.getLlegada()));
+    }
+
     private void registrarSalida(UnidadEnTransito unidad, int instante, List<Tramo> completados) {
         String codigo = codigosFlota.codigo(unidad.getVehiculo());
         for (Tramo tramo : unidad.getTramos()) {
@@ -387,14 +455,8 @@ public final class SeguimientoPedidos {
             if (seguimiento == null) {
                 continue;
             }
-            seguimiento.estado = EstadoPedido.EN_TRANSITO;
-            cambiados.add(tramo.getIdPedido());
-            seguimiento.unidad = codigo;
-            seguimiento.eta = Math.max(seguimiento.eta, tramo.getLlegada());
-            seguimiento.partesEnCamino++;
-            seguimiento.fracciones.add(new Fraccion(seguimiento.fracciones.size() + 1, codigo,
-                    NomenclaturaOperacion.codigoAlmacen(unidad.getOrigen()), tramo.getCantidad(), unidad.getSalida(),
-                    tramo.getLlegada()));
+            iniciarParte(seguimiento, tramo, codigo, NomenclaturaOperacion.codigoAlmacen(unidad.getOrigen()),
+                    unidad.getSalida());
             seguimiento.hito(instante, "Despachado", tramo.getCantidad() + " paquetes en " + codigo + " desde "
                     + NomenclaturaOperacion.nombreAlmacen(unidad.getOrigen()) + ", llegada estimada "
                     + lineaTiempo.formatear(tramo.getLlegada()));
