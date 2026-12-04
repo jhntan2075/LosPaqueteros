@@ -10,16 +10,20 @@ import {
   RotateCcw,
   ArrowRight,
   AlertTriangle,
+  Upload,
 } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { PLAZOS_HORAS, UNIDADES, esPlazoRegular, type PlazoHoras, type TipoUnidad } from '../../config/dominio';
 import { ESTADO_EN_ESPERA, NOMBRE_HOLGURA, RANGO_HOLGURA, etiquetaPlazo } from '../../config/glosario';
 import { capitalizar, formatearMiles } from '../../lib/formato';
 import { cn } from '../../lib/clases';
 import { useColaPedidos } from '../../hooks/usePedidos';
+import { useAvisos } from '../../hooks/useAvisos';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import type { EstadoPedidoCola, NivelHolgura, PedidoEnCola } from '../../types/pedidos';
 import { Boton, EncabezadoPagina, Entrada, EstadoVacio, Insignia, Tarjeta } from '../ui';
 import { DetallePedido } from './DetallePedido';
+import { DialogoSubirPedidos } from './DialogoSubirPedidos';
 import { COLOR_HOLGURA, TONO_ESTADO } from './estilos';
 import { PuntoHolgura } from './iconos';
 
@@ -218,6 +222,8 @@ export const ColaPedidos: React.FC<{
   const [codigoSeleccionado, setCodigoSeleccionado] = useState<string | null>(null);
   const pedidoSeleccionado = codigoSeleccionado ? (pedidos.find((p) => p.codigo === codigoSeleccionado) ?? null) : null;
   const buscadorRef = useRef<HTMLInputElement>(null);
+  const [subiendoArchivo, setSubiendoArchivo] = useState(false);
+  const mostrarAviso = useAvisos();
 
   // Atajo "/" para enfocar el buscador, salvo que ya se esté escribiendo en algún campo o el detalle esté abierto.
   useEffect(() => {
@@ -284,12 +290,30 @@ export const ColaPedidos: React.FC<{
             <Boton icono={Download} onClick={() => exportarCsv(visibles)} title="Descargar lista visible en formato CSV">
               Exportar CSV
             </Boton>
+            <Boton icono={Upload} onClick={() => setSubiendoArchivo(true)} title="Registrar varios pedidos desde un archivo del curso">
+              Subir archivo
+            </Boton>
             <Boton variante="primario" icono={Plus} onClick={onRegistrar}>
               Registrar pedido
             </Boton>
           </>
         }
       />
+      {subiendoArchivo &&
+        createPortal(
+          <DialogoSubirPedidos
+            onCerrar={() => setSubiendoArchivo(false)}
+            onRegistrados={(respuesta) => {
+              setSubiendoArchivo(false);
+              const pedidos = respuesta.registrados === 1 ? '1 pedido registrado' : `${respuesta.registrados} pedidos registrados`;
+              const plan = respuesta.replanifico
+                ? `replanificado en ${respuesta.tiempoComputoMs} ms · ${respuesta.unidadesDespachadas} unidades despachadas`
+                : 'se planificarán al reanudar la operación';
+              mostrarAviso({ texto: `${pedidos} · ${plan}.` });
+            }}
+          />,
+          document.body,
+        )}
 
       <div className="flex min-h-0 flex-1 flex-col p-4 lg:p-6">
         <Tarjeta sinRelleno className="min-h-0 flex-1 overflow-hidden" cuerpoClassName="flex min-h-0 flex-1 flex-col">

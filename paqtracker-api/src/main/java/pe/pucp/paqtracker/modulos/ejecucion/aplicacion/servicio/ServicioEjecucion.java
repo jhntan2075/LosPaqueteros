@@ -10,12 +10,16 @@ import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.EstimacionAveria;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.DetallePedido;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.PlanEstable;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.RespuestaEjecucion;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.ResultadoRegistroBloqueos;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.ResultadoRegistroPedido;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.ResultadoRegistroPedidos;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudAveriaEnVivo;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudBloqueoEnVivo;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudPedidoEnVivo;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.mapeador.MapeadorEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.RepositorioEjecucion;
 import java.time.Clock;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -110,6 +114,34 @@ public class ServicioEjecucion {
      */
     public ResultadoRegistroPedido registrarPedido(String id, SolicitudPedidoEnVivo solicitud) {
         return registro.obtener(id).registrarPedido(solicitud);
+    }
+
+    /**
+     * @param id          ejecucion en la que se registran los pedidos
+     * @param solicitudes datos de los pedidos, ya validados
+     * @return pedidos con su estado tras una sola replanificacion
+     */
+    public ResultadoRegistroPedidos registrarPedidos(String id, List<SolicitudPedidoEnVivo> solicitudes) {
+        return registro.obtener(id).registrarPedidos(solicitudes);
+    }
+
+    /**
+     * @param id          ejecucion en la que se registran los bloqueos
+     * @param solicitudes bloqueos en minutos de la linea de tiempo de la ejecucion
+     * @return bloqueos registrados y el efecto de la replanificacion
+     * @throws RecursoNoEncontradoException si la ejecucion no existe
+     */
+    public ResultadoRegistroBloqueos registrarBloqueos(String id, List<SolicitudBloqueoEnVivo> solicitudes) {
+        return registro.obtener(id).registrarBloqueos(solicitudes);
+    }
+
+    /**
+     * @param id ejecucion
+     * @return fecha y hora del minuto cero de su linea de tiempo; en el dia a dia, el inicio del mes
+     * @throws RecursoNoEncontradoException si la ejecucion no existe
+     */
+    public ZonedDateTime minutoCero(String id) {
+        return registro.obtener(id).getMinutoCero();
     }
 
     /**

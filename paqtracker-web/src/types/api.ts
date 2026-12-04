@@ -185,6 +185,8 @@ export type TipoEventoApi =
   | 'PEDIDO_ENTREGADO'
   | 'BLOQUEO_INICIADO'
   | 'BLOQUEO_LEVANTADO'
+  | 'BLOQUEO_REGISTRADO'
+  | 'RUTA_RECALCULADA'
   | 'ALERTA_COLAPSO'
   | 'UNIDAD_AVERIADA'
   | 'TRASBORDO'
@@ -314,6 +316,36 @@ export interface PedidoApi {
   unidad: string | null;
   entregaMs?: number | null;
   fracciones?: FraccionEnvioApi[];
+}
+
+/** Bloqueo ingresado a mano en el día a día (POST /api/bloqueos). */
+export interface SolicitudBloqueoApi {
+  inicioMs: number;
+  finMs: number;
+  puntos: CoordenadaApi[];
+}
+
+/** Resultado de registrar bloqueos en el día a día, a mano o por archivo. */
+export interface RegistroBloqueosApi {
+  registrados: number;
+  replanifico: boolean;
+  rutasRecalculadas: number;
+  /** Una descripción por línea inválida del archivo; vacío si se registró. */
+  errores: string[];
+  lineasInvalidas: number[];
+}
+
+/** Pedidos de un archivo registrados en el día a día con una sola replanificación (POST /api/pedidos/archivo). */
+export interface RegistroPedidosArchivoApi {
+  registrados: number;
+  codigos: string[];
+  replanifico: boolean;
+  /** Ta de la replanificación, o -1 si no hubo. */
+  tiempoComputoMs: number;
+  unidadesDespachadas: number;
+  /** Una descripción por línea inválida; vacío si se registró. */
+  errores: string[];
+  lineasInvalidas: number[];
 }
 
 export interface RegistroPedidoApi {

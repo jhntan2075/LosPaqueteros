@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Deja la operacion dia a dia sin pedidos ni historial, como pide la prueba OpeDiaDia ("la tabla de envios debe
-# estar limpia"): borra los pedidos registrados en la operacion, sus averias y el registro del dia a dia de cada
-# mes. No toca las simulaciones (sus lotes y resultados), los parametros del dominio ni los rangos del semaforo.
+# estar limpia"): borra los pedidos registrados en la operacion, sus averias, los bloqueos registrados en vivo y
+# el registro del dia a dia de cada mes. No toca las simulaciones (sus lotes y resultados), los parametros del
+# dominio ni los rangos del semaforo.
 #
 # Uso, en la VM y desde la raiz del repositorio:
 #   bash paqtracker-infra/scripts/limpiar-dia-a-dia.sh
@@ -39,6 +40,7 @@ mysql_app() {
 
 echo "== Estado actual"
 mysql_app -e "SELECT COUNT(*) AS pedidos_dia_a_dia FROM pedido WHERE origen = 'MANUAL';
+              SELECT COUNT(*) AS bloqueos_dia_a_dia FROM bloqueo WHERE lote = 'dia-a-dia';
               SELECT id, entregas, incumplimientos FROM ejecucion WHERE id LIKE 'dia-a-dia-%';"
 
 read -r -p "Se borraran los pedidos y el historial del dia a dia. Escriba LIMPIAR para continuar: " respuesta
@@ -54,8 +56,9 @@ mysqldump --no-tablespaces --single-transaction -h "$DB_HOST" -P "$DB_PORT" -u "
 echo "== Deteniendo la API"
 sudo systemctl stop "$SERVICIO"
 
-echo "== Borrando pedidos, averias e historial del dia a dia"
+echo "== Borrando pedidos, averias, bloqueos e historial del dia a dia"
 mysql_app -e "DELETE FROM averia WHERE ejecucion_id LIKE 'dia-a-dia-%';
+              DELETE FROM bloqueo WHERE lote = 'dia-a-dia';
               DELETE FROM pedido WHERE origen = 'MANUAL';
               DELETE FROM ejecucion WHERE id LIKE 'dia-a-dia-%';"
 

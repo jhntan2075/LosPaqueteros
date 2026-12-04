@@ -76,6 +76,8 @@ const EVENTO: Record<TipoEventoApi, { titulo: string; categoria: CategoriaEvento
   PEDIDO_ENTREGADO: { titulo: 'Entrega realizada', categoria: 'ENTREGA', color: 'gris' },
   BLOQUEO_INICIADO: { titulo: 'Bloqueo iniciado', categoria: 'INCIDENCIA', color: 'ambar' },
   BLOQUEO_LEVANTADO: { titulo: 'Bloqueo levantado', categoria: 'INCIDENCIA', color: 'gris' },
+  BLOQUEO_REGISTRADO: { titulo: 'Bloqueo registrado', categoria: 'INCIDENCIA', color: 'ambar' },
+  RUTA_RECALCULADA: { titulo: 'Ruta recalculada', categoria: 'PLANIFICADOR', color: 'azul' },
   ALERTA_COLAPSO: { titulo: 'Colapso logístico', categoria: 'INCIDENCIA', color: 'rojo' },
   UNIDAD_AVERIADA: { titulo: 'Unidad averiada', categoria: 'INCIDENCIA', color: 'rojo' },
   TRASBORDO: { titulo: 'Trasbordo de carga', categoria: 'INCIDENCIA', color: 'ambar' },
@@ -309,6 +311,13 @@ function detalleDeAveria(evento: MensajeEventoApi): string | null {
     const cedidos = lista(d.pedidosCedidos).length;
     const cesion = cedidos > 0 ? ` · cede ${plural(cedidos, 'pedido', 'pedidos')}` : '';
     return `${d.unidad} va al pedido urgente ${d.codigoPedido}${cesion}`;
+  }
+  if (evento.tipo === 'BLOQUEO_REGISTRADO' && typeof d.puntos === 'string') {
+    return `tramo ${d.puntos}`;
+  }
+  if (evento.tipo === 'RUTA_RECALCULADA' && typeof d.unidad === 'string') {
+    const regreso = typeof d.regresoMs === 'number' ? ` · vuelve ${horaConSegundos(new Date(d.regresoMs)).slice(0, 5)}` : '';
+    return `${d.unidad} rodea un bloqueo nuevo${regreso}`;
   }
   if (evento.tipo === 'UNIDAD_REINCORPORADA' && typeof d.unidad === 'string') {
     return `${d.unidad} vuelve a operar tras su avería`;

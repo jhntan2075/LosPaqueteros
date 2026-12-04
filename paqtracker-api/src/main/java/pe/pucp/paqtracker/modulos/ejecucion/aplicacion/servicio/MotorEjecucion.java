@@ -6,6 +6,7 @@ import pe.pucp.paqtracker.comun.excepcion.OperacionNoPermitidaException;
 import pe.pucp.paqtracker.comun.excepcion.RecursoNoEncontradoException;
 import pe.pucp.paqtracker.comun.excepcion.SolicitudInvalidaException;
 import pe.pucp.paqtracker.comun.tiempo.LineaTiempo;
+import pe.pucp.paqtracker.lectura.CargadorBloqueos;
 import pe.pucp.paqtracker.modelo.Averia;
 import pe.pucp.paqtracker.modelo.Bloqueo;
 import pe.pucp.paqtracker.modelo.EstadoVehiculo;
@@ -28,8 +29,11 @@ import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.DetallePedido;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.EstimacionAveria;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.PlanEstable;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.RutaPlanificada;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.ResultadoRegistroBloqueos;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.ResultadoRegistroPedido;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.ResultadoRegistroPedidos;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudAveriaEnVivo;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudBloqueoEnVivo;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudPedidoEnVivo;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.EstadoEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.RegistroEjecucion;
@@ -47,6 +51,7 @@ import java.util.ArrayList;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.time.ZonedDateTime;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -259,31 +264,133 @@ public final class MotorEjecucion {
      */
     public ResultadoRegistroPedido registrarPedido(SolicitudPedidoEnVivo solicitud) {
         return enHiloMotor(() -> {
-            if (estado.esTerminal()) {
-                throw new OperacionNoPermitidaException("La ejecución " + configuracion.id() + " ya terminó");
-            }
+            validarQueNoTermino();
             int instante = (int) Math.floor(minutoVisible());
-            int id = solicitud.idPedido() == null ? seguimiento.reservarId() : solicitud.idPedido();
-            Pedido pedido = new Pedido(id, new Nodo(solicitud.x(), solicitud.y()), solicitud.cantidad(), instante,
-                    solicitud.plazoMinutos(), solicitud.cliente());
-            simulacion.agregarPedido(pedido);
-            seguimiento.registrar(pedido);
-            ResultadoPaso paso = null;
-            if (estado == EstadoEjecucion.EN_CURSO && !simulacion.estaDetenida()) {
-                // Si el ultimo paso cayo en este mismo minuto, se replanifica un minuto despues: esperar al
-                // siguiente Sa dejaria el pedido sin ruta hasta 30 minutos reales en el dia a dia.
-                int instantePaso = Math.max(instante, simulacion.getUltimoInstante() + 1);
-                paso = ejecutarPaso(instantePaso);
-                while (siguientePaso <= instantePaso) {
-                    siguientePaso += configuracion.saMinutos();
-                }
-            }
+            Pedido pedido = agregarPedido(solicitud, instante);
+            ResultadoPaso paso = replanificarAhora(instante);
             difundirEstado();
             boolean replanifico = paso != null && paso.huboPlanificacion();
             return new ResultadoRegistroPedido(configuracion.id(), seguimiento.pedido(pedido.getId(), instante),
                     replanifico, replanifico ? paso.getTiempoComputoMs() : SIN_COMPUTO,
                     paso == null ? 0 : paso.getUnidadesDespachadas().size());
         });
+    }
+
+    /**
+     * Registra varios pedidos en el mismo instante del reloj y replanifica una sola vez: un archivo de 16 pedidos
+     * corre el planificador una vez, no 16, y el plan los considera a todos juntos.
+     *
+     * @param solicitudes datos de los pedidos, ya validados
+     * @return pedidos con su estado tras la replanificacion
+     * @throws OperacionNoPermitidaException si la ejecucion ya termino
+     */
+    public ResultadoRegistroPedidos registrarPedidos(List<SolicitudPedidoEnVivo> solicitudes) {
+        return enHiloMotor(() -> {
+            validarQueNoTermino();
+            int instante = (int) Math.floor(minutoVisible());
+            List<Pedido> pedidos = solicitudes.stream().map(solicitud -> agregarPedido(solicitud, instante)).toList();
+            ResultadoPaso paso = replanificarAhora(instante);
+            difundirEstado();
+            boolean replanifico = paso != null && paso.huboPlanificacion();
+            return new ResultadoRegistroPedidos(configuracion.id(),
+                    pedidos.stream().map(pedido -> seguimiento.pedido(pedido.getId(), instante)).toList(),
+                    replanifico, replanifico ? paso.getTiempoComputoMs() : SIN_COMPUTO,
+                    paso == null ? 0 : paso.getUnidadesDespachadas().size());
+        });
+    }
+
+    private void validarQueNoTermino() {
+        if (estado.esTerminal()) {
+            throw new OperacionNoPermitidaException("La ejecución " + configuracion.id() + " ya terminó");
+        }
+    }
+
+    private Pedido agregarPedido(SolicitudPedidoEnVivo solicitud, int instante) {
+        int id = solicitud.idPedido() == null ? seguimiento.reservarId() : solicitud.idPedido();
+        Pedido pedido = new Pedido(id, new Nodo(solicitud.x(), solicitud.y()), solicitud.cantidad(), instante,
+                solicitud.plazoMinutos(), solicitud.cliente());
+        simulacion.agregarPedido(pedido);
+        seguimiento.registrar(pedido);
+        return pedido;
+    }
+
+    /**
+     * Si la ejecucion corre, ejecuta un paso en el instante del registro. Si el ultimo paso cayo en ese mismo
+     * minuto, se replanifica un minuto despues: esperar al siguiente Sa dejaria lo registrado sin ruta hasta 30
+     * minutos reales en el dia a dia.
+     *
+     * @return paso ejecutado, o null si la ejecucion no corre
+     */
+    private ResultadoPaso replanificarAhora(int instante) {
+        if (estado != EstadoEjecucion.EN_CURSO || simulacion.estaDetenida()) {
+            return null;
+        }
+        int instantePaso = Math.max(instante, simulacion.getUltimoInstante() + 1);
+        ResultadoPaso paso = ejecutarPaso(instantePaso);
+        while (siguientePaso <= instantePaso) {
+            siguientePaso += configuracion.saMinutos();
+        }
+        return paso;
+    }
+
+    /**
+     * Registra bloqueos en vivo en la operacion dia a dia. Rigen de inmediato para lo que se planifique y, si la
+     * ejecucion corre, se replanifica en ese momento (CLAUDE.md §4): el paso re-traza las unidades en ruta cuyo
+     * camino pendiente cruza un bloqueo nuevo y planifica la cola con la malla nueva. Todos o ninguno: si uno es
+     * invalido no se registra ninguno.
+     *
+     * @param solicitudes bloqueos en minutos de la linea de tiempo de la ejecucion
+     * @return bloqueos registrados y el efecto de la replanificacion
+     * @throws OperacionNoPermitidaException si la ejecucion no es el dia a dia o ya termino
+     * @throws SolicitudInvalidaException    si un bloqueo es invalido o ya termino su vigencia
+     */
+    public ResultadoRegistroBloqueos registrarBloqueos(List<SolicitudBloqueoEnVivo> solicitudes) {
+        return enHiloMotor(() -> {
+            validarQueAdmiteBloqueos();
+            int instante = (int) Math.floor(minutoVisible());
+            List<Bloqueo> bloqueos = new ArrayList<>();
+            for (int i = 0; i < solicitudes.size(); i++) {
+                bloqueos.add(crearBloqueo(solicitudes.get(i), instante, i + 1));
+            }
+            int primerId = simulacion.getBloqueos().size();
+            simulacion.agregarBloqueos(bloqueos);
+            for (int i = 0; i < bloqueos.size(); i++) {
+                Bloqueo bloqueo = bloqueos.get(i);
+                evento("BLOQUEO_REGISTRADO", "Bloqueo " + (primerId + i) + " registrado: "
+                        + solicitudes.get(i).puntos() + ", vigente hasta "
+                        + lineaTiempo.formatear(bloqueo.getInstanteFin()), lineaTiempo.aMilisegundos(instante),
+                        Map.of("bloqueoId", primerId + i, "puntos", solicitudes.get(i).puntos()));
+            }
+            ResultadoPaso paso = replanificarAhora(instante);
+            difundirEstado();
+            return new ResultadoRegistroBloqueos(configuracion.id(),
+                    YearMonth.from(lineaTiempo.getMinutoCero()), solicitudes, paso != null && paso.huboPlanificacion(),
+                    paso == null ? 0 : paso.getRutasRecalculadas().size());
+        });
+    }
+
+    private void validarQueAdmiteBloqueos() {
+        if (configuracion.tipoEscenario() != TipoEscenario.DIA_A_DIA) {
+            throw new OperacionNoPermitidaException("La ejecución " + configuracion.id()
+                    + " es una simulación: sus bloqueos se suben con el archivo al crearla");
+        }
+        if (estado.esTerminal() || simulacion.estaDetenida()) {
+            throw new OperacionNoPermitidaException("La ejecución " + configuracion.id() + " ya terminó");
+        }
+    }
+
+    private static Bloqueo crearBloqueo(SolicitudBloqueoEnVivo solicitud, int instante, int numero) {
+        Bloqueo bloqueo;
+        try {
+            bloqueo = CargadorBloqueos.crear(solicitud.inicioMinuto(), solicitud.finMinuto(), solicitud.puntos());
+            CargadorBloqueos.validarBloqueo(bloqueo);
+        } catch (IllegalArgumentException excepcion) {
+            throw new SolicitudInvalidaException("Bloqueo " + numero + ": " + excepcion.getMessage(), excepcion);
+        }
+        if (bloqueo.getInstanteFin() <= instante) {
+            throw new SolicitudInvalidaException("Bloqueo " + numero + ": su vigencia ya terminó");
+        }
+        return bloqueo;
     }
 
     /**
@@ -642,6 +749,13 @@ public final class MotorEjecucion {
                     Map.of("unidad", codigo, "estado", vehiculo.getEstado().name()));
         }
         paso.getDesvios().forEach(this::difundirDesvio);
+        for (UnidadEnTransito recorrido : paso.getRutasRecalculadas()) {
+            String unidad = codigosFlota.codigo(recorrido.getVehiculo());
+            evento("RUTA_RECALCULADA", "Unidad " + unidad + " rodea un bloqueo nuevo; vuelve al almacén a las "
+                    + lineaTiempo.formatear(recorrido.getLibreEn()), instanteMs, Map.of("unidad", unidad,
+                    "ubicacion", RecorridoCamino.coordenada(recorrido.ubicacionEn(paso.getInstante())),
+                    "regresoMs", lineaTiempo.aMilisegundos(recorrido.getLibreEn())));
+        }
         if (paso.huboPlanificacion()) {
             evento("PLAN_ACTUALIZADO", "Planificación en " + paso.getTiempoComputoMs() + " ms: "
                     + paso.getUnidadesDespachadas().size() + " unidades despachadas", instanteMs,
@@ -840,6 +954,13 @@ public final class MotorEjecucion {
         } catch (TimeoutException excepcion) {
             throw new IllegalStateException("El motor " + configuracion.id() + " no respondio a tiempo", excepcion);
         }
+    }
+
+    /**
+     * @return fecha y hora del minuto cero de la linea de tiempo de la ejecucion
+     */
+    public ZonedDateTime getMinutoCero() {
+        return lineaTiempo.getMinutoCero();
     }
 
     public ConfiguracionMotor getConfiguracion() {

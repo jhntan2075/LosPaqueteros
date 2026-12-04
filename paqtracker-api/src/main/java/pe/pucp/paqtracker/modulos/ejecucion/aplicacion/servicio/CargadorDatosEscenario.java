@@ -36,8 +36,8 @@ import java.util.Set;
 /**
  * Arma los datos de una ejecucion. Las simulaciones (de periodo y hasta el colapso) usan solo los pedidos y
  * bloqueos de los archivos subidos para la corrida, guardados en la base como lotes. El dia a dia usa los pedidos
- * de la base (del sistema y manuales) y los bloqueos de la carpeta configurada. Todo se ubica en la linea de tiempo de la ejecucion
- * (minuto cero = medianoche de su primer dia).
+ * de la base (del sistema y manuales), los bloqueos de la carpeta configurada y los registrados en vivo. Todo se
+ * ubica en la linea de tiempo de la ejecucion (minuto cero = medianoche de su primer dia).
  */
 @Component
 public class CargadorDatosEscenario {
@@ -85,8 +85,10 @@ public class CargadorDatosEscenario {
         List<PedidoFuente> fuentes = pedidos.manuales(inicioMes, finMes);
         SeleccionDiaADia seleccion = new SeleccionDiaADia(ahora.toInstant(), inicioOperacion);
         fuentes.forEach(fuente -> seleccion.evaluar(fuente, lineaTiempo, zona));
-        List<Bloqueo> bloqueos = hayCarpetaBloqueos() ? leerBloqueos(() -> CargadorBloqueos.cargar(carpetaBloqueos,
-                mes.format(FORMATO_MES)), mes.format(FORMATO_MES)) : List.of();
+        List<Bloqueo> bloqueos = new ArrayList<>(hayCarpetaBloqueos() ? leerBloqueos(() ->
+                CargadorBloqueos.cargar(carpetaBloqueos, mes.format(FORMATO_MES)), mes.format(FORMATO_MES))
+                : List.of());
+        bloqueos.addAll(bloqueosRegistradosDiaADia(mes));
         DatosEscenario datos = new DatosEscenario(lineaTiempo, minutoInicial, horizonte, seleccion.operables,
                 bloqueos, DatosEscenario.ORIGEN_SISTEMA, Map.copyOf(seleccion.entregadas),
                 ResultadoEjecucion.VACIO);
@@ -318,6 +320,14 @@ public class CargadorDatosEscenario {
             }
         }
         return bloqueos;
+    }
+
+    /** Bloqueos registrados en vivo en el dia a dia de este mes; sus minutos ya cuentan desde su primer dia. */
+    private List<Bloqueo> bloqueosRegistradosDiaADia(YearMonth mes) {
+        return bloqueosSubidos.delLote(PuertoBloqueos.LOTE_DIA_A_DIA).stream()
+                .filter(fuente -> fuente.mes().equals(mes))
+                .map(fuente -> CargadorBloqueos.crear(fuente.inicioMinuto(), fuente.finMinuto(), fuente.puntos()))
+                .toList();
     }
 
     private boolean hayCarpetaBloqueos() {
