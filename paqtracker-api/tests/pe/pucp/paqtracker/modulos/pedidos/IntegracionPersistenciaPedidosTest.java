@@ -27,6 +27,7 @@ import pe.pucp.paqtracker.modulos.pedidos.aplicacion.servicio.CargaPedidosSistem
 import pe.pucp.paqtracker.modulos.pedidos.dominio.PedidoRegistrado;
 import pe.pucp.paqtracker.modulos.pedidos.dominio.RepositorioBloqueo;
 import pe.pucp.paqtracker.modulos.pedidos.dominio.RepositorioPedido;
+import pe.pucp.paqtracker.soporte.LotesPrueba;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -103,16 +104,46 @@ class IntegracionPersistenciaPedidosTest {
     }
 
     @Test
-    void cargarRango_sinArchivoSubido_usaLosPedidosDelSistemaConSuIdDeLaBase() {
-        DatosEscenario datos = cargadorDatos.cargarRango(PRIMER_DIA, LocalTime.MIDNIGHT, 1, null);
+    void cargarRango_sinArchivoSubido_seRechazaAunqueHayaPedidosDelSistema() {
+        assertFalse(pedidosDelSistemaEnEnero().isEmpty(), "el fixture del sistema esta cargado");
 
-        assertEquals(DatosEscenario.ORIGEN_SISTEMA, datos.origenDatos());
+        assertThrows(SolicitudInvalidaException.class,
+                () -> cargadorDatos.cargarRango(PRIMER_DIA, LocalTime.MIDNIGHT, 1, null));
+    }
+
+    @Test
+    void cargarRango_conElFixtureSubido_usaSoloLosPedidosDelLoteConSuIdDeLaBase() {
+        String lote = importar.ejecutar("202601", LotesPrueba.ventasEnero()).lote();
+
+        DatosEscenario datos = cargadorDatos.cargarRango(PRIMER_DIA, LocalTime.MIDNIGHT, 1, lote);
+
+        assertEquals(DatosEscenario.ORIGEN_ARCHIVO, datos.origenDatos());
         assertEquals(PEDIDOS_DEL_PRIMER_DIA, datos.pedidos().size());
-        Set<Integer> idsSistema = pedidosDelSistemaEnEnero().stream().map(pedido -> pedido.id().intValue())
-                .collect(Collectors.toSet());
-        assertTrue(datos.pedidos().stream().allMatch(pedido -> idsSistema.contains(pedido.getId())));
+        Set<Integer> idsDelLote = repositorio.listarDelLote(lote, INICIO_ENERO, INICIO_FEBRERO).stream()
+                .map(pedido -> pedido.id().intValue()).collect(Collectors.toSet());
+        assertTrue(datos.pedidos().stream().allMatch(pedido -> idsDelLote.contains(pedido.getId())));
         assertEquals(List.of(10, 40, 90, 180, 320, 480),
                 datos.pedidos().stream().map(Pedido::getInstanteRegistro).toList());
+    }
+
+    @Test
+    void cargarRango_mesQueElLoteNoTrae_noSeCompletaConPedidosDelSistema() {
+        // Lote de febrero y simulacion que empieza el 31 de enero: enero tiene pedidos del sistema, pero no se usan.
+        String lote = importar.ejecutar("202602", "01d06h00m:44,21,c8001,02,24\n".getBytes(StandardCharsets.UTF_8))
+                .lote();
+
+        DatosEscenario datos = cargadorDatos.cargarRango(LocalDate.of(2026, 1, 31), LocalTime.MIDNIGHT, 2, lote);
+
+        assertEquals(List.of("c8001"), datos.pedidos().stream().map(Pedido::getCliente).toList());
+    }
+
+    @Test
+    void cargarRango_sinLoteDeBloqueos_noLeeLaCarpetaDeBloqueos() {
+        String lote = importar.ejecutar("202601", LotesPrueba.ventasEnero()).lote();
+
+        DatosEscenario datos = cargadorDatos.cargarRango(PRIMER_DIA, LocalTime.MIDNIGHT, 1, lote, null);
+
+        assertTrue(datos.bloqueos().isEmpty(), "la carpeta de bloqueos de prueba tiene enero, pero no se usa");
     }
 
     @Test
@@ -152,7 +183,8 @@ class IntegracionPersistenciaPedidosTest {
     void cargarRango_conBloqueosSubidos_usaLosDeLaBaseEnLaLineaDeTiempo() {
         String loteBloqueos = subirBloqueosPropios();
 
-        DatosEscenario datos = cargadorDatos.cargarRango(PRIMER_DIA, LocalTime.MIDNIGHT, 1, null, loteBloqueos);
+        DatosEscenario datos = cargadorDatos.cargarRango(PRIMER_DIA, LocalTime.MIDNIGHT, 1, subirArchivoPropio(),
+                loteBloqueos);
 
         assertEquals(1, datos.bloqueos().size());
         Bloqueo bloqueo = datos.bloqueos().get(0);
@@ -166,7 +198,7 @@ class IntegracionPersistenciaPedidosTest {
         String loteBloqueos = subirBloqueosPropios();
 
         RespuestaEjecucion creada = periodo.ejecutar(new SolicitudCreacionEjecucion("SIMULACION_PERIODO",
-                PRIMER_DIA, 1, null, null, null, null, null, loteBloqueos));
+                PRIMER_DIA, 1, null, null, null, subirArchivoPropio(), null, loteBloqueos));
         controlar.ejecutar(creada.id(), CasoUsoControlarEjecucion.Accion.DETENER);
         repositorioBloqueos.borrarLotesSinEjecucion();
 
@@ -197,7 +229,8 @@ class IntegracionPersistenciaPedidosTest {
     @Test
     void crearSimulacion_conLoteDeBloqueosInexistente_seRechaza() {
         assertThrows(SolicitudInvalidaException.class, () -> periodo.ejecutar(new SolicitudCreacionEjecucion(
-                "SIMULACION_PERIODO", PRIMER_DIA, 1, null, null, null, null, null, "bloqueos-no-existe")));
+                "SIMULACION_PERIODO", PRIMER_DIA, 1, null, null, null, subirArchivoPropio(), null,
+                "bloqueos-no-existe")));
     }
 
     @Test

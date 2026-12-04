@@ -16,8 +16,8 @@ import java.time.LocalTime;
  * @param algoritmo     GA o IACO (por defecto el configurado)
  * @param flota         composicion de la flota (por defecto la del dominio: 10 autos, 15 motos, 12 bicicletas)
  * @param horaInicio    hora del primer dia en la que arranca el reloj (por defecto 00:00)
- * @param lotePedidos   lote del archivo de pedidos subido para esta corrida (POST /api/archivos/pedidos), o null
- *                      para usar solo los pedidos del sistema
+ * @param lotePedidos   lote de los archivos de pedidos subidos para esta corrida (POST /api/archivos/pedidos);
+ *                      obligatorio, porque el sistema no trae pedidos precargados
  * @param factorAceleracion velocidad k elegida, una de {@link VelocidadSimulacion#PERMITIDAS}; null para la
  *                          configurada del escenario
  * @param loteBloqueos  lote del archivo de bloqueos subido para esta corrida (POST /api/archivos/bloqueos), o null

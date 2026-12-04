@@ -6,6 +6,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
+import pe.pucp.paqtracker.soporte.LotesPrueba;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -105,6 +106,7 @@ class RubricaCriteriosGeneralesTest {
         if (flota != null) {
             cuerpo.put("flota", flota);
         }
+        cuerpo.put("lotePedidos", LotesPrueba.subirVentasEnero(cliente));
         Map<?, ?> creada = cliente.post().uri("/api/ejecuciones").contentType(MediaType.APPLICATION_JSON).body(cuerpo)
                 .retrieve().body(Map.class);
         assertNotNull(creada);

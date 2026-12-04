@@ -29,15 +29,14 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Arma los datos de una ejecucion: los pedidos salen de la base (archivos del sistema, manuales o el lote de
- * una corrida); los bloqueos, del lote subido para la corrida en la base o, si no hay lote, de la carpeta
- * configurada (vacia o inexistente en la solucion entregada, que no trae bloqueos precargados). Todo se ubica en la linea de tiempo de la ejecucion
+ * Arma los datos de una ejecucion. Las simulaciones (de periodo y hasta el colapso) usan solo los pedidos y
+ * bloqueos de los archivos subidos para la corrida, guardados en la base como lotes. El dia a dia usa los pedidos
+ * de la base (del sistema y manuales) y los bloqueos de la carpeta configurada. Todo se ubica en la linea de tiempo de la ejecucion
  * (minuto cero = medianoche de su primer dia).
  */
 @Component
@@ -95,35 +94,37 @@ public class CargadorDatosEscenario {
     }
 
     /**
-     * Datos de una simulacion de {@code dias} dias completos que arranca a una hora del primer dia. El minuto
-     * cero es la medianoche del primer dia y el reloj parte en la hora pedida. Si se subio un archivo para la
-     * corrida, sus pedidos reemplazan a los del sistema en el mes que trae; los demas meses salen del sistema.
+     * Datos de una simulacion de {@code dias} dias completos que arranca a una hora del primer dia, sin bloqueos.
+     * El minuto cero es la medianoche del primer dia y el reloj parte en la hora pedida.
      *
      * @param fechaInicio primer dia
      * @param horaInicio  hora del primer dia en la que arranca el reloj
      * @param dias        cantidad de dias
-     * @param lote        lote de pedidos subido para la corrida, o null
+     * @param lote        lote de pedidos subido para la corrida
      * @return datos del rango
-     * @throws SolicitudInvalidaException si el lote no existe o el rango no tiene pedidos
+     * @throws SolicitudInvalidaException si no hay lote, el lote no existe o el rango no tiene pedidos
      */
     public DatosEscenario cargarRango(LocalDate fechaInicio, LocalTime horaInicio, int dias, String lote) {
         return cargarRango(fechaInicio, horaInicio, dias, lote, null);
     }
 
     /**
-     * Igual que {@link #cargarRango(LocalDate, LocalTime, int, String)}, con los bloqueos del lote subido para
-     * la corrida en lugar de los de la carpeta.
+     * Datos de una simulacion: los pedidos y los bloqueos salen solo de los archivos subidos para la corrida. La
+     * solucion no trae datos precargados, asi que un mes sin archivo no tiene pedidos y, sin lote de bloqueos, la
+     * simulacion no tiene bloqueos.
      *
      * @param fechaInicio  primer dia
      * @param horaInicio   hora del primer dia en la que arranca el reloj
      * @param dias         cantidad de dias
-     * @param lote         lote de pedidos subido para la corrida, o null
-     * @param loteBloqueos lote de bloqueos subido para la corrida, o null
+     * @param lote         lote de pedidos subido para la corrida
+     * @param loteBloqueos lote de bloqueos subido para la corrida, o null para simular sin bloqueos
      * @return datos del rango
-     * @throws SolicitudInvalidaException si algun lote no existe o el rango no tiene pedidos
+     * @throws SolicitudInvalidaException si no hay lote de pedidos, algun lote no existe o el rango no tiene
+     *                                    pedidos
      */
     public DatosEscenario cargarRango(LocalDate fechaInicio, LocalTime horaInicio, int dias, String lote,
                                       String loteBloqueos) {
+        exigirLotePedidos(lote);
         int minutoInicial = horaInicio.toSecondOfDay() / SEGUNDOS_POR_MINUTO;
         int horizonte = minutoInicial + dias * MINUTOS_POR_DIA;
         LineaTiempo lineaTiempo = new LineaTiempo(fechaInicio.atStartOfDay(zona));
@@ -136,9 +137,9 @@ public class CargadorDatosEscenario {
                     + " y " + hasta.toLocalDate() + "; cargue el archivo de ventas del periodo");
         }
         RangoFechas rango = rangoDe(fechaInicio, horaInicio, dias);
-        List<Bloqueo> bloqueos = bloqueosEnRango(rango, loteBloqueos, fechaInicio.toString());
+        List<Bloqueo> bloqueos = bloqueosEnRango(rango, loteBloqueos);
         return DatosEscenario.nuevos(lineaTiempo, minutoInicial, horizonte, elegidos, bloqueos,
-                lote == null ? DatosEscenario.ORIGEN_SISTEMA : DatosEscenario.ORIGEN_ARCHIVO);
+                DatosEscenario.ORIGEN_ARCHIVO);
     }
 
     /**
@@ -161,7 +162,7 @@ public class CargadorDatosEscenario {
 
     /**
      * Igual que {@link #cargarTramo(LineaTiempo, int, int, LocalDate, LocalDate, String)}, con los bloqueos del
-     * lote subido para la corrida en lugar de los de la carpeta.
+     * lote subido para la corrida. Un mes que el lote de pedidos no trae no tiene pedidos.
      *
      * @param lineaTiempo    linea de tiempo de la ejecucion
      * @param desdeMinuto    inicio del tramo (inclusive): el horizonte vigente
@@ -180,7 +181,7 @@ public class CargadorDatosEscenario {
         LocalDate primerDia = lineaTiempo.aFecha(0).toLocalDate();
         RangoFechas rango = RangoFechas.de(primerDia, ultimoDiaNuevo);
         int inicioNuevos = rango.minutoDe(primerDiaNuevo);
-        List<Bloqueo> bloqueos = bloqueosEnRango(rango, loteBloqueos, primerDiaNuevo.toString()).stream()
+        List<Bloqueo> bloqueos = bloqueosEnRango(rango, loteBloqueos).stream()
                 .filter(b -> b.getInstanteInicio() >= inicioNuevos).toList();
         return new TramoDatos(elegidos, bloqueos);
     }
@@ -195,8 +196,8 @@ public class CargadorDatosEscenario {
     }
 
     /**
-     * Pedidos registrados entre dos instantes, mes por mes: del lote de la corrida en los meses que trae y del
-     * sistema en los demas.
+     * Pedidos del lote de la corrida registrados entre dos instantes, mes por mes. Un mes que el lote no trae no
+     * aporta pedidos: no se completa con datos precargados.
      */
     private List<Pedido> pedidosEntre(LineaTiempo lineaTiempo, ZonedDateTime desde, ZonedDateTime hasta, String lote,
                                       Set<YearMonth> mesesLote) {
@@ -205,30 +206,30 @@ public class CargadorDatosEscenario {
              mes = mes.plusMonths(1)) {
             Instant inicio = max(desde, mes.atDay(1).atStartOfDay(zona)).toInstant();
             Instant fin = min(hasta, mes.plusMonths(1).atDay(1).atStartOfDay(zona)).toInstant();
-            List<PedidoFuente> delMes = mesesLote.contains(mes) ? pedidos.delLote(lote, inicio, fin)
-                    : pedidos.delSistema(inicio, fin);
+            if (!mesesLote.contains(mes)) {
+                continue;
+            }
+            List<PedidoFuente> delMes = pedidos.delLote(lote, inicio, fin);
             delMes.forEach(fuente -> elegidos.add(aPedido(fuente, fuente.cantidad(), lineaTiempo, zona)));
         }
         return elegidos;
     }
 
     /**
-     * Comprueba que haya pedidos para cada mes que toca el horizonte, del sistema o del lote de la corrida. Sin
-     * ellos, la simulacion correria su tramo final sin pedidos, por ejemplo al arrancar a una hora tardia del
-     * ultimo dia del mes, cuando el horizonte termina en el mes siguiente.
+     * Comprueba que el lote de pedidos de la corrida traiga cada mes que toca el horizonte. Sin ellos, la
+     * simulacion correria su tramo final sin pedidos, por ejemplo al arrancar a una hora tardia del ultimo dia
+     * del mes, cuando el horizonte termina en el mes siguiente.
      *
      * @param fechaInicio primer dia
      * @param horaInicio  hora del primer dia en la que arranca el reloj
      * @param dias        cantidad de dias
-     * @param lote        lote de pedidos subido para la corrida, o null
-     * @throws SolicitudInvalidaException si a algun mes del horizonte le faltan pedidos
+     * @param lote        lote de pedidos subido para la corrida
+     * @throws SolicitudInvalidaException si no hay lote o a algun mes del horizonte le faltan pedidos
      */
     public void exigirVentasDelRango(LocalDate fechaInicio, LocalTime horaInicio, int dias, String lote) {
+        exigirLotePedidos(lote);
         RangoFechas rango = rangoDe(fechaInicio, horaInicio, dias);
-        Set<YearMonth> disponibles = new HashSet<>(pedidos.mesesDelSistema());
-        if (lote != null) {
-            disponibles.addAll(pedidos.mesesDelLote(lote));
-        }
+        Set<YearMonth> disponibles = pedidos.mesesDelLote(lote);
         for (YearMonth mes = YearMonth.from(rango.getInicio()); !mes.isAfter(YearMonth.from(rango.getFin()));
              mes = mes.plusMonths(1)) {
             if (!disponibles.contains(mes)) {
@@ -249,10 +250,14 @@ public class CargadorDatosEscenario {
     public record CargaDiaADia(DatosEscenario datos, List<AvancePedido> vencidos) {
     }
 
-    private Set<YearMonth> mesesDelLote(String lote, ZonedDateTime desde, ZonedDateTime hasta) {
-        if (lote == null) {
-            return Set.of();
+    private static void exigirLotePedidos(String lote) {
+        if (lote == null || lote.isBlank()) {
+            throw new SolicitudInvalidaException("Suba el archivo de ventas (ventas.AAAAMM.txt) de cada mes de la "
+                    + "simulación: el sistema no trae pedidos precargados");
         }
+    }
+
+    private Set<YearMonth> mesesDelLote(String lote, ZonedDateTime desde, ZonedDateTime hasta) {
         Set<YearMonth> meses = pedidos.mesesDelLote(lote);
         if (meses.isEmpty()) {
             throw new SolicitudInvalidaException("El archivo de pedidos subido (" + lote
@@ -288,14 +293,12 @@ public class CargadorDatosEscenario {
     }
 
     /**
-     * Bloqueos vigentes en el rango, ubicados en su linea de tiempo. Con lote, salen de la base; sin lote, de la
-     * carpeta configurada, o ninguno si la carpeta no existe.
+     * Bloqueos de una simulacion vigentes en el rango, ubicados en su linea de tiempo. Salen solo del lote subido
+     * para la corrida; sin lote, la simulacion no tiene bloqueos.
      */
-    private List<Bloqueo> bloqueosEnRango(RangoFechas rango, String loteBloqueos, String descripcion) {
+    private List<Bloqueo> bloqueosEnRango(RangoFechas rango, String loteBloqueos) {
         if (loteBloqueos == null) {
-            return hayCarpetaBloqueos()
-                    ? leerBloqueos(() -> CargadorBloqueos.cargarEnRango(carpetaBloqueos, rango), descripcion)
-                    : List.of();
+            return List.of();
         }
         List<BloqueoFuente> fuentes = bloqueosSubidos.delLote(loteBloqueos);
         if (fuentes.isEmpty()) {
