@@ -3,6 +3,7 @@ package pe.pucp.paqtracker.modulos.difusion.aplicacion.servicio;
 import org.springframework.stereotype.Component;
 import pe.pucp.paqtracker.comun.tiempo.LineaTiempo;
 import pe.pucp.paqtracker.modulos.configuracion.dominio.FuenteRangosSemaforo;
+import pe.pucp.paqtracker.modulos.configuracion.dominio.RangosSemaforo;
 import pe.pucp.paqtracker.modelo.Almacen;
 import pe.pucp.paqtracker.modelo.Bloqueo;
 import pe.pucp.paqtracker.modelo.EstadoVehiculo;
@@ -64,7 +65,10 @@ public class ConstructorInstantanea {
         for (Vehiculo vehiculo : simulacion.getFlota()) {
             unidades.add(construirUnidad(vehiculo, enTransito.get(vehiculo.getId()), minuto, contexto));
         }
-        List<AlmacenEnMapa> almacenes = simulacion.getAlmacenes().stream().map(this::construirAlmacen).toList();
+        // Una simulacion trae sus propios rangos; el dia a dia (sin ellos) sigue los globales vigentes.
+        RangosSemaforo rangos = contexto.rangosSemaforo() == null ? semaforo.vigentes() : contexto.rangosSemaforo();
+        List<AlmacenEnMapa> almacenes = simulacion.getAlmacenes().stream()
+                .map(almacen -> construirAlmacen(almacen, rangos)).toList();
         Long inicioReal = contexto.relojRealInicio() == null ? null : contexto.relojRealInicio().toEpochMilli();
         long transcurridoReal = inicioReal == null ? 0L
                 : contexto.relojReal().toInstant().toEpochMilli() - inicioReal;
@@ -184,7 +188,7 @@ public class ConstructorInstantanea {
                         lineaTiempo.aMilisegundos(pausa.fin()))).toList());
     }
 
-    private AlmacenEnMapa construirAlmacen(Almacen almacen) {
+    private AlmacenEnMapa construirAlmacen(Almacen almacen, RangosSemaforo rangos) {
         if (almacen.esIlimitado()) {
             return new AlmacenEnMapa(almacen.getId(), NomenclaturaOperacion.codigoAlmacen(almacen),
                     NomenclaturaOperacion.nombreAlmacen(almacen),
@@ -192,15 +196,15 @@ public class ConstructorInstantanea {
         }
         return new AlmacenEnMapa(almacen.getId(), NomenclaturaOperacion.codigoAlmacen(almacen),
                 NomenclaturaOperacion.nombreAlmacen(almacen), RecorridoCamino.coordenada(almacen.getUbicacion()),
-                almacen.getCapacidadMaxima(), almacen.getStockDisponible(), false, nivelInventario(almacen));
+                almacen.getCapacidadMaxima(), almacen.getStockDisponible(), false, nivelInventario(almacen, rangos));
     }
 
     /**
      * Semaforo de inventario de un almacen intermedio: stock disponible como fraccion de su capacidad.
      */
-    private String nivelInventario(Almacen almacen) {
+    private static String nivelInventario(Almacen almacen, RangosSemaforo rangos) {
         double fraccion = (double) almacen.getStockDisponible() / almacen.getCapacidadMaxima();
-        return semaforo.vigentes().inventario().nivel(fraccion);
+        return rangos.inventario().nivel(fraccion);
     }
 
     /**

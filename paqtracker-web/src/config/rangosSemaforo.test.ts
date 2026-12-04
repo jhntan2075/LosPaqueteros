@@ -1,12 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RANGO_HOLGURA, RANGO_OCUPACION, alertaStockBajo } from './glosario';
-import { RANGOS_POR_DEFECTO, fijarRangos, obtenerRangos, suscribirRangos, validarRangos } from './rangosSemaforo';
+import {
+  RANGOS_POR_DEFECTO,
+  erroresPorGrupo,
+  fijarRangos,
+  fijarRangosPropios,
+  hayRangosPropios,
+  obtenerRangos,
+  obtenerRangosGlobales,
+  suscribirRangos,
+  validarRangos,
+} from './rangosSemaforo';
 import { nivelDeOcupacion, nivelDeStock } from '../lib/semaforo';
 import type { RangosSemaforoApi } from '../types/api';
 
 const con = (cambios: Partial<RangosSemaforoApi>): RangosSemaforoApi => ({ ...RANGOS_POR_DEFECTO, ...cambios });
 
 afterEach(() => {
+  fijarRangosPropios(null);
   fijarRangos(RANGOS_POR_DEFECTO);
 });
 
@@ -66,5 +77,60 @@ describe('fijarRangos', () => {
     expect(RANGO_OCUPACION.VERDE).toBe('10–50 %');
     expect(RANGO_HOLGURA.AMBAR).toBe('10–30 %');
     expect(alertaStockBajo()).toBe('Stock bajo (< 25 %)');
+  });
+});
+
+describe('erroresPorGrupo', () => {
+  it('separa los errores en el grupo al que pertenecen', () => {
+    const errores = erroresPorGrupo(con({ holgura: { rojo: 0.5, ambar: 0.4 }, ocupacionUnidad: { vacio: 0.7, ambar: 0.7, rojo: 0.9 } }));
+
+    expect(errores.holgura).toHaveLength(1);
+    expect(errores.ocupacionUnidad).toHaveLength(1);
+    expect(errores.inventario).toEqual([]);
+  });
+
+  it('sin errores, cada grupo queda vacío', () => {
+    expect(erroresPorGrupo(RANGOS_POR_DEFECTO)).toEqual({ holgura: [], inventario: [], ocupacionUnidad: [] });
+  });
+});
+
+describe('rangos propios de una simulación', () => {
+  const propios = con({ holgura: { rojo: 0.05, ambar: 0.2 } });
+
+  it('mientras están fijados tapan a los globales, que siguen intactos', () => {
+    fijarRangosPropios(propios);
+
+    expect(obtenerRangos()).toBe(propios);
+    expect(obtenerRangosGlobales()).toBe(RANGOS_POR_DEFECTO);
+    expect(hayRangosPropios()).toBe(true);
+    expect(RANGO_HOLGURA.ROJO).toBe('< 5 %');
+  });
+
+  it('quitarlos devuelve los globales', () => {
+    fijarRangosPropios(propios);
+    fijarRangosPropios(null);
+
+    expect(obtenerRangos()).toBe(RANGOS_POR_DEFECTO);
+    expect(hayRangosPropios()).toBe(false);
+  });
+
+  it('cambiar los globales no mueve los propios', () => {
+    fijarRangosPropios(propios);
+    fijarRangos(con({ holgura: { rojo: 0.3, ambar: 0.6 } }));
+
+    expect(obtenerRangos()).toBe(propios);
+    expect(obtenerRangosGlobales().holgura).toEqual({ rojo: 0.3, ambar: 0.6 });
+  });
+
+  it('avisa a los suscriptores al fijarlos y al quitarlos, pero no si no cambian', () => {
+    const oyente = vi.fn();
+    const baja = suscribirRangos(oyente);
+
+    fijarRangosPropios(propios);
+    fijarRangosPropios(propios);
+    fijarRangosPropios(null);
+    baja();
+
+    expect(oyente).toHaveBeenCalledTimes(2);
   });
 });

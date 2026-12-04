@@ -4,6 +4,8 @@ import org.springframework.stereotype.Component;
 import pe.pucp.paqtracker.comun.configuracion.PropiedadesDominio;
 import pe.pucp.paqtracker.comun.excepcion.OperacionNoPermitidaException;
 import pe.pucp.paqtracker.comun.excepcion.SolicitudInvalidaException;
+import pe.pucp.paqtracker.modulos.configuracion.dominio.FuenteRangosSemaforo;
+import pe.pucp.paqtracker.modulos.configuracion.dominio.RangosSemaforo;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.DatosEscenario;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.TipoEscenario;
 import pe.pucp.paqtracker.modulos.planificacion.aplicacion.dto.ComposicionFlota;
@@ -23,19 +25,22 @@ public class CreadorEjecucion {
     private final RegistroEjecuciones registro;
     private final PropiedadesDominio.Ejecucion parametros;
     private final Clock relojPared;
+    private final FuenteRangosSemaforo semaforoGlobal;
 
     /**
-     * @param fabrica     fabrica de motores
-     * @param registro    motores en memoria
-     * @param propiedades parametros de la operacion
-     * @param relojPared  reloj real
+     * @param fabrica        fabrica de motores
+     * @param registro       motores en memoria
+     * @param propiedades    parametros de la operacion
+     * @param relojPared     reloj real
+     * @param semaforoGlobal rangos globales vigentes, que una simulacion copia si no pide los suyos
      */
     public CreadorEjecucion(FabricaMotorEjecucion fabrica, RegistroEjecuciones registro,
-                            PropiedadesDominio propiedades, Clock relojPared) {
+                            PropiedadesDominio propiedades, Clock relojPared, FuenteRangosSemaforo semaforoGlobal) {
         this.fabrica = fabrica;
         this.registro = registro;
         this.parametros = propiedades.ejecucion();
         this.relojPared = relojPared;
+        this.semaforoGlobal = semaforoGlobal;
     }
 
     /**
@@ -72,14 +77,32 @@ public class CreadorEjecucion {
     public MotorEjecucion crear(String id, String nombre, TipoEscenario tipo, AlgoritmoPlanificacion algoritmo,
                                 LocalDate fechaInicio, LocalTime horaInicio, int dias, double factorAceleracion,
                                 DatosEscenario datos, ComposicionFlota flota, FuenteTramos tramos) {
+        return crear(id, nombre, tipo, algoritmo, fechaInicio, horaInicio, dias, factorAceleracion, datos, flota,
+                tramos, null);
+    }
+
+    /**
+     * Igual que el alta con tramos, y ademas fija los rangos del semaforo de la ejecucion. Cada simulacion lleva
+     * los suyos, que no cambian aunque el operador modifique los globales; si no se piden, copia los globales
+     * vigentes al crearse. El dia a dia no lleva rangos propios: sigue los globales.
+     *
+     * @param rangos rangos pedidos para la simulacion, o null para copiar los globales vigentes
+     * @return motor registrado y preparado, en estado CONFIGURADA
+     */
+    public MotorEjecucion crear(String id, String nombre, TipoEscenario tipo, AlgoritmoPlanificacion algoritmo,
+                                LocalDate fechaInicio, LocalTime horaInicio, int dias, double factorAceleracion,
+                                DatosEscenario datos, ComposicionFlota flota, FuenteTramos tramos,
+                                RangosSemaforo rangos) {
         validarFlota(flota);
         if (tipo != TipoEscenario.DIA_A_DIA && registro.contarSimulacionesActivas() >= parametros.maxSimultaneas()) {
             throw new OperacionNoPermitidaException("Ya hay " + parametros.maxSimultaneas()
                     + " simulaciones sin terminar; detenga una antes de crear otra");
         }
+        RangosSemaforo propios = tipo == TipoEscenario.DIA_A_DIA ? null
+                : rangos != null ? rangos : semaforoGlobal.vigentes();
         ConfiguracionMotor configuracion = new ConfiguracionMotor(id, nombre, tipo, algoritmo, fechaInicio, horaInicio, dias,
                 factorAceleracion, parametros.scSegundos(), parametros.saMinutos(), parametros.maxPasosPorTick(),
-                relojPared.instant(), flota);
+                relojPared.instant(), flota, propios);
         MotorEjecucion motor = fabrica.crear(configuracion, datos, tipo == TipoEscenario.COLAPSO_LOGISTICO, tramos);
         motor.preparar();
         registro.agregar(motor);

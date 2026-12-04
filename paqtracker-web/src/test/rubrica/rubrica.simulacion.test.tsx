@@ -80,7 +80,7 @@ describe('Rúbrica · carga de datos por GUI', () => {
     fireEvent.change(screen.getByLabelText('Pedidos (ventas.AAAAMM.txt)'), { target: { files: [archivo] } });
 
     await waitFor(() => expect(subir).toHaveBeenCalledWith(archivo, '202603'));
-    expect(await screen.findByText(/Guardado en la base para esta simulación \(mes 202603\)/)).toBeTruthy();
+    expect(await screen.findByText(/Guardado para esta simulación \(mes 202603\)/)).toBeTruthy();
     expect(screen.getByText(/1 234 pedidos · 202603/)).toBeTruthy();
   });
 
@@ -94,7 +94,7 @@ describe('Rúbrica · carga de datos por GUI', () => {
     } as never);
     render(<ConfiguracionEscenario onAbrir={() => {}} />);
     fireEvent.change(screen.getByLabelText('Pedidos (ventas.AAAAMM.txt)'), { target: { files: [new File(['x'], 'ventas.202603.txt')] } });
-    await screen.findByText(/Guardado en la base para esta simulación/);
+    await screen.findByText(/Guardado para esta simulación/);
     fireEvent.change(screen.getByLabelText(/Fecha de inicio/), { target: { value: '2026-03-03' } });
     fireEvent.click(botonEjecutar());
     await waitFor(() =>
@@ -112,7 +112,7 @@ describe('Rúbrica · carga de datos por GUI', () => {
     } as never);
     render(<ConfiguracionEscenario onAbrir={() => {}} />);
     fireEvent.change(screen.getByLabelText('Bloqueos (bloqueo.AAMM.txt)'), { target: { files: [new File(['x'], 'bloqueo.2603.txt')] } });
-    await screen.findByText(/Guardado en la base para esta simulación/);
+    await screen.findByText(/Guardado para esta simulación/);
     fireEvent.change(screen.getByLabelText(/Fecha de inicio/), { target: { value: '2026-03-03' } });
     fireEvent.click(botonEjecutar());
     await waitFor(() =>
@@ -130,7 +130,7 @@ describe('Rúbrica · carga de datos por GUI', () => {
     const marzo = new File(['x'], 'ventas.202603.txt');
     fireEvent.change(screen.getByLabelText('Pedidos (ventas.AAAAMM.txt)'), { target: { files: [abril, marzo] } });
 
-    expect(await screen.findByText(/Guardado en la base para esta simulación \(meses 202603, 202604\)/)).toBeTruthy();
+    expect(await screen.findByText(/Guardado para esta simulación \(meses 202603, 202604\)/)).toBeTruthy();
     expect(subir).toHaveBeenNthCalledWith(1, marzo, '202603');
     expect(subir).toHaveBeenNthCalledWith(2, abril, '202604', 'corrida-abc');
     fireEvent.change(screen.getByLabelText(/Fecha de inicio/), { target: { value: '2026-03-29' } });
@@ -146,7 +146,7 @@ describe('Rúbrica · carga de datos por GUI', () => {
       .mockResolvedValue({ mes: '202603', registrosValidos: 10, lineasInvalidas: [], guardado: true, lote: 'corrida-abc' } as never);
     render(<ConfiguracionEscenario onAbrir={() => {}} />);
     fireEvent.change(screen.getByLabelText('Pedidos (ventas.AAAAMM.txt)'), { target: { files: [new File(['x'], 'ventas.202603.txt')] } });
-    await screen.findByText(/Guardado en la base para esta simulación/);
+    await screen.findByText(/Guardado para esta simulación/);
 
     fireEvent.change(screen.getByLabelText('Pedidos (ventas.AAAAMM.txt)'), { target: { files: [new File(['y'], 'ventas.202603.txt')] } });
 
@@ -160,7 +160,7 @@ describe('Rúbrica · carga de datos por GUI', () => {
       .mockResolvedValue({ mes: '202603', registrosValidos: 10, lineasInvalidas: [], guardado: true, lote: 'corrida-abc' } as never);
     render(<ConfiguracionEscenario onAbrir={() => {}} />);
     fireEvent.change(screen.getByLabelText('Pedidos (ventas.AAAAMM.txt)'), { target: { files: [new File(['x'], 'ventas.202603.txt')] } });
-    await screen.findByText(/Guardado en la base para esta simulación/);
+    await screen.findByText(/Guardado para esta simulación/);
 
     fireEvent.click(screen.getByRole('button', { name: 'Quitar' }));
     fireEvent.change(screen.getByLabelText('Pedidos (ventas.AAAAMM.txt)'), { target: { files: [new File(['y'], 'ventas.202603.txt')] } });
@@ -181,7 +181,7 @@ describe('Rúbrica · carga de datos por GUI', () => {
     vi.spyOn(clienteApi, 'subirVentas').mockResolvedValue({ mes: '202603', registrosValidos: 1, lineasInvalidas: [2, 7], guardado: false } as never);
     render(<ConfiguracionEscenario onAbrir={() => {}} />);
     fireEvent.change(screen.getByLabelText('Pedidos (ventas.AAAAMM.txt)'), { target: { files: [new File(['x'], 'ventas.202603.txt')] } });
-    expect(await screen.findByText(/2 líneas no respetan el formato \(línea 2, 7\)/)).toBeTruthy();
+    expect(await screen.findByText(/2 líneas no respetan el formato \(líneas 2, 7\)/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Fecha de inicio/), { target: { value: '2026-03-03' } });
     expect(botonEjecutar().disabled).toBe(true);
   });

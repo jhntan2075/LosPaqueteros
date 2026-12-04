@@ -3,6 +3,8 @@ package pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import pe.pucp.paqtracker.modulos.configuracion.aplicacion.dto.RangosSemaforoApi;
+import pe.pucp.paqtracker.modulos.configuracion.dominio.RangosSemaforo;
 import pe.pucp.paqtracker.modulos.planificacion.aplicacion.dto.ComposicionFlota;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -24,18 +26,21 @@ import java.time.LocalTime;
  *                      para simular sin bloqueos subidos
  * @param loteMantenimiento lote de los archivos de mantenimiento preventivo subidos para esta corrida
  *                          (POST /api/archivos/mantenimiento), o null para simular sin mantenimientos
+ * @param rangosSemaforo rangos del semaforo propios de esta simulacion (holgura, stock y carga); null para copiar
+ *                       los globales vigentes al crearla. Se validan con las mismas reglas que los globales
  */
 public record SolicitudCreacionEjecucion(@NotNull String tipoEscenario, @NotNull LocalDate fechaInicio,
                                          @Positive Integer dias, String algoritmo, @Valid ComposicionFlota flota,
                                          LocalTime horaInicio, String lotePedidos, Double factorAceleracion,
-                                         String loteBloqueos, String loteMantenimiento) {
+                                         String loteBloqueos, String loteMantenimiento,
+                                         @Valid RangosSemaforoApi rangosSemaforo) {
 
     /**
      * Solicitud sin velocidad elegida ni bloqueos subidos: se usa la velocidad configurada del escenario.
      */
     public SolicitudCreacionEjecucion(String tipoEscenario, LocalDate fechaInicio, Integer dias, String algoritmo,
                                       ComposicionFlota flota, LocalTime horaInicio, String lotePedidos) {
-        this(tipoEscenario, fechaInicio, dias, algoritmo, flota, horaInicio, lotePedidos, null, null, null);
+        this(tipoEscenario, fechaInicio, dias, algoritmo, flota, horaInicio, lotePedidos, null, null, null, null);
     }
 
     /**
@@ -45,7 +50,25 @@ public record SolicitudCreacionEjecucion(@NotNull String tipoEscenario, @NotNull
                                       ComposicionFlota flota, LocalTime horaInicio, String lotePedidos,
                                       Double factorAceleracion, String loteBloqueos) {
         this(tipoEscenario, fechaInicio, dias, algoritmo, flota, horaInicio, lotePedidos, factorAceleracion,
-                loteBloqueos, null);
+                loteBloqueos, null, null);
+    }
+
+    /**
+     * Solicitud con mantenimiento subido pero sin rangos propios: la simulacion copia los globales vigentes.
+     */
+    public SolicitudCreacionEjecucion(String tipoEscenario, LocalDate fechaInicio, Integer dias, String algoritmo,
+                                      ComposicionFlota flota, LocalTime horaInicio, String lotePedidos,
+                                      Double factorAceleracion, String loteBloqueos, String loteMantenimiento) {
+        this(tipoEscenario, fechaInicio, dias, algoritmo, flota, horaInicio, lotePedidos, factorAceleracion,
+                loteBloqueos, loteMantenimiento, null);
+    }
+
+    /**
+     * @return los rangos pedidos, validados, o null si la simulacion copia los globales
+     * @throws pe.pucp.paqtracker.comun.excepcion.SolicitudInvalidaException si los umbrales no son coherentes
+     */
+    public RangosSemaforo rangosPropios() {
+        return rangosSemaforo == null ? null : rangosSemaforo.aDominio();
     }
 
     /**

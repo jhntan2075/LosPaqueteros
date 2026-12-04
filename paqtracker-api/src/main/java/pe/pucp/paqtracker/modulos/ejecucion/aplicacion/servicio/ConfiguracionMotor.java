@@ -1,5 +1,6 @@
 package pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio;
 
+import pe.pucp.paqtracker.modulos.configuracion.dominio.RangosSemaforo;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.TipoEscenario;
 import pe.pucp.paqtracker.modulos.planificacion.aplicacion.dto.ComposicionFlota;
 import pe.pucp.paqtracker.modulos.planificacion.dominio.AlgoritmoPlanificacion;
@@ -24,13 +25,26 @@ import java.time.format.DateTimeFormatter;
  * @param maxPasosPorTick   pasos Sa como maximo por difusion
  * @param creadaEn          instante real de creacion
  * @param flota             composicion de la flota
+ * @param rangosSemaforo    rangos del semaforo propios de la ejecucion (cada simulacion lleva los suyos); null
+ *                          para seguir los rangos globales vigentes, como hace el dia a dia
  */
 public record ConfiguracionMotor(String id, String nombre, TipoEscenario tipoEscenario,
                                  AlgoritmoPlanificacion algoritmo, LocalDate fechaInicio, LocalTime horaInicio, int dias,
                                  double factorAceleracion, int scSegundos, int saMinutos, int maxPasosPorTick,
-                                 Instant creadaEn, ComposicionFlota flota) {
+                                 Instant creadaEn, ComposicionFlota flota, RangosSemaforo rangosSemaforo) {
 
     private static final DateTimeFormatter FORMATO_MES = DateTimeFormatter.ofPattern("yyyyMM");
+
+    /**
+     * Configuracion sin rangos propios: la ejecucion sigue los rangos globales vigentes.
+     */
+    public ConfiguracionMotor(String id, String nombre, TipoEscenario tipoEscenario, AlgoritmoPlanificacion algoritmo,
+                              LocalDate fechaInicio, LocalTime horaInicio, int dias, double factorAceleracion,
+                              int scSegundos, int saMinutos, int maxPasosPorTick, Instant creadaEn,
+                              ComposicionFlota flota) {
+        this(id, nombre, tipoEscenario, algoritmo, fechaInicio, horaInicio, dias, factorAceleracion, scSegundos,
+                saMinutos, maxPasosPorTick, creadaEn, flota, null);
+    }
 
     /**
      * Fila de la base en la que se guarda. El dia a dia conserva su id en memoria (lo usan la interfaz y los

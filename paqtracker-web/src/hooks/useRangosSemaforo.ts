@@ -1,12 +1,38 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { obtenerRangos, suscribirRangos } from '../config/rangosSemaforo';
+import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { fijarRangosPropios, hayRangosPropios, obtenerRangos, obtenerRangosGlobales, suscribirRangos } from '../config/rangosSemaforo';
 import { ErrorDeApi } from '../services/clienteApi';
 import { cargarRangosSemaforo, guardarRangosSemaforo } from '../services/servicioSemaforo';
 import type { RangosSemaforoApi } from '../types/api';
 
-/** Rangos vigentes de los semáforos; el componente se vuelve a dibujar cuando el operador los cambia. */
+/**
+ * Rangos con los que se pinta ahora (los de la simulación abierta o, si no hay, los globales); el componente se
+ * vuelve a dibujar cuando cambian.
+ */
 export function useRangosSemaforo(): RangosSemaforoApi {
   return useSyncExternalStore(suscribirRangos, obtenerRangos);
+}
+
+/** Rangos globales guardados en la API, aunque se esté viendo una simulación con los suyos. */
+export function useRangosGlobales(): RangosSemaforoApi {
+  return useSyncExternalStore(suscribirRangos, obtenerRangosGlobales);
+}
+
+/** Verdadero mientras se ve una simulación con rangos propios: editar los globales no la cambiaría. */
+export function useHayRangosPropios(): boolean {
+  return useSyncExternalStore(suscribirRangos, hayRangosPropios);
+}
+
+/**
+ * Pinta con los rangos de la simulación que se ve mientras `activa`. Operación y Simulación están montadas a
+ * la vez: por eso rigen solo cuando la pestaña de Simulación está a la vista y se sueltan al salir, para que
+ * el día a día siga con los globales. Se aplica antes del primer dibujo para no mostrar un cuadro con otros colores.
+ */
+export function useRangosDeSimulacion(rangos: RangosSemaforoApi | null | undefined, activa: boolean): void {
+  useLayoutEffect(() => {
+    if (!activa || !rangos) return;
+    fijarRangosPropios(rangos);
+    return () => fijarRangosPropios(null);
+  }, [rangos, activa]);
 }
 
 /**

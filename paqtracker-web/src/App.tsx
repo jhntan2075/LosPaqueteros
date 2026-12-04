@@ -7,7 +7,6 @@ import { ModuloOperacion } from './components/operacion/ModuloOperacion';
 import { ModuloPedidos } from './components/pedidos/ModuloPedidos';
 import { ModuloSimulacion } from './components/simulacion/ModuloSimulacion';
 import { ModuloConfiguracion } from './components/configuracion/ModuloConfiguracion';
-import { ModuloMetricas } from './components/metricas/ModuloMetricas';
 import { ContextoDatosOperacion, useEjecucionEnVivo } from './hooks/useDatosOperacion';
 import { ProveedorAverias } from './components/layout/ProveedorAverias';
 import { useConexionStomp } from './hooks/useConexionStomp';
@@ -24,7 +23,7 @@ import type { VistaPedidos } from './types/pedidos';
 // Qué pantalla se ve se refleja en la URL (?tab=…&panel=…&vista=…): se puede recargar, compartir o
 // deshacer con el botón atrás. Un valor fuera de este conjunto (enlace viejo, URL escrita a mano) cae
 // al valor por defecto en vez de romper la pantalla.
-const TABS_VALIDAS: TabModulo[] = ['operacion', 'pedidos', 'simulacion', 'metricas', 'configuracion'];
+const TABS_VALIDAS: TabModulo[] = ['operacion', 'pedidos', 'simulacion', 'configuracion'];
 const SUBVISTAS_VALIDAS: SubvistaOperacion[] = ['vivo', 'resumen', 'incidencias', 'pedidos', 'flota', 'almacenes', 'bitacora'];
 const VISTAS_PEDIDOS_VALIDAS: VistaPedidos[] = ['cola', 'registrar', 'registrado'];
 
@@ -59,7 +58,7 @@ export default function App() {
     setTabActiva('pedidos');
   };
 
-  // Operación día a día: una sola suscripción para Operación, Pedidos y Métricas.
+  // Operación día a día: una sola suscripción para Operación y Pedidos.
   const diaADia = useEjecucionEnVivo(ID_DIA_A_DIA);
   const datos = diaADia.datos;
 
@@ -119,10 +118,8 @@ export default function App() {
 
                 {/* Simulación queda montada aunque se cambie de pestaña: la corrida elegida no se pierde */}
                 <div className={tabActiva === 'simulacion' ? 'flex-1 flex flex-col min-h-0 min-w-0' : 'hidden'}>
-                  <ModuloSimulacion onCorridaActiva={setCorridaActiva} />
+                  <ModuloSimulacion onCorridaActiva={setCorridaActiva} visible={tabActiva === 'simulacion'} />
                 </div>
-
-                {tabActiva === 'metricas' && (datos ? <ModuloMetricas datos={datos} /> : sinDatos)}
 
                 {tabActiva === 'configuracion' && <ModuloConfiguracion />}
               </main>

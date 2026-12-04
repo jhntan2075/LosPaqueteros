@@ -1,6 +1,6 @@
 import React from 'react';
 import logo from '../../assets/marca/logo.svg';
-import { LayoutGrid, Package, PlayCircle, BarChart3, Radio, Settings, LogOut } from 'lucide-react';
+import { LayoutGrid, Package, PlayCircle, Radio, Settings, LogOut } from 'lucide-react';
 import { CONSULTA_CELULAR, useConsultaMedios } from '../../hooks/useConsultaMedios';
 import { MenuModulos } from './MenuModulos';
 import { RelojesBarra } from './RelojesBarra';
@@ -8,7 +8,7 @@ import { SelectorTema } from './SelectorTema';
 import { useSesion } from '../sesion/contextoSesion';
 import { Boton, Insignia } from '../ui';
 
-export type TabModulo = 'operacion' | 'pedidos' | 'simulacion' | 'metricas' | 'configuracion';
+export type TabModulo = 'operacion' | 'pedidos' | 'simulacion' | 'configuracion';
 
 interface TopNavbarProps {
   tabActiva: TabModulo;
@@ -41,7 +41,6 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
     { id: 'operacion' as TabModulo, label: 'Operación', icon: LayoutGrid },
     { id: 'pedidos' as TabModulo, label: 'Pedidos', icon: Package },
     { id: 'simulacion' as TabModulo, label: 'Simulación', icon: PlayCircle },
-    { id: 'metricas' as TabModulo, label: 'Métricas', icon: BarChart3 },
     { id: 'configuracion' as TabModulo, label: 'Configuración', icon: Settings },
   ];
 

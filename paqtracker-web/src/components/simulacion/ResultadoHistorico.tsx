@@ -1,7 +1,8 @@
 import React from 'react';
-import { formatearFechaLarga, formatearMiles } from '../../lib/formato';
+import { capitalizar, formatearFechaLarga, formatearMiles } from '../../lib/formato';
 import type { EjecucionApi, EstadoEjecucionApi, ResultadoGuardadoApi } from '../../types/api';
 import { Aviso, Boton, EncabezadoPagina, FilaDato, Tarjeta } from '../ui';
+import { filasRangos } from './textoRangos';
 
 // Resultado de una corrida que ya no está en memoria (pasada o de antes de un reinicio de la API): la base
 // guarda su resumen y el contexto para reproducirla, no el mapa ni las instantáneas.
@@ -41,10 +42,13 @@ const Fila: React.FC<{ etiqueta: string; valor: string }> = ({ etiqueta, valor }
 
 interface ResultadoHistoricoProps {
   ejecucion: EjecucionApi;
+  /** Vuelve a la lista de simulaciones. */
   onSalir: () => void;
+  /** Abre el formulario de una simulación nueva; sin él, el botón vuelve a la lista. */
+  onNueva?: () => void;
 }
 
-export const ResultadoHistorico: React.FC<ResultadoHistoricoProps> = ({ ejecucion, onSalir }) => {
+export const ResultadoHistorico: React.FC<ResultadoHistoricoProps> = ({ ejecucion, onSalir, onNueva }) => {
   const resultado = ejecucion.resultado;
   const escenario = ejecucion.tipoEscenario === 'COLAPSO_LOGISTICO' ? 'Hasta el colapso' : `Simulación ${ejecucion.dias} días`;
   return (
@@ -54,7 +58,7 @@ export const ResultadoHistorico: React.FC<ResultadoHistoricoProps> = ({ ejecucio
         descripcion="Corrida guardada: se conserva su resultado, no el mapa."
         volver={{ texto: 'Ver otras simulaciones', onClick: onSalir }}
         acciones={
-          <Boton variante="primario" onClick={onSalir}>
+          <Boton variante="primario" onClick={onNueva ?? onSalir}>
             Nueva corrida
           </Boton>
         }
@@ -97,6 +101,14 @@ export const ResultadoHistorico: React.FC<ResultadoHistoricoProps> = ({ ejecucio
               <Fila etiqueta="Creada" valor={fecha(resultado.creadaEn)} />
               <Fila etiqueta="Terminó" valor={fecha(resultado.finalizadaEn)} />
             </Seccion>
+
+            {ejecucion.rangosSemaforo && (
+              <Seccion titulo="Semáforos de la corrida">
+                {filasRangos(ejecucion.rangosSemaforo).map(([etiqueta, valor]) => (
+                  <Fila key={etiqueta} etiqueta={capitalizar(etiqueta.replace('Semáforo de ', ''))} valor={valor} />
+                ))}
+              </Seccion>
+            )}
 
             {resultado.colapso && (
               <Seccion titulo="Colapso logístico">

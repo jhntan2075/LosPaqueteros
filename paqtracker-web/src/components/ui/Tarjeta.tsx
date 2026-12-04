@@ -18,6 +18,8 @@ interface TarjetaProps {
   id?: string;
   className?: string;
   cuerpoClassName?: string;
+  /** Ajustes al bloque título + descripción (por ejemplo, más espacio entre ambos). */
+  titularClassName?: string;
   children?: React.ReactNode;
 }
 
@@ -31,6 +33,7 @@ export const Tarjeta: React.FC<TarjetaProps> = ({
   id,
   className,
   cuerpoClassName,
+  titularClassName,
   children,
 }) => {
   const generado = useId();
@@ -46,7 +49,7 @@ export const Tarjeta: React.FC<TarjetaProps> = ({
     >
       {conEncabezado && (
         <div className={cn('flex flex-wrap items-start gap-x-3 gap-y-2 px-5 pt-4', divisor ? 'border-b border-neutral-200 pb-3' : 'pb-3')}>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className={cn('flex min-w-0 flex-1 flex-col gap-0.5', titularClassName)}>
             {titulo !== undefined && (
               <Titulo id={idTitulo} className="text-title-sm text-neutral-900">
                 {titulo}

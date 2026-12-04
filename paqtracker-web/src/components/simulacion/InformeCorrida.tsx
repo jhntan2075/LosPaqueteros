@@ -8,20 +8,19 @@ import type { EjecucionApi } from '../../types/api';
 import type { EstadoCorrida } from '../../types/simulacion';
 import { Boton, EncabezadoPagina, FilaDato, Insignia, Pestanas, Tarjeta, type Tono } from '../ui';
 import { ESTADO_CORRIDA } from './estadoCorrida';
+import { filasRangos, textoHolgura } from './textoRangos';
 
 /** Reloj y semáforo con los que corre; una ejecución histórica no los tiene y no muestra estas filas. */
 function filasParametros(ejecucion: EjecucionApi): [string, string][] {
   const parametros = ejecucion.parametros;
   if (!parametros) return [];
-  const pct = (fraccion: number) => Math.round(fraccion * 100);
   return [
     ['Factor de aceleración (k)', `×${parametros.factorAceleracionK}`],
     ['Planifica cada', `${parametros.saltoAlgoritmoSaMinutos} min simulados`],
     ['Actualiza la vista cada', `${parametros.saltoConsumoScSegundos} s reales`],
-    [
-      'Semáforo de holgura',
-      `ajustado < ${pct(parametros.fraccionSemaforoAmbar)} % · crítico < ${pct(parametros.fraccionSemaforoRojo)} %`,
-    ],
+    ['Semáforo de holgura', textoHolgura(parametros.fraccionSemaforoRojo, parametros.fraccionSemaforoAmbar)],
+    // Los rangos de carga y stock son propios de la simulación; el de holgura ya sale de sus parámetros.
+    ...(ejecucion.rangosSemaforo ? filasRangos(ejecucion.rangosSemaforo, false) : []),
   ];
 }
 

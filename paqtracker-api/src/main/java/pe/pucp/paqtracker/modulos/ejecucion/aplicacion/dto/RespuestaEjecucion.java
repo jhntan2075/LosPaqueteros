@@ -1,5 +1,6 @@
 package pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto;
 
+import pe.pucp.paqtracker.modulos.configuracion.aplicacion.dto.RangosSemaforoApi;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.IndicadoresOperacion;
 import pe.pucp.paqtracker.modulos.planificacion.aplicacion.dto.ComposicionFlota;
 import java.time.LocalDate;
@@ -24,9 +25,12 @@ import java.time.LocalTime;
  * @param historica     verdadero si ya no esta en memoria (corrida pasada o de antes de un reinicio): solo hay
  *                      su resultado guardado, sin mapa ni instantaneas
  * @param resultado     resultado guardado; solo en las historicas
+ * @param rangosSemaforo rangos del semaforo con los que corre o corrio la simulacion; null si no se guardaron
+ *                       (el dia a dia sigue los globales)
  */
 public record RespuestaEjecucion(String id, String nombre, String tipoEscenario, String estado, String algoritmo,
                                  LocalDate fechaInicio, LocalTime horaInicio, int dias, String relojSimulado, String relojReal,
                                  ParametrosEjecucion parametros, IndicadoresOperacion indicadores,
-                                 ComposicionFlota flota, boolean historica, ResultadoGuardado resultado) {
+                                 ComposicionFlota flota, boolean historica, ResultadoGuardado resultado,
+                                 RangosSemaforoApi rangosSemaforo) {
 }

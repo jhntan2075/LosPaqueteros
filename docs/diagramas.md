@@ -71,7 +71,7 @@ suscribe; así no espera al siguiente Sc para ver el mapa (C05).
 ```mermaid
 flowchart TB
     subgraph Web["paqtracker-web (React + TypeScript + Vite)"]
-        UI["Operación · Pedidos · Simulación · Métricas"]
+        UI["Operación · Pedidos · Simulación"]
         Panel["Panel del mapa<br/>Resumen · Incidencias · Pedidos · Flota · Almacenes · Bitácora"]
         Mapa["Mapa SVG propio (malla 70 × 50 km)"]
     end

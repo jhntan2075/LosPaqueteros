@@ -77,6 +77,12 @@ export const ResumenOperacion: React.FC<{ onSeleccionar: (seleccion: SeleccionPa
           linea2={`${resumen.enPlazo} en plazo · ${resumen.fueraDePlazo} fuera de plazo`}
         />
         <Ficha
+          titulo="Tiempo promedio de entrega"
+          valor={resumen.entregados === 0 ? '—' : `${Math.round(datos.indicadores.tiempoPromedioEntregaMinutos)} min`}
+          linea1="Desde que entra el pedido hasta que se entrega"
+          linea2={resumen.entregados === 0 ? 'Aún sin entregas' : `Sobre ${formatearMiles(resumen.entregados)} entregados`}
+        />
+        <Ficha
           titulo="Pedidos en tránsito"
           valor={resumen.enRuta}
           linea1={`En ${flota.enRuta} ${flota.enRuta === 1 ? 'unidad' : 'unidades'} en ruta`}
@@ -134,6 +140,12 @@ export const ResumenOperacion: React.FC<{ onSeleccionar: (seleccion: SeleccionPa
                 : 'En rango normal'
           }
           esAlerta={quiebre}
+        />
+        <Ficha
+          titulo="Distancia recorrida"
+          valor={`${formatearMiles(Math.round(datos.indicadores.distanciaTotalKm))} km`}
+          linea1="Acumulada por toda la flota"
+          linea2={`En ${formatearMiles(datos.indicadores.replanificaciones)} planificaciones`}
         />
       </section>
     </div>
