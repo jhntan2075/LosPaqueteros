@@ -31,9 +31,12 @@ desktop.ini
 *.tmp
 /tmp/
 
-# Salidas del experimento numerico. El banco de escenarios
-# (datos/experimento/) si se versiona: es la entrada auditable de las corridas.
+# Salidas del experimento numerico.
 /resultados/
+
+# Juego de datos (ventas, bloqueos, mantenimiento, banco de escenarios): no se versiona para que la
+# solucion no traiga datos precargados. Cada uno lo tiene en local o lo sube desde la SPA.
+/datos/
 
 # Variables de entorno con valores reales
 .env

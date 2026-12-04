@@ -23,7 +23,7 @@ paqtracker-api/                    Maven, Spring Boot: API REST + STOMP, depende
 paqtracker-experimentacion/        Maven, CLI de experimentos (no se despliega), depende del núcleo
 paqtracker-web/                    React + TypeScript + Vite
 paqtracker-infra/                  Inicialización de MySQL, configuración de Nginx y systemd
-datos/                             Dataset de ventas, bloqueos y banco de escenarios
+datos/                             Dataset de ventas, bloqueos y escenarios (solo local, no se versiona)
 docs/                              Documentación técnica
 scripts/                           Atajos de PowerShell para compilar, probar y experimentar
 pom.xml                            POM padre (núcleo, api, experimentacion)

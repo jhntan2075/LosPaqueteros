@@ -48,6 +48,9 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       APP_DATOS_BLOQUEOS: /app/datos/bloqueos.v20260909
       APP_DATOS_MANTENIMIENTO: /app/datos/mant.preventivo.09.10.txt
+    # datos/ no se versiona: si existe en local se monta de solo lectura; si no, la API arranca sin ella.
+    volumes:
+      - ./datos:/app/datos:ro
     ports:
       - "${APP_PORT:-3000}:3000"
     networks:

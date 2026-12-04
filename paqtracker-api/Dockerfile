@@ -12,12 +12,12 @@ COPY paqtracker-api ./paqtracker-api
 COPY paqtracker-experimentacion/pom.xml ./paqtracker-experimentacion/pom.xml
 RUN chmod +x mvnw && ./mvnw -B -ntp -pl paqtracker-api -am package -DskipTests
 
-# Etapa de ejecucion: solo el runtime y el JAR, con usuario no root.
+# Etapa de ejecucion: solo el runtime y el JAR, con usuario no root. La imagen no lleva datos: datos/ se
+# monta como volumen (docker-compose.yml) y, si no existe, los archivos se suben desde la SPA.
 FROM eclipse-temurin:21.0.5_11-jre-alpine
 RUN addgroup -S paqtracker && adduser -S paqtracker -G paqtracker
 WORKDIR /app
 COPY --from=build --chown=paqtracker:paqtracker /app/paqtracker-api/target/paqtracker-api.jar ./paqtracker-api.jar
-COPY --chown=paqtracker:paqtracker datos ./datos
 USER paqtracker
 EXPOSE 3000
 ENTRYPOINT ["java", "-Xmx640m", "-XX:+UseSerialGC", "-jar", "paqtracker-api.jar"]
