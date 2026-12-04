@@ -292,6 +292,29 @@ class SeguimientoPedidosTest {
         assertEquals(1, fracciones.get(0).indice());
         assertEquals(receptora, fracciones.get(0).unidad());
     }
+    @Test
+    void aplicar_desvioDeUnidadEnRuta_elUrgenteSaleEnElYElCedidoVuelveAEsperar() {
+        Pedido regular = new Pedido(1, new Nodo(62, 48), 20, 300, 2160);
+        Pedido urgente = new Pedido(2, new Nodo(5, 48), 20, 330, 240);
+        // Un solo auto: sale con el regular y no queda unidad libre para el urgente.
+        SimulacionEnCurso simulacion = simulacion(List.of(regular, urgente), new ComposicionFlota(1, 0, 0));
+        CodigosFlota codigos = CodigosFlota.de(simulacion.getFlota());
+        SeguimientoPedidos seguimiento = new SeguimientoPedidos(LINEA, SEMAFORO, codigos, 10);
+        seguimiento.aplicar(simulacion.avanzar(300));
+
+        ResultadoPaso paso = simulacion.avanzar(330);
+        seguimiento.aplicar(paso);
+
+        assertEquals(1, paso.getDesvios().size());
+        String auto = codigos.codigo(paso.getDesvios().get(0).recorrido().getVehiculo());
+        DetallePedido tomado = seguimiento.detalle(2, 330).orElseThrow();
+        assertEquals("EN_TRANSITO", tomado.pedido().estado());
+        assertEquals(auto, tomado.pedido().unidad());
+        assertEquals("Despachado por desvío", tomado.hitos().get(tomado.hitos().size() - 1).titulo());
+        DetallePedido cedido = seguimiento.detalle(1, 330).orElseThrow();
+        assertEquals("REGISTRADO", cedido.pedido().estado());
+        assertEquals("Cedido por desvío", cedido.hitos().get(cedido.hitos().size() - 1).titulo());
+    }
 
     /** Minuto simulado de un instante en milisegundos de la linea de tiempo de prueba. */
     private static int minuto(long instanteMs) {

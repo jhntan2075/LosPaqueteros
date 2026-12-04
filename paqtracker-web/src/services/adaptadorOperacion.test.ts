@@ -307,6 +307,14 @@ describe('adaptarEvento (bitácora)', () => {
       expect(e.detalle).toBe('A-02 recoge 1 pedido de M-03');
     });
 
+    it('desvío de una unidad en ruta que cede pedidos', () => {
+      const e = adaptarEvento(
+        evento({ tipo: 'DESVIO', detalle: { unidad: 'A-05', codigoPedido: 'P-00101', pedidosCedidos: ['P-00001', 'P-00002'] } }),
+      );
+      expect(e.titulo).toBe('Desvío de unidad');
+      expect(e.detalle).toBe('A-05 va al pedido urgente P-00101 · cede 2 pedidos');
+    });
+
     it('unidad reincorporada', () => {
       expect(adaptarEvento(evento({ tipo: 'UNIDAD_REINCORPORADA', detalle: { unidad: 'M-03' } })).detalle).toBe('M-03 vuelve a operar tras su avería');
     });

@@ -79,6 +79,7 @@ const EVENTO: Record<TipoEventoApi, { titulo: string; categoria: CategoriaEvento
   ALERTA_COLAPSO: { titulo: 'Colapso logístico', categoria: 'INCIDENCIA', color: 'rojo' },
   UNIDAD_AVERIADA: { titulo: 'Unidad averiada', categoria: 'INCIDENCIA', color: 'rojo' },
   TRASBORDO: { titulo: 'Trasbordo de carga', categoria: 'INCIDENCIA', color: 'ambar' },
+  DESVIO: { titulo: 'Desvío de unidad', categoria: 'PLANIFICADOR', color: 'azul' },
   UNIDAD_REINCORPORADA: { titulo: 'Unidad reincorporada', categoria: 'INCIDENCIA', color: 'gris' },
   VELOCIDAD_CAMBIADA: { titulo: 'Velocidad cambiada', categoria: 'OPERACION', color: 'gris' },
   EJECUCION_FINALIZADA: { titulo: 'Ejecución finalizada', categoria: 'OPERACION', color: 'gris' },
@@ -303,6 +304,11 @@ function detalleDeAveria(evento: MensajeEventoApi): string | null {
     return `${d.unidadReceptora} recoge ${plural(lista(d.pedidos).length, 'pedido', 'pedidos')} de ${d.unidadAveriada}${
       ubicacion ? ` en (${ubicacion.x},${ubicacion.y})` : ''
     }${recojo}`;
+  }
+  if (evento.tipo === 'DESVIO' && typeof d.unidad === 'string' && typeof d.codigoPedido === 'string') {
+    const cedidos = lista(d.pedidosCedidos).length;
+    const cesion = cedidos > 0 ? ` · cede ${plural(cedidos, 'pedido', 'pedidos')}` : '';
+    return `${d.unidad} va al pedido urgente ${d.codigoPedido}${cesion}`;
   }
   if (evento.tipo === 'UNIDAD_REINCORPORADA' && typeof d.unidad === 'string') {
     return `${d.unidad} vuelve a operar tras su avería`;

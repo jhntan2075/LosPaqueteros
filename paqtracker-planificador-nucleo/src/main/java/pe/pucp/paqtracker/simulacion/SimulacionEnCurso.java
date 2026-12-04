@@ -108,7 +108,7 @@ public final class SimulacionEnCurso {
         orquestador.detectarVencidosEnCola(cola, instante, resultado);
         int despachadasAntes = enRuta.size();
         Planificacion planificacion = planificar ? despacharPendientes(instante)
-                : new Planificacion(ResultadoPaso.SIN_PLANIFICACION, 0.0);
+                : Planificacion.ninguna();
         if (planificar && !debeDetenerse()) {
             orquestador.reposicionarVaradas(enRuta, instante, resultado);
         }
@@ -119,7 +119,7 @@ public final class SimulacionEnCurso {
         despachadas.addAll(enRuta.subList(despachadasAntes, enRuta.size()));
         return new ResultadoPaso(instante, incorporados, entregas, liberadas, despachadas,
                 planificacion.tiempoComputoMs(), planificacion.fitness(), !colapsoPrevio && huboColapso(),
-                averias, reincorporadas);
+                averias, reincorporadas, planificacion.desvios());
     }
 
     /**
@@ -294,30 +294,37 @@ public final class SimulacionEnCurso {
         return detenerEnColapso && huboColapso();
     }
 
-    /** Ta y fitness de la planificacion de un paso. */
-    private record Planificacion(long tiempoComputoMs, double fitness) {
+    /** Ta y fitness de la planificacion de un paso, y los desvios de unidades en ruta que siguieron al plan. */
+    private record Planificacion(long tiempoComputoMs, double fitness, List<Desvio> desvios) {
+
+        static Planificacion ninguna() {
+            return new Planificacion(ResultadoPaso.SIN_PLANIFICACION, 0.0, List.of());
+        }
     }
 
     /**
      * Despacha los urgentes y, si queda algo por atender (cola o entregas liberadas por una averia),
-     * planifica y despacha el resto.
+     * planifica y despacha el resto. Lo que siga en la cola sin unidad libre que lo entregue a tiempo puede
+     * tomarlo una unidad en ruta que se desvia.
      *
      * @param instante instante actual del reloj
-     * @return Ta y fitness del plan, o {@link ResultadoPaso#SIN_PLANIFICACION} si no planifico
+     * @return Ta y fitness del plan, o {@link ResultadoPaso#SIN_PLANIFICACION} si no planifico, y los desvios
      */
     private Planificacion despacharPendientes(int instante) {
         int unidadesUrgentes = orquestador.despacharUrgentes(cola, enRuta, instante, resultado);
         if (debeDetenerse()) {
-            return new Planificacion(ResultadoPaso.SIN_PLANIFICACION, 0.0);
+            return Planificacion.ninguna();
         }
         if (cola.isEmpty() && !orquestador.hayEntregasLiberadas()) {
             resultado.actualizarPico(unidadesUrgentes);
-            return new Planificacion(ResultadoPaso.SIN_PLANIFICACION, 0.0);
+            return Planificacion.ninguna();
         }
         long computoPrevio = resultado.getTiempoComputoTotalMs();
         SolucionRuteo plan = planificar(instante);
         orquestador.despachar(plan, cola, enRuta, instante, resultado, unidadesUrgentes);
-        return new Planificacion(resultado.getTiempoComputoTotalMs() - computoPrevio, plan.getFitness());
+        List<Desvio> desvios = debeDetenerse() ? List.of()
+                : orquestador.desviarEnRuta(cola, enRuta, instante, resultado);
+        return new Planificacion(resultado.getTiempoComputoTotalMs() - computoPrevio, plan.getFitness(), desvios);
     }
 
     /**

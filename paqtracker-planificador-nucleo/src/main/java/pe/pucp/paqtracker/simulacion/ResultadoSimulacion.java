@@ -36,6 +36,8 @@ public final class ResultadoSimulacion {
     private int ejecucionesMedidas;
     private int averiasAtendidas;
     private int reposicionamientos;
+    private int pedidosDesviados;
+    private int unidadesDesviadas;
     private double distanciaReposicionamiento;
     private final Map<String, Integer> usoPorTipo;
     private final List<String> detalleIncumplimientos;
@@ -292,6 +294,30 @@ public final class ResultadoSimulacion {
      */
     public void registrarReparto() {
         this.urgentesRepartidos++;
+    }
+
+    /**
+     * @return pedidos urgentes atendidos desviando unidades en ruta
+     */
+    public int getPedidosDesviados() {
+        return pedidosDesviados;
+    }
+
+    /**
+     * @return unidades en ruta desviadas hacia un pedido urgente; una por cada unidad y pedido
+     */
+    public int getUnidadesDesviadas() {
+        return unidadesDesviadas;
+    }
+
+    /**
+     * Registra un pedido urgente atendido desviando unidades en ruta.
+     *
+     * @param unidades unidades desviadas para cubrirlo
+     */
+    public void registrarDesvio(int unidades) {
+        this.pedidosDesviados++;
+        this.unidadesDesviadas += unidades;
     }
 
     /**

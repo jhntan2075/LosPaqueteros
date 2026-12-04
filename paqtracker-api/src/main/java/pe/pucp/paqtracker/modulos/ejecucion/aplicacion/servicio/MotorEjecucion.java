@@ -37,6 +37,7 @@ import pe.pucp.paqtracker.modulos.ejecucion.dominio.TipoEscenario;
 import pe.pucp.paqtracker.modulos.planificacion.aplicacion.dto.ComposicionFlota;
 import pe.pucp.paqtracker.simulacion.AveriaAplicada;
 import pe.pucp.paqtracker.simulacion.ColapsoLogistico;
+import pe.pucp.paqtracker.simulacion.Desvio;
 import pe.pucp.paqtracker.simulacion.ResultadoPaso;
 import pe.pucp.paqtracker.simulacion.ResultadoSimulacion;
 import pe.pucp.paqtracker.simulacion.SimulacionEnCurso;
@@ -640,6 +641,7 @@ public final class MotorEjecucion {
             evento("UNIDAD_REINCORPORADA", "Unidad " + codigo + " reincorporada tras su avería", instanteMs,
                     Map.of("unidad", codigo, "estado", vehiculo.getEstado().name()));
         }
+        paso.getDesvios().forEach(this::difundirDesvio);
         if (paso.huboPlanificacion()) {
             evento("PLAN_ACTUALIZADO", "Planificación en " + paso.getTiempoComputoMs() + " ms: "
                     + paso.getUnidadesDespachadas().size() + " unidades despachadas", instanteMs,
@@ -694,6 +696,30 @@ public final class MotorEjecucion {
         evento("UNIDAD_AVERIADA", "Unidad " + codigo + " averiada (tipo " + averia.getTipo().getNumero() + ")"
                 + liberados, lineaTiempo.aMilisegundos(averia.getInstante()), detalle);
         aplicada.trasbordos().forEach(trasbordo -> difundirTrasbordo(codigo, averia, trasbordo));
+    }
+
+    /**
+     * Difunde el desvio de una unidad en ruta: el pedido urgente que atiende con su carga a bordo, cuando llega,
+     * desde donde se desvia y que pedidos cede, que vuelven a planificarse.
+     */
+    private void difundirDesvio(Desvio desvio) {
+        UnidadEnTransito recorrido = desvio.recorrido();
+        String unidad = codigosFlota.codigo(recorrido.getVehiculo());
+        String pedido = NomenclaturaOperacion.codigoPedido(desvio.tomada().getIdPedido());
+        List<String> cedidos = desvio.cedidas().stream()
+                .map(entrega -> NomenclaturaOperacion.codigoPedido(entrega.getIdPedido())).distinct().toList();
+        Map<String, Object> detalle = new LinkedHashMap<>();
+        detalle.put("unidad", unidad);
+        detalle.put("codigoPedido", pedido);
+        detalle.put("paquetes", desvio.tomada().getCantidad());
+        detalle.put("ubicacion", RecorridoCamino.coordenada(recorrido.ubicacionEn(desvio.instante())));
+        detalle.put("llegadaMs", lineaTiempo.aMilisegundos(
+                recorrido.llegadasPorEntrega().get(desvio.tomada())));
+        detalle.put("pedidosCedidos", cedidos);
+        String cesion = cedidos.isEmpty() ? "" : "; cede " + cedidos.size() + " pedidos, que vuelven a planificarse";
+        evento("DESVIO", "Unidad " + unidad + " se desvía al pedido urgente " + pedido + " con "
+                + desvio.tomada().getCantidad() + " paquetes a bordo" + cesion,
+                lineaTiempo.aMilisegundos(desvio.instante()), detalle);
     }
 
     /**
