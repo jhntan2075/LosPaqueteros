@@ -4,6 +4,18 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Simulaciones: solo con los archivos subidos (API)
+
+- La simulación de periodo y la de colapso toman los pedidos **solo** del lote subido para la corrida: exigen el
+  archivo de ventas (400 sin lote) y un mes que el lote no trae no tiene pedidos. Antes completaban con los pedidos
+  del sistema (`lote = 'SISTEMA'`), que provienen de los archivos del curso.
+- Sin lote de bloqueos la simulación no tiene bloqueos; ya no lee la carpeta `APP_DATOS_BLOQUEOS` (que queda solo
+  para el día a día).
+- Se elimina `AlmacenArchivosLocal` (guardado de bloqueos como archivo), sin uso desde que los bloqueos van a la
+  base, y `PuertoPedidos.mesesDelSistema`.
+- Pendiente para el día a día: la carga automática de ventas y del plan de mantenimiento al arrancar, los valores
+  por defecto que apuntan a `datos/` y la copia de `datos/` en el Dockerfile y `desplegar.sh`.
+
 ### Simulación: relojes en la barra superior y una sola franja (web)
 
 - Los dos pares de tiempos (fecha-hora simulada con su transcurrido, fecha-hora real con su transcurrido / restante)

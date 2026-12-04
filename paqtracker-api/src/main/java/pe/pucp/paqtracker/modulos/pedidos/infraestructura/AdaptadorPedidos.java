@@ -34,11 +34,6 @@ public class AdaptadorPedidos implements PuertoPedidos {
     }
 
     @Override
-    public Set<YearMonth> mesesDelSistema() {
-        return repositorio.mesesDelLote(PedidoRegistrado.LOTE_SISTEMA);
-    }
-
-    @Override
     public Set<YearMonth> mesesDelLote(String lote) {
         return repositorio.mesesDelLote(lote);
     }

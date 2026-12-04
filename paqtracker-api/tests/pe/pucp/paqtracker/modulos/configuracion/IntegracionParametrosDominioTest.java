@@ -11,6 +11,7 @@ import org.springframework.web.client.RestClient;
 import pe.pucp.paqtracker.modelo.ParametrosDominio;
 import pe.pucp.paqtracker.modelo.TipoVehiculo;
 import pe.pucp.paqtracker.modulos.configuracion.dominio.RepositorioParametrosDominio;
+import pe.pucp.paqtracker.soporte.LotesPrueba;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -187,6 +188,7 @@ class IntegracionParametrosDominioTest {
         cuerpo.put("tipoEscenario", "SIMULACION_PERIODO");
         cuerpo.put("fechaInicio", "2026-01-01");
         cuerpo.put("dias", 1);
+        cuerpo.put("lotePedidos", LotesPrueba.subirVentasEnero(cliente));
         Map<?, ?> creada = cliente.post().uri("/api/ejecuciones").contentType(MediaType.APPLICATION_JSON)
                 .body(cuerpo).retrieve().body(Map.class);
         return (String) creada.get("id");

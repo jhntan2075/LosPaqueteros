@@ -10,8 +10,10 @@ import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.RespuestaEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudCreacionEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoMantenimientoSubido;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoImportarMantenimiento;
+import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoImportarPedidos;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.dto.RespuestaImportacion;
 import pe.pucp.paqtracker.modulos.pedidos.dominio.RepositorioMantenimientoSubido;
+import pe.pucp.paqtracker.soporte.LotesPrueba;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,6 +33,9 @@ class IntegracionMantenimientoSubidoTest {
 
     @Autowired
     private CasoUsoImportarMantenimiento importar;
+
+    @Autowired
+    private CasoUsoImportarPedidos importarPedidos;
 
     @Autowired
     private RepositorioMantenimientoSubido repositorio;
@@ -77,7 +82,8 @@ class IntegracionMantenimientoSubidoTest {
         String lote = subir("mant.preventivo.txt", "20260101:TA01\n", null).lote();
 
         RespuestaEjecucion creada = periodo.ejecutar(new SolicitudCreacionEjecucion("SIMULACION_PERIODO",
-                PRIMER_DIA, 1, null, null, null, null, null, null, lote));
+                PRIMER_DIA, 1, null, null, null, importarPedidos.ejecutar("202601", LotesPrueba.ventasEnero()).lote(),
+                null, null, lote));
         controlar.ejecutar(creada.id(), CasoUsoControlarEjecucion.Accion.DETENER);
         repositorio.borrarLotesSinEjecucion();
 

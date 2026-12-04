@@ -12,11 +12,6 @@ import java.util.Set;
 public interface PuertoPedidos {
 
     /**
-     * @return meses que tienen pedidos del sistema
-     */
-    Set<YearMonth> mesesDelSistema();
-
-    /**
      * @param lote lote de una corrida
      * @return meses que trae el lote; vacio si no existe
      */

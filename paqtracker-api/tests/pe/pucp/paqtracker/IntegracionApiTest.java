@@ -19,6 +19,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
+import pe.pucp.paqtracker.soporte.LotesPrueba;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -47,7 +48,8 @@ class IntegracionApiTest {
     void simulacionPeriodo_iniciada_difundeSuEstadoPorStomp() throws Exception {
         RestClient cliente = RestClient.create("http://localhost:" + puerto);
         Map<?, ?> creada = cliente.post().uri("/api/ejecuciones").contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("tipoEscenario", "SIMULACION_PERIODO", "fechaInicio", "2026-01-01", "dias", 2))
+                .body(LotesPrueba.conVentasEnero(cliente,
+                        Map.of("tipoEscenario", "SIMULACION_PERIODO", "fechaInicio", "2026-01-01", "dias", 2)))
                 .retrieve().body(Map.class);
         String id = (String) creada.get("id");
         assertEquals("CONFIGURADA", creada.get("estado"));
@@ -78,8 +80,9 @@ class IntegracionApiTest {
     void simulacionPeriodo_conFlotaConfigurada_difundeSoloEsasUnidades() {
         RestClient cliente = RestClient.create("http://localhost:" + puerto);
         Map<?, ?> creada = cliente.post().uri("/api/ejecuciones").contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("tipoEscenario", "SIMULACION_PERIODO", "fechaInicio", "2026-01-01", "dias", 1,
-                        "flota", Map.of("autos", 2, "motos", 2, "bicicletas", 2)))
+                .body(LotesPrueba.conVentasEnero(cliente, Map.of("tipoEscenario", "SIMULACION_PERIODO",
+                        "fechaInicio", "2026-01-01", "dias", 1,
+                        "flota", Map.of("autos", 2, "motos", 2, "bicicletas", 2))))
                 .retrieve().body(Map.class);
         String id = (String) creada.get("id");
 
@@ -105,16 +108,24 @@ class IntegracionApiTest {
     @Test
     void simulacionPeriodo_queTerminaEnUnMesSinVentas_seRechaza() {
         RestClient cliente = RestClient.create("http://localhost:" + puerto);
-        // 31 ene 08:30 + 1 dia llega al 1 feb, y los fixtures solo traen ventas de enero.
+        // 31 ene 08:30 + 1 dia llega al 1 feb, y el lote subido solo trae ventas de enero.
         assertEquals(400, estado(cliente.post().uri("/api/ejecuciones").contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("tipoEscenario", "SIMULACION_PERIODO", "fechaInicio", "2026-01-31",
-                        "horaInicio", "08:30", "dias", 1))));
+                .body(LotesPrueba.conVentasEnero(cliente, Map.of("tipoEscenario", "SIMULACION_PERIODO",
+                        "fechaInicio", "2026-01-31", "horaInicio", "08:30", "dias", 1)))));
+    }
+
+    @Test
+    void simulacionPeriodo_sinArchivoDePedidosSubido_seRechaza() {
+        RestClient cliente = RestClient.create("http://localhost:" + puerto);
+        // El sistema no trae pedidos precargados: sin lote no hay de donde sacar los pedidos.
+        assertEquals(400, estado(cliente.post().uri("/api/ejecuciones").contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("tipoEscenario", "SIMULACION_PERIODO", "fechaInicio", "2026-01-01", "dias", 1))));
     }
 
     /** Crea la ejecucion, comprueba la hora que informa, lee el inicio de su reloj y la detiene. */
     private long inicioDelReloj(RestClient cliente, Map<String, Object> solicitud, String horaEsperada) {
         Map<?, ?> creada = cliente.post().uri("/api/ejecuciones").contentType(MediaType.APPLICATION_JSON)
-                .body(solicitud).retrieve().body(Map.class);
+                .body(LotesPrueba.conVentasEnero(cliente, solicitud)).retrieve().body(Map.class);
         assertEquals(horaEsperada, creada.get("horaInicio"));
         String id = (String) creada.get("id");
         Map<?, ?> estado = cliente.get().uri("/api/ejecuciones/{id}/estado", id).retrieve().body(Map.class);
@@ -153,8 +164,8 @@ class IntegracionApiTest {
                 .body(Map.of("tipoEscenario", "SIMULACION_PERIODO", "fechaInicio", "2030-01-01"))));
         assertEquals(200, estado(cliente.get().uri("/api/configuracion/dominio")));
         assertEquals(400, estado(cliente.post().uri("/api/ejecuciones").contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("tipoEscenario", "SIMULACION_PERIODO", "fechaInicio", "2026-01-01",
-                        "flota", Map.of("autos", 0, "motos", 0, "bicicletas", 0)))));
+                .body(LotesPrueba.conVentasEnero(cliente, Map.of("tipoEscenario", "SIMULACION_PERIODO",
+                        "fechaInicio", "2026-01-01", "flota", Map.of("autos", 0, "motos", 0, "bicicletas", 0))))));
         assertEquals(400, estado(cliente.get().uri("/api/pedidos/XYZ?ejecucionId=no-existe")));
     }
 
