@@ -55,7 +55,9 @@ public class CasoUsoRegistrarAveria {
         TipoAveria tipo = interpretarTipo(solicitud.tipo());
         AveriaProgramada programada = servicioEjecucion.registrarAveria(ejecucionId,
                 new SolicitudAveriaEnVivo(solicitud.unidad(), tipo, solicitud.instanteMs()));
-        AveriaRegistrada registrada = repositorio.guardar(new AveriaRegistrada(null, programada.ejecucionId(),
+        // Se guarda con la fila de la ejecucion en la base: en el dia a dia es la del mes, no el id en memoria.
+        AveriaRegistrada registrada = repositorio.guardar(new AveriaRegistrada(null,
+                servicioEjecucion.idRegistro(ejecucionId),
                 programada.codigoUnidad(), programada.tipo(), Instant.ofEpochMilli(programada.instanteMs()),
                 relojPared.instant(), null));
         return new RespuestaRegistroAveria(registrada.id(), programada.ejecucionId(), programada.codigoUnidad(),

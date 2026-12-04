@@ -136,6 +136,18 @@ public class ServicioEjecucion {
     }
 
     /**
+     * Fila de la tabla de ejecuciones de una ejecucion en memoria. En el dia a dia difiere del id en memoria: es la
+     * fila del mes (dia-a-dia-AAAAMM), que es a la que apuntan las tablas que la referencian, como la de averias.
+     *
+     * @param id ejecucion en memoria
+     * @return id de su fila en la base
+     * @throws RecursoNoEncontradoException si la ejecucion no existe
+     */
+    public String idRegistro(String id) {
+        return registro.obtener(id).getConfiguracion().idRegistro();
+    }
+
+    /**
      * @param id ejecucion
      * @return fecha y hora del minuto cero de su linea de tiempo; en el dia a dia, el inicio del mes
      * @throws RecursoNoEncontradoException si la ejecucion no existe

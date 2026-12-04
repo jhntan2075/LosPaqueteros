@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { nombreAveria } from '../../config/glosario';
 import { admisionDeAverias } from '../../hooks/useAverias';
-import { useAvisos } from '../../hooks/useAvisos';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
+import { useRegistroBloqueo } from '../../hooks/useRegistroBloqueo';
 import type { AbrirRegistroAveria } from '../../hooks/useRegistroAveria';
 import { admisionDeBloqueos } from '../../lib/bloqueos';
 import { formatearMomento } from '../../lib/formato';
@@ -11,7 +10,6 @@ import { cantidadBloqueos, nombreUnidad, pedidosEnRiesgo } from '../../lib/opera
 import type { Coordenada } from '../../types/domain';
 import type { SeleccionPanel } from '../../types/operacion';
 import { FilaConBarra, TituloSeccion } from './comunes';
-import { DialogoRegistrarBloqueo } from './DialogoRegistrarBloqueo';
 
 // --- Incidencias ---------------------------------------------------------------------------------
 
@@ -30,8 +28,7 @@ export const ListaIncidencias: React.FC<{
   const bloqueos = datos.bloqueos;
   const [verTodoElRiesgo, setVerTodoElRiesgo] = useState(false);
   const admisionBloqueos = admisionDeBloqueos(datos);
-  const [registrandoBloqueo, setRegistrandoBloqueo] = useState(false);
-  const mostrarAviso = useAvisos();
+  const registroBloqueo = useRegistroBloqueo();
   const riesgoVisible = verTodoElRiesgo ? riesgo : riesgo.slice(0, LIMITE_RIESGO_VISIBLE);
   return (
     <div className="flex-1 min-h-0 overflow-y-auto">
@@ -94,7 +91,7 @@ export const ListaIncidencias: React.FC<{
             <span className="flex items-center gap-2.5">
               {cantidadBloqueos(datos)}
               {admisionBloqueos.admite && (
-                <button type="button" onClick={() => setRegistrandoBloqueo(true)} className="font-sans font-medium text-critical-600 hover:underline">
+                <button type="button" onClick={registroBloqueo.abrir} className="font-sans font-medium text-critical-600 hover:underline">
                   + Registrar bloqueo
                 </button>
               )}
@@ -114,23 +111,7 @@ export const ListaIncidencias: React.FC<{
           />
         ))}
       </section>
-      {/* En el body: dentro del panel flotante lo taparía el panel derecho. */}
-      {registrandoBloqueo &&
-        createPortal(
-          <DialogoRegistrarBloqueo
-            onCerrar={() => setRegistrandoBloqueo(false)}
-            onRegistrado={(respuesta) => {
-              setRegistrandoBloqueo(false);
-              const bloqueos = respuesta.registrados === 1 ? 'Bloqueo registrado' : `${respuesta.registrados} bloqueos registrados`;
-              const rutas =
-                respuesta.rutasRecalculadas === 0
-                  ? 'ninguna unidad en ruta lo cruzaba'
-                  : `${respuesta.rutasRecalculadas} ${respuesta.rutasRecalculadas === 1 ? 'unidad lo rodea' : 'unidades lo rodean'}`;
-              mostrarAviso({ texto: `${bloqueos} · ${rutas}.` });
-            }}
-          />,
-          document.body,
-        )}
+      {registroBloqueo.dialogo}
     </div>
   );
 };

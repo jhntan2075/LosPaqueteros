@@ -4,7 +4,9 @@ import { admisionDeAverias } from '../../hooks/useAverias';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useListaEstable } from '../../hooks/useListaEstable';
 import type { AbrirRegistroAveria } from '../../hooks/useRegistroAveria';
+import { useRegistroBloqueo } from '../../hooks/useRegistroBloqueo';
 import { alertasOperacion, bloqueosActivos, type AlertaOperacion } from '../../lib/atencion';
+import { admisionDeBloqueos } from '../../lib/bloqueos';
 import { COLOR_SEMAFORO, COLOR_STOCK } from '../../lib/semaforo';
 import type { Coordenada } from '../../types/domain';
 import type { SeleccionPanel } from '../../types/operacion';
@@ -33,6 +35,8 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
   // Si no hay alertas urgentes y hay pocos bloqueos (1–2), nacen visibles para evitar un clic innecesario.
   const [bloqueosManual, setBloqueosManual] = useState<boolean | null>(null);
   const cortes = bloqueosActivos(datos);
+  const admiteBloqueos = admisionDeBloqueos(datos).admite;
+  const registroBloqueo = useRegistroBloqueo();
   const abrir = (a: AlertaOperacion) => (a.accion.tipo === 'seleccionar' ? onSeleccionar(a.accion.seleccion) : onCentrar(a.accion.punto));
 
   const averias = items.filter((a) => a.grupo === 'flota');
@@ -143,21 +147,32 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
       )}
       {parte !== 'urgente' && (
         <>
-      {cortes.length > 0 && (
+      {(cortes.length > 0 || admiteBloqueos) && (
         <section aria-label="Bloqueos activos" className="border-b-4 border-neutral-100 px-3 py-2.5 last:border-b-0">
-          <button
-            type="button"
-            onClick={() => setBloqueosManual(!verBloqueos)}
-            aria-expanded={verBloqueos}
-            className="flex min-h-6 w-full items-center justify-between gap-2 text-left"
-          >
-            <span className="text-overline uppercase text-neutral-600">Bloqueos activos</span>
-            <span className="flex items-center gap-1 text-body-sm tabular-nums text-neutral-600">
-              {cortes.length}
-              <ChevronDown className={`size-3.5 transition-transform ${verBloqueos ? 'rotate-180' : ''}`} aria-hidden="true" />
-            </span>
-          </button>
-          {verBloqueos && (
+          <div className="flex min-h-6 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setBloqueosManual(!verBloqueos)}
+              aria-expanded={verBloqueos}
+              disabled={cortes.length === 0}
+              className="flex min-h-6 flex-1 items-center justify-between gap-2 text-left disabled:cursor-default"
+            >
+              <span className="text-overline uppercase text-neutral-600">Bloqueos activos</span>
+              <span className="flex items-center gap-1 text-body-sm tabular-nums text-neutral-600">
+                {cortes.length}
+                {cortes.length > 0 && (
+                  <ChevronDown className={`size-3.5 transition-transform ${verBloqueos ? 'rotate-180' : ''}`} aria-hidden="true" />
+                )}
+              </span>
+            </button>
+            {admiteBloqueos && (
+              <button type="button" onClick={registroBloqueo.abrir} className="min-h-6 shrink-0 font-sans text-body-sm font-medium text-critical-600 hover:underline">
+                + Registrar bloqueo
+              </button>
+            )}
+          </div>
+          {cortes.length === 0 && <p className="mt-1 text-body-sm text-neutral-600">Ninguna vía bloqueada.</p>}
+          {verBloqueos && cortes.length > 0 && (
             <ul className="mt-1">
               {cortes.map((b) => (
                 <li key={b.id} className="border-t border-neutral-100 first:border-t-0">
@@ -176,6 +191,7 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
               ))}
             </ul>
           )}
+          {registroBloqueo.dialogo}
         </section>
       )}
       {avisos.length > 0 && (

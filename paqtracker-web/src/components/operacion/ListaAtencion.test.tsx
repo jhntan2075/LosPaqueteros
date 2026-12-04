@@ -32,6 +32,19 @@ describe('ListaAtencion · por tema, con lo urgente primero', () => {
     expect(onSeleccionar).toHaveBeenCalledWith({ tipo: 'vehiculo', codigo: 'B-01' });
   });
 
+  it('en el día a día ofrece registrar un bloqueo aunque no haya ninguno, y abre su diálogo', () => {
+    montar({ ...datosRubrica({ tipoEscenario: 'DIA_A_DIA' }), flota: [], pedidos: {}, bloqueos: [], almacenes: [] });
+    const seccion = screen.getByRole('region', { name: 'Bloqueos activos' });
+    expect(within(seccion).getByText('Ninguna vía bloqueada.')).toBeTruthy();
+    fireEvent.click(within(seccion).getByRole('button', { name: '+ Registrar bloqueo' }));
+    expect(screen.getByRole('dialog', { name: 'Registrar bloqueo' })).toBeTruthy();
+  });
+
+  it('en una simulación no ofrece registrar bloqueos', () => {
+    montar({ ...base, bloqueos: [] });
+    expect(screen.queryByRole('button', { name: '+ Registrar bloqueo' })).toBeNull();
+  });
+
   it('ofrece registrar una avería cuando la ejecución lo admite, aunque no haya ninguna', () => {
     const onRegistrarAveria = vi.fn();
     montar({ ...datosRubrica({ tipoEscenario: 'DIA_A_DIA' }), flota: [], pedidos: {}, bloqueos: [], almacenes: [] }, { onRegistrarAveria });
