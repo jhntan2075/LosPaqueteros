@@ -23,8 +23,6 @@ import pe.pucp.paqtracker.modulos.ejecucion.dominio.TipoEscenario;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoImportarBloqueos;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoImportarPedidos;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.dto.RespuestaImportacion;
-import pe.pucp.paqtracker.modulos.pedidos.aplicacion.servicio.CargaPedidosSistema;
-import pe.pucp.paqtracker.modulos.pedidos.dominio.PedidoRegistrado;
 import pe.pucp.paqtracker.modulos.pedidos.dominio.RepositorioBloqueo;
 import pe.pucp.paqtracker.modulos.pedidos.dominio.RepositorioPedido;
 import pe.pucp.paqtracker.soporte.LotesPrueba;
@@ -32,7 +30,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.YearMonth;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -42,9 +39,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Pedidos y ejecuciones guardados en la base: carga de los archivos del sistema, lote de un archivo subido para
+ * Pedidos y ejecuciones guardados en la base: sin pedidos precargados al arrancar, lote de un archivo subido para
  * una sola corrida, resultado de cada ejecucion e historial. Usa el fixture de ventas de enero de 2026 (7
- * pedidos, 6 del primer dia).
+ * pedidos, 6 del primer dia), que se sube como lote.
  */
 @SpringBootTest
 class IntegracionPersistenciaPedidosTest {
@@ -52,8 +49,8 @@ class IntegracionPersistenciaPedidosTest {
     private static final LocalDate PRIMER_DIA = LocalDate.of(2026, 1, 1);
     private static final Instant INICIO_ENERO = Instant.parse("2026-01-01T05:00:00Z");
     private static final Instant INICIO_FEBRERO = Instant.parse("2026-02-01T05:00:00Z");
-    private static final int PEDIDOS_DEL_FIXTURE = 7;
     private static final int PEDIDOS_DEL_PRIMER_DIA = 6;
+    private static final String LOTE_SISTEMA_ANTERIOR = "SISTEMA";
     private static final String ARCHIVO_PROPIO = "01d02h00m:12,14,c9001,03,36\n01d04h00m:44,21,c9002,02,24\n";
     /** El segundo bloqueo cae el dia 10, fuera de una simulacion de un dia desde el 1. */
     private static final String ARCHIVO_BLOQUEOS_PROPIO = "01d02h00m-01d05h00m:10,10,10,20\n"
@@ -62,9 +59,6 @@ class IntegracionPersistenciaPedidosTest {
     private static final int FIN_BLOQUEO_PROPIO = 300;
     /** 4 dias (28 a 31 de marzo) desde el 28-mar 00:00. */
     private static final int MINUTO_INICIO_ABRIL = 4 * 1440;
-
-    @Autowired
-    private CargaPedidosSistema carga;
 
     @Autowired
     private RepositorioPedido repositorio;
@@ -94,19 +88,13 @@ class IntegracionPersistenciaPedidosTest {
     private RepositorioEjecucion repositorioEjecucion;
 
     @Test
-    void cargaInicial_alArrancar_guardaLosPedidosDelSistemaUnaSolaVez() {
-        assertTrue(repositorio.mesesDelLote(PedidoRegistrado.LOTE_SISTEMA).contains(YearMonth.of(2026, 1)));
-        assertEquals(PEDIDOS_DEL_FIXTURE, pedidosDelSistemaEnEnero().size());
-
-        assertEquals(0, carga.cargarFaltantes());
-
-        assertEquals(PEDIDOS_DEL_FIXTURE, pedidosDelSistemaEnEnero().size());
+    void arranque_noCargaPedidosDelSistema() {
+        // La carga automatica anterior guardaba los archivos de ventas con este lote.
+        assertTrue(repositorio.mesesDelLote(LOTE_SISTEMA_ANTERIOR).isEmpty());
     }
 
     @Test
-    void cargarRango_sinArchivoSubido_seRechazaAunqueHayaPedidosDelSistema() {
-        assertFalse(pedidosDelSistemaEnEnero().isEmpty(), "el fixture del sistema esta cargado");
-
+    void cargarRango_sinArchivoSubido_seRechaza() {
         assertThrows(SolicitudInvalidaException.class,
                 () -> cargadorDatos.cargarRango(PRIMER_DIA, LocalTime.MIDNIGHT, 1, null));
     }
@@ -128,7 +116,7 @@ class IntegracionPersistenciaPedidosTest {
 
     @Test
     void cargarRango_mesQueElLoteNoTrae_noSeCompletaConPedidosDelSistema() {
-        // Lote de febrero y simulacion que empieza el 31 de enero: enero tiene pedidos del sistema, pero no se usan.
+        // Lote de febrero y simulacion que empieza el 31 de enero: enero no tiene pedidos.
         String lote = importar.ejecutar("202602", "01d06h00m:44,21,c8001,02,24\n".getBytes(StandardCharsets.UTF_8))
                 .lote();
 
@@ -147,14 +135,13 @@ class IntegracionPersistenciaPedidosTest {
     }
 
     @Test
-    void cargarRango_conArchivoSubido_usaSusPedidosYNoTocaLosDelSistema() {
+    void cargarRango_conArchivoSubido_usaSusPedidos() {
         String lote = subirArchivoPropio();
 
         DatosEscenario datos = cargadorDatos.cargarRango(PRIMER_DIA, LocalTime.MIDNIGHT, 1, lote);
 
         assertEquals(DatosEscenario.ORIGEN_ARCHIVO, datos.origenDatos());
         assertEquals(List.of("c9001", "c9002"), datos.pedidos().stream().map(Pedido::getCliente).toList());
-        assertEquals(PEDIDOS_DEL_FIXTURE, pedidosDelSistemaEnEnero().size());
     }
 
     @Test
@@ -273,9 +260,6 @@ class IntegracionPersistenciaPedidosTest {
                 .anyMatch(ejecucion -> ejecucion.id().equals("colapso-historico") && ejecucion.historica()));
     }
 
-    private List<PedidoRegistrado> pedidosDelSistemaEnEnero() {
-        return repositorio.listarDelLote(PedidoRegistrado.LOTE_SISTEMA, INICIO_ENERO, INICIO_FEBRERO);
-    }
 
     private String subirArchivoPropio() {
         RespuestaImportacion respuesta = importar.ejecutar("202601", ARCHIVO_PROPIO.getBytes(StandardCharsets.UTF_8));

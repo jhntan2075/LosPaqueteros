@@ -39,11 +39,6 @@ public class AdaptadorPedidos implements PuertoPedidos {
     }
 
     @Override
-    public List<PedidoFuente> delSistema(Instant desde, Instant hasta) {
-        return delLote(PedidoRegistrado.LOTE_SISTEMA, desde, hasta);
-    }
-
-    @Override
     public List<PedidoFuente> delLote(String lote, Instant desde, Instant hasta) {
         return repositorio.listarDelLote(lote, desde, hasta).stream().map(AdaptadorPedidos::aFuente).toList();
     }

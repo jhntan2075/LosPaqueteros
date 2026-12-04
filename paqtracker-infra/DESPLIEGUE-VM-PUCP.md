@@ -214,6 +214,8 @@ En el navegador, abrir `https://<dominio>`: debe cargar la interfaz y el mapa. E
 - **Registro de la API:** `journalctl -u paqtracker-api -f`
 - **Memoria:** `free -h`; la API no debería pasar de unos 800 MB en total (heap de 640 MB).
 - **Actualizar:** en la VM, `cd ~/LosPaqueteros && git pull`; en la laptop, compilar y subir el JAR y `dist` como en el paso 1 (misma versión del código); en la VM, `sudo env NGINX_MODO=snippet CONSTRUIR_API=0 CONSTRUIR_WEB=0 bash paqtracker-infra/scripts/desplegar.sh`. Si no se sube un JAR nuevo, se reinstala el anterior que quedó en `target/`. No pisa las variables, los archivos subidos ni el `sites-enabled/default` editado. **Primera actualización con login:** como no pisa las variables, `APP_USUARIO` y `APP_CLAVE_HASH` no se agregan solas. Hay que agregarlas antes de reiniciar (paso 4); si faltan, la API no arranca.
+- **Dejar el día a día limpio** (antes de la prueba OpeDiaDia, que pide la tabla de envíos vacía): `bash paqtracker-infra/scripts/limpiar-dia-a-dia.sh`. Respalda la base, pide escribir `LIMPIAR`, detiene la API, borra los pedidos registrados, sus averías y el registro del día a día de cada mes, y la vuelve a arrancar. No toca las simulaciones ni los parámetros.
+- **Sin datos precargados:** la API no carga ventas al arrancar y el despliegue no copia `datos/ventas.*`. En una VM que se instaló antes, las variables `APP_DATOS_VENTAS` que queden en `/etc/paqtracker/paqtracker.env` ya no se leen; se pueden borrar.
 - **Retirar PaqTracker:** restaurar el respaldo del paso 5, `sudo nginx -t && sudo systemctl reload nginx` y `sudo systemctl disable --now paqtracker-api`.
 
 ## Pendiente

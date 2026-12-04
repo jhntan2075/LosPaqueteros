@@ -65,8 +65,9 @@ public class CargadorDatosEscenario {
     }
 
     /**
-     * Datos de la operacion dia a dia del mes en curso. Los pedidos (del sistema y manuales) se eligen por su
-     * avance guardado: los anteriores al primer arranque del mes no se operaron; los ya entregados no vuelven;
+     * Datos de la operacion dia a dia del mes en curso. Solo entran los pedidos registrados en la operacion: el
+     * dia a dia no usa datos historicos ni proyectados. Se eligen por su avance guardado: los anteriores al
+     * primer arranque del mes no se operaron; los ya entregados no vuelven;
      * los pendientes con plazo vigente entran con lo que les falta; los vencidos se devuelven aparte para
      * marcarlos incumplidos. Los posteriores al arranque entran enteros.
      *
@@ -81,8 +82,7 @@ public class CargadorDatosEscenario {
         int horizonte = mes.lengthOfMonth() * MINUTOS_POR_DIA;
         Instant inicioMes = lineaTiempo.getMinutoCero().toInstant();
         Instant finMes = mes.plusMonths(1).atDay(1).atStartOfDay(zona).toInstant();
-        List<PedidoFuente> fuentes = new ArrayList<>(pedidos.delSistema(inicioMes, finMes));
-        fuentes.addAll(pedidos.manuales(inicioMes, finMes));
+        List<PedidoFuente> fuentes = pedidos.manuales(inicioMes, finMes);
         SeleccionDiaADia seleccion = new SeleccionDiaADia(ahora.toInstant(), inicioOperacion);
         fuentes.forEach(fuente -> seleccion.evaluar(fuente, lineaTiempo, zona));
         List<Bloqueo> bloqueos = hayCarpetaBloqueos() ? leerBloqueos(() -> CargadorBloqueos.cargar(carpetaBloqueos,
