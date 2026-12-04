@@ -1,22 +1,18 @@
 package pe.pucp.paqtracker.util;
 
 import pe.pucp.paqtracker.modelo.ConfiguracionDominio;
-import pe.pucp.paqtracker.modelo.Vehiculo;
+import pe.pucp.paqtracker.modelo.Pausa;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Aritmetica de turnos y refrigerio (LE-023/LE-024). Los turnos duran 8 horas y empiezan a las 07:00,
- * 15:00 y 23:00. En el cambio de turno el conductor alcanza a la unidad donde este, con tiempo de relevo
- * despreciable, asi que una ruta puede cruzarlo.
- *
- * El refrigerio dura una hora por turno y se toma en un almacen, nunca durante una ruta: la unidad come
- * cuando queda libre dentro de su ventana, que va de {@link ConfiguracionDominio#MARGEN_REFRIGERIO_TURNO_MINUTOS}
- * despues del inicio del turno a ese mismo margen antes de su fin. Para que no se quede sin comer, una unidad
- * que aun no comio no sale a una ruta que la devuelva despues del ultimo inicio posible.
+ * Aritmetica de turnos y refrigerio (LE-023/LE-024). Los turnos duran 8 horas
+ * y empiezan a las 07:00, 15:00 y 23:00; al cambiar de turno la unidad debe
+ * estar en un almacen. El refrigerio dura una hora y se escalona por grupos
+ * segun el identificador de la unidad, siempre a mas de una hora de cualquier
+ * cambio de turno.
  */
 public final class CalendarioTurnos {
-
-    /** Sin limite de regreso: la unidad ya comio en el turno o su ventana ya paso. */
-    public static final int SIN_LIMITE = Integer.MAX_VALUE;
 
     private static final int MINUTOS_POR_DIA = 1440;
 
@@ -27,7 +23,7 @@ public final class CalendarioTurnos {
      * @return minuto absoluto de inicio del turno vigente
      */
     public static int turnoInicio(int instante) {
-        int minutoDelDia = Math.floorMod(instante, MINUTOS_POR_DIA);
+        int minutoDelDia = instante % MINUTOS_POR_DIA;
         int base = instante - minutoDelDia;
         int mejor = Integer.MIN_VALUE;
         for (int inicio : ConfiguracionDominio.iniciosTurno()) {
@@ -82,49 +78,82 @@ public final class CalendarioTurnos {
     }
 
     /**
-     * @param instante minuto absoluto a consultar
-     * @return primer minuto en que puede empezar el refrigerio del turno vigente
-     */
-    public static int primerInicioRefrigerio(int instante) {
-        return turnoInicio(instante) + ConfiguracionDominio.MARGEN_REFRIGERIO_TURNO_MINUTOS;
-    }
-
-    /**
-     * @param instante minuto absoluto a consultar
-     * @return ultimo minuto en que puede empezar el refrigerio del turno vigente
-     */
-    public static int ultimoInicioRefrigerio(int instante) {
-        return turnoFin(instante) - ConfiguracionDominio.MARGEN_REFRIGERIO_TURNO_MINUTOS;
-    }
-
-    /**
-     * Indica si una unidad libre en un almacen debe tomar su refrigerio ahora: no ha comido en el turno
-     * vigente y el instante cae dentro de su ventana.
+     * Minuto absoluto en que empieza el refrigerio del grupo de la unidad,
+     * dentro del turno vigente en el instante dado.
      *
-     * @param vehiculo unidad libre en un almacen
-     * @param instante minuto absoluto actual
-     * @return verdadero si le toca comer
+     * @param idVehiculo identificador de la unidad, que define su grupo
+     * @param instante   minuto absoluto a consultar
+     * @return minuto absoluto de inicio del refrigerio
      */
-    public static boolean puedeTomarRefrigerio(Vehiculo vehiculo, int instante) {
-        return !vehiculo.tomoRefrigerioEnTurno(turnoInicio(instante))
-                && primerInicioRefrigerio(instante) <= instante && instante <= ultimoInicioRefrigerio(instante);
+    public static int refrigerioInicio(int idVehiculo, int instante) {
+        int grupo = Math.floorMod(idVehiculo, ConfiguracionDominio.GRUPOS_REFRIGERIO);
+        return turnoInicio(instante) + ConfiguracionDominio.DESFASE_REFRIGERIO_MINUTOS
+                + grupo * ConfiguracionDominio.PASO_REFRIGERIO_MINUTOS;
     }
 
     /**
-     * Hora a la que una unidad que sale ahora debe estar de vuelta en un almacen para alcanzar a comer en
-     * su turno: el ultimo inicio posible del refrigerio. Sin limite si ya comio o si su ventana ya paso
-     * (entonces ese refrigerio se perdio y no hay nada que proteger).
+     * Indica si la unidad esta en su refrigerio en el instante dado.
      *
-     * @param vehiculo unidad que sale
-     * @param salida   minuto absoluto de salida
-     * @return minuto absoluto limite de regreso, o {@link #SIN_LIMITE}
+     * @param idVehiculo identificador de la unidad
+     * @param instante   minuto absoluto a consultar
+     * @return verdadero si el instante cae dentro de la ventana de refrigerio
      */
-    public static int limiteRegreso(Vehiculo vehiculo, int salida) {
-        int ultimoInicio = ultimoInicioRefrigerio(salida);
-        if (vehiculo.tomoRefrigerioEnTurno(turnoInicio(salida)) || salida > ultimoInicio) {
-            return SIN_LIMITE;
+    public static boolean enRefrigerio(int idVehiculo, int instante) {
+        int inicio = refrigerioInicio(idVehiculo, instante);
+        return inicio <= instante && instante < inicio + ConfiguracionDominio.MINUTOS_REFRIGERIO;
+    }
+
+    /**
+     * Avanza el reloj de una unidad una duracion de trabajo efectivo, deteniendose
+     * durante su refrigerio si el tramo lo cruza, o esperando a que termine si el
+     * instante de partida ya cae dentro de el.
+     *
+     * @param idVehiculo identificador de la unidad
+     * @param instante   minuto absoluto de inicio del tramo
+     * @param duracion   duracion del tramo sin contar el refrigerio, en minutos
+     * @return minuto absoluto en que termina el tramo, incluida la pausa si aplica
+     */
+    public static int avanzarConPausa(int idVehiculo, int instante, int duracion) {
+        int inicioRefrigerio = refrigerioInicio(idVehiculo, instante);
+        int t = instante;
+        if (inicioRefrigerio <= t && t < inicioRefrigerio + ConfiguracionDominio.MINUTOS_REFRIGERIO) {
+            t = inicioRefrigerio + ConfiguracionDominio.MINUTOS_REFRIGERIO;
+            if (t < turnoFin(inicioRefrigerio)) {
+                inicioRefrigerio = refrigerioInicio(idVehiculo, t);
+            }
         }
-        return ultimoInicio;
+        if (t < inicioRefrigerio && inicioRefrigerio < t + duracion) {
+            return t + duracion + ConfiguracionDominio.MINUTOS_REFRIGERIO;
+        }
+        return t + duracion;
+    }
+
+    /**
+     * Pausas que {@link #avanzarConPausa} intercala en un tramo: la espera si la unidad parte en pleno
+     * refrigerio y el refrigerio que cae a mitad de camino. La llegada es siempre el instante de partida
+     * mas la duracion mas lo que suman estas pausas. Sirve para ubicar a la unidad en el tramo; no se usa
+     * en la busqueda, que solo necesita la llegada.
+     *
+     * @param idVehiculo identificador de la unidad
+     * @param instante   minuto absoluto de inicio del tramo
+     * @param duracion   duracion del tramo sin contar el refrigerio, en minutos
+     * @return pausas en orden; vacia si el tramo no toca el refrigerio
+     */
+    public static List<Pausa> pausasAlAvanzar(int idVehiculo, int instante, int duracion) {
+        List<Pausa> pausas = new ArrayList<>();
+        int inicioRefrigerio = refrigerioInicio(idVehiculo, instante);
+        int t = instante;
+        if (inicioRefrigerio <= t && t < inicioRefrigerio + ConfiguracionDominio.MINUTOS_REFRIGERIO) {
+            t = inicioRefrigerio + ConfiguracionDominio.MINUTOS_REFRIGERIO;
+            pausas.add(new Pausa(instante, t));
+            if (t < turnoFin(inicioRefrigerio)) {
+                inicioRefrigerio = refrigerioInicio(idVehiculo, t);
+            }
+        }
+        if (t < inicioRefrigerio && inicioRefrigerio < t + duracion) {
+            pausas.add(new Pausa(inicioRefrigerio, inicioRefrigerio + ConfiguracionDominio.MINUTOS_REFRIGERIO));
+        }
+        return pausas;
     }
 
     private CalendarioTurnos() {

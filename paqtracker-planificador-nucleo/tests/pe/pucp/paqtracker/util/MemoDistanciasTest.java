@@ -14,6 +14,7 @@ class MemoDistanciasTest {
     private static final int DESTINO = 2500;
     private static final int SALIDA = 43_200;
     private static final int VELOCIDAD = 25;
+    private static final int GRUPO = 1;
 
     @Test
     void buscar_consultaNoGuardada_retornaSinValor() {
@@ -36,7 +37,7 @@ class MemoDistanciasTest {
         MemoDistancias memo = new MemoDistancias();
         memo.guardar(claveBase(), 37);
 
-        long otraSalida = MemoDistancias.clave(ORIGEN, DESTINO, SALIDA + 1, VELOCIDAD);
+        long otraSalida = MemoDistancias.clave(ORIGEN, DESTINO, SALIDA + 1, VELOCIDAD, GRUPO);
 
         assertEquals(MemoDistancias.SIN_VALOR, memo.buscar(otraSalida));
     }
@@ -45,16 +46,17 @@ class MemoDistanciasTest {
     void clave_cadaDatoDistinto_produceClaveDistinta() {
         long base = claveBase();
 
-        assertNotEquals(base, MemoDistancias.clave(ORIGEN + 1, DESTINO, SALIDA, VELOCIDAD));
-        assertNotEquals(base, MemoDistancias.clave(ORIGEN, DESTINO + 1, SALIDA, VELOCIDAD));
-        assertNotEquals(base, MemoDistancias.clave(ORIGEN, DESTINO, SALIDA + 1, VELOCIDAD));
-        assertNotEquals(base, MemoDistancias.clave(ORIGEN, DESTINO, SALIDA, VELOCIDAD + 1));
+        assertNotEquals(base, MemoDistancias.clave(ORIGEN + 1, DESTINO, SALIDA, VELOCIDAD, GRUPO));
+        assertNotEquals(base, MemoDistancias.clave(ORIGEN, DESTINO + 1, SALIDA, VELOCIDAD, GRUPO));
+        assertNotEquals(base, MemoDistancias.clave(ORIGEN, DESTINO, SALIDA + 1, VELOCIDAD, GRUPO));
+        assertNotEquals(base, MemoDistancias.clave(ORIGEN, DESTINO, SALIDA, VELOCIDAD + 1, GRUPO));
+        assertNotEquals(base, MemoDistancias.clave(ORIGEN, DESTINO, SALIDA, VELOCIDAD, GRUPO + 1));
     }
 
     @Test
     void clave_datoFueraDeRango_retornaSinClave() {
-        assertEquals(MemoDistancias.SIN_CLAVE, MemoDistancias.clave(ORIGEN, DESTINO, -1, VELOCIDAD));
-        assertEquals(MemoDistancias.SIN_CLAVE, MemoDistancias.clave(ORIGEN, DESTINO, SALIDA, 1000));
+        assertEquals(MemoDistancias.SIN_CLAVE, MemoDistancias.clave(ORIGEN, DESTINO, -1, VELOCIDAD, GRUPO));
+        assertEquals(MemoDistancias.SIN_CLAVE, MemoDistancias.clave(ORIGEN, DESTINO, SALIDA, 1000, GRUPO));
     }
 
     @Test
@@ -67,6 +69,6 @@ class MemoDistanciasTest {
     }
 
     private static long claveBase() {
-        return MemoDistancias.clave(ORIGEN, DESTINO, SALIDA, VELOCIDAD);
+        return MemoDistancias.clave(ORIGEN, DESTINO, SALIDA, VELOCIDAD, GRUPO);
     }
 }

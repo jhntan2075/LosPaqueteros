@@ -424,10 +424,11 @@ public final class Malla {
 
     /**
      * Minuto en que una unidad termina de recorrer una cantidad de kilometros, con el mismo calculo
-     * que el reloj de las rutas: la velocidad de la unidad, sin detenerse en el camino.
+     * que el reloj de las rutas: velocidad del tipo de unidad y pausa del refrigerio.
      */
     private static int instanteTrasRecorrer(int salida, int kilometros, Vehiculo vehiculo) {
-        return salida + CalculadoraTiempos.minutosDeViaje(kilometros, vehiculo);
+        return CalendarioTurnos.avanzarConPausa(vehiculo.getId(), salida,
+                CalculadoraTiempos.minutosDeViaje(kilometros, vehiculo));
     }
 
     /**
@@ -451,8 +452,8 @@ public final class Malla {
     }
 
     /**
-     * Clave con que se guarda una consulta de distancia. Dos unidades con la misma velocidad recorren el
-     * tramo en los mismos minutos, asi que comparten resultado.
+     * Clave con que se guarda una consulta de distancia. Dos unidades con la misma velocidad y el mismo
+     * grupo de refrigerio recorren el tramo en los mismos minutos, asi que comparten resultado.
      *
      * @return clave de la consulta, o MemoDistancias.SIN_CLAVE si no se puede guardar
      */
@@ -461,7 +462,8 @@ public final class Malla {
             return MemoDistancias.SIN_CLAVE;
         }
         return MemoDistancias.clave(indice(origen.getX(), origen.getY()),
-                indice(destino.getX(), destino.getY()), salida, vehiculo.getVelocidad());
+                indice(destino.getX(), destino.getY()), salida, vehiculo.getVelocidad(),
+                Math.floorMod(vehiculo.getId(), ConfiguracionDominio.GRUPOS_REFRIGERIO));
     }
 
     /**

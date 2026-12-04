@@ -100,9 +100,9 @@ public final class CalculadoraTiempos {
      *
      * El plazo se evalua con la hora de llegada a cada entrega, antes de sumar
      * el tiempo de acondicionamiento: una entrega que llega dentro de plazo se
-     * considera cumplida aunque la unidad parta despues del vencimiento. La
-     * unidad no se detiene en el camino: el refrigerio se toma en un almacen
-     * (ver {@link CalendarioTurnos}).
+     * considera cumplida aunque la unidad parta despues del vencimiento. Si un
+     * tramo cruza el refrigerio de la unidad, el reloj incluye esa pausa
+     * (LE-024), de modo que el instante de retorno sea el real.
      *
      * @param escenario escenario operativo con malla y tiempo de servicio
      * @param ruta      ruta a recorrer
@@ -117,11 +117,13 @@ public final class CalculadoraTiempos {
         int reloj = salida;
         int incumplimientos = 0;
         int holguraMinima = Integer.MAX_VALUE;
+        int idVehiculo = ruta.getVehiculo().getId();
         TrayectoUnidad trayecto = new TrayectoUnidad(escenario, ruta.getVehiculo(), ruta.getOrigen().getUbicacion());
         for (Entrega entrega : ruta.getSecuencia()) {
             int tramo = trayecto.viajarA(entrega.getDestino(), reloj);
             distanciaTotal += tramo;
-            reloj += minutosDeViaje(tramo, ruta.getVehiculo());
+            reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj,
+                    minutosDeViaje(tramo, ruta.getVehiculo()));
             int holgura = entrega.getHoraLimite() - reloj;
             if (holgura < 0) {
                 incumplimientos++;
@@ -129,13 +131,14 @@ public final class CalculadoraTiempos {
             if (holgura < holguraMinima) {
                 holguraMinima = holgura;
             }
-            reloj += escenario.getTiempoServicio();
+            reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj, escenario.getTiempoServicio());
             trayecto.salirEn(reloj);
         }
         if (ruta.getDestino() != null) {
             int tramoFinal = trayecto.viajarA(ruta.getDestino().getUbicacion(), reloj);
             distanciaTotal += tramoFinal;
-            reloj += minutosDeViaje(tramoFinal, ruta.getVehiculo());
+            reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj,
+                    minutosDeViaje(tramoFinal, ruta.getVehiculo()));
         }
         int holgura = holguraMinima == Integer.MAX_VALUE ? 0 : holguraMinima;
         return new int[]{distanciaTotal, reloj, incumplimientos, holgura};
@@ -163,7 +166,7 @@ public final class CalculadoraTiempos {
     }
 
     /**
-     * Viaje sin entrega entre dos puntos, con la misma distancia y camino que
+     * Viaje sin entrega entre dos puntos, con la misma distancia, pausa de refrigerio y camino que
      * {@link #trazar}; por ejemplo, el de la unidad que va a recoger un trasbordo.
      *
      * @param escenario escenario operativo con la malla vigente
@@ -177,9 +180,11 @@ public final class CalculadoraTiempos {
     public static Tramo trazarViaje(EscenarioOperativo escenario, Vehiculo vehiculo, Nodo origen, Nodo destino,
                                     TipoTramo tipo, int salida) {
         int distancia = distancia(escenario, origen, destino, salida, vehiculo);
-        int llegada = salida + minutosDeViaje(distancia, vehiculo);
+        int minutos = minutosDeViaje(distancia, vehiculo);
+        int llegada = CalendarioTurnos.avanzarConPausa(vehiculo.getId(), salida, minutos);
         return new Tramo(tipo, origen, destino, salida, llegada, distancia, Tramo.SIN_PEDIDO, 0,
-                camino(escenario, origen, destino, salida, vehiculo));
+                camino(escenario, origen, destino, salida, vehiculo),
+                CalendarioTurnos.pausasAlAvanzar(vehiculo.getId(), salida, minutos));
     }
 
     /**
@@ -199,16 +204,21 @@ public final class CalculadoraTiempos {
                                           List<Entrega> secuencia, Nodo destino, int salida) {
         List<Tramo> tramos = new ArrayList<>();
         int reloj = salida;
+        int idVehiculo = vehiculo.getId();
         TrayectoUnidad trayecto = new TrayectoUnidad(escenario, vehiculo, inicio);
         for (Entrega entrega : secuencia) {
             Nodo actual = trayecto.getActual();
             int distancia = trayecto.viajarA(entrega.getDestino(), reloj);
-            int llegada = reloj + minutosDeViaje(distancia, vehiculo);
+            int minutos = minutosDeViaje(distancia, vehiculo);
+            int llegada = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj, minutos);
             tramos.add(new Tramo(TipoTramo.VIAJE_A_ENTREGA, actual, entrega.getDestino(), reloj, llegada,
-                    distancia, entrega.getIdPedido(), entrega.getCantidad(), trayecto.caminoDelTramo()));
-            reloj = llegada + escenario.getTiempoServicio();
+                    distancia, entrega.getIdPedido(), entrega.getCantidad(), trayecto.caminoDelTramo(),
+                    CalendarioTurnos.pausasAlAvanzar(idVehiculo, reloj, minutos)));
+            reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, llegada, escenario.getTiempoServicio());
+            // El refrigerio puede caer durante la entrega: se guarda para que el visor muestre la pausa.
             tramos.add(new Tramo(TipoTramo.SERVICIO, entrega.getDestino(), entrega.getDestino(), llegada,
-                    reloj, 0, entrega.getIdPedido(), 0, List.of(entrega.getDestino())));
+                    reloj, 0, entrega.getIdPedido(), 0, List.of(entrega.getDestino()),
+                    CalendarioTurnos.pausasAlAvanzar(idVehiculo, llegada, escenario.getTiempoServicio())));
             trayecto.salirEn(reloj);
         }
         if (destino != null) {
@@ -223,9 +233,10 @@ public final class CalculadoraTiempos {
     private static Tramo trazarRetorno(TrayectoUnidad trayecto, Vehiculo vehiculo, Nodo destino, int salida) {
         Nodo origen = trayecto.getActual();
         int distancia = trayecto.viajarA(destino, salida);
-        int llegada = salida + minutosDeViaje(distancia, vehiculo);
+        int minutos = minutosDeViaje(distancia, vehiculo);
+        int llegada = CalendarioTurnos.avanzarConPausa(vehiculo.getId(), salida, minutos);
         return new Tramo(TipoTramo.RETORNO, origen, destino, salida, llegada, distancia, Tramo.SIN_PEDIDO, 0,
-                trayecto.caminoDelTramo());
+                trayecto.caminoDelTramo(), CalendarioTurnos.pausasAlAvanzar(vehiculo.getId(), salida, minutos));
     }
 
     /**

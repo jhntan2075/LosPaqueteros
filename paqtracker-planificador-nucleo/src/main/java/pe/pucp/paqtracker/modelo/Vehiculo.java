@@ -11,9 +11,6 @@ package pe.pucp.paqtracker.modelo;
  */
 public final class Vehiculo {
 
-    /** Turno en que la unidad aun no ha comido nunca. */
-    private static final int SIN_REFRIGERIO = Integer.MIN_VALUE;
-
     private final int id;
     private final TipoVehiculo tipo;
     private final int capacidad;
@@ -22,10 +19,6 @@ public final class Vehiculo {
     private Almacen posicion;
     private Nodo ubicacionActual;
     private EstadoVehiculo estado;
-    /** Inicio del ultimo turno en que la unidad tomo su refrigerio (LE-024). */
-    private int turnoRefrigerio = SIN_REFRIGERIO;
-    /** Minuto en que termina el refrigerio en curso o el ultimo tomado. */
-    private int finRefrigerio = SIN_REFRIGERIO;
 
     /**
      * @param id       identificador de la unidad
@@ -102,33 +95,6 @@ public final class Vehiculo {
 
     public void setEstado(EstadoVehiculo estado) {
         this.estado = estado;
-    }
-
-    /**
-     * Manda a la unidad a su refrigerio desde ahora y lo anota en el turno.
-     *
-     * @param instante minuto absoluto en que empieza
-     * @param turno    minuto absoluto de inicio del turno en que lo toma
-     */
-    public void iniciarRefrigerio(int instante, int turno) {
-        this.estado = EstadoVehiculo.EN_REFRIGERIO;
-        this.turnoRefrigerio = turno;
-        this.finRefrigerio = instante + ConfiguracionDominio.MINUTOS_REFRIGERIO;
-    }
-
-    /**
-     * @param turno minuto absoluto de inicio de un turno
-     * @return verdadero si la unidad ya tomo su refrigerio en ese turno
-     */
-    public boolean tomoRefrigerioEnTurno(int turno) {
-        return turnoRefrigerio == turno;
-    }
-
-    /**
-     * @return minuto absoluto en que termina el refrigerio en curso o el ultimo tomado
-     */
-    public int getFinRefrigerio() {
-        return finRefrigerio;
     }
 
     /**
