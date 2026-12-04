@@ -315,6 +315,18 @@ describe('adaptarEvento (bitácora)', () => {
       expect(e.detalle).toBe('A-05 va al pedido urgente P-00101 · cede 2 pedidos');
     });
 
+    it('bloqueo registrado en vivo', () => {
+      const e = adaptarEvento(evento({ tipo: 'BLOQUEO_REGISTRADO', detalle: { bloqueoId: 3, puntos: '23,17,28,17' } }));
+      expect(e.titulo).toBe('Bloqueo registrado');
+      expect(e.detalle).toBe('tramo 23,17,28,17');
+    });
+
+    it('ruta recalculada por un bloqueo nuevo', () => {
+      const e = adaptarEvento(evento({ tipo: 'RUTA_RECALCULADA', detalle: { unidad: 'A-07' } }));
+      expect(e.titulo).toBe('Ruta recalculada');
+      expect(e.detalle).toBe('A-07 rodea un bloqueo nuevo');
+    });
+
     it('unidad reincorporada', () => {
       expect(adaptarEvento(evento({ tipo: 'UNIDAD_REINCORPORADA', detalle: { unidad: 'M-03' } })).detalle).toBe('M-03 vuelve a operar tras su avería');
     });

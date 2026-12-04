@@ -44,6 +44,7 @@ public final class SimulacionEnCurso {
     private final List<UnidadEnTransito> enRuta = new ArrayList<>();
     private final List<Orquestador.EventoPosicion> traslados = new ArrayList<>();
     private final List<Orquestador.EventoDisponible> disponibles = new ArrayList<>();
+    private final List<Bloqueo> bloqueosPorRetrazar = new ArrayList<>();
     private final ResultadoSimulacion resultado = new ResultadoSimulacion();
     private int ultimoDiaRecargado;
     private int ultimoDiaObservado;
@@ -103,6 +104,7 @@ public final class SimulacionEnCurso {
         List<Tramo> entregas = entregasCompletadas(instante, averias);
         List<Vehiculo> liberadas = orquestador.liberarUnidades(enRuta, instante);
         List<Vehiculo> reincorporadas = orquestador.liberarAveriados(traslados, disponibles, enRuta, instante);
+        List<UnidadEnTransito> recalculadas = retrazarPorBloqueosNuevos(instante);
         orquestador.actualizarEstadosPorTurno(instante);
         List<Pedido> incorporados = orquestador.incorporarPedidos(porLlegar, cola, instante);
         orquestador.detectarVencidosEnCola(cola, instante, resultado);
@@ -119,7 +121,32 @@ public final class SimulacionEnCurso {
         despachadas.addAll(enRuta.subList(despachadasAntes, enRuta.size()));
         return new ResultadoPaso(instante, incorporados, entregas, liberadas, despachadas,
                 planificacion.tiempoComputoMs(), planificacion.fitness(), !colapsoPrevio && huboColapso(),
-                averias, reincorporadas, planificacion.desvios());
+                averias, reincorporadas, planificacion.desvios(), recalculadas);
+    }
+
+    /**
+     * Agrega bloqueos registrados en vivo. Rigen de inmediato para todo lo que se planifique y, en el paso
+     * siguiente, se re-trazan las unidades en ruta cuyo camino pendiente los cruza.
+     *
+     * @param bloqueos bloqueos a agregar
+     * @throws IllegalStateException si la simulacion se detuvo
+     */
+    public void agregarBloqueos(List<Bloqueo> bloqueos) {
+        if (detenida) {
+            throw new IllegalStateException("La simulacion se detuvo por colapso en " + ultimoInstante);
+        }
+        orquestador.agregarBloqueos(bloqueos);
+        bloqueosPorRetrazar.addAll(bloqueos);
+    }
+
+    private List<UnidadEnTransito> retrazarPorBloqueosNuevos(int instante) {
+        if (bloqueosPorRetrazar.isEmpty()) {
+            return List.of();
+        }
+        List<UnidadEnTransito> recalculadas = orquestador.retrazarPorBloqueos(List.copyOf(bloqueosPorRetrazar),
+                enRuta, instante, resultado);
+        bloqueosPorRetrazar.clear();
+        return recalculadas;
     }
 
     /**

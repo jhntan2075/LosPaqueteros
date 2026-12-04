@@ -9,7 +9,10 @@ import type {
   ParametrosDominioApi,
   PlanEstableApi,
   RangosSemaforoApi,
+  RegistroBloqueosApi,
   RegistroPedidoApi,
+  RegistroPedidosArchivoApi,
+  SolicitudBloqueoApi,
   EstimacionAveriaApi,
   RespuestaRegistroAveriaApi,
   SolicitudEjecucionApi,
@@ -114,6 +117,21 @@ export const clienteApi = {
     solicitar<DetallePedidoApi>(`/pedidos/${encodeURIComponent(codigo)}?ejecucionId=${encodeURIComponent(ejecucionId)}`),
   registrarPedido: (pedido: { cliente: string; x: number; y: number; cantidad: number; plazoHoras: number }) =>
     enviarJson<RegistroPedidoApi>('/pedidos', pedido),
+
+  /** Registra en el día a día los pedidos de un archivo, con la hora actual; con errores no registra ninguno. */
+  subirPedidosDiaADia: (archivo: File) => {
+    const formulario = new FormData();
+    formulario.append('file', archivo);
+    return solicitar<RegistroPedidosArchivoApi>('/pedidos/archivo', { method: 'POST', body: formulario });
+  },
+  /** Registra un bloqueo en el día a día y replanifica; 400 si es inválido o ya terminó. */
+  registrarBloqueo: (bloqueo: SolicitudBloqueoApi) => enviarJson<RegistroBloqueosApi>('/bloqueos', bloqueo),
+  /** Registra en el día a día los bloqueos de un archivo bloqueo.AAAAMM.txt; con errores no registra ninguno. */
+  subirBloqueosDiaADia: (archivo: File) => {
+    const formulario = new FormData();
+    formulario.append('file', archivo);
+    return solicitar<RegistroBloqueosApi>('/bloqueos/archivo', { method: 'POST', body: formulario });
+  },
 
   /** CU-13: registra una avería ahora o, con `instanteMs`, en un instante futuro del reloj de la ejecución. */
   registrarAveria: (ejecucionId: string, unidad: string, tipo: 1 | 2 | 3, instanteMs?: number) =>

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import pe.pucp.paqtracker.modulos.configuracion.dominio.FuenteRangosSemaforo;
 import pe.pucp.paqtracker.comun.excepcion.OperacionNoPermitidaException;
 import pe.pucp.paqtracker.comun.excepcion.RecursoNoEncontradoException;
+import pe.pucp.paqtracker.comun.excepcion.SolicitudInvalidaException;
 import pe.pucp.paqtracker.comun.tiempo.LineaTiempo;
 import pe.pucp.paqtracker.modelo.Bloqueo;
 import pe.pucp.paqtracker.modelo.Nodo;
@@ -26,8 +27,11 @@ import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.EstimacionAveria;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.HitoPedido;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.PlanEstable;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.RutaPlanificada;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.ResultadoRegistroBloqueos;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.ResultadoRegistroPedido;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.ResultadoRegistroPedidos;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudAveriaEnVivo;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudBloqueoEnVivo;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudPedidoEnVivo;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.EstadoEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.RegistroEjecucion;
@@ -46,6 +50,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -257,6 +262,78 @@ class MotorEjecucionTest {
 
         assertTrue(resultado.replanifico());
         assertEquals("EN_TRANSITO", resultado.pedido().estado());
+    }
+
+    @Test
+    void registrarPedidos_variosEnCurso_losPlanificaJuntosEnUnSoloPaso() {
+        MotorEjecucion motor = crearMotor(List.of(), false);
+        motor.preparar();
+        motor.iniciar();
+        pared.avanzar(Duration.ofMinutes(1));
+
+        ResultadoRegistroPedidos resultado = motor.registrarPedidos(List.of(
+                new SolicitudPedidoEnVivo(35, 20, 3, PLAZO_REGULAR), new SolicitudPedidoEnVivo(10, 40, 2, 240),
+                new SolicitudPedidoEnVivo(60, 5, 4, PLAZO_REGULAR)));
+
+        assertTrue(resultado.replanifico());
+        assertEquals(3, resultado.pedidos().size());
+        assertTrue(resultado.pedidos().stream().allMatch(pedido -> "EN_TRANSITO".equals(pedido.estado())));
+        assertEquals(1, eventos.stream().filter(evento -> "PLAN_ACTUALIZADO".equals(evento.tipo())).count());
+        assertEquals(1, resultado.pedidos().stream().map(pedido -> pedido.registroMs()).distinct().count(),
+                "todos entran en el mismo minuto del reloj");
+    }
+
+    @Test
+    void registrarBloqueos_diaADiaConUnidadEnRuta_laRetrazaYDifundeElBloqueo() {
+        MotorEjecucion motor = crearMotor(List.of(), List.of(), ComposicionFlota.porDefecto(), false,
+                TipoEscenario.DIA_A_DIA);
+        motor.preparar();
+        motor.iniciar();
+        motor.registrarPedido(new SolicitudPedidoEnVivo(62, 48, 3, PLAZO_REGULAR));
+
+        // Fila 30 cerrada salvo la ultima columna: el camino mas corto al noreste la cruza.
+        ResultadoRegistroBloqueos resultado = motor.registrarBloqueos(
+                List.of(new SolicitudBloqueoEnVivo(0, 2000, "0,30,68,30")));
+
+        assertEquals(1, resultado.rutasRecalculadas());
+        assertEquals(YearMonth.of(2026, 1), resultado.mes());
+        assertTrue(hayEvento("BLOQUEO_REGISTRADO"));
+        assertTrue(hayEvento("RUTA_RECALCULADA"));
+        assertEquals(1, motor.getUltimaInstantanea().bloqueos().size());
+    }
+
+    @Test
+    void registrarBloqueos_simulacion_lanzaOperacionNoPermitida() {
+        MotorEjecucion motor = crearMotor(List.of(), false);
+        motor.preparar();
+        motor.iniciar();
+
+        assertThrows(OperacionNoPermitidaException.class, () -> motor.registrarBloqueos(
+                List.of(new SolicitudBloqueoEnVivo(0, 2000, "0,30,68,30"))));
+    }
+
+    @Test
+    void registrarBloqueos_unoInvalido_noRegistraNinguno() {
+        MotorEjecucion motor = crearMotor(List.of(), List.of(), ComposicionFlota.porDefecto(), false,
+                TipoEscenario.DIA_A_DIA);
+        motor.preparar();
+        motor.iniciar();
+
+        assertThrows(SolicitudInvalidaException.class, () -> motor.registrarBloqueos(List.of(
+                new SolicitudBloqueoEnVivo(0, 2000, "0,30,68,30"), new SolicitudBloqueoEnVivo(0, 2000, "1,1,5,5"))));
+        assertTrue(ultimaSimulacion.getBloqueos().isEmpty());
+    }
+
+    @Test
+    void registrarBloqueos_vigenciaYaTerminada_lanzaSolicitudInvalida() {
+        MotorEjecucion motor = crearMotor(List.of(), List.of(), ComposicionFlota.porDefecto(), false,
+                TipoEscenario.DIA_A_DIA);
+        motor.preparar();
+        motor.iniciar();
+        pared.avanzar(Duration.ofMinutes(10));
+
+        assertThrows(SolicitudInvalidaException.class, () -> motor.registrarBloqueos(
+                List.of(new SolicitudBloqueoEnVivo(0, 1, "0,30,68,30"))));
     }
 
     @Test

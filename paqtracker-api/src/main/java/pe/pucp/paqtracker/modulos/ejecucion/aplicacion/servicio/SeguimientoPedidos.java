@@ -155,6 +155,9 @@ public final class SeguimientoPedidos {
             registrarSalida(unidad, paso.getInstante(), completados);
         }
         paso.getDesvios().forEach(this::registrarDesvio);
+        for (UnidadEnTransito recorrido : paso.getRutasRecalculadas()) {
+            registrarRodeoDeBloqueo(recorrido, paso.getInstante());
+        }
         if (paso.huboPlanificacion()) {
             ultimoTaMs = paso.getTiempoComputoMs();
         }
@@ -426,6 +429,24 @@ public final class SeguimientoPedidos {
     }
 
     private void registrarRutaRecalculada(Tramo tramo, String codigo, int instante, String urgente) {
+        actualizarLlegada(tramo, codigo, instante, "Ruta recalculada por desvío", "La unidad " + codigo
+                + " atiende antes el pedido " + urgente + "; nueva llegada estimada "
+                + lineaTiempo.formatear(tramo.getLlegada()));
+    }
+
+    /** Una unidad en ruta rodea un bloqueo registrado en vivo: sus entregas pendientes cambian de llegada. */
+    private void registrarRodeoDeBloqueo(UnidadEnTransito recorrido, int instante) {
+        String codigo = codigosFlota.codigo(recorrido.getVehiculo());
+        for (Tramo tramo : recorrido.getTramos()) {
+            if (tramo.esEntrega() && tramo.getLlegada() > instante) {
+                actualizarLlegada(tramo, codigo, instante, "Ruta recalculada por bloqueo", "La unidad " + codigo
+                        + " rodea un bloqueo nuevo; nueva llegada estimada "
+                        + lineaTiempo.formatear(tramo.getLlegada()));
+            }
+        }
+    }
+
+    private void actualizarLlegada(Tramo tramo, String codigo, int instante, String titulo, String detalle) {
         Seguimiento seguimiento = pedidos.get(tramo.getIdPedido());
         if (seguimiento == null || seguimiento.estado == EstadoPedido.ENTREGADO) {
             return;
@@ -433,8 +454,7 @@ public final class SeguimientoPedidos {
         cambiados.add(tramo.getIdPedido());
         seguimiento.actualizarEta(tramo.getLlegada());
         seguimiento.fraccionActiva(codigo).ifPresent(fraccion -> fraccion.llegada = tramo.getLlegada());
-        seguimiento.hito(instante, "Ruta recalculada por desvío", "La unidad " + codigo + " atiende antes el pedido "
-                + urgente + "; nueva llegada estimada " + lineaTiempo.formatear(tramo.getLlegada()));
+        seguimiento.hito(instante, titulo, detalle);
     }
 
     /** Una parte sale en una unidad: el pedido pasa a estar en transito y suma su fraccion. */

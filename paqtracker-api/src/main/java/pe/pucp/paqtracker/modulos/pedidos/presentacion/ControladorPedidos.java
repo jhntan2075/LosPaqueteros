@@ -23,12 +23,13 @@ import pe.pucp.paqtracker.modulos.pedidos.aplicacion.dto.RespuestaDetallePedido;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.dto.RespuestaImportacion;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.dto.RespuestaPedido;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.dto.RespuestaRegistroPedido;
+import pe.pucp.paqtracker.modulos.pedidos.aplicacion.dto.RespuestaRegistroPedidosArchivo;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.dto.SolicitudRegistroPedido;
 import java.io.IOException;
 import java.util.List;
 
 /**
- * API REST del registro de pedidos: CU-01, CU-02 y CU-04.
+ * API REST del registro de pedidos: CU-01, CU-02 y CU-04, y el registro por archivo en el dia a dia.
  */
 @RestController
 @RequestMapping("/api")
@@ -69,6 +70,19 @@ public class ControladorPedidos {
     @ResponseStatus(HttpStatus.CREATED)
     public RespuestaRegistroPedido registrar(@Valid @RequestBody SolicitudRegistroPedido solicitud) {
         return casoUsoRegistrar.ejecutar(solicitud);
+    }
+
+    /**
+     * Registra en la operacion dia a dia todos los pedidos de un archivo, con la hora actual del reloj y una sola
+     * replanificacion (ronda 2 de la prueba del dia a dia). Si una linea es invalida no registra ninguna y
+     * devuelve los errores por linea.
+     *
+     * @param archivo archivo con el formato del curso, ddDhhHmmM:x,y,cliente,cantidad,plazoHoras
+     * @return pedidos registrados o errores por linea
+     */
+    @PostMapping("/pedidos/archivo")
+    public RespuestaRegistroPedidosArchivo registrarArchivo(@RequestParam("file") MultipartFile archivo) {
+        return casoUsoRegistrar.importar(leer(archivo));
     }
 
     /**

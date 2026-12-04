@@ -9,6 +9,12 @@ import java.util.List;
 public interface PuertoBloqueos {
 
     /**
+     * Lote fijo de los bloqueos registrados en vivo en la operacion dia a dia: a mano o por archivo. Se guardan
+     * para que un reinicio de la API los recupere, igual que los pedidos.
+     */
+    String LOTE_DIA_A_DIA = "dia-a-dia";
+
+    /**
      * @param lote lote de un archivo de bloqueos subido
      * @return lineas del lote, por mes y posicion; vacio si el lote no existe
      */

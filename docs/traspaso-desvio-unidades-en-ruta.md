@@ -79,10 +79,13 @@ que iba al noreste cambia de destino y que los pedidos de 4 h mejoran su llegada
 
 ## 4. Otros pendientes del día a día
 
+- **Hecho (rama `feature/dia-a-dia-bloqueos-y-archivos`):** el paso 1 se hace desde Incidencias › "+ Registrar
+  bloqueo", a mano o con el archivo. El texto de abajo queda como contexto.
 - **Insertar bloqueos desde la aplicación** (paso 1 de la prueba): hoy el día a día lee la carpeta
   `APP_DATOS_BLOQUEOS` solo al arrancar. Provisional: crear `bloqueo.2612.txt` en
   `/opt/paqtracker/datos-vacio/bloqueos/` y pulsar "Aplicar y reiniciar" en Configuración. Correcto (~1,5–2 h):
   registrar o subir bloqueos del día a día, guardarlos en la base y aplicarlos en caliente con replanificación.
+- **Hecho (misma rama):** la ronda 2 se sube desde Pedidos › "Subir archivo". El texto de abajo queda como contexto.
 - **Ronda 2 por archivo** (~1–1,5 h): endpoint que registre todas las líneas en el día a día con la hora del servidor
   y una sola replanificación; botón de carga en el módulo Pedidos. Hoy la subida de pedidos solo sirve para
   simulaciones.

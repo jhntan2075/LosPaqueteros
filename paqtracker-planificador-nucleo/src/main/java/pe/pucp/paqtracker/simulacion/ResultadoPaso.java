@@ -26,6 +26,7 @@ public final class ResultadoPaso {
     private final List<AveriaAplicada> averiasAplicadas;
     private final List<Vehiculo> unidadesReincorporadas;
     private final List<Desvio> desvios;
+    private final List<UnidadEnTransito> rutasRecalculadas;
 
     /**
      * @param instante            instante del reloj del paso
@@ -39,13 +40,15 @@ public final class ResultadoPaso {
      * @param averiasAplicadas    averias que se aplicaron en el paso
      * @param unidadesReincorporadas unidades averiadas que volvieron a operar en el paso
      * @param desvios             unidades en ruta desviadas hacia un pedido urgente en el paso
+     * @param rutasRecalculadas   recorridos re-trazados en el paso por un bloqueo registrado en vivo
      */
     ResultadoPaso(int instante, List<Pedido> pedidosIncorporados, List<Tramo> entregasCompletadas,
                   List<Vehiculo> unidadesLiberadas, List<UnidadEnTransito> unidadesDespachadas,
                   long tiempoComputoMs, double fitness, boolean colapsoDeclarado,
                   List<AveriaAplicada> averiasAplicadas, List<Vehiculo> unidadesReincorporadas,
-                  List<Desvio> desvios) {
+                  List<Desvio> desvios, List<UnidadEnTransito> rutasRecalculadas) {
         this.desvios = List.copyOf(desvios);
+        this.rutasRecalculadas = List.copyOf(rutasRecalculadas);
         this.instante = instante;
         this.pedidosIncorporados = List.copyOf(pedidosIncorporados);
         this.entregasCompletadas = List.copyOf(entregasCompletadas);
@@ -117,5 +120,13 @@ public final class ResultadoPaso {
      */
     public List<Desvio> getDesvios() {
         return desvios;
+    }
+
+    /**
+     * @return recorridos re-trazados en el paso porque su camino cruzaba un bloqueo registrado en vivo; ya
+     *         reemplazaron al anterior en las unidades en transito
+     */
+    public List<UnidadEnTransito> getRutasRecalculadas() {
+        return rutasRecalculadas;
     }
 }

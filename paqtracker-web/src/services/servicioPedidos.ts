@@ -64,6 +64,9 @@ export function ordenarCola(pedidos: PedidoApi[], reloj: Date): PedidoEnCola[] {
   return [...activos, ...resueltos].map((p) => adaptarPedidoEnCola(p, reloj));
 }
 
+/** Registra en la operación día a día todos los pedidos de un archivo del curso, con una sola replanificación. */
+export const subirPedidosDiaADia = (archivo: File) => clienteApi.subirPedidosDiaADia(archivo);
+
 /** Registra el pedido en la operación día a día (CU-01); la API replanifica de inmediato (CU-12). */
 export async function registrarPedido(borrador: BorradorPedido, datos: DatosOperacion): Promise<PedidoRegistrado> {
   const respuesta = await clienteApi.registrarPedido({

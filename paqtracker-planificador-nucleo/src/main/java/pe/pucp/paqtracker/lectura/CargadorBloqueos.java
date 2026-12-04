@@ -234,7 +234,14 @@ public final class CargadorBloqueos {
         return new ResultadoValidacion(validos, errores, invalidas);
     }
 
-    private static void validarBloqueo(Bloqueo bloqueo) {
+    /**
+     * Valida un bloqueo con las mismas reglas que una linea del archivo: fin no anterior al inicio, al menos dos
+     * puntos, coordenadas dentro de la malla y segmentos horizontales o verticales. Lo usa el registro manual.
+     *
+     * @param bloqueo bloqueo a validar
+     * @throws IllegalArgumentException si no cumple alguna regla
+     */
+    public static void validarBloqueo(Bloqueo bloqueo) {
         if (bloqueo.getInstanteFin() < bloqueo.getInstanteInicio()) {
             throw new IllegalArgumentException("el fin es anterior al inicio");
         }

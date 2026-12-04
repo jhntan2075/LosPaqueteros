@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -1491,6 +1492,106 @@ public final class Orquestador {
             }
         }
         return unidades;
+    }
+
+    /**
+     * Vuelve a trazar, desde su posicion, las unidades en transito cuyo camino pendiente pasa por un bloqueo
+     * registrado en vivo. Las rutas se trazan con los bloqueos que la malla conoce al despachar, asi que una
+     * unidad ya en camino no veria un bloqueo que llega despues. Se conservan la secuencia de entregas y el
+     * almacen de destino: solo cambian el camino y, con el, las llegadas. Una unidad que acondiciona una entrega
+     * la termina antes. No se tocan las averiadas, las que van a un trasbordo o trasvase, ni las que no tendrian
+     * camino con el bloqueo.
+     *
+     * @param nuevos    bloqueos registrados desde el paso anterior; ya estan en la malla
+     * @param enRuta    unidades en transito; se reemplaza el recorrido de las re-trazadas
+     * @param instante  instante actual del reloj
+     * @param resultado resultado agregado a actualizar
+     * @return recorridos nuevos de las unidades re-trazadas
+     */
+    List<UnidadEnTransito> retrazarPorBloqueos(List<Bloqueo> nuevos, List<UnidadEnTransito> enRuta, int instante,
+                                               ResultadoSimulacion resultado) {
+        List<UnidadEnTransito> retrazadas = new ArrayList<>();
+        for (UnidadEnTransito transito : List.copyOf(enRuta)) {
+            int inicio = inicioRetrazado(transito, instante);
+            if (!puedeRetrazarse(transito, inicio) || !cruzaBloqueo(transito, inicio, nuevos)) {
+                continue;
+            }
+            UnidadEnTransito nuevo = retrazar(transito, inicio);
+            if (nuevo == null) {
+                continue;
+            }
+            Map<Entrega, Integer> previas = llegadasPendientes(transito, inicio);
+            Map<Entrega, Integer> nuevas = new IdentityHashMap<>();
+            Map<Entrega, Vehiculo> portadoras = new IdentityHashMap<>();
+            reemplazar(transito, nuevo, enRuta, nuevas, portadoras, resultado);
+            reprogramarLlegadas(previas, nuevas, portadoras, instante, transito.getVehiculo(), resultado);
+            retrazadas.add(nuevo);
+        }
+        return retrazadas;
+    }
+
+    private static int inicioRetrazado(UnidadEnTransito transito, int instante) {
+        int inicio = Math.max(instante, transito.getSalida());
+        return transito.tramoEnCurso(inicio).filter(tramo -> tramo.getTipo() == TipoTramo.SERVICIO)
+                .map(Tramo::getLlegada).orElse(inicio);
+    }
+
+    private static boolean puedeRetrazarse(UnidadEnTransito transito, int inicio) {
+        EstadoVehiculo estado = transito.getVehiculo().getEstado();
+        if (estado == EstadoVehiculo.AVERIADA || estado == EstadoVehiculo.EN_MANTENIMIENTO
+                || transito.getDestino() == null || transito.getLibreEn() <= inicio) {
+            return false;
+        }
+        return transito.getTramos().stream().noneMatch(tramo -> tramo.getLlegada() > inicio
+                && (tramo.getTipo() == TipoTramo.AVERIA || tramo.getTipo() == TipoTramo.VIAJE_A_TRASBORDO
+                        || tramo.getTipo() == TipoTramo.TRASVASE));
+    }
+
+    /** Algun tramo pendiente pisa un nodo de un bloqueo nuevo mientras ese bloqueo esta vigente. */
+    private static boolean cruzaBloqueo(UnidadEnTransito transito, int inicio, List<Bloqueo> nuevos) {
+        for (Tramo tramo : transito.getTramos()) {
+            if (tramo.getLlegada() <= inicio || tramo.getDistancia() == 0) {
+                continue;
+            }
+            int desde = Math.max(inicio, tramo.getSalida());
+            Set<Long> nodos = null;
+            for (Bloqueo bloqueo : nuevos) {
+                if (bloqueo.getInstanteInicio() > tramo.getLlegada() || bloqueo.getInstanteFin() < desde) {
+                    continue;
+                }
+                nodos = nodos == null ? nodosDelCamino(tramo.getCamino()) : nodos;
+                if (!Collections.disjoint(nodos, bloqueo.getNodosBloqueados())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** El camino de un tramo guarda solo sus vertices; se expande a cada nodo por el que pasa. */
+    private static Set<Long> nodosDelCamino(List<Nodo> vertices) {
+        Set<Long> nodos = new HashSet<>();
+        for (int i = 0; i < vertices.size(); i++) {
+            Nodo actual = vertices.get(i);
+            Nodo siguiente = i + 1 < vertices.size() ? vertices.get(i + 1) : actual;
+            nodos.addAll(Malla.nodosDeTramo(actual.getX(), actual.getY(), siguiente.getX(), siguiente.getY()));
+        }
+        return nodos;
+    }
+
+    /** Lo ya recorrido hasta el punto y, desde ahi, las mismas entregas y el mismo almacen por la malla vigente. */
+    private UnidadEnTransito retrazar(UnidadEnTransito transito, int inicio) {
+        Vehiculo vehiculo = transito.getVehiculo();
+        List<Entrega> pendientes = transito.cortarEn(inicio).entregasPendientes();
+        List<Tramo> resto = CalculadoraTiempos.trazarDesde(escenarioDirecto(inicio), vehiculo,
+                transito.ubicacionEn(inicio), pendientes, transito.getDestino().getUbicacion(), inicio);
+        if (resto.stream().anyMatch(tramo -> !Malla.hayCamino(tramo.getDistancia()))) {
+            return null;
+        }
+        List<Tramo> tramos = transito.tramosHasta(inicio);
+        tramos.addAll(resto);
+        return new UnidadEnTransito(vehiculo, transito.getRuta(), transito.getSalida(),
+                tramos.get(tramos.size() - 1).getLlegada(), tramos);
     }
 
     /**

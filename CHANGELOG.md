@@ -4,6 +4,31 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Día a día: pedidos por archivo (API y web)
+
+- `POST /api/pedidos/archivo` registra en el día a día todos los pedidos de un archivo con el formato del curso
+  (`ddDhhHmmM:x,y,cliente,cantidad,plazoHoras`). Todos entran con la hora actual del reloj, sin importar la marca de
+  tiempo de cada línea, y se guardan como pedidos manuales. Las líneas pasan las mismas reglas que el registro
+  manual. Si una es inválida no se registra ninguna y se devuelven los errores por línea. Antes la subida de pedidos
+  solo servía para simulaciones.
+- `MotorEjecucion.registrarPedidos` agrega todos los pedidos y replanifica una sola vez: un archivo de 16 pedidos
+  corre el planificador una vez, no 16.
+- Web: botón "Subir archivo" en la cola de Pedidos.
+
+### Día a día: registro de bloqueos a mano y por archivo (núcleo, API, web e infraestructura)
+
+- `POST /api/bloqueos` registra un bloqueo a mano (vigencia en fecha y hora, vértices de la polilínea) y
+  `POST /api/bloqueos/archivo` registra todas las líneas de un `bloqueo.AAAAMM.txt`, con los días contados desde el
+  inicio del mes en curso. Si una línea es inválida no se registra ninguna. Antes el día a día solo leía los
+  bloqueos de la carpeta `APP_DATOS_BLOQUEOS` al arrancar.
+- El registro replanifica en el acto. En el núcleo, `SimulacionEnCurso.agregarBloqueos` re-traza desde su posición
+  las unidades en ruta cuyo camino pendiente cruza el bloqueo: mismas entregas y mismo almacén, otro camino
+  (`ResultadoPaso.getRutasRecalculadas()`). Antes una unidad ya en camino no veía un bloqueo nuevo.
+- Los bloqueos se guardan en la tabla `bloqueo` con el lote `dia-a-dia` y un reinicio de la API los recupera.
+  `limpiar-dia-a-dia.sh` también los borra.
+- Eventos STOMP `BLOQUEO_REGISTRADO` y `RUTA_RECALCULADA`; hito "Ruta recalculada por bloqueo" en los pedidos.
+- Web: "+ Registrar bloqueo" en Incidencias › Bloqueos activos, con las pestañas "A mano" y "Desde archivo".
+
 ### Desvío de unidades en ruta hacia pedidos urgentes (núcleo, API y web)
 
 - Nuevo `GestorDesvio` (fuera del GA/IACO, como el trasbordo): si un pedido de la cola queda sin cobertura de la
