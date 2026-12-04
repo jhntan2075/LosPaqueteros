@@ -4,6 +4,28 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Se elimina la pestaña Métricas
+
+- Cuatro de sus cinco bloques repetían lo que ya muestra Operación (cumplimiento, unidades en ruta, flota por tipo,
+  pedidos por holgura y stock por almacén). Los dos datos propios que le sirven al operador pasaron a la pestaña
+  Resumen del panel de Operación: «Tiempo promedio de entrega» y «Distancia recorrida». Las planificaciones y el
+  tiempo de cómputo siguen en el informe de cada simulación. Un enlace viejo `?tab=metricas` abre Operación.
+
+### Rangos del semáforo por simulación y nuevo flujo de Simulación (API y web)
+
+- Cada simulación lleva sus propios rangos del semáforo. `POST /api/ejecuciones` acepta `rangosSemaforo` (misma
+  forma y validación que los globales); sin él, la API copia los globales vigentes. Quedan guardados con la
+  ejecución (nodo `semaforo` de `parametros`, sin migración), `RespuestaEjecucion.rangosSemaforo` los devuelve y
+  el motor los usa para la holgura y el stock de esa corrida. Cambiar los globales después no la altera. El día
+  a día sigue con los globales.
+- Formulario de "Nueva simulación" reorganizado en dos columnas, con la sección "06 Semáforos" (editor de
+  umbrales con vista previa en bandas, "Personalizar rangos" y "Volver a los globales") y un panel de
+  preparación que lista lo que falta y la duración estimada.
+- La entrada de Simulación es ahora una lista de simulaciones con búsqueda, filtro por estado, aviso de las
+  corridas vivas y "Duplicar configuración"; el formulario se abre con "Nueva simulación".
+- Durante una simulación la leyenda del mapa muestra los rangos de esa corrida y no ofrece editar los globales,
+  que se cambian en Configuración.
+
 ### Corregido: registro de averías en el día a día
 
 - La avería se aplicaba, pero la API respondía 500 y la web mostraba "No se pudo registrar la avería": se guardaba

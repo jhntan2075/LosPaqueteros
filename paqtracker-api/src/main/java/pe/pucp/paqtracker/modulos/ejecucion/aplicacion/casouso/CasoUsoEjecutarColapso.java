@@ -2,6 +2,7 @@ package pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso;
 
 import org.springframework.stereotype.Service;
 import pe.pucp.paqtracker.comun.configuracion.PropiedadesDominio;
+import pe.pucp.paqtracker.modulos.configuracion.dominio.RangosSemaforo;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.RespuestaEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudCreacionEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.mapeador.MapeadorEjecucion;
@@ -62,6 +63,7 @@ public class CasoUsoEjecutarColapso {
      */
     public RespuestaEjecucion ejecutar(SolicitudCreacionEjecucion solicitud) {
         int dias = propiedades.ejecucion().diasColapso();
+        RangosSemaforo rangos = solicitud.rangosPropios();
         AlgoritmoPlanificacion algoritmo = AlgoritmoPlanificacion.desde(solicitud.algoritmo() == null
                 ? propiedades.planificador().algoritmo() : solicitud.algoritmo());
         String id = "colapso-" + UUID.randomUUID().toString().substring(0, LONGITUD_ID);
@@ -73,7 +75,8 @@ public class CasoUsoEjecutarColapso {
                         solicitud.loteBloqueos()).conLoteMantenimiento(solicitud.loteMantenimiento()),
                 solicitud.flotaOPorDefecto(),
                 (lineaTiempo, desde, hasta, primerDia, ultimoDia) -> cargadorDatos.cargarTramo(lineaTiempo, desde,
-                        hasta, primerDia, ultimoDia, solicitud.lotePedidos(), solicitud.loteBloqueos()));
+                        hasta, primerDia, ultimoDia, solicitud.lotePedidos(), solicitud.loteBloqueos()),
+                rangos);
         if (solicitud.lotePedidos() != null) {
             pedidos.vincularLote(solicitud.lotePedidos(), id);
         }

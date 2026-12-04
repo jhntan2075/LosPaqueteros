@@ -894,7 +894,7 @@ public final class MotorEjecucion {
                 ZonedDateTime.now(relojPared), reloj.getInicioReal(), reloj.getFactorAceleracion(), codigosFlota,
                 seguimiento.pedidosActivos(minuto), seguimiento.entregadosRecientes(minuto),
                 seguimiento.indicadores(simulacion, minuto),
-                Map.copyOf(averiasEnCurso));
+                Map.copyOf(averiasEnCurso), configuracion.rangosSemaforo());
         ultimaInstantanea = difusion.difundirEstado(contexto, simulacion);
     }
 

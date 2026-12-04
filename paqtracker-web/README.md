@@ -45,7 +45,6 @@ hooks/useDatosOperacion     arma DatosOperacion y lo reparte por contexto
 | Operación | Mapa en vivo del día a día; incidencias, flota y bitácora en el panel lateral del mapa |
 | Pedidos | Cola (CU-04), registro manual con replanificación inmediata (CU-01, CU-12) |
 | Simulación | Crear o abrir una simulación de 5 días o hasta el colapso, corrida en vivo, diagnóstico e informe |
-| Métricas | Cumplimiento, unidades en ruta y planificador (Ta, planificaciones, distancia) del día a día |
 
 No hay controles de velocidad: el factor k lo fija el servidor y es el mismo para todos los
 que observan una ejecución.

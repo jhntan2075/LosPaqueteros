@@ -10,6 +10,7 @@ import pe.pucp.paqtracker.modulos.configuracion.aplicacion.dto.ParametrosDominio
 import pe.pucp.paqtracker.modulos.configuracion.aplicacion.dto.RangosSemaforoApi;
 import pe.pucp.paqtracker.modulos.configuracion.dominio.FuenteParametrosDominio;
 import pe.pucp.paqtracker.modulos.configuracion.dominio.FuenteRangosSemaforo;
+import pe.pucp.paqtracker.modulos.configuracion.dominio.RangosSemaforo;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.servicio.CodigosFlota;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.servicio.ServicioDifusion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.DatosEscenario;
@@ -117,12 +118,16 @@ public class FabricaMotorEjecucion {
                 mantenimientosEntre(lineaTiempo, fuenteMantenimiento, lineaTiempo.aFecha(0).toLocalDate(),
                         lineaTiempo.aFecha(datos.horizonte()).toLocalDate())));
         int primerIdLibre = datos.pedidos().stream().mapToInt(Pedido::getId).max().orElse(-1) + 1;
-        SeguimientoPedidos seguimiento = new SeguimientoPedidos(datos.lineaTiempo(), semaforo,
+        // Una simulacion lleva sus rangos fijos; el dia a dia sigue los globales, que el operador puede cambiar.
+        RangosSemaforo rangosFijos = configuracion.rangosSemaforo();
+        FuenteRangosSemaforo rangosDeLaEjecucion = rangosFijos == null ? semaforo : () -> rangosFijos;
+        SeguimientoPedidos seguimiento = new SeguimientoPedidos(datos.lineaTiempo(), rangosDeLaEjecucion,
                 CodigosFlota.de(simulacion.getFlota()), primerIdLibre, datos.entregadasPrevias());
         boolean diaADia = configuracion.tipoEscenario() == TipoEscenario.DIA_A_DIA;
         PersistenciaEjecucion persistencia = new PersistenciaEjecucion(repositorio,
                 diaADia ? pedidos::registrarAvance : avances -> { }, datos.origenDatos(),
-                propiedades.planificador().semilla(), parametrosVigentes(), datos.resultadoPrevio());
+                propiedades.planificador().semilla(), parametrosVigentes(rangosDeLaEjecucion.vigentes()),
+                datos.resultadoPrevio());
         RelojEjecucion reloj = new RelojEjecucion(relojPared, datos.minutoInicial(),
                 configuracion.factorAceleracion());
         MotorEjecucion motor = new MotorEjecucion(configuracion, lineaTiempo, datos.minutoInicial(),
@@ -189,13 +194,14 @@ public class FabricaMotorEjecucion {
     }
 
     /**
-     * Parametros del dominio y rangos del semaforo con los que corre la ejecucion, para reproducirla. Si no se
+     * Parametros del dominio y rangos del semaforo con los que corre la ejecucion (los propios de la simulacion,
+     * o los globales vigentes si es el dia a dia), para reproducirla. Si no se
      * pueden serializar se guarda la ejecucion sin ellos: no es motivo para no correrla.
      */
-    private String parametrosVigentes() {
+    private String parametrosVigentes(RangosSemaforo rangos) {
         try {
             return json.writeValueAsString(Map.of("dominio", ParametrosDominioApi.desde(parametros.vigentes()),
-                    "semaforo", RangosSemaforoApi.desde(semaforo.vigentes())));
+                    "semaforo", RangosSemaforoApi.desde(rangos)));
         } catch (JacksonException excepcion) {
             LOGGER.warn("No se pudieron serializar los parametros de la ejecucion", excepcion);
             return null;

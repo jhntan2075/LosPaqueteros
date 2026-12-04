@@ -16,6 +16,12 @@ export interface Ejecuciones {
 
 const mensajeDe = (error: unknown, porDefecto: string) => (error instanceof ErrorDeApi ? error.message : porDefecto);
 
+/** Crea la simulación y arranca su reloj; devuelve la ejecución en curso. */
+export async function crearEIniciarSimulacion(solicitud: SolicitudEjecucionApi): Promise<EjecucionApi> {
+  const creada = await clienteApi.crearEjecucion(solicitud);
+  return clienteApi.iniciar(creada.id);
+}
+
 export function useEjecuciones(): Ejecuciones {
   const [ejecuciones, setEjecuciones] = useState<EjecucionApi[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -45,8 +51,7 @@ export function useEjecuciones(): Ejecuciones {
   const recargar = useCallback(() => setVersion((v) => v + 1), []);
 
   const crearEIniciar = useCallback(async (solicitud: SolicitudEjecucionApi) => {
-    const creada = await clienteApi.crearEjecucion(solicitud);
-    const iniciada = await clienteApi.iniciar(creada.id);
+    const iniciada = await crearEIniciarSimulacion(solicitud);
     setVersion((v) => v + 1);
     return iniciada;
   }, []);

@@ -237,6 +237,11 @@ export interface EjecucionApi {
   historica: boolean;
   /** Resultado guardado; solo en las históricas. */
   resultado: ResultadoGuardadoApi | null;
+  /**
+   * Rangos del semáforo con los que corre o corrió esta simulación: cada una lleva los suyos y no cambian aunque
+   * se modifiquen los globales. Null en el día a día (sigue los globales) y en corridas guardadas antes de existir.
+   */
+  rangosSemaforo?: RangosSemaforoApi | null;
 }
 
 /** Métricas que la base guarda de cada ejecución (RAN-04: calidad de la solución y tiempo de cómputo). */
@@ -301,6 +306,8 @@ export interface SolicitudEjecucionApi {
   loteMantenimiento?: string;
   /** Velocidad k elegida (una de VELOCIDADES); sin ella, la configurada en el servidor. */
   factorAceleracion?: number;
+  /** Rangos del semáforo propios de esta simulación; sin ellos, el servidor copia los globales vigentes. */
+  rangosSemaforo?: RangosSemaforoApi;
 }
 
 export interface PedidoApi {

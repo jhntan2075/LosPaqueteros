@@ -3,6 +3,7 @@ package pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso;
 import org.springframework.stereotype.Service;
 import pe.pucp.paqtracker.comun.configuracion.PropiedadesDominio;
 import pe.pucp.paqtracker.comun.excepcion.SolicitudInvalidaException;
+import pe.pucp.paqtracker.modulos.configuracion.dominio.RangosSemaforo;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.RespuestaEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudCreacionEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.mapeador.MapeadorEjecucion;
@@ -67,6 +68,7 @@ public class CasoUsoEjecutarSimulacionPeriodo {
         if (dias > maximo) {
             throw new SolicitudInvalidaException("El periodo admite hasta " + maximo + " días: " + dias);
         }
+        RangosSemaforo rangos = solicitud.rangosPropios();
         cargadorDatos.exigirVentasDelRango(solicitud.fechaInicio(), solicitud.horaInicioOMedianoche(), dias,
                 solicitud.lotePedidos());
         AlgoritmoPlanificacion algoritmo = AlgoritmoPlanificacion.desde(solicitud.algoritmo() == null
@@ -78,7 +80,7 @@ public class CasoUsoEjecutarSimulacionPeriodo {
                 solicitud.factorOPorDefecto(propiedades.ejecucion().factorPeriodo()), cargadorDatos.cargarRango(solicitud.fechaInicio(),
                         solicitud.horaInicioOMedianoche(), dias, solicitud.lotePedidos(),
                         solicitud.loteBloqueos()).conLoteMantenimiento(solicitud.loteMantenimiento()),
-                solicitud.flotaOPorDefecto());
+                solicitud.flotaOPorDefecto(), null, rangos);
         if (solicitud.lotePedidos() != null) {
             pedidos.vincularLote(solicitud.lotePedidos(), id);
         }

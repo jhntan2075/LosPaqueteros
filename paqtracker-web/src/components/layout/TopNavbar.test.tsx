@@ -12,7 +12,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const MODULOS = ['Operación', 'Pedidos', 'Simulación', 'Métricas', 'Configuración'];
+const MODULOS = ['Operación', 'Pedidos', 'Simulación', 'Configuración'];
 const celular = () =>
   vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta === CONSULTA_CELULAR, addEventListener() {}, removeEventListener() {} }));
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RANGOS_POR_DEFECTO, fijarRangos } from '../../config/rangosSemaforo';
+import { RANGOS_POR_DEFECTO, fijarRangos, fijarRangosPropios } from '../../config/rangosSemaforo';
 import { ErrorDeApi, clienteApi } from '../../services/clienteApi';
 import type { RangosSemaforoApi } from '../../types/api';
 import { LeyendaMapa } from './LeyendaMapa';
@@ -12,6 +12,7 @@ import { LeyendaMapa } from './LeyendaMapa';
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  fijarRangosPropios(null);
   fijarRangos(RANGOS_POR_DEFECTO);
 });
 
@@ -92,5 +93,23 @@ describe('DialogoRangosSemaforo', () => {
 
     expect(campo(dialogo, /Holgura del pedido: rojo por debajo de/).value).toBe('15');
     expect(campo(dialogo, /Holgura del pedido: ámbar por debajo de/).value).toBe('40');
+  });
+
+  it('dentro de una simulación la leyenda muestra sus rangos propios y no ofrece editar los globales', () => {
+    fijarRangosPropios({ ...RANGOS_POR_DEFECTO, holgura: { rojo: 0.1, ambar: 0.3 } });
+    render(<LeyendaMapa onCerrar={() => {}} />);
+
+    expect(screen.queryByRole('button', { name: 'Configurar rangos' })).toBeNull();
+    expect(screen.getByText(/rangos de esta simulación, fijados al crearla/)).toBeTruthy();
+    expect(screen.getByText('< 10 %')).toBeTruthy();
+  });
+
+  it('el diálogo edita los globales aunque se fijen rangos propios después de abrirlo', () => {
+    fijarRangos({ ...RANGOS_POR_DEFECTO, holgura: { rojo: 0.2, ambar: 0.5 } });
+    const dialogo = abrir();
+
+    act(() => fijarRangosPropios({ ...RANGOS_POR_DEFECTO, holgura: { rojo: 0.1, ambar: 0.3 } }));
+
+    expect(campo(dialogo, /Holgura del pedido: rojo por debajo de/).value).toBe('20');
   });
 });

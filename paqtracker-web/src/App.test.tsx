@@ -40,12 +40,13 @@ const abrir = (tab: string) => {
 };
 
 describe('Sin barra inferior', () => {
-  it.each(['operacion', 'pedidos', 'metricas'])('%s no muestra la versión ni los totales al pie', (tab) => {
+  it.each(['operacion', 'pedidos'])('%s no muestra la versión ni los totales al pie', (tab) => {
     const { container } = abrir(tab);
     expect(container.textContent).not.toMatch(/v\d+\.\d+\.\d+|actualizado hace|bloqueos activos\s*\d/);
   });
 
-  it.each(['pedidos', 'metricas'])('en %s la barra superior dice si no hay conexión', (tab) => {
+  it('en pedidos la barra superior dice si no hay conexión', () => {
+    const tab = 'pedidos';
     vivo.conectado = false;
     abrir(tab);
     // Operación sigue montada pero oculta: su aviso sobre el mapa no cuenta.
@@ -75,7 +76,7 @@ describe('Barra superior en Simulación', () => {
   it('al configurar una simulación mantiene visibles los títulos de todas las secciones', () => {
     abrir('simulacion');
     const nav = within(screen.getByRole('navigation', { name: 'Navegación principal' }));
-    for (const nombre of ['Operación', 'Pedidos', 'Métricas', 'Configuración']) {
+    for (const nombre of ['Operación', 'Pedidos', 'Configuración']) {
       expect(within(nav.getByRole('button', { name: nombre })).getByText(nombre).className).toContain('xl:not-sr-only');
     }
     expect(within(nav.getByRole('button', { name: 'Simulación' })).getByText('Simulación').className).toContain('lg:not-sr-only');
@@ -90,5 +91,16 @@ describe('Barra superior en Simulación', () => {
       expect(within(nav.getByRole('button', { name: 'Operación' })).getByText('Operación').className).toBe('sr-only');
     });
     expect(within(nav.getByRole('button', { name: 'Simulación' })).getByText('Simulación').className).toContain('lg:not-sr-only');
+  });
+});
+
+describe('Pestaña Métricas eliminada', () => {
+  it('ya no está en la barra y un enlace viejo abre Operación', () => {
+    abrir('metricas');
+
+    const nav = within(screen.getByRole('navigation', { name: 'Navegación principal' }));
+    expect(nav.queryByRole('button', { name: 'Métricas' })).toBeNull();
+    expect(screen.queryByText('Métricas de la operación')).toBeNull();
+    expect(nav.getByRole('button', { name: 'Operación' }).getAttribute('aria-current')).toBe('page');
   });
 });

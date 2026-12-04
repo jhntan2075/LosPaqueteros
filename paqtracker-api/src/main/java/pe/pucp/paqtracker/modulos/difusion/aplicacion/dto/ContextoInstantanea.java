@@ -1,6 +1,7 @@
 package pe.pucp.paqtracker.modulos.difusion.aplicacion.dto;
 
 import pe.pucp.paqtracker.comun.tiempo.LineaTiempo;
+import pe.pucp.paqtracker.modulos.configuracion.dominio.RangosSemaforo;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.servicio.CodigosFlota;
 import java.time.Instant;
 import java.time.ZonedDateTime;
@@ -25,11 +26,13 @@ import java.util.Map;
  * @param entregadosRecientes pedidos entregados en las ultimas 4 h simuladas
  * @param indicadores       KPI calculados por el seguimiento de la ejecucion
  * @param averias           averias vigentes por identificador de unidad
+ * @param rangosSemaforo    rangos del semaforo propios de la ejecucion, o null para usar los globales vigentes
  */
 public record ContextoInstantanea(String ejecucionId, String tipoEscenario, String estado, long pasoSc,
                                   double minutoInicial, double minutoSimulado, LineaTiempo lineaTiempo,
                                   ZonedDateTime relojReal, Instant relojRealInicio, double factorAceleracion,
                                   CodigosFlota codigosFlota, List<PedidoEnMapa> pedidos,
                                   List<PedidoEnMapa> entregadosRecientes,
-                                  IndicadoresOperacion indicadores, Map<Integer, AveriaEnCurso> averias) {
+                                  IndicadoresOperacion indicadores, Map<Integer, AveriaEnCurso> averias,
+                                  RangosSemaforo rangosSemaforo) {
 }

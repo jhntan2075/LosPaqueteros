@@ -1,20 +1,22 @@
-import React, { useRef, useState } from 'react';
-import { ArrowRight, Play, RefreshCw } from 'lucide-react';
+import React, { useCallback, useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Info, Minus, Play } from 'lucide-react';
 import { UNIDADES } from '../../config/dominio';
-import { NOMBRE_HOLGURA, RANGO_HOLGURA } from '../../config/glosario';
 import { VELOCIDAD_POR_DEFECTO, VELOCIDADES, minutosReales } from '../../config/velocidad';
-import { mensajeDeError, useEjecuciones } from '../../hooks/useEjecuciones';
+import { crearEIniciarSimulacion, mensajeDeError } from '../../hooks/useEjecuciones';
 import { cn } from '../../lib/clases';
 import { formatearFechaLarga, formatearMiles } from '../../lib/formato';
 import { ARCHIVO_POR_MES, NOMBRE_REGISTRO, mesDeArchivo, subirArchivo } from '../../services/servicioArchivos';
-import type { ComposicionFlotaApi, EjecucionApi, EstadoEjecucionApi } from '../../types/api';
+import type { ComposicionFlotaApi, EjecucionApi } from '../../types/api';
 import { IndicadorRadio } from '../layout/IndicadorRadio';
 import { SelectorVelocidad } from './SelectorVelocidad';
-import { Aviso, Boton, Campo, EncabezadoPagina, Entrada, FilaDato, Insignia, Pestanas, Tarjeta, type Tono } from '../ui';
+import { Aviso, Boton, Campo, EncabezadoPagina, Entrada, FilaDato } from '../ui';
 import type { ArchivoCargado, EscenarioSimulacion, TipoArchivo } from '../../types/simulacion';
+import { SeccionConfiguracion } from './SeccionConfiguracion';
+import { SeccionSemaforos, type EstadoSemaforos } from './SeccionSemaforos';
 
-// Configuración de escenario (Figma "Configuración de escenario · vacío / completado"). Crea una
-// simulación en paqtracker-api o abre una existente: cualquier dispositivo puede ver cualquier corrida.
+// Nueva simulación (Figma "Configuración de escenario · vacío / completado"). Crea una simulación en
+// paqtracker-api con su escenario, periodo, datos, flota, velocidad y semáforos. Es una página de formulario:
+// las simulaciones que ya existen se abren desde la lista (ListaSimulaciones), no desde aquí.
 
 const DIAS_PERIODO = 5;
 
@@ -23,10 +25,16 @@ const ESCENARIOS: { valor: EscenarioSimulacion; titulo: string; descripcion: str
   { valor: 'COLAPSO_LOGISTICO', titulo: 'Hasta el colapso', descripcion: 'Corre hasta el primer pedido imposible de entregar en plazo.' },
 ];
 
-const ARCHIVOS: { tipo: TipoArchivo; etiqueta: string }[] = [
-  { tipo: 'pedidos', etiqueta: 'Pedidos (ventas.AAAAMM.txt)' },
-  { tipo: 'bloqueos', etiqueta: 'Bloqueos (bloqueo.AAMM.txt)' },
-  { tipo: 'mantenimiento', etiqueta: 'Mantenimiento preventivo (mant.preventivo*.txt)' },
+// Qué es cada archivo, dicho en palabras del operador. El nombre del archivo queda en la etiqueta porque es lo que
+// el usuario busca en su carpeta; la ayuda va aparte, bajo la etiqueta, y dice si es obligatorio y para qué sirve.
+const ARCHIVOS: { tipo: TipoArchivo; etiqueta: string; ayuda: string }[] = [
+  { tipo: 'pedidos', etiqueta: 'Pedidos (ventas.AAAAMM.txt)', ayuda: 'Obligatorio · los pedidos a entregar. Un archivo por mes; puedes elegir varios a la vez.' },
+  { tipo: 'bloqueos', etiqueta: 'Bloqueos (bloqueo.AAMM.txt)', ayuda: 'Opcional · tramos de calle cerrados durante el periodo.' },
+  {
+    tipo: 'mantenimiento',
+    etiqueta: 'Mantenimiento (mant.preventivo*.txt)',
+    ayuda: 'Opcional · días en que una unidad no está disponible.',
+  },
 ];
 
 const FLOTA = [
@@ -35,45 +43,10 @@ const FLOTA = [
   { clave: 'bicicletas', etiqueta: 'Bicicletas' },
 ] as const;
 
-const ESTADO_EJECUCION: Record<EstadoEjecucionApi, { texto: string; tono: Tono; contorno?: boolean }> = {
-  CONFIGURADA: { texto: 'Configurada', tono: 'neutral' },
-  EN_CURSO: { texto: 'En curso', tono: 'primary' },
-  PAUSADA: { texto: 'Pausada', tono: 'warn' },
-  FINALIZADA: { texto: 'Finalizada', tono: 'ok' },
-  COLAPSADA: { texto: 'Colapsada', tono: 'critical', contorno: true },
-};
-
-const Seccion: React.FC<{ numero?: string; titulo: string; resumen: React.ReactNode; resumenPendiente?: boolean; children: React.ReactNode }> = ({
-  numero,
-  titulo,
-  resumen,
-  resumenPendiente = false,
-  children,
-}) => (
-  <Tarjeta
-    titulo={
-      <>
-        {numero && (
-          <span aria-hidden="true" className="mr-3 text-body-sm font-normal tabular-nums text-neutral-600">
-            {numero}
-          </span>
-        )}
-        {titulo}
-      </>
-    }
-    acciones={
-      resumen ? <span className={cn('text-body-sm tabular-nums', resumenPendiente ? 'text-neutral-600' : 'text-neutral-900')}>{resumen}</span> : undefined
-    }
-    cuerpoClassName="flex flex-col gap-3"
-  >
-    {children}
-  </Tarjeta>
-);
-
 const VACIO_POR_TIPO: Record<TipoArchivo, string> = {
-  pedidos: 'Sube un archivo por mes del periodo',
-  bloqueos: 'Opcional · sin archivo la simulación no tiene bloqueos',
-  mantenimiento: 'Opcional · sin archivo la simulación no tiene mantenimientos',
+  pedidos: 'Aún no subes ningún archivo',
+  bloqueos: 'Sin archivo, no habrá bloqueos',
+  mantenimiento: 'Sin archivo, no habrá mantenimientos',
 };
 
 /** "mes 202603" o "meses 202603, 202604", para los avisos. */
@@ -82,8 +55,8 @@ const textoMeses = (meses: string[]) => (meses.length === 1 ? `mes ${meses[0]}` 
 const FilaArchivo: React.FC<{ tipo: TipoArchivo; archivo: ArchivoCargado }> = ({ tipo, archivo }) => {
   const nombres = NOMBRE_REGISTRO[tipo];
   return (
-    <div className="flex h-8 w-full max-w-md items-center gap-2.5 rounded-control border border-neutral-300 bg-superficie px-2.5 text-body-sm">
-      <span className="truncate tabular-nums text-neutral-900">"{archivo.nombre}"</span>
+    <div className="flex min-h-8 w-full flex-wrap items-center gap-x-2.5 rounded-control border border-neutral-300 bg-superficie px-2.5 py-1 text-body-sm">
+      <span className="min-w-0 truncate tabular-nums text-neutral-900">"{archivo.nombre}"</span>
       <span className="ml-auto whitespace-nowrap tabular-nums text-neutral-600">
         {formatearMiles(archivo.registros)} {archivo.registros === 1 ? nombres.singular : nombres.plural} · {archivo.mes}
       </span>
@@ -94,34 +67,41 @@ const FilaArchivo: React.FC<{ tipo: TipoArchivo; archivo: ArchivoCargado }> = ({
 const RanuraArchivo: React.FC<{
   tipo: TipoArchivo;
   etiqueta: string;
+  ayuda: string;
   archivos: ArchivoCargado[];
   rechazado?: ArchivoCargado;
   subiendo: boolean;
   onCargar: (archivos: File[]) => void;
   onQuitar: () => void;
-}> = ({ tipo, etiqueta, archivos, rechazado, subiendo, onCargar, onQuitar }) => {
+}> = ({ tipo, etiqueta, ayuda, archivos, rechazado, subiendo, onCargar, onQuitar }) => {
   const entrada = useRef<HTMLInputElement>(null);
   const id = `archivo-${tipo}`;
   const hayArchivos = archivos.length > 0;
   const porMes = ARCHIVO_POR_MES[tipo];
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-body-sm font-medium text-neutral-700">
-        {etiqueta}
-      </label>
+    <div className="flex flex-col gap-2">
+      {/* Etiqueta y ayuda van juntas; el espacio mayor las separa de lo que se sube. */}
+      <div className="flex flex-col gap-0.5">
+        <label htmlFor={id} className="text-body-sm font-medium text-neutral-700">
+          {etiqueta}
+        </label>
+        <p id={`${id}-ayuda`} className="text-caption text-neutral-600">
+          {ayuda}
+        </p>
+      </div>
       {archivos.map((archivo) => (
         <FilaArchivo key={`${archivo.nombre}-${archivo.mes}`} tipo={tipo} archivo={archivo} />
       ))}
-      <div className="flex h-8 w-full max-w-md items-center gap-2.5 rounded-control border border-dashed border-neutral-400 bg-neutral-50 pl-2.5 pr-0.5 text-body-sm">
-        <span className="tabular-nums text-neutral-600">
+      <div className="flex min-h-8 w-full flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-control border border-dashed border-neutral-400 bg-neutral-50 py-0.5 pl-2.5 pr-0.5 text-body-sm">
+        <span className="min-w-0 flex-1 tabular-nums text-neutral-600">
           {subiendo
-            ? 'Validando en el servidor…'
+            ? 'Revisando el archivo…'
             : hayArchivos
               ? `Puedes agregar otros ${porMes ? 'meses' : 'archivos'}`
               : VACIO_POR_TIPO[tipo]}
         </span>
         {hayArchivos && (
-          <Boton variante="fantasma" tamano="sm" disabled={subiendo} onClick={onQuitar} className="ml-auto text-neutral-600">
+          <Boton variante="fantasma" tamano="sm" disabled={subiendo} onClick={onQuitar} className="text-neutral-600">
             Quitar
           </Boton>
         )}
@@ -130,13 +110,14 @@ const RanuraArchivo: React.FC<{
           tamano="sm"
           disabled={subiendo}
           onClick={() => entrada.current?.click()}
-          className={cn('text-primary-600 hover:text-primary-700', !hayArchivos && 'ml-auto')}
+          className="text-primary-600 hover:text-primary-700"
         >
-          {hayArchivos ? (porMes ? 'Agregar mes' : 'Agregar archivo') : 'Subir archivos'}
+          {hayArchivos ? (porMes ? 'Agregar mes' : 'Agregar archivo') : 'Elegir archivos'}
         </Boton>
         <input
           ref={entrada}
           id={id}
+          aria-describedby={`${id}-ayuda`}
           type="file"
           accept=".txt"
           multiple
@@ -151,77 +132,65 @@ const RanuraArchivo: React.FC<{
       {rechazado && rechazado.lineasInvalidas.length > 0 && (
         <Aviso tono="critical" compacto role="alert">
           "{rechazado.nombre}": {rechazado.lineasInvalidas.length}{' '}
-          {rechazado.lineasInvalidas.length === 1 ? 'línea no respeta' : 'líneas no respetan'} el formato (línea{' '}
-          {rechazado.lineasInvalidas.slice(0, 5).join(', ')}
-          {rechazado.lineasInvalidas.length > 5 ? '…' : ''}): el archivo no se guardó. Corrígelo y vuelve a subirlo.
+          {rechazado.lineasInvalidas.length === 1 ? 'línea no respeta' : 'líneas no respetan'} el formato (
+          {rechazado.lineasInvalidas.length === 1 ? 'línea' : 'líneas'} {rechazado.lineasInvalidas.slice(0, 5).join(', ')}
+          {rechazado.lineasInvalidas.length > 5 ? '…' : ''}). No se subió el archivo: corrige esas líneas y vuélvelo a subir.
         </Aviso>
       )}
       {hayArchivos && (
         <Aviso tono="ok" compacto>
           {porMes
-            ? `Guardado en la base para esta simulación (${textoMeses(archivos.map((a) => a.mes))}).`
-            : `Guardado en la base para esta simulación (${archivos.length} ${archivos.length === 1 ? 'archivo' : 'archivos'}).`}
+            ? `Guardado para esta simulación (${textoMeses(archivos.map((a) => a.mes))}).`
+            : `Guardado para esta simulación (${archivos.length} ${archivos.length === 1 ? 'archivo' : 'archivos'}).`}
         </Aviso>
       )}
     </div>
   );
 };
 
-const FilaResumen: React.FC<{ etiqueta: string; valor?: string }> = ({ etiqueta, valor }) => (
-  <FilaDato separador etiqueta={etiqueta} valor={valor ?? <span className="font-normal text-neutral-600">—</span>} />
-);
-
-/** Simulaciones de la API, para abrir una ya creada (por este u otro dispositivo). */
-const ListaEjecuciones: React.FC<{
-  simulaciones: EjecucionApi[];
-  cargando: boolean;
-  error: string | null;
-  onRecargar: () => void;
-  onAbrir: (ejecucion: EjecucionApi) => void;
-}> = ({ simulaciones, cargando, error, onRecargar, onAbrir }) => (
-  <Seccion titulo="Simulaciones existentes" resumen={`${simulaciones.length} en el servidor`} resumenPendiente={simulaciones.length === 0}>
-    <div className="flex items-center gap-3 text-body-sm">
-      <span className="text-neutral-600">Ábrelas desde cualquier dispositivo; todos ven la misma corrida.</span>
-      <Boton variante="fantasma" tamano="sm" icono={RefreshCw} onClick={onRecargar} className="ml-auto">
-        Actualizar
-      </Boton>
-    </div>
-    {error && (
-      <Aviso tono="critical" role="alert">
-        {error}
-      </Aviso>
-    )}
-    {!error && !cargando && simulaciones.length === 0 && <p className="text-body-sm text-neutral-600">Aún no hay simulaciones.</p>}
-    {simulaciones.length > 0 && (
-      <div className="flex flex-col">
-        {simulaciones.map((e) => (
-          <div key={e.id} className="flex h-10 items-center gap-2.5 border-b border-dashed border-neutral-200 text-body-sm last:border-0">
-            <Insignia tono={ESTADO_EJECUCION[e.estado].tono} contorno={ESTADO_EJECUCION[e.estado].contorno}>
-              {ESTADO_EJECUCION[e.estado].texto}
-            </Insignia>
-            <span className="truncate text-neutral-900">{e.nombre}</span>
-            <span className="whitespace-nowrap tabular-nums text-neutral-600">{e.relojSimulado ?? ''}</span>
-            <Boton variante="secundario" tamano="sm" iconoDerecha={ArrowRight} onClick={() => onAbrir(e)} className="ml-auto">
-              {e.historica ? 'Ver resultado' : 'Ver corrida'}
-            </Boton>
-          </div>
-        ))}
-      </div>
-    )}
-  </Seccion>
-);
-
 interface ConfiguracionEscenarioProps {
   onAbrir: (ejecucion: EjecucionApi) => void;
+  /** Vuelve a la lista de simulaciones; sin él, el formulario no muestra el enlace de regreso. */
+  onVolver?: () => void;
+  /** Simulación de la que se parte ("Duplicar configuración"): trae escenario, inicio, flota, velocidad y semáforos. */
+  base?: EjecucionApi | null;
 }
 
-export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ onAbrir }) => {
-  const { ejecuciones, cargando: cargandoLista, error: errorLista, recargar, crearEIniciar } = useEjecuciones();
-  const simulaciones = ejecuciones.filter((e) => e.tipoEscenario !== 'DIA_A_DIA').reverse();
-  const [modo, setModo] = useState<'nueva' | 'lista'>('nueva');
-  const [escenario, setEscenario] = useState<EscenarioSimulacion>('SIMULACION_PERIODO');
-  const [fecha, setFecha] = useState('');
-  const [hora, setHora] = useState('00:00');
+type EstadoPreparacion = 'ok' | 'pendiente' | 'aviso' | 'opcional' | 'error';
+
+const ICONO_PREPARACION = {
+  ok: { icono: CheckCircle2, clase: 'text-ok-600', texto: 'Listo' },
+  pendiente: { icono: Minus, clase: 'text-neutral-500', texto: 'Falta' },
+  aviso: { icono: AlertTriangle, clase: 'text-warn-700', texto: 'Revisar' },
+  opcional: { icono: Minus, clase: 'text-neutral-500', texto: 'Opcional' },
+  error: { icono: AlertTriangle, clase: 'text-critical-600', texto: 'Con errores' },
+} as const;
+
+interface ItemPreparacion {
+  id: string;
+  etiqueta: string;
+  valor: string;
+  estado: EstadoPreparacion;
+  /** Por qué conviene mirar el elemento (se lee al pasar el cursor). */
+  ayuda?: string;
+}
+
+/** Lleva el foco a la sección elegida: la lista de preparación es también un índice del formulario. */
+const irASeccion = (id: string) => {
+  const seccion = document.getElementById(id);
+  seccion?.scrollIntoView?.({ block: 'start' });
+  seccion?.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled])')?.focus({ preventScroll: true });
+};
+
+const velocidadDe = (base: EjecucionApi | null | undefined) => {
+  const factor = base?.parametros?.factorAceleracionK;
+  return VELOCIDADES.some((v) => v.factor === factor) ? (factor as number) : VELOCIDAD_POR_DEFECTO;
+};
+
+export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ onAbrir, onVolver, base = null }) => {
+  const [escenario, setEscenario] = useState<EscenarioSimulacion>(base?.tipoEscenario === 'COLAPSO_LOGISTICO' ? 'COLAPSO_LOGISTICO' : 'SIMULACION_PERIODO');
+  const [fecha, setFecha] = useState(base?.fechaInicio ?? '');
+  const [hora, setHora] = useState(base?.horaInicio ? base.horaInicio.slice(0, 5) : '00:00');
   // Archivos guardados por tipo, uno por mes; todos los de un tipo comparten el lote del primero.
   const [archivos, setArchivos] = useState<Record<TipoArchivo, ArchivoCargado[]>>({ pedidos: [], bloqueos: [], mantenimiento: [] });
   // Último archivo rechazado por líneas inválidas: impide ejecutar hasta subir uno válido o quitarlo.
@@ -230,17 +199,19 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
   // Texto de cada entrada tal como se escribe (sin ceros a la izquierda): un input numérico controlado
   // con valor 0 mostraba "01" al teclear 1, porque el número no cambiaba de 1 a 1 y React no lo reescribía.
   const [textoFlota, setTextoFlota] = useState<Record<keyof ComposicionFlotaApi, string>>({
-    autos: String(UNIDADES.AUTO.cantidad),
-    motos: String(UNIDADES.MOTO.cantidad),
-    bicicletas: String(UNIDADES.BICICLETA.cantidad),
+    autos: String(base?.flota.autos ?? UNIDADES.AUTO.cantidad),
+    motos: String(base?.flota.motos ?? UNIDADES.MOTO.cantidad),
+    bicicletas: String(base?.flota.bicicletas ?? UNIDADES.BICICLETA.cantidad),
   });
   const flota: ComposicionFlotaApi = {
     autos: Number(textoFlota.autos) || 0,
     motos: Number(textoFlota.motos) || 0,
     bicicletas: Number(textoFlota.bicicletas) || 0,
   };
-  const [velocidad, setVelocidad] = useState(VELOCIDAD_POR_DEFECTO);
+  const [velocidad, setVelocidad] = useState(() => velocidadDe(base));
   const opcionVelocidad = VELOCIDADES.find((v) => v.factor === velocidad) ?? VELOCIDADES[0];
+  const [semaforos, setSemaforos] = useState<EstadoSemaforos>({ rangos: null, valido: true, personalizados: false });
+  const alCambiarSemaforos = useCallback((estado: EstadoSemaforos) => setSemaforos(estado), []);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -249,12 +220,13 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
   const totalFlota = flota.autos + flota.motos + flota.bicicletas;
   const flotaValida = totalFlota > 0;
   const archivosValidos = Object.values(rechazados).every((rechazado) => rechazado === undefined);
-  const listo = inicioValido && flotaValida && archivosValidos && subiendo === null && !enviando;
+  const listo = inicioValido && flotaValida && archivosValidos && semaforos.valido && subiendo === null && !enviando;
 
   const faltantes = [
     !inicioValido && 'la fecha de inicio',
     !flotaValida && 'una flota de al menos 1 unidad',
     !archivosValidos && 'archivos sin errores',
+    !semaforos.valido && 'rangos del semáforo completos y en orden',
   ].filter(Boolean) as string[];
 
   /** Mes de cada archivo elegido, o un mensaje de error si falta alguno o se repite. */
@@ -264,7 +236,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
       const nombres = new Set(archivos[tipo].map((a) => a.nombre));
       const ordenados = [...elegidos].sort((a, b) => a.name.localeCompare(b.name));
       const repetido = ordenados.find((archivo) => nombres.has(archivo.name));
-      if (repetido) return `"${repetido.name}" ya se subió para esta simulación.`;
+      if (repetido) return `Ya subiste "${repetido.name}" para esta simulación.`;
       return ordenados.map((archivo) => ({ archivo, mes: '' }));
     }
     // Solo un archivo suelto, sin otros meses cargados, puede tomar el mes de la fecha de inicio.
@@ -273,7 +245,10 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
     const vistos = new Set(archivos[tipo].map((a) => a.mes));
     for (const archivo of [...elegidos].sort((a, b) => a.name.localeCompare(b.name))) {
       const mes = mesDeArchivo(archivo.name, respaldo);
-      if (!mes) return `"${archivo.name}" no indica su mes en el nombre (por ejemplo ventas.202603.txt o bloqueo.2603.txt).`;
+      if (!mes) {
+        const ejemplo = tipo === 'pedidos' ? 'ventas.202603.txt' : 'bloqueo.2603.txt';
+        return `No se reconoce el mes de "${archivo.name}". Ponle el mes al nombre del archivo, por ejemplo ${ejemplo}.`;
+      }
       if (vistos.has(mes)) return `Ya hay un archivo de ${NOMBRE_REGISTRO[tipo].plural} del mes ${mes} para esta simulación.`;
       vistos.add(mes);
       conMes.push({ archivo, mes });
@@ -303,7 +278,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
         setArchivos((previos) => ({ ...previos, [tipo]: [...previos[tipo], resultado] }));
       }
     } catch (e) {
-      setError(mensajeDeError(e, `No se pudieron subir los archivos de ${NOMBRE_REGISTRO[tipo].plural}`));
+      setError(mensajeDeError(e, `No se pudieron subir los archivos de ${NOMBRE_REGISTRO[tipo].plural}. Inténtalo de nuevo.`));
     } finally {
       setSubiendo(null);
     }
@@ -320,7 +295,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
     setEnviando(true);
     setError(null);
     try {
-      const ejecucion = await crearEIniciar({
+      const ejecucion = await crearEIniciarSimulacion({
         tipoEscenario: escenario,
         fechaInicio: fecha,
         horaInicio: hora,
@@ -330,6 +305,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
         loteBloqueos: archivos.bloqueos[0]?.lote ?? undefined,
         loteMantenimiento: archivos.mantenimiento[0]?.lote ?? undefined,
         factorAceleracion: velocidad,
+        rangosSemaforo: semaforos.rangos ?? undefined,
       });
       onAbrir(ejecucion);
     } catch (e) {
@@ -343,95 +319,137 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
 
   const resumenArchivo = (tipo: TipoArchivo) => {
     const lista = archivos[tipo];
-    if (lista.length === 0) return 'sin archivo';
-    if (lista.length === 1) return `${lista[0].registros} · ${lista[0].nombre}`;
     const total = lista.reduce((suma, a) => suma + a.registros, 0);
-    if (!ARCHIVO_POR_MES[tipo]) return `${total} · ${lista.length} archivos`;
-    return `${total} · ${lista.length} meses (${lista[0].mes} a ${lista[lista.length - 1].mes})`;
+    const nombres = NOMBRE_REGISTRO[tipo];
+    const registros = `${formatearMiles(total)} ${total === 1 ? nombres.singular : nombres.plural}`;
+    return `${registros} en ${lista.length} ${lista.length === 1 ? 'archivo' : 'archivos'}`;
   };
+
+  // Lista de preparación: el estado de cada parte de la simulación y, al elegirla, el salto a su sección.
+  const preparacion: ItemPreparacion[] = [
+    { id: 'seccion-escenario', etiqueta: 'Escenario', valor: ESCENARIOS.find((e) => e.valor === escenario)!.titulo, estado: 'ok' },
+    {
+      id: 'seccion-periodo',
+      etiqueta: 'Inicio',
+      valor: inicioValido ? formatearFechaLarga(inicio, false) : 'Sin definir',
+      estado: inicioValido ? 'ok' : 'pendiente',
+    },
+    {
+      id: 'seccion-datos',
+      etiqueta: 'Pedidos',
+      valor: archivos.pedidos.length > 0 ? resumenArchivo('pedidos') : 'Sin archivo',
+      estado: rechazados.pedidos ? 'error' : archivos.pedidos.length > 0 ? 'ok' : 'aviso',
+      ayuda: archivos.pedidos.length > 0 ? undefined : 'Sin pedidos no se puede ejecutar la simulación.',
+    },
+    {
+      id: 'seccion-datos',
+      etiqueta: 'Bloqueos',
+      valor: archivos.bloqueos.length > 0 ? resumenArchivo('bloqueos') : 'Sin archivo',
+      estado: rechazados.bloqueos ? 'error' : archivos.bloqueos.length > 0 ? 'ok' : 'opcional',
+    },
+    {
+      id: 'seccion-datos',
+      etiqueta: 'Mantenimiento',
+      valor: archivos.mantenimiento.length > 0 ? resumenArchivo('mantenimiento') : 'Sin archivo',
+      estado: rechazados.mantenimiento ? 'error' : archivos.mantenimiento.length > 0 ? 'ok' : 'opcional',
+    },
+    {
+      id: 'seccion-flota',
+      etiqueta: 'Flota',
+      valor: flotaValida ? `${flota.autos} autos · ${flota.motos} motos · ${flota.bicicletas} bicis` : 'Sin unidades',
+      estado: flotaValida ? 'ok' : 'pendiente',
+    },
+    { id: 'seccion-velocidad', etiqueta: 'Velocidad', valor: `${opcionVelocidad.etiqueta} · ${opcionVelocidad.ritmo}`, estado: 'ok' },
+    {
+      id: 'seccion-semaforos',
+      etiqueta: 'Semáforos',
+      valor: !semaforos.valido ? 'Revisar rangos' : semaforos.personalizados ? 'Personalizados' : 'Globales',
+      estado: semaforos.valido ? 'ok' : 'error',
+    },
+  ];
+  const duracion =
+    escenario === 'SIMULACION_PERIODO' ? `≈ ${Math.round(minutosReales(DIAS_PERIODO, velocidad))} min reales` : 'Hasta el primer colapso';
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <EncabezadoPagina titulo="Configuración de escenario" descripcion="Abre una simulación que ya esté en el servidor o configura una nueva." />
+      <EncabezadoPagina
+        titulo="Nueva simulación"
+        descripcion="Elige el escenario, sube los datos y ejecútala. Cada simulación guarda su propia configuración."
+        volver={onVolver ? { texto: 'Simulaciones', onClick: onVolver, title: 'Volver a la lista de simulaciones' } : undefined}
+      />
 
       <div className="min-h-0 flex-1 overflow-y-auto bg-superficie">
-        <div className="mx-auto flex w-full max-w-6xl flex-col items-stretch gap-4 p-4 sm:p-6 lg:flex-row lg:items-start">
+        <div className="mx-auto flex w-full max-w-7xl flex-col items-stretch gap-4 p-4 sm:p-6 lg:flex-row lg:items-start">
           <div className="flex min-w-0 flex-1 flex-col gap-4">
-            <Pestanas
-              variante="segmentado"
-              etiqueta="Simulaciones"
-              activa={modo}
-              onCambiar={setModo}
-              className="self-start"
-              opciones={[
-                { id: 'nueva', etiqueta: 'Nueva simulación' },
-                { id: 'lista', etiqueta: `Simulaciones existentes (${simulaciones.length})` },
-              ]}
-            />
+            {base && (
+              <Aviso tono="info" icono={Info}>
+                Partes de «{base.nombre}»: se copian el escenario, el inicio, la flota, la velocidad y los semáforos. Los archivos no se
+                copian: súbelos de nuevo para esta simulación.
+              </Aviso>
+            )}
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+              <SeccionConfiguracion id="seccion-escenario" numero="01" titulo="Escenario">
+                <fieldset className="grid grid-cols-1 gap-3">
+                  <legend className="sr-only">Escenario</legend>
+                  {ESCENARIOS.map((opcion) => {
+                    const activo = opcion.valor === escenario;
+                    return (
+                      <label
+                        key={opcion.valor}
+                        className={cn(
+                          'flex min-h-16 cursor-pointer flex-col justify-center gap-1.5 rounded-control px-3 py-2.5 text-left transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-600/40',
+                          activo ? 'border-2 border-primary-600 bg-primary-50' : 'border border-neutral-200 bg-neutral-50 hover:border-neutral-300',
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="escenario"
+                          value={opcion.valor}
+                          checked={activo}
+                          onChange={() => setEscenario(opcion.valor)}
+                          className="sr-only"
+                        />
+                        <span className={cn('flex items-center gap-2 text-title-sm', activo ? 'text-primary-700' : 'text-neutral-900')}>
+                          <IndicadorRadio marcado={activo} />
+                          {opcion.titulo}
+                        </span>
+                        <span className="text-body-sm text-neutral-600">{opcion.descripcion}</span>
+                      </label>
+                    );
+                  })}
+                </fieldset>
+              </SeccionConfiguracion>
 
-            {modo === 'lista' ? (
-              <ListaEjecuciones simulaciones={simulaciones} cargando={cargandoLista} error={errorLista} onRecargar={recargar} onAbrir={onAbrir} />
-            ) : (
-              <>
-                <Seccion numero="01" titulo="Escenario" resumen="">
-                  <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <legend className="sr-only">Escenario</legend>
-                    {ESCENARIOS.map((opcion) => {
-                      const activo = opcion.valor === escenario;
-                      return (
-                        <label
-                          key={opcion.valor}
-                          className={cn(
-                            'flex min-h-16 cursor-pointer flex-col justify-center gap-1.5 rounded-control px-3 py-2.5 text-left transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-600/40',
-                            activo ? 'border-2 border-primary-600 bg-primary-50' : 'border border-neutral-200 bg-neutral-50 hover:border-neutral-300',
-                          )}
-                        >
-                          <input
-                            type="radio"
-                            name="escenario"
-                            value={opcion.valor}
-                            checked={activo}
-                            onChange={() => setEscenario(opcion.valor)}
-                            className="sr-only"
-                          />
-                          <span className={cn('flex items-center gap-2 text-title-sm', activo ? 'text-primary-700' : 'text-neutral-900')}>
-                            <IndicadorRadio marcado={activo} />
-                            {opcion.titulo}
-                          </span>
-                          <span className="text-body-sm text-neutral-600">{opcion.descripcion}</span>
-                        </label>
-                      );
-                    })}
-                  </fieldset>
-                </Seccion>
+              <SeccionConfiguracion
+                id="seccion-periodo"
+                numero="02"
+                titulo="Periodo"
+                descripcion="Desde cuándo corre el reloj simulado. Los archivos de pedidos deben cubrir ese periodo."
+              >
+                <div className="flex flex-wrap gap-4">
+                  <Campo htmlFor="inicio-fecha" etiqueta="Fecha de inicio" className="gap-1.5">
+                    <Entrada id="inicio-fecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="w-44 tabular-nums" />
+                  </Campo>
+                  <Campo htmlFor="inicio-hora" etiqueta="Hora de inicio" className="gap-1.5">
+                    <Entrada id="inicio-hora" type="time" value={hora} onChange={(e) => setHora(e.target.value)} className="w-32 tabular-nums" />
+                  </Campo>
+                </div>
+              </SeccionConfiguracion>
 
-                <Seccion
-                  numero="02"
-                  titulo="Periodo"
-                  resumen={inicioValido ? formatearFechaLarga(inicio, false) : 'Sin definir'}
-                  resumenPendiente={!inicioValido}
-                >
-                  <div className="flex flex-wrap gap-4">
-                    <Campo htmlFor="inicio-fecha" etiqueta="Fecha de inicio">
-                      <Entrada id="inicio-fecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className="w-44 tabular-nums" />
-                    </Campo>
-                    <Campo htmlFor="inicio-hora" etiqueta="Hora de inicio">
-                      <Entrada id="inicio-hora" type="time" value={hora} onChange={(e) => setHora(e.target.value)} className="w-32 tabular-nums" />
-                    </Campo>
-                  </div>
-                </Seccion>
-
-                <Seccion
-                  numero="03"
-                  titulo="Datos de la simulación"
-                  resumen={`${ARCHIVOS.filter(({ tipo }) => archivos[tipo].length > 0).length}/${ARCHIVOS.length} con archivos`}
-                  resumenPendiente={ARCHIVOS.every(({ tipo }) => archivos[tipo].length === 0)}
-                >
-                  {ARCHIVOS.map(({ tipo, etiqueta }) => (
+              <SeccionConfiguracion
+                id="seccion-datos"
+                numero="03"
+                titulo="Datos de la simulación"
+                descripcion="Sube los archivos con los que correrá. Solo se usan en esta simulación."
+                className="lg:col-span-2"
+              >
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  {ARCHIVOS.map(({ tipo, etiqueta, ayuda }) => (
                     <RanuraArchivo
                       key={tipo}
                       tipo={tipo}
                       etiqueta={etiqueta}
+                      ayuda={ayuda}
                       archivos={archivos[tipo]}
                       rechazado={rechazados[tipo]}
                       subiendo={subiendo === tipo}
@@ -439,61 +457,69 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
                       onQuitar={() => quitar(tipo)}
                     />
                   ))}
-                  <Aviso tono="neutral">
-                    El sistema no trae pedidos, bloqueos ni mantenimientos precargados: sube un archivo por cada mes que cubra la
-                    simulación (puedes elegir varios a la vez). El servidor valida cada línea con el mismo lector del
-                    planificador y guarda sus registros en la base solo para esta simulación. El mantenimiento
-                    preventivo es opcional: puedes subir varios archivos y, sin ninguno, no hay mantenimientos.
-                  </Aviso>
-                </Seccion>
+                </div>
+              </SeccionConfiguracion>
 
-                <Seccion numero="04" titulo="Flota" resumen={`${totalFlota} unidades`}>
-                  <div className="flex flex-wrap gap-6">
-                    {FLOTA.map(({ clave, etiqueta }) => (
-                      <Campo key={clave} htmlFor={`flota-${clave}`} etiqueta={etiqueta}>
-                        <Entrada
-                          id={`flota-${clave}`}
-                          inputMode="numeric"
-                          value={textoFlota[clave]}
-                          onChange={(e) => cambiarFlota(clave, e.target.value)}
-                          className="w-24 tabular-nums"
-                        />
-                      </Campo>
-                    ))}
-                  </div>
-                </Seccion>
+              <SeccionConfiguracion id="seccion-flota" numero="04" titulo="Flota" descripcion={`${totalFlota} ${totalFlota === 1 ? 'unidad' : 'unidades'} en total`}>
+                <div className="flex flex-wrap gap-4">
+                  {FLOTA.map(({ clave, etiqueta }) => (
+                    <Campo key={clave} htmlFor={`flota-${clave}`} etiqueta={etiqueta} className="gap-1.5">
+                      <Entrada
+                        id={`flota-${clave}`}
+                        inputMode="numeric"
+                        value={textoFlota[clave]}
+                        onChange={(e) => cambiarFlota(clave, e.target.value)}
+                        className="w-24 tabular-nums"
+                      />
+                    </Campo>
+                  ))}
+                </div>
+              </SeccionConfiguracion>
 
-                <Seccion numero="05" titulo="Velocidad" resumen={opcionVelocidad.etiqueta}>
-                  <SelectorVelocidad valor={velocidad} onCambiar={setVelocidad} className="self-start" />
-                  <p className="text-body-sm text-neutral-600">
-                    {opcionVelocidad.ritmo} de simulación.{' '}
-                    {escenario === 'SIMULACION_PERIODO'
-                      ? `Los ${DIAS_PERIODO} días tardan unos ${Math.round(minutosReales(DIAS_PERIODO, velocidad))} min reales.`
-                      : 'Corre hasta el colapso: a más velocidad, antes llega.'}{' '}
-                    Puedes cambiarla mientras corre.
-                  </p>
-                </Seccion>
-              </>
-            )}
+              <SeccionConfiguracion id="seccion-velocidad" numero="05" titulo="Velocidad">
+                <SelectorVelocidad valor={velocidad} onCambiar={setVelocidad} className="self-start" />
+                <p className="text-body-sm text-neutral-600">
+                  {opcionVelocidad.ritmo} de simulación.{' '}
+                  {escenario === 'SIMULACION_PERIODO'
+                    ? `Los ${DIAS_PERIODO} días tardan unos ${Math.round(minutosReales(DIAS_PERIODO, velocidad))} min reales.`
+                    : 'Corre hasta el colapso: a más velocidad, antes llega.'}{' '}
+                  Puedes cambiarla mientras corre.
+                </p>
+              </SeccionConfiguracion>
+
+              <SeccionSemaforos
+                iniciales={base?.rangosSemaforo ?? null}
+                onCambio={alCambiarSemaforos}
+                className="lg:col-span-2"
+              />
+            </div>
           </div>
 
-          {modo === 'nueva' && (
-            <aside className="w-full shrink-0 lg:sticky lg:top-0 lg:w-96">
-              <Tarjeta titulo="Resumen de la corrida" divisor cuerpoClassName="flex flex-col px-5 pb-5 pt-2">
-                <FilaResumen etiqueta="Escenario" valor={ESCENARIOS.find((e) => e.valor === escenario)!.titulo} />
-                <FilaResumen etiqueta="Inicio" valor={inicioValido ? formatearFechaLarga(inicio, false) : undefined} />
-                <FilaResumen etiqueta="Pedidos" valor={resumenArchivo('pedidos')} />
-                <FilaResumen etiqueta="Bloqueos" valor={resumenArchivo('bloqueos')} />
-                <FilaResumen
-                  etiqueta="Mantenimiento"
-                  valor={resumenArchivo('mantenimiento')}
-                />
-                <FilaResumen etiqueta="Flota" valor={`${flota.autos} autos · ${flota.motos} motos · ${flota.bicicletas} bicis`} />
-                <FilaResumen etiqueta="Velocidad" valor={`${opcionVelocidad.etiqueta} · ${opcionVelocidad.ritmo}`} />
-                <FilaResumen
-                  etiqueta="Semáforo de holgura"
-                  valor={`${NOMBRE_HOLGURA.ROJO} ${RANGO_HOLGURA.ROJO} · ${NOMBRE_HOLGURA.AMBAR} ${RANGO_HOLGURA.AMBAR}`}
-                />
+          <aside className="w-full shrink-0 lg:sticky lg:top-0 lg:w-96" aria-label="Preparación de la simulación">
+            <section className="flex flex-col rounded-card border border-neutral-200 bg-superficie shadow-xs">
+              <h2 className="border-b border-neutral-200 px-5 py-3 text-title-sm text-neutral-900">Preparación</h2>
+              <ul className="flex flex-col px-2 py-1">
+                {preparacion.map((item) => {
+                  const { icono: Icono, clase, texto } = ICONO_PREPARACION[item.estado];
+                  return (
+                    <li key={item.etiqueta}>
+                      <button
+                        type="button"
+                        onClick={() => irASeccion(item.id)}
+                        title={item.ayuda ?? `Ir a la sección de ${item.etiqueta.toLowerCase()}`}
+                        className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-control px-3 text-left text-body-sm hover:bg-neutral-50"
+                      >
+                        <Icono className={cn('size-4 shrink-0', clase)} aria-hidden="true" />
+                        <span className="sr-only">{texto}: </span>
+                        <span className="w-28 shrink-0 text-neutral-600">{item.etiqueta}</span>
+                        <span className="min-w-0 flex-1 truncate text-right font-medium tabular-nums text-neutral-900">{item.valor}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="flex flex-col gap-3 border-t border-neutral-200 px-5 pb-5 pt-3">
+                <FilaDato etiqueta="Duración estimada" valor={duracion} texto />
                 <Boton
                   variante="primario"
                   tamano="lg"
@@ -502,23 +528,21 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
                   disabled={!listo}
                   cargando={enviando}
                   textoCargando="Creando simulación…"
-                  className="mt-6 w-full"
+                  className="w-full"
                 >
                   Ejecutar simulación
                 </Boton>
                 {error && (
-                  <Aviso tono="critical" role="alert" className="mt-3">
+                  <Aviso tono="critical" role="alert">
                     {error}
                   </Aviso>
                 )}
                 {!listo && !enviando && faltantes.length > 0 && (
-                  <Aviso tono="neutral" className="mt-3">
-                    Define {faltantes.join(', ').replace(/, ([^,]*)$/, ' y $1')} para continuar.
-                  </Aviso>
+                  <Aviso tono="neutral">Define {faltantes.join(', ').replace(/, ([^,]*)$/, ' y $1')} para continuar.</Aviso>
                 )}
-              </Tarjeta>
-            </aside>
-          )}
+              </div>
+            </section>
+          </aside>
         </div>
       </div>
     </div>

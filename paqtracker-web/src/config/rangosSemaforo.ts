@@ -1,8 +1,10 @@
 import type { CortesCargaApi, CortesPorDebajoApi, RangosSemaforoApi } from '../types/api';
 
-// Rangos vigentes de los semáforos. El operador los cambia desde la leyenda del mapa; la API los guarda y
-// aquí quedan en un almacén en memoria que el mapa, los paneles, la leyenda y el glosario leen al pintar.
-// Al cambiar, se avisa a los suscriptores (useRangosSemaforo) para que la pantalla se vuelva a dibujar.
+// Rangos vigentes de los semáforos. Hay dos fuentes: los GLOBALES, que el operador cambia desde Configuración y
+// que rigen el día a día y las simulaciones nuevas, y los PROPIOS de una simulación, que se eligen al crearla y
+// no cambian después. Mientras se ve una simulación, los suyos tapan a los globales; al salir, vuelven los
+// globales. El mapa, los paneles, la leyenda y el glosario leen `obtenerRangos` al pintar, y al cambiar
+// cualquiera de las dos fuentes se avisa a los suscriptores (useRangosSemaforo) para volver a dibujar.
 
 /** Valores que regían antes de ser configurables; se usan hasta que responde la API. */
 export const RANGOS_POR_DEFECTO: RangosSemaforoApi = {
@@ -20,14 +22,30 @@ export const NOMBRE_RANGO: Record<keyof RangosSemaforoApi, string> = {
   ocupacionAlmacen: 'Stock de almacenes',
 };
 
-let vigentes: RangosSemaforoApi = RANGOS_POR_DEFECTO;
+let globales: RangosSemaforoApi = RANGOS_POR_DEFECTO;
+let propios: RangosSemaforoApi | null = null;
 const oyentes = new Set<() => void>();
+const avisar = () => oyentes.forEach((oyente) => oyente());
 
-export const obtenerRangos = (): RangosSemaforoApi => vigentes;
+/** Rangos con los que se pinta ahora: los de la simulación abierta, si la hay, y si no los globales. */
+export const obtenerRangos = (): RangosSemaforoApi => propios ?? globales;
+
+/** Rangos globales, aunque haya una simulación abierta: los que se editan en Configuración. */
+export const obtenerRangosGlobales = (): RangosSemaforoApi => globales;
+
+/** Verdadero mientras se ve una simulación con sus propios rangos (los globales no la afectan). */
+export const hayRangosPropios = (): boolean => propios !== null;
 
 export function fijarRangos(rangos: RangosSemaforoApi): void {
-  vigentes = rangos;
-  oyentes.forEach((oyente) => oyente());
+  globales = rangos;
+  avisar();
+}
+
+/** Pone los rangos de la simulación que se ve; `null` los quita y vuelven los globales. */
+export function fijarRangosPropios(rangos: RangosSemaforoApi | null): void {
+  if (propios === rangos) return;
+  propios = rangos;
+  avisar();
 }
 
 export function suscribirRangos(oyente: () => void): () => void {
@@ -66,11 +84,20 @@ function erroresStock({ inventario, ocupacionAlmacen: { vacio } }: RangosSemafor
   return errores;
 }
 
+/** Grupos que el operador edita: el stock de almacenes junta `inventario` y el vacío de `ocupacionAlmacen`. */
+export type GrupoRango = 'holgura' | 'inventario' | 'ocupacionUnidad';
+
+/** Los errores de cada grupo por separado, para marcarlos junto a sus campos. */
+export function erroresPorGrupo(rangos: RangosSemaforoApi): Record<GrupoRango, string[]> {
+  return {
+    holgura: erroresPorDebajo(NOMBRE_RANGO.holgura, rangos.holgura),
+    inventario: erroresStock(rangos),
+    ocupacionUnidad: erroresCarga(NOMBRE_RANGO.ocupacionUnidad, rangos.ocupacionUnidad),
+  };
+}
+
 /** Las mismas reglas que valida la API, para avisar antes de enviar. Vacío si los rangos son coherentes. */
 export function validarRangos(rangos: RangosSemaforoApi): string[] {
-  return [
-    ...erroresPorDebajo(NOMBRE_RANGO.holgura, rangos.holgura),
-    ...erroresStock(rangos),
-    ...erroresCarga(NOMBRE_RANGO.ocupacionUnidad, rangos.ocupacionUnidad),
-  ];
+  const errores = erroresPorGrupo(rangos);
+  return [...errores.holgura, ...errores.inventario, ...errores.ocupacionUnidad];
 }

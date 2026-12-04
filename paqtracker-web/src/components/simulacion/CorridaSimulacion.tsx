@@ -34,7 +34,10 @@ const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'o
 
 interface CorridaSimulacionProps {
   ejecucion: EjecucionApi;
+  /** Vuelve a la lista de simulaciones. */
   onSalir: () => void;
+  /** Abre el formulario de una simulación nueva; sin él, "Nueva corrida" vuelve a la lista. */
+  onNueva?: () => void;
   onCambioInforme?: (abierto: boolean) => void;
 }
 
@@ -48,7 +51,7 @@ export const CorridaSimulacion: React.FC<CorridaSimulacionProps> = (props) => {
   );
 };
 
-const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }> = ({ ejecucion, onSalir, onCambioInforme, recibidoEnMs }) => {
+const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }> = ({ ejecucion, onSalir, onNueva, onCambioInforme, recibidoEnMs }) => {
   const datos = useDatosOperacion();
   const { detener, cambiarVelocidad, pausar, reanudar, error: errorDetener } = useControlEjecucion(ejecucion.id);
   const conectado = useConexionStomp();
@@ -132,7 +135,7 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
   };
 
   if (verInforme) {
-    return <InformeCorrida ejecucion={ejecucion} estado={estado} onVolverACorrida={() => abrirInforme(false)} onNuevaCorrida={onSalir} />;
+    return <InformeCorrida ejecucion={ejecucion} estado={estado} onVolverACorrida={() => abrirInforme(false)} onNuevaCorrida={onNueva ?? onSalir} />;
   }
 
   return (

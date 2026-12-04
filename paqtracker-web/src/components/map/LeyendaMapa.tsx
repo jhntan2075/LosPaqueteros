@@ -10,7 +10,7 @@ import {
   SIMBOLO_BLOQUEO,
   nombreAveria,
 } from '../../config/glosario';
-import { useRangosSemaforo } from '../../hooks/useRangosSemaforo';
+import { useHayRangosPropios, useRangosSemaforo } from '../../hooks/useRangosSemaforo';
 import { NIVELES_CARGA, type NivelCarga } from '../../lib/semaforo';
 import { CAPAS, type Capa } from './capas';
 import { Boton } from '../ui';
@@ -80,6 +80,8 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
   const [configurando, setConfigurando] = useState(false);
   // Suscrita a los rangos: al guardarlos, la tabla de abajo muestra los nuevos sin esperar a la raíz.
   useRangosSemaforo();
+  // En una simulación rigen sus rangos propios, fijados al crearla: cambiar los globales no la alteraría.
+  const rangosDeSimulacion = useHayRangosPropios();
   return (
   <section
     aria-label="Capas y leyenda"
@@ -222,9 +224,16 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
         ))}
       </div>
       <p className="text-body-sm text-neutral-600">La forma también indica el nivel, no solo el color.</p>
-      <Boton tamano="sm" variante="secundario" onClick={() => setConfigurando(true)} className="self-start">
-        Configurar rangos
-      </Boton>
+      {rangosDeSimulacion ? (
+        <p className="text-body-sm text-neutral-600">
+          Estos son los rangos de esta simulación, fijados al crearla. Los globales se cambian en Configuración y rigen en las
+          simulaciones nuevas.
+        </p>
+      ) : (
+        <Boton tamano="sm" variante="secundario" onClick={() => setConfigurando(true)} className="self-start">
+          Configurar rangos
+        </Boton>
+      )}
     </div>
     {/* En un portal: la leyenda tiene scroll propio y el diálogo debe cubrir toda la pantalla. */}
     {configurando && createPortal(<DialogoRangosSemaforo onCerrar={() => setConfigurando(false)} />, document.body)}
