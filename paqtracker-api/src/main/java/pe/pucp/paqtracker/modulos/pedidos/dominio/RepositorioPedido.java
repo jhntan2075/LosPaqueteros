@@ -37,7 +37,7 @@ public interface RepositorioPedido {
     void borrar(long id);
 
     /**
-     * @param lote lote ({@link PedidoRegistrado#LOTE_SISTEMA} o el de una corrida)
+     * @param lote lote de una corrida
      * @return meses que tiene el lote
      */
     Set<YearMonth> mesesDelLote(String lote);

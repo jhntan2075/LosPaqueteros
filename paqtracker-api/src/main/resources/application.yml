@@ -43,9 +43,8 @@ paqtracker:
     clave-hash: ${APP_CLAVE_HASH:}
     duracion-sesion: ${APP_DURACION_SESION:12h}
   datos:
-    # Ventas: semilla de la base. Al arrancar se cargan a la tabla pedido los meses que aun no tiene; despues el
-    # sistema lee los pedidos de la base. Los archivos subidos (CU-02) van a la base como lote de una corrida.
-    ventas: ${APP_DATOS_VENTAS:datos/ventas.v20261126}
+    # No hay carpeta de ventas: la solucion no trae pedidos precargados. El dia a dia opera con los pedidos
+    # registrados y las simulaciones con los archivos subidos (CU-02), que van a la base como lote de la corrida.
     bloqueos: ${APP_DATOS_BLOQUEOS:datos/bloqueos.v20260909}
     # Mantenimiento preventivo (aaaammdd:TA01): semilla de la tabla mantenimiento. Al arrancar la tabla se
     # iguala al archivo (o a los mant.preventivo*.txt de la carpeta); las ejecuciones lo leen de la base.

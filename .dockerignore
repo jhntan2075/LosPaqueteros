@@ -17,4 +17,6 @@ paqtracker-infra/
 paqtracker-experimentacion/src/
 paqtracker-experimentacion/tests/
 datos/experimento/
+# La solucion no trae pedidos precargados: las ventas del curso no van en la imagen.
+datos/ventas.v*/
 *.md

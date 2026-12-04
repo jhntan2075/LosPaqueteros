@@ -16,7 +16,6 @@ paqtracker:
   seguridad:
     activa: false
   datos:
-    ventas: tests-resources/datos/ventas
     bloqueos: tests-resources/datos/bloqueos
     mantenimiento: tests-resources/datos/mant.preventivo.test.txt
   ejecucion:

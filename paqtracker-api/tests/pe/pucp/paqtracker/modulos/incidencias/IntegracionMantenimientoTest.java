@@ -82,8 +82,8 @@ class IntegracionMantenimientoTest {
 
     private CargaMantenimientoSistema carga(Path archivo) {
         PropiedadesDominio base = PropiedadesPrueba.crear();
-        PropiedadesDominio propiedades = new PropiedadesDominio(new PropiedadesDominio.Datos(base.datos().ventas(),
-                base.datos().bloqueos(), archivo.toString()), base.ejecucion(), base.planificador(), base.semaforo());
+        PropiedadesDominio propiedades = new PropiedadesDominio(new PropiedadesDominio.Datos(base.datos().bloqueos(),
+                archivo.toString()), base.ejecucion(), base.planificador(), base.semaforo());
         return new CargaMantenimientoSistema(repositorio, propiedades);
     }
 }

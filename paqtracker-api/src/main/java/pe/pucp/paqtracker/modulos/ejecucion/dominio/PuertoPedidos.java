@@ -18,13 +18,6 @@ public interface PuertoPedidos {
     Set<YearMonth> mesesDelLote(String lote);
 
     /**
-     * @param desde inicio, incluido
-     * @param hasta fin, excluido
-     * @return pedidos del sistema registrados en el intervalo
-     */
-    List<PedidoFuente> delSistema(Instant desde, Instant hasta);
-
-    /**
      * @param lote  lote de una corrida
      * @param desde inicio, incluido
      * @param hasta fin, excluido

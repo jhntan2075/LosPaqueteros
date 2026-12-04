@@ -4,6 +4,19 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Día a día: tabla de envíos limpia (API e infraestructura)
+
+- La API ya no carga los archivos de ventas del curso al arrancar (`CargaPedidosSistema` eliminada) y el día a día
+  opera solo con los pedidos registrados en la operación. Se quita la propiedad `paqtracker.datos.ventas`
+  (`APP_DATOS_VENTAS`).
+- Migración V12: borra los pedidos que la carga anterior dejó en la base (`origen = 'ARCHIVO_SISTEMA'`).
+- El despliegue no lleva las ventas al servidor: `desplegar.sh` ya no las copia y `.dockerignore` las excluye de la
+  imagen.
+- Nuevo `paqtracker-infra/scripts/limpiar-dia-a-dia.sh`: respalda la base, borra los pedidos registrados, sus
+  averías y el registro del día a día, y reinicia la API (prueba OpeDiaDia: "la tabla de envíos debe estar
+  limpia").
+- Pendiente: el día a día aún lee los bloqueos de la carpeta configurada y el plan de mantenimiento del sistema.
+
 ### Simulaciones: solo con los archivos subidos (API)
 
 - La simulación de periodo y la de colapso toman los pedidos **solo** del lote subido para la corrida: exigen el
