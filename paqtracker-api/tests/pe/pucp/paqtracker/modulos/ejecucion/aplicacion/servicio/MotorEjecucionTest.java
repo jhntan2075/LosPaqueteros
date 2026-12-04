@@ -51,6 +51,7 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
@@ -646,7 +647,8 @@ class MotorEjecucionTest {
         pared.avanzar(Duration.ofSeconds(10));
         motor.procesarTickAhora();
 
-        assertEquals("DISPONIBLE_EN_ALMACEN", unidad(motor, "A-01").estado());
+        // Sigue operativa en su almacen; a esta hora puede estar en su refrigerio, pero no averiada.
+        assertTrue(Set.of("DISPONIBLE_EN_ALMACEN", "EN_REFRIGERIO").contains(unidad(motor, "A-01").estado()));
         assertFalse(hayEvento("UNIDAD_AVERIADA"));
         assertThrows(OperacionNoPermitidaException.class, () -> motor.cancelarAveria("A-01"));
         motor.programarAveria(new SolicitudAveriaEnVivo("A-01", TipoAveria.TIPO_1));

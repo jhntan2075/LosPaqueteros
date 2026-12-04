@@ -77,23 +77,11 @@ public final class ConfiguracionDominio {
     public static final int MINUTOS_REFRIGERIO = 60;
 
     /**
-     * Minutos desde el inicio del turno hasta el refrigerio del primer grupo
-     * de unidades. Deja al menos una hora de margen con el inicio del turno.
+     * Margen entre el refrigerio y los bordes del turno: empieza como pronto este tiempo despues del inicio
+     * del turno y como tarde este tiempo antes de su fin. Dentro de esa ventana la hora es flexible: la
+     * unidad come cuando queda libre en un almacen, nunca en la calle.
      */
-    public static final int DESFASE_REFRIGERIO_MINUTOS = 180;
-
-    /**
-     * Minutos entre el refrigerio de un grupo de unidades y el siguiente. Con
-     * {@link #GRUPOS_REFRIGERIO} grupos y este paso, el ultimo grupo sale a
-     * refrigerio con al menos una hora de margen antes del fin del turno.
-     */
-    public static final int PASO_REFRIGERIO_MINUTOS = 60;
-
-    /**
-     * Cantidad de grupos entre los que se escalona el refrigerio, para que no
-     * toda la flota se detenga a la vez.
-     */
-    public static final int GRUPOS_REFRIGERIO = 3;
+    public static final int MARGEN_REFRIGERIO_TURNO_MINUTOS = 60;
 
     /** Duracion total de no disponibilidad de una averia tipo 1, en minutos. */
     public static final int AVERIA_TIPO1_MINUTOS = 120;

@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Pruebas del despacho del plan en el orquestador: pedidos que salen por partes, entregas que se
  * retienen en vez de despacharse tarde, rescate en la ultima oportunidad y destinos sin camino.
- * Los pedidos se registran a las 05:00, cuando ningun refrigerio cae dentro de los viajes. Semilla fija.
+ * Semilla fija.
  */
 class OrquestadorDespachoTest {
 
@@ -26,6 +26,7 @@ class OrquestadorDespachoTest {
     private static final int PLAZO_REGULAR = 2160;
     private static final int PLAZO_CORTO = 240;
     private static final int CINCO_AM = 300;
+    private static final int TRES_PM = 900;
     private static final int DOS_DIAS = 2 * 1440;
 
     private final List<Almacen> almacenes = ConfiguracionDominio.crearAlmacenes();
@@ -57,10 +58,12 @@ class OrquestadorDespachoTest {
 
     @Test
     void simular_pedidoQueSoloCabeEnElAutoOcupado_loReparteEntreMotocicletasEnSuUltimaOportunidad() {
-        // El auto se va al extremo de la ciudad y no vuelve antes de que venza el segundo pedido.
-        Pedido paraElAuto = new Pedido(1, new Nodo(70, 50), 10, CINCO_AM, PLAZO_REGULAR);
+        // A las 15:00 empieza un turno: el conductor del auto puede comer hasta las 22:00, asi que sale al
+        // extremo de la ciudad (unas 5 h) y no vuelve antes de que venza el segundo pedido. A las 05:00 no
+        // saldria: tendria que volver antes de las 06:00 para comer.
+        Pedido paraElAuto = new Pedido(1, new Nodo(70, 50), 10, TRES_PM, PLAZO_REGULAR);
         // 10 paquetes no caben en una motocicleta (8), pero si en dos.
-        Pedido repartible = new Pedido(2, new Nodo(37, 24), 10, CINCO_AM + 1, PLAZO_CORTO);
+        Pedido repartible = new Pedido(2, new Nodo(37, 24), 10, TRES_PM + 1, PLAZO_CORTO);
 
         ResultadoSimulacion resultado = simular(flota(1, 2, 0), new Malla(), paraElAuto, repartible);
 

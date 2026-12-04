@@ -3,6 +3,7 @@ package pe.pucp.paqtracker.simulacion;
 import pe.pucp.paqtracker.modelo.Almacen;
 import pe.pucp.paqtracker.modelo.Averia;
 import pe.pucp.paqtracker.modelo.Bloqueo;
+import pe.pucp.paqtracker.modelo.ConfiguracionDominio;
 import pe.pucp.paqtracker.modelo.Entrega;
 import pe.pucp.paqtracker.modelo.EscenarioOperativo;
 import pe.pucp.paqtracker.modelo.EstadoVehiculo;
@@ -29,6 +30,7 @@ import pe.pucp.paqtracker.util.Malla;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
@@ -63,6 +65,12 @@ public final class Orquestador {
 
     private static final int MINUTOS_POR_DIA = 1440;
     private static final int PRIMER_ID_LIBERADA = -1;
+    /**
+     * Duracion de una ruta que vale la pena: viaje de ida, una hora de acondicionamiento y vuelta. A una
+     * unidad sin comer que tiene menos que esto hasta el limite de su refrigerio ya casi no le cabe
+     * ninguna ruta, asi que come en cuanto queda libre aunque no haya cupo.
+     */
+    private static final int MINUTOS_RUTA_UTIL = 180;
 
     private final List<Almacen> almacenes;
     private final List<Vehiculo> flota;
@@ -909,27 +917,112 @@ public final class Orquestador {
     }
 
     /**
-     * Pone en el taller a las unidades ociosas con su mantenimiento preventivo vigente y en refrigerio a
-     * las que tienen su ventana de refrigerio vigente (LE-024); las devuelve a disponible cuando termina.
-     * El mantenimiento manda sobre el refrigerio. Solo toca unidades que estaban disponibles, en
-     * refrigerio o en el taller: nunca una que este en ruta, averiada o fuera de turno, asi que una unidad
-     * en ruta entra al taller cuando vuelve al almacen.
+     * Pone en el taller a las unidades ociosas con su mantenimiento preventivo vigente y devuelve a
+     * disponible a las que terminaron su refrigerio o su mantenimiento. El mantenimiento manda sobre el
+     * refrigerio. Solo toca unidades que estaban disponibles, en refrigerio o en el taller: nunca una que
+     * este en ruta, averiada o fuera de turno, asi que una unidad en ruta entra al taller cuando vuelve
+     * al almacen. Quien sale a comer lo decide {@link #enviarARefrigerio}, despues del despacho.
      *
      * @param instante instante actual del reloj
      */
     void actualizarEstadosPorTurno(int instante) {
         for (Vehiculo vehiculo : flota) {
             EstadoVehiculo estado = vehiculo.getEstado();
-            if (estado == EstadoVehiculo.DISPONIBLE_EN_ALMACEN || estado == EstadoVehiculo.EN_REFRIGERIO
-                    || estado == EstadoVehiculo.EN_MANTENIMIENTO) {
-                if (enMantenimiento(vehiculo, instante)) {
-                    vehiculo.setEstado(EstadoVehiculo.EN_MANTENIMIENTO);
-                } else {
-                    vehiculo.setEstado(CalendarioTurnos.enRefrigerio(vehiculo.getId(), instante)
-                            ? EstadoVehiculo.EN_REFRIGERIO : EstadoVehiculo.DISPONIBLE_EN_ALMACEN);
-                }
+            if (estado != EstadoVehiculo.DISPONIBLE_EN_ALMACEN && estado != EstadoVehiculo.EN_REFRIGERIO
+                    && estado != EstadoVehiculo.EN_MANTENIMIENTO) {
+                continue;
+            }
+            if (enMantenimiento(vehiculo, instante)) {
+                vehiculo.setEstado(EstadoVehiculo.EN_MANTENIMIENTO);
+            } else if (estado != EstadoVehiculo.EN_REFRIGERIO || instante >= vehiculo.getFinRefrigerio()) {
+                vehiculo.setEstado(EstadoVehiculo.DISPONIBLE_EN_ALMACEN);
             }
         }
+    }
+
+    /**
+     * Manda a comer a las unidades que quedaron libres en un almacen tras el despacho y aun no comieron
+     * en su ventana (LE-024). Va despues del despacho para no quitarle al planificador una unidad que
+     * necesita: la que sale a ruta come al volver, y {@link CalendarioTurnos#limiteRegreso} asegura que
+     * vuelva a tiempo. Asi nadie come en la calle.
+     *
+     * Sin un tope, toda la flota libre comeria a la vez al abrirse la ventana y no quedaria ninguna
+     * unidad para un pedido o un respaldo. Por eso cada tipo de unidad tiene un cupo que acompana el
+     * avance de la ventana (ver {@link #cupoDeRefrigerio}). Sin cupo come igual la unidad a la que ya no
+     * le cabe una ruta util antes de su limite: con carga alta las unidades casi nunca quedan libres, y
+     * si esperaran a su ultima oportunidad pasarian las ultimas horas de la ventana sin poder salir y
+     * comerian todas juntas al final.
+     *
+     * Con cupo, la unidad tampoco sale a comer si la cola tiene un pedido que ella entrega a tiempo saliendo
+     * ahora pero ya no despues de comer: el rescate de la ultima oportunidad la necesitaria.
+     *
+     * @param cola     pedidos que siguen por despachar tras el despacho del paso
+     * @param instante instante actual del reloj
+     */
+    void enviarARefrigerio(List<Pedido> cola, int instante) {
+        int turno = CalendarioTurnos.turnoInicio(instante);
+        boolean ultimaOportunidad = instante + MINUTOS_RUTA_UTIL > CalendarioTurnos.ultimoInicioRefrigerio(instante);
+        Map<TipoVehiculo, Integer> cupo = new EnumMap<>(TipoVehiculo.class);
+        for (TipoVehiculo tipo : TipoVehiculo.values()) {
+            cupo.put(tipo, cupoDeRefrigerio(tipo, turno, instante));
+        }
+        EscenarioOperativo escenario = escenarioDirecto(instante);
+        for (Vehiculo vehiculo : flota) {
+            if (!vehiculo.estaDisponible() || !CalendarioTurnos.puedeTomarRefrigerio(vehiculo, instante)) {
+                continue;
+            }
+            int disponible = cupo.get(vehiculo.getTipo());
+            boolean conCupo = disponible > 0 && !loNecesitaLaCola(vehiculo, cola, instante, escenario);
+            if (conCupo || ultimaOportunidad) {
+                vehiculo.iniciarRefrigerio(instante, turno);
+                cupo.put(vehiculo.getTipo(), disponible - 1);
+            }
+        }
+    }
+
+    /**
+     * @return verdadero si algun pedido de la cola llega a tiempo con esta unidad saliendo ahora, pero no
+     *         saliendo despues de su refrigerio
+     */
+    private boolean loNecesitaLaCola(Vehiculo vehiculo, List<Pedido> cola, int instante,
+                                     EscenarioOperativo escenario) {
+        for (Pedido pedido : cola) {
+            int limite = pedido.getHoraLimite();
+            if (estimarLlegada(vehiculo, pedido, instante, escenario) <= limite
+                    && estimarLlegada(vehiculo, pedido, instante + ConfiguracionDominio.MINUTOS_REFRIGERIO,
+                            escenario) > limite) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Cuantas unidades de un tipo pueden empezar a comer ahora: las que deberian haber comido a esta
+     * altura de la ventana, repartidas en partes iguales por hora, menos las que ya comieron. Al abrirse
+     * la ventana come cerca de una de cada siete; al cerrarse, todas. Se redondea hacia abajo para que un
+     * tipo con pocas unidades no se quede sin ninguna libre apenas abre la ventana: esas comen mas tarde
+     * o en su ultima oportunidad.
+     *
+     * @param tipo     tipo de unidad
+     * @param turno    inicio del turno vigente
+     * @param instante instante actual del reloj
+     * @return unidades de ese tipo que pueden salir a comer; cero o negativo si ya se cubrio el cupo
+     */
+    private int cupoDeRefrigerio(TipoVehiculo tipo, int turno, int instante) {
+        int total = 0;
+        int comieron = 0;
+        for (Vehiculo vehiculo : flota) {
+            if (vehiculo.getTipo() == tipo) {
+                total++;
+                comieron += vehiculo.tomoRefrigerioEnTurno(turno) ? 1 : 0;
+            }
+        }
+        int primero = CalendarioTurnos.primerInicioRefrigerio(instante);
+        int ventana = CalendarioTurnos.ultimoInicioRefrigerio(instante) - primero
+                + ConfiguracionDominio.MINUTOS_REFRIGERIO;
+        int transcurrido = instante - primero + ConfiguracionDominio.MINUTOS_REFRIGERIO;
+        return total * transcurrido / ventana - comieron;
     }
 
     /**
@@ -1184,10 +1277,8 @@ public final class Orquestador {
 
     /**
      * Estima el instante de llegada de una unidad al destino del pedido,
-     * saliendo de su almacen actual en el instante indicado. Incluye la pausa
-     * de refrigerio si cae durante el viaje, igual que el recorrido real; sin
-     * ella el despacho directo elegia unidades que parecian llegar a tiempo y
-     * llegaban tarde por la hora de refrigerio.
+     * saliendo de su almacen actual en el instante indicado, con el mismo
+     * calculo que el recorrido real.
      *
      * @param vehiculo  unidad a evaluar
      * @param pedido    pedido a despachar
@@ -1199,8 +1290,7 @@ public final class Orquestador {
                                EscenarioOperativo escenario) {
         int tramo = CalculadoraTiempos.distancia(escenario,
                 vehiculo.getPosicion().getUbicacion(), pedido.getDestino(), instante, vehiculo);
-        return CalendarioTurnos.avanzarConPausa(vehiculo.getId(), instante,
-                CalculadoraTiempos.minutosDeViaje(tramo, vehiculo));
+        return instante + CalculadoraTiempos.minutosDeViaje(tramo, vehiculo);
     }
 
     /**
@@ -1315,14 +1405,12 @@ public final class Orquestador {
     private void registrarMargenes(EscenarioOperativo escenario, Ruta ruta, int salida,
                                    ResultadoSimulacion resultado) {
         int reloj = salida;
-        int idVehiculo = ruta.getVehiculo().getId();
         TrayectoUnidad trayecto = new TrayectoUnidad(escenario, ruta.getVehiculo(), ruta.getOrigen().getUbicacion());
         for (Entrega entrega : ruta.getSecuencia()) {
             int tramo = trayecto.viajarA(entrega.getDestino(), reloj);
-            reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj,
-                    CalculadoraTiempos.minutosDeViaje(tramo, ruta.getVehiculo()));
+            reloj += CalculadoraTiempos.minutosDeViaje(tramo, ruta.getVehiculo());
             resultado.registrarMargenEntrega(entrega.getHoraLimite() - reloj, entrega.getCantidad());
-            reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj, escenario.getTiempoServicio());
+            reloj += escenario.getTiempoServicio();
             trayecto.salirEn(reloj);
         }
     }
@@ -1508,12 +1596,10 @@ public final class Orquestador {
     private void registrarDetalle(EscenarioOperativo escenario, Ruta ruta, int salida,
                                   ResultadoSimulacion resultado) {
         int reloj = salida;
-        int idVehiculo = ruta.getVehiculo().getId();
         TrayectoUnidad trayecto = new TrayectoUnidad(escenario, ruta.getVehiculo(), ruta.getOrigen().getUbicacion());
         for (Entrega entrega : ruta.getSecuencia()) {
             int tramo = trayecto.viajarA(entrega.getDestino(), reloj);
-            reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj,
-                    CalculadoraTiempos.minutosDeViaje(tramo, ruta.getVehiculo()));
+            reloj += CalculadoraTiempos.minutosDeViaje(tramo, ruta.getVehiculo());
             int holgura = entrega.getHoraLimite() - reloj;
             if (holgura < 0) {
                 resultado.registrarColapso(ColapsoLogistico.porEntregaTardia(entrega.getIdPedido(), salida,
@@ -1523,7 +1609,7 @@ public final class Orquestador {
                         salida, salida / 1440 + 1, ruta.getVehiculo().getTipo(),
                         entrega.getHoraLimite(), reloj, -holgura));
             }
-            reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj, escenario.getTiempoServicio());
+            reloj += escenario.getTiempoServicio();
             trayecto.salirEn(reloj);
         }
     }

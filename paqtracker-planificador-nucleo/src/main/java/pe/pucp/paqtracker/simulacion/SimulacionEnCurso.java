@@ -112,6 +112,7 @@ public final class SimulacionEnCurso {
         if (planificar && !debeDetenerse()) {
             orquestador.reposicionarVaradas(enRuta, instante, resultado);
         }
+        orquestador.enviarARefrigerio(cola, instante);
         detenida = debeDetenerse();
         ultimoInstante = instante;
         List<UnidadEnTransito> despachadas = new ArrayList<>();

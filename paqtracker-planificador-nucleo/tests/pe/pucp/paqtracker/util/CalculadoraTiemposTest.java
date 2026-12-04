@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class CalculadoraTiemposTest {
 
-    /** Salida que cruza el refrigerio de varias unidades, para ejercitar la pausa. */
+    /** Salida en plena ventana de refrigerio: la unidad no se detiene en el camino. */
     private static final int SALIDA_CON_REFRIGERIO = 600;
 
     @Test

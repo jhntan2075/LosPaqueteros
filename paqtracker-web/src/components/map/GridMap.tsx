@@ -3,6 +3,7 @@ import { ZoomIn, ZoomOut, Maximize2, MapIcon, ListFilter, X } from 'lucide-react
 import { ALMACENES, MALLA_ALTO_KM, MALLA_ANCHO_KM, TIPOS_UNIDAD, UNIDADES, type IdAlmacen } from '../../config/dominio';
 import { alertaStockBajo, NOMBRE_CARGA, NOMBRE_STOCK, NOMBRE_HOLGURA, SITUACION_UNIDAD, nombreAveria } from '../../config/glosario';
 import { useCerrarConEscape } from '../../hooks/useCerrarConEscape';
+import { cn } from '../../lib/clases';
 import { useTamanoElemento } from '../../hooks/useTamanoElemento';
 import { capitalizar, formatearMomento } from '../../lib/formato';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
@@ -931,6 +932,14 @@ function unidadesDePrevia(previa: ObjetoHover | null, destinos: DestinoMapa[], u
 /** Separación vertical (px) entre el símbolo de un almacén y cada averiada que está en él. */
 const DESPLAZAMIENTO_EN_ALMACEN_PX = 28;
 
+/** Alto de cada línea del tooltip (text-body-sm) y relleno vertical (py-1.5), para saber si cabe arriba. */
+const TOOLTIP_LINEA_PX = 16;
+const TOOLTIP_RELLENO_PX = 12;
+/** Espacio mínimo sobre el tooltip dentro del mapa; con menos, se abre debajo del objeto. */
+const TOOLTIP_MARGEN_PX = 8;
+/** Separación entre el objeto y un tooltip abierto debajo: libra el ícono o el pin. */
+const TOOLTIP_DEBAJO_PX = 16;
+
 /** Dónde está en la malla lo seleccionado, si se dibuja: la unidad, su destino o el almacén. */
 function posicionDeSeleccion(seleccion: ObjetoMapa | null, unidades: UnidadOperacion[], destinos: DestinoMapa[]): Coordenada | null {
   if (!seleccion) return null;
@@ -1065,11 +1074,19 @@ const TooltipObjeto: React.FC<
   const p = proyectar(vista, contenido.punto);
   const MEDIO_ANCHO = 90;
   const left = Math.min(Math.max(p.x, MEDIO_ANCHO + 8), lienzo.ancho - MEDIO_ANCHO - 8);
+  // Va sobre el objeto; si arriba no cabe (borde superior del mapa, bajo la franja), se abre debajo.
+  const lineas = 2 + [contenido.extra ?? []].flat().length;
+  const alto = TOOLTIP_RELLENO_PX + lineas * TOOLTIP_LINEA_PX;
+  const abajo = p.y - contenido.alzaPx - alto < TOOLTIP_MARGEN_PX;
   return (
     <div
       role="tooltip"
-      className="absolute z-20 pointer-events-none -translate-x-1/2 -translate-y-full bg-inverso text-sobre-inverso rounded-control px-2.5 py-1.5 shadow-overlay whitespace-nowrap"
-      style={{ left, top: p.y - contenido.alzaPx }}
+      data-lado={abajo ? 'abajo' : 'arriba'}
+      className={cn(
+        'absolute z-20 pointer-events-none -translate-x-1/2 bg-inverso text-sobre-inverso rounded-control px-2.5 py-1.5 shadow-overlay whitespace-nowrap',
+        !abajo && '-translate-y-full',
+      )}
+      style={{ left, top: abajo ? p.y + TOOLTIP_DEBAJO_PX : p.y - contenido.alzaPx }}
     >
       <p className="font-semibold text-body-sm tabular-nums">{contenido.titulo}</p>
       <p className="flex items-center gap-1.5 text-body-sm text-neutral-300 tabular-nums">

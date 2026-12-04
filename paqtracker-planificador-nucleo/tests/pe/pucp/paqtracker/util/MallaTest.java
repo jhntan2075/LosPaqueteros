@@ -168,8 +168,7 @@ class MallaTest {
             int pasoY = Integer.signum(b.getY() - a.getY());
             for (int x = a.getX() + pasoX, y = a.getY() + pasoY; ; x += pasoX, y += pasoY) {
                 kilometros++;
-                int instante = CalendarioTurnos.avanzarConPausa(vehiculo.getId(), salida,
-                        CalculadoraTiempos.minutosDeViaje(kilometros, vehiculo.getTipo()));
+                int instante = salida + CalculadoraTiempos.minutosDeViaje(kilometros, vehiculo.getTipo());
                 boolean bloqueado = bloqueo.estaVigente(instante)
                         && bloqueo.getNodosBloqueados().contains(Malla.codificar(x, y));
                 assertFalse(bloqueado, "pisa (" + x + "," + y + ") en el minuto " + instante);
@@ -216,41 +215,6 @@ class MallaTest {
 
         assertTrue(enBicicleta > 10, "la bicicleta deberia rodear, pero dio " + enBicicleta);
         assertEquals(10, enAuto);
-    }
-
-    @Test
-    void camino_bloqueoEmpiezaDuranteElRefrigerioSobreElNodo_tomaElRefrigerioFueraDelBloqueo() {
-        // Caso del 1-dic-2027: un auto del grupo 0 sale a las 01:30 y por el camino en L llega a (13,20) a las
-        // 02:00, justo al empezar su refrigerio; a las 02:20 se bloquea la fila y=20 entre x=10 y x=40.
-        Bloqueo fila = new Bloqueo(140, 316, Malla.nodosDeTramo(10, 20, 40, 20));
-        Malla malla = new Malla(List.of(fila));
-        Vehiculo auto = new Vehiculo(6, TipoVehiculo.AUTO, new Almacen(0, new Nodo(27, 14), true, 0));
-        Nodo origen = new Nodo(27, 14);
-        Nodo destino = new Nodo(13, 44);
-        int kilometrosAntesDelRefrigerio = 20;
-        int finDelRefrigerio = 180;
-
-        List<Nodo> nodos = expandir(malla.camino(origen, destino, 90, auto));
-
-        Nodo dondeCome = nodos.get(kilometrosAntesDelRefrigerio);
-        assertFalse(malla.estaBloqueado(dondeCome, finDelRefrigerio), "toma el refrigerio en " + dondeCome);
-        assertEquals(nodos.size() - 1, malla.distancia(origen, destino, 90, auto));
-    }
-
-    /** Todos los nodos del camino, kilometro a kilometro, a partir de sus vertices. */
-    private static List<Nodo> expandir(List<Nodo> vertices) {
-        List<Nodo> nodos = new ArrayList<>();
-        nodos.add(vertices.get(0));
-        for (int i = 1; i < vertices.size(); i++) {
-            Nodo actual = vertices.get(i - 1);
-            Nodo siguiente = vertices.get(i);
-            while (!actual.equals(siguiente)) {
-                actual = new Nodo(actual.getX() + Integer.signum(siguiente.getX() - actual.getX()),
-                        actual.getY() + Integer.signum(siguiente.getY() - actual.getY()));
-                nodos.add(actual);
-            }
-        }
-        return nodos;
     }
 
     @Test
