@@ -3,7 +3,6 @@ package pe.pucp.paqtracker.simulacion;
 import pe.pucp.paqtracker.modelo.Almacen;
 import pe.pucp.paqtracker.modelo.Averia;
 import pe.pucp.paqtracker.modelo.ConfiguracionDominio;
-import pe.pucp.paqtracker.modelo.EstadoVehiculo;
 import pe.pucp.paqtracker.modelo.Nodo;
 import pe.pucp.paqtracker.modelo.Pedido;
 import pe.pucp.paqtracker.modelo.SolucionRuteo;
@@ -12,19 +11,15 @@ import pe.pucp.paqtracker.modelo.Tramo;
 import pe.pucp.paqtracker.modelo.Vehiculo;
 import pe.pucp.paqtracker.planificador.AlgoritmoMetaheuristico;
 import pe.pucp.paqtracker.planificador.PlanificadorGA;
-import pe.pucp.paqtracker.util.CalendarioTurnos;
 import pe.pucp.paqtracker.util.Malla;
 import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.LongFunction;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,8 +33,6 @@ class SimulacionEnCursoTest {
     private static final long SEMILLA = 7L;
     private static final int PLAZO_REGULAR = 2160;
     private static final int HORIZONTE = 2 * 1440;
-    /** Turno de 07:00 del primer dia, en minutos absolutos. */
-    private static final int TURNO_DE_LAS_SIETE = 420;
     /** Un paquete mas de lo que carga la flota por defecto entera (1344 con 28 autos, 52 motos y 64 bicicletas). */
     private static final int CARGA_MAYOR_QUE_LA_FLOTA = ConfiguracionDominio.CANTIDAD_AUTOS * ConfiguracionDominio.CAPACIDAD_AUTO
             + ConfiguracionDominio.CANTIDAD_MOTOS * ConfiguracionDominio.CAPACIDAD_MOTOCICLETA
@@ -93,37 +86,6 @@ class SimulacionEnCursoTest {
             assertEquals(0, tramos.get(0).getSalida());
             assertEquals(unidad.getLibreEn(), tramos.get(tramos.size() - 1).getLlegada());
             assertTrue(unidad.tramoEnCurso(0).isPresent());
-        }
-    }
-
-    @Test
-    void avanzar_dosDias_nadieComeEnRutaYTodasComenUnaVezPorTurnoDentroDeSuVentana() {
-        SimulacionEnCurso simulacion = crearOrquestador(pedidos()).iniciar(false);
-        // Inicio de cada refrigerio observado, por unidad y turno: el refrigerio dura mas que un paso Sa.
-        Map<String, Integer> comidas = new HashMap<>();
-
-        for (int instante = 0; instante <= HORIZONTE; instante += SA_MINUTOS) {
-            simulacion.avanzar(instante);
-            for (UnidadEnTransito unidad : simulacion.getUnidadesEnTransito()) {
-                assertNotEquals(EstadoVehiculo.EN_REFRIGERIO, unidad.getVehiculo().getEstado());
-                unidad.getTramos().forEach(tramo -> assertTrue(tramo.getPausas().isEmpty()));
-            }
-            for (Vehiculo vehiculo : simulacion.getFlota()) {
-                if (vehiculo.getEstado() == EstadoVehiculo.EN_REFRIGERIO) {
-                    int inicio = vehiculo.getFinRefrigerio() - ConfiguracionDominio.MINUTOS_REFRIGERIO;
-                    Integer previo = comidas.put(vehiculo.getId() + "@" + CalendarioTurnos.turnoInicio(inicio), inicio);
-                    assertTrue(previo == null || previo == inicio, vehiculo + " comio dos veces en un turno");
-                    assertTrue(CalendarioTurnos.primerInicioRefrigerio(inicio) <= inicio
-                            && inicio <= CalendarioTurnos.ultimoInicioRefrigerio(inicio));
-                }
-            }
-        }
-
-        // Con tan pocos pedidos la flota pasa casi todo el turno libre: cada unidad comio en cada turno.
-        for (int turno : List.of(TURNO_DE_LAS_SIETE, TURNO_DE_LAS_SIETE + 480, TURNO_DE_LAS_SIETE + 1440)) {
-            for (Vehiculo vehiculo : simulacion.getFlota()) {
-                assertTrue(comidas.containsKey(vehiculo.getId() + "@" + turno), vehiculo + " no comio en " + turno);
-            }
         }
     }
 

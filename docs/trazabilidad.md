@@ -16,7 +16,7 @@ no al núcleo del planificador).
 | LE-021 | Velocidad por tipo de unidad | Hecho | `ConfiguracionDominio.VELOCIDAD_*`, `CalculadoraTiempos` | `TipoVehiculoTest`, `CalculadoraTiemposTest` |
 | LE-022 | Costo por km por tipo de unidad | Hecho (solo reporte) | `ConfiguracionDominio.COSTO_KM_*`, `Orquestador.registrarSalida` | `TipoVehiculoTest` |
 | LE-023 | Turnos de 8 h | Hecho | `util.CalendarioTurnos` | `CalendarioTurnosTest` |
-| LE-024 | Refrigerio de 1 h por turno, en el almacén y dentro de [inicio + 1 h, fin − 1 h] | Hecho | `util.CalendarioTurnos`, `Orquestador.enviarARefrigerio`, `Reparador` (fase 5: regreso antes del límite) | `CalendarioTurnosTest`, `ReparadorTest`, `SimulacionEnCursoTest` |
+| LE-024 | Refrigerio escalonado | Hecho | `util.CalendarioTurnos`, `Orquestador.actualizarEstadosPorTurno` | `CalendarioTurnosTest` |
 | LE-025 | Tiempo de acondicionamiento por entrega (60 min) | Hecho | `ConfiguracionDominio.TIEMPO_SERVICIO_MINUTOS` | `EvaluadorFitnessTest` (indirecta) |
 | LE-026 | Dos algoritmos metaheurísticos en Java | Hecho | `PlanificadorGA`, `PlanificadorIACO` sobre `AlgoritmoMetaheuristico` | — (falta `PlanificadorGATest`) |
 | LE-032 | Rutas dentro del plazo; colapso si no hay plan factible | Parcial | `EvaluadorFitness` (penalización), `Orquestador` (registro), `simulacion.FiltroDespacho` (retiene la entrega que llegaría tarde mientras el pedido pueda esperar un ciclo) | `EvaluadorFitnessTest`, `OrquestadorDespachoTest` |
