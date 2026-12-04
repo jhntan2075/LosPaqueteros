@@ -1,49 +1,31 @@
 package pe.pucp.paqtracker.util;
 
 import org.junit.jupiter.api.Test;
-import pe.pucp.paqtracker.modelo.Pausa;
-import java.util.List;
+import pe.pucp.paqtracker.modelo.ConfiguracionDominio;
+import pe.pucp.paqtracker.modelo.EstadoVehiculo;
+import pe.pucp.paqtracker.modelo.TipoVehiculo;
+import pe.pucp.paqtracker.modelo.Vehiculo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Pruebas unitarias de CalendarioTurnos. Verifican los limites de cada turno
- * (07:00, 15:00, 23:00, duracion 480 min), el escalonado del refrigerio por
- * grupo de unidad y que avanzarConPausa incluya el refrigerio cuando el tramo
- * lo cruza o cuando el instante de partida ya cae dentro de el.
+ * Pruebas unitarias de CalendarioTurnos. Verifican los limites de cada turno (07:00, 15:00, 23:00,
+ * duracion 480 min) y la ventana flexible del refrigerio: empieza entre una hora despues del inicio del
+ * turno y una hora antes de su fin, una vez por turno, y quien aun no comio tiene un limite de regreso.
  */
 class CalendarioTurnosTest {
 
-    private static final int GRUPO_CERO = 0;
-    private static final int GRUPO_DOS = 2;
-
-    @Test
-    void pausasAlAvanzar_cualquierTramo_sumanLoQueAvanzarConPausaAgregaALaLlegada() {
-        int[] duraciones = {1, 15, 59, 60, 61, 240, 470};
-        for (int id = 0; id < 8; id++) {
-            for (int instante = 0; instante < 2 * 1440; instante += 7) {
-                for (int duracion : duraciones) {
-                    int detenida = CalendarioTurnos.pausasAlAvanzar(id, instante, duracion).stream()
-                            .mapToInt(Pausa::duracion).sum();
-                    assertEquals(CalendarioTurnos.avanzarConPausa(id, instante, duracion),
-                            instante + duracion + detenida, "id " + id + " instante " + instante + " duracion " + duracion);
-                }
-            }
-        }
-    }
-
-    @Test
-    void pausasAlAvanzar_partidaEnPlenoRefrigerio_esperaHastaQueTermine() {
-        int inicio = CalendarioTurnos.refrigerioInicio(GRUPO_CERO, 500);
-
-        assertEquals(List.of(new Pausa(inicio + 10, inicio + 60)),
-                CalendarioTurnos.pausasAlAvanzar(GRUPO_CERO, inicio + 10, 30));
-    }
+    /** Turno de 07:00 a 15:00 del primer dia, en minutos absolutos. */
+    private static final int INICIO_TURNO = 420;
+    private static final int EN_EL_TURNO = 500;
+    private static final int PRIMER_INICIO = 480;
+    private static final int ULTIMO_INICIO = 840;
+    private static final int TURNO_SIGUIENTE = 900;
 
     @Test
     void turnoInicio_instanteEnMedioDeTurno_devuelveInicioDelTurnoVigente() {
-        assertEquals(420, CalendarioTurnos.turnoInicio(500));
+        assertEquals(INICIO_TURNO, CalendarioTurnos.turnoInicio(EN_EL_TURNO));
     }
 
     @Test
@@ -53,47 +35,64 @@ class CalendarioTurnosTest {
 
     @Test
     void turnoFin_turnoDeLasSiete_terminaOchoHorasDespues() {
-        assertEquals(900, CalendarioTurnos.turnoFin(500));
+        assertEquals(TURNO_SIGUIENTE, CalendarioTurnos.turnoFin(EN_EL_TURNO));
     }
 
     @Test
-    void refrigerioInicio_grupoCero_empiezaTresHorasDespuesDelTurno() {
-        assertEquals(600, CalendarioTurnos.refrigerioInicio(GRUPO_CERO, 500));
+    void ventanaRefrigerio_turnoDeLasSiete_vaDeLasOchoALasCatorce() {
+        assertEquals(PRIMER_INICIO, CalendarioTurnos.primerInicioRefrigerio(EN_EL_TURNO));
+        assertEquals(ULTIMO_INICIO, CalendarioTurnos.ultimoInicioRefrigerio(EN_EL_TURNO));
     }
 
     @Test
-    void refrigerioInicio_grupoDos_empiezaCincoHorasDespuesDelTurno() {
-        assertEquals(720, CalendarioTurnos.refrigerioInicio(GRUPO_DOS, 500));
+    void puedeTomarRefrigerio_unidadSinComer_soloDentroDeLaVentana() {
+        Vehiculo unidad = unidad();
+
+        assertFalse(CalendarioTurnos.puedeTomarRefrigerio(unidad, PRIMER_INICIO - 1));
+        assertTrue(CalendarioTurnos.puedeTomarRefrigerio(unidad, PRIMER_INICIO));
+        assertTrue(CalendarioTurnos.puedeTomarRefrigerio(unidad, ULTIMO_INICIO));
+        assertFalse(CalendarioTurnos.puedeTomarRefrigerio(unidad, ULTIMO_INICIO + 1));
     }
 
     @Test
-    void enRefrigerio_instanteDentroDeLaVentana_devuelveVerdadero() {
-        assertTrue(CalendarioTurnos.enRefrigerio(GRUPO_CERO, 650));
+    void puedeTomarRefrigerio_yaComioEnElTurno_noVuelveAComerHastaElTurnoSiguiente() {
+        Vehiculo unidad = unidad();
+        unidad.iniciarRefrigerio(600, INICIO_TURNO);
+
+        assertFalse(CalendarioTurnos.puedeTomarRefrigerio(unidad, 700));
+        assertTrue(CalendarioTurnos.puedeTomarRefrigerio(unidad, TURNO_SIGUIENTE + 60));
     }
 
     @Test
-    void enRefrigerio_instanteFueraDeLaVentana_devuelveFalso() {
-        assertFalse(CalendarioTurnos.enRefrigerio(GRUPO_CERO, 590));
+    void iniciarRefrigerio_unidadLibre_quedaEnRefrigerioUnaHora() {
+        Vehiculo unidad = unidad();
+        unidad.iniciarRefrigerio(600, INICIO_TURNO);
+
+        assertEquals(EstadoVehiculo.EN_REFRIGERIO, unidad.getEstado());
+        assertEquals(600 + ConfiguracionDominio.MINUTOS_REFRIGERIO, unidad.getFinRefrigerio());
     }
 
     @Test
-    void avanzarConPausa_tramoNoTocaRefrigerio_avanzaSoloLaDuracion() {
-        assertEquals(480, CalendarioTurnos.avanzarConPausa(GRUPO_CERO, 430, 50));
+    void limiteRegreso_unidadSinComer_esElUltimoInicioDelRefrigerio() {
+        assertEquals(ULTIMO_INICIO, CalendarioTurnos.limiteRegreso(unidad(), EN_EL_TURNO));
     }
 
     @Test
-    void avanzarConPausa_tramoCruzaInicioDelRefrigerio_incluyeLaPausaCompleta() {
-        assertEquals(680, CalendarioTurnos.avanzarConPausa(GRUPO_CERO, 580, 40));
+    void limiteRegreso_unidadQueYaComio_noTieneLimite() {
+        Vehiculo unidad = unidad();
+        unidad.iniciarRefrigerio(600, INICIO_TURNO);
+
+        assertEquals(CalendarioTurnos.SIN_LIMITE, CalendarioTurnos.limiteRegreso(unidad, 700));
     }
 
     @Test
-    void avanzarConPausa_instanteYaDentroDelRefrigerio_esperaAQueTermineAntesDeAvanzar() {
-        assertEquals(690, CalendarioTurnos.avanzarConPausa(GRUPO_CERO, 620, 30));
+    void limiteRegreso_ventanaYaPasada_noTieneLimite() {
+        assertEquals(CalendarioTurnos.SIN_LIMITE, CalendarioTurnos.limiteRegreso(unidad(), ULTIMO_INICIO + 1));
     }
 
     @Test
     void finDelSiguienteTurno_turnoDeLasSiete_terminaDieciseisHorasDespues() {
-        assertEquals(1380, CalendarioTurnos.finDelSiguienteTurno(500));
+        assertEquals(1380, CalendarioTurnos.finDelSiguienteTurno(EN_EL_TURNO));
     }
 
     @Test
@@ -109,5 +108,9 @@ class CalendarioTurnosTest {
     @Test
     void proximoTurnoDeLasTres_instanteDespuesDelTurno_avanzaAlDiaSiguiente() {
         assertEquals(2340, CalendarioTurnos.proximoTurnoDeLasTres(901));
+    }
+
+    private static Vehiculo unidad() {
+        return new Vehiculo(1, TipoVehiculo.AUTO, ConfiguracionDominio.crearAlmacenes().get(0));
     }
 }

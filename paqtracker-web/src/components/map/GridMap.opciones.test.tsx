@@ -27,6 +27,23 @@ const base = {
   onAbrirIncidencias: () => {},
 };
 
+describe('GridMap · tooltip', () => {
+  // #1001 existe en el escenario de la rúbrica; se dibuja donde diga el destino de la prueba.
+  const destinoEn = (y: number) => [{ pedido: '#1001', destino: { x: 35, y }, nivel: 'VERDE' as const, holgura: '8 h', unidad: 'A-01' }];
+  const ladoDelTooltip = (y: number) => {
+    const { container } = renderConDatos(<GridMap {...base} destinos={destinoEn(y)} acotada />);
+    fireEvent.pointerMove(objetoMapa(container, 'pedido:#1001')!);
+    return screen.getByRole('tooltip').getAttribute('data-lado');
+  };
+
+  it('en el borde superior del mapa se abre debajo del objeto, para no quedar bajo la franja', () => {
+    expect(ladoDelTooltip(50)).toBe('abajo');
+  });
+  it('con espacio arriba se abre sobre el objeto', () => {
+    expect(ladoDelTooltip(25)).toBe('arriba');
+  });
+});
+
 describe('GridMap · opciones de Operación', () => {
   it('por defecto conserva los indicadores sobre el mapa (Simulación)', () => {
     renderConDatos(<GridMap {...base} />);

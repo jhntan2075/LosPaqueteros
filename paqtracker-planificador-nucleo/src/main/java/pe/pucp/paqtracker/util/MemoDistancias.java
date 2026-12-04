@@ -4,8 +4,8 @@ import java.util.Arrays;
 
 /**
  * Tabla de distancias ya calculadas por una {@link Malla}. La distancia que recorre una unidad en un
- * tramo depende solo del nodo de origen, el de destino, el minuto de salida, la velocidad de la unidad
- * y su grupo de refrigerio, y el planificador repite la misma consulta miles de veces por ciclo al
+ * tramo depende solo del nodo de origen, el de destino, el minuto de salida y la velocidad de la
+ * unidad, y el planificador repite la misma consulta miles de veces por ciclo al
  * evaluar rutas que comparten tramos. Guardar el resultado evita recalcularlo sin cambiar su valor.
  *
  * Es una tabla de mapeo directo de tamano fijo: dos consultas distintas que caen en la misma posicion
@@ -32,7 +32,6 @@ final class MemoDistancias {
     private static final int BITS_NODO = 12;
     private static final int BITS_SALIDA = 24;
     private static final int BITS_VELOCIDAD = 8;
-    private static final int BITS_GRUPO = 2;
 
     private long[] claves;
     private int[] valores;
@@ -45,19 +44,17 @@ final class MemoDistancias {
      * @param indiceDestino indice lineal del nodo de destino
      * @param salida        minuto absoluto de salida
      * @param velocidad     velocidad de la unidad, en km/h
-     * @param grupo         grupo de refrigerio de la unidad
      * @return clave de la consulta, o SIN_CLAVE si no se puede guardar
      */
-    static long clave(int indiceOrigen, int indiceDestino, int salida, int velocidad, int grupo) {
+    static long clave(int indiceOrigen, int indiceDestino, int salida, int velocidad) {
         if (!cabe(indiceOrigen, BITS_NODO) || !cabe(indiceDestino, BITS_NODO) || !cabe(salida, BITS_SALIDA)
-                || !cabe(velocidad, BITS_VELOCIDAD) || !cabe(grupo, BITS_GRUPO)) {
+                || !cabe(velocidad, BITS_VELOCIDAD)) {
             return SIN_CLAVE;
         }
         long clave = indiceOrigen;
         clave = (clave << BITS_NODO) | indiceDestino;
         clave = (clave << BITS_SALIDA) | salida;
-        clave = (clave << BITS_VELOCIDAD) | velocidad;
-        return (clave << BITS_GRUPO) | grupo;
+        return (clave << BITS_VELOCIDAD) | velocidad;
     }
 
     /**

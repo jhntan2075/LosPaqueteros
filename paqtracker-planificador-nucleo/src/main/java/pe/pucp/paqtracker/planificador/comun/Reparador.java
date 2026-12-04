@@ -20,17 +20,18 @@ import java.util.Set;
 
 /**
  * Garantiza las restricciones duras de una solucion antes de evaluarla, en
- * cuatro fases: capacidad de la unidad, stock del almacen de salida, validez
- * del almacen de destino y reordenamiento por plazo. Las tres primeras siempre
- * son reparables (se mueve una entrega o se cambia el almacen), por lo que no
- * aparecen en la funcion de fitness. La cuarta se aplica de forma condicional.
+ * cinco fases: capacidad de la unidad, stock del almacen de salida, validez
+ * del almacen de destino, reordenamiento por plazo y regreso a tiempo para el
+ * refrigerio. Capacidad, stock, destino y refrigerio siempre son reparables
+ * (se mueve una entrega o se cambia el almacen), por lo que no aparecen en la
+ * funcion de fitness. El reordenamiento se aplica de forma condicional.
  *
  * No hay una fase de cierre de turno: ante un cambio de turno el conductor
  * alcanza a la unidad en el punto en que se encuentre, con tiempo de relevo
  * despreciable, asi que una ruta puede cruzar el cambio de turno sin volver a
- * un almacen. El refrigerio si detiene la unidad (ver
- * {@link pe.pucp.paqtracker.util.CalendarioTurnos}), pero es una restriccion
- * de tiempo, no de cierre de ruta, y ya la aplica {@link CalculadoraTiempos}.
+ * un almacen. El refrigerio, en cambio, se toma en un almacen: una unidad que
+ * aun no comio debe volver antes del ultimo inicio posible de su refrigerio
+ * (ver {@link CalendarioTurnos#limiteRegreso}).
  *
  * Este bloque es compartido por todos los algoritmos metaheuristicos y no debe
  * duplicarse ni modificarse localmente.
@@ -47,7 +48,7 @@ public final class Reparador {
     }
 
     /**
-     * Repara la solucion aplicando las cuatro fases en orden.
+     * Repara la solucion aplicando las cinco fases en orden.
      *
      * @param solucion solucion a reparar en el lugar
      */
@@ -56,7 +57,33 @@ public final class Reparador {
         repararStockOrigen(solucion);
         repararDestino(solucion);
         repararPlazoCondicional(solucion);
+        repararRefrigerio(solucion);
         solucion.getRutas().removeIf(ruta -> ruta.getSecuencia().isEmpty());
+    }
+
+    /**
+     * Fase 5: una unidad que aun no comio en su turno debe estar de vuelta en un almacen antes del
+     * ultimo inicio posible de su refrigerio (LE-024). Mientras su ruta vuelva tarde, se le quita la
+     * entrega mas lejana, que pasa a la cola de espera: reubicarla en otra ruta podria romper el
+     * limite de esa otra, ya revisada. Va al final porque el destino y el orden cambian el regreso.
+     *
+     * @param solucion solucion a reparar
+     */
+    private void repararRefrigerio(SolucionRuteo solucion) {
+        int salida = escenario.getInstanteActual();
+        for (Ruta ruta : solucion.getRutas()) {
+            int limite = CalendarioTurnos.limiteRegreso(ruta.getVehiculo(), salida);
+            if (limite == CalendarioTurnos.SIN_LIMITE) {
+                continue;
+            }
+            while (!ruta.getSecuencia().isEmpty() && regreso(ruta, salida) > limite) {
+                solucion.getEspera().add(extraerMasLejana(ruta));
+            }
+        }
+    }
+
+    private int regreso(Ruta ruta, int salida) {
+        return CalculadoraTiempos.recorrer(escenario, ruta, salida)[CalculadoraTiempos.INDICE_FIN];
     }
 
     /**
@@ -303,16 +330,14 @@ public final class Reparador {
     private int contarIncumplimientos(List<Entrega> secuencia, Ruta ruta) {
         TrayectoUnidad trayecto = new TrayectoUnidad(escenario, ruta.getVehiculo(), ruta.getOrigen().getUbicacion());
         int reloj = escenario.getInstanteActual();
-        int idVehiculo = ruta.getVehiculo().getId();
         int incumplimientos = 0;
         for (Entrega entrega : secuencia) {
             int tramo = trayecto.viajarA(entrega.getDestino(), reloj);
-            reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj,
-                    CalculadoraTiempos.minutosDeViaje(tramo, ruta.getVehiculo()));
+            reloj += CalculadoraTiempos.minutosDeViaje(tramo, ruta.getVehiculo());
             if (reloj > entrega.getHoraLimite()) {
                 incumplimientos++;
             }
-            reloj = CalendarioTurnos.avanzarConPausa(idVehiculo, reloj, escenario.getTiempoServicio());
+            reloj += escenario.getTiempoServicio();
             trayecto.salirEn(reloj);
         }
         return incumplimientos;
