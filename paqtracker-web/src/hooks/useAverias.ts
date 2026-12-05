@@ -2,10 +2,10 @@ import { createContext, useContext } from 'react';
 import type { RespuestaRegistroAveriaApi } from '../types/api';
 import type { DatosOperacion } from '../types/operacion';
 
-// CU-13 Registrar avería. La API responde 202 y la programa para el siguiente minuto que procesa el motor
-// (instanteMs): hasta entonces la unidad no figura averiada, y en el día a día, con reloj real, eso puede
-// tardar unos minutos. ProveedorAverias recuerda el registro para mostrarla "aplicándose" mientras tanto;
-// vive en un proveedor para sobrevivir a que se cierre el panel o se cambie de pestaña.
+// CU-13 Registrar avería. Una avería "ahora" la aplica la API en el mismo registro: la unidad figura averiada
+// en la siguiente instantánea. Una programada para más tarde (instanteMs) espera hasta ese instante y, mientras
+// tanto, la unidad no figura averiada. ProveedorAverias recuerda el registro para mostrarla "aplicándose" en ese
+// intervalo y poder deshacerla; vive en un proveedor para sobrevivir a que se cierre el panel o se cambie de pestaña.
 
 /** Margen simulado tras el instante programado: si para entonces no figura averiada, deja de mostrarse. */
 const MARGEN_PENDIENTE_MS = 5 * 60_000;

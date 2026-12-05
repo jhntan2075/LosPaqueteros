@@ -279,15 +279,15 @@ describe('DialogoRegistrarAveria', () => {
     expect(onCerrar).toHaveBeenCalledTimes(2);
   });
 
-  it('en una simulación en curso avisa que el reloj sigue y que se aplica en segundos', () => {
+  it('en una simulación en curso avisa que el reloj sigue y que se aplica de inmediato', () => {
     montar();
     expect(screen.getByText(/La simulación sigue corriendo mientras eliges/)).toBeTruthy();
-    expect(screen.getByText(/del reloj de la simulación y se aplica en unos segundos/)).toBeTruthy();
+    expect(screen.getByText(/del reloj de la simulación y se aplica de inmediato/)).toBeTruthy();
   });
 
-  it('en la operación día a día dice que se aplica en los próximos minutos', () => {
+  it('en la operación día a día dice que se aplica de inmediato', () => {
     montar({ datos: datosOperacion({ unidades, tipoEscenario: 'DIA_A_DIA' }) });
     expect(screen.queryByText(/La simulación sigue corriendo/)).toBeNull();
-    expect(screen.getByText(/y se aplica en los próximos minutos/)).toBeTruthy();
+    expect(screen.getByText(/y se aplica de inmediato/)).toBeTruthy();
   });
 });

@@ -22,6 +22,7 @@ import java.time.ZoneId;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Averias en el dia a dia: el motor se llama dia-a-dia, pero su fila en la base es la del mes (dia-a-dia-AAAAMM), y la
@@ -52,19 +53,39 @@ class IntegracionAveriasDiaADiaTest {
     @Autowired
     private RepositorioAveria repositorio;
 
+    @Autowired
+    private ServicioEjecucion servicioEjecucion;
+
     @Test
     void registrarYCancelar_enElDiaADia_guardaLaAveriaEnLaFilaDelMes() {
         casoUsoDiaADia.ejecutar();
 
         RespuestaRegistroAveria respuesta = registrar.ejecutar(ServicioEjecucion.ID_DIA_A_DIA,
-                new SolicitudRegistroAveria("A-01", 1, null));
+                new SolicitudRegistroAveria("A-01", 1, AHORA.plusSeconds(2 * 3600).toEpochMilli()));
         cancelar.ejecutar(ServicioEjecucion.ID_DIA_A_DIA, respuesta.id());
         controlar.ejecutar(ServicioEjecucion.ID_DIA_A_DIA, CasoUsoControlarEjecucion.Accion.DETENER);
 
         assertEquals(ServicioEjecucion.ID_DIA_A_DIA, respuesta.ejecucionId(), "la web sigue viendo el id en memoria");
-        List<AveriaRegistrada> guardadas = repositorio.listarPorEjecucion(FILA_DEL_MES);
+        // La fila del mes la comparten las dos pruebas: se mira solo la avería de esta.
+        List<AveriaRegistrada> guardadas = repositorio.listarPorEjecucion(FILA_DEL_MES).stream()
+                .filter(guardada -> guardada.id().equals(respuesta.id())).toList();
         assertEquals(1, guardadas.size());
         assertNotNull(guardadas.get(0).canceladaEn());
+    }
+
+    @Test
+    void registrarAhora_enElDiaADia_dejaLaUnidadAveriadaDeInmediato() {
+        casoUsoDiaADia.ejecutar();
+
+        RespuestaRegistroAveria respuesta = registrar.ejecutar(ServicioEjecucion.ID_DIA_A_DIA,
+                new SolicitudRegistroAveria("A-02", 2, null));
+        boolean averiada = servicioEjecucion.instantanea(ServicioEjecucion.ID_DIA_A_DIA).unidades().stream()
+                .anyMatch(unidad -> unidad.codigo().equals("A-02") && "AVERIADA".equals(unidad.estado()));
+        controlar.ejecutar(ServicioEjecucion.ID_DIA_A_DIA, CasoUsoControlarEjecucion.Accion.DETENER);
+
+        assertEquals(1, repositorio.listarPorEjecucion(FILA_DEL_MES).stream()
+                .filter(guardada -> guardada.id().equals(respuesta.id())).count());
+        assertTrue(averiada, "la unidad figura averiada en cuanto se registra, sin esperar al siguiente salto");
     }
 
     /** Reloj real detenido el 15 de junio de 2026 a las 10:00 de Lima. */

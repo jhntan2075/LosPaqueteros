@@ -4,6 +4,15 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Averías: la de «ahora» se aplica al registrarla
+
+- Antes, una avería registrada para «ahora» quedaba en la agenda del motor hasta su siguiente salto Sc (o hasta el
+  minuto siguiente si un paso ya había caído en el actual), y el diálogo avisaba «se aplica en los próximos minutos».
+  Ahora `MotorEjecucion.programarAveria` la aplica en el mismo registro, como un pedido nuevo: la unidad figura
+  averiada en la instantánea que se difunde y su carga queda reparada, sin replanificar la cola.
+- Las programadas para un instante futuro, o registradas con la ejecución pausada, siguen esperando en la agenda y
+  se pueden deshacer. Una avería de «ahora» ya no se puede deshacer, porque se aplicó al registrarla.
+
 ### Se elimina la pestaña Métricas
 
 - Cuatro de sus cinco bloques repetían lo que ya muestra Operación (cumplimiento, unidades en ruta, flota por tipo,
