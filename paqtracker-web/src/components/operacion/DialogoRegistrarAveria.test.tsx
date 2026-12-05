@@ -87,6 +87,29 @@ describe('DialogoRegistrarAveria', () => {
     expect(screen.getByText('Elige la unidad y el tipo de avería.')).toBeTruthy();
   });
 
+  it('en la lista, las unidades en ruta van antes que las que hacen su refrigerio, aunque su código sea menor', () => {
+    const conRefrigerio = datosOperacion({
+      unidades: [
+        unidadApi({ id: 7, codigo: 'A-00', estado: 'EN_REFRIGERIO' }),
+        unidadApi({ id: 8, codigo: 'M-09', tipo: 'MOTO', estado: 'EN_RUTA', paradas: [parada('#9')] }),
+        unidadApi({ id: 9, codigo: 'A-05', estado: 'DISPONIBLE_EN_ALMACEN' }),
+      ],
+    });
+    montar({ datos: conRefrigerio });
+    fireEvent.click(combobox());
+
+    const fuera = within(screen.getByRole('group', { name: 'Fuera del almacén' })).getAllByRole('option');
+    expect(fuera.map((o) => o.textContent?.slice(0, 4))).toEqual(['M-09', 'A-00']);
+    const grupos = within(screen.getByRole('listbox')).getAllByRole('group').map((g) => g.getAttribute('aria-label'));
+    expect(grupos).toEqual(['Fuera del almacén', 'En el almacén']);
+  });
+
+  it('el campo de unidad no dibuja un segundo marco de foco dentro del suyo', () => {
+    montar();
+
+    expect(combobox().className).toContain('focus-visible:outline-none');
+  });
+
   it('la lista agrupa por disponibilidad y no deja elegir las unidades ya averiadas o con avería pendiente', () => {
     montar({ pendientes: { 'ej-1:A-02': respuesta } });
     fireEvent.click(combobox());
