@@ -293,7 +293,7 @@ export const DialogoRegistrarAveria: React.FC<DialogoRegistrarAveriaProps> = ({ 
             ) : (
               <>
                 Se registra a las <span className="tabular-nums">{formatearHora(datos.reloj)}</span>
-                {enSimulacion ? ' del reloj de la simulación y se aplica en unos segundos.' : ' y se aplica en los próximos minutos.'}
+                {enSimulacion ? ' del reloj de la simulación' : ''} y se aplica de inmediato: la unidad pasa a averiada al confirmar.
               </>
             )}
           </p>

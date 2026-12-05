@@ -498,7 +498,7 @@ class MotorEjecucionTest {
     }
 
     @Test
-    void programarAveria_ejecucionEnCurso_laEncolaYLaAplicaRecienEnElSiguienteTick() {
+    void programarAveria_ahoraConLaEjecucionEnCurso_laAplicaDeInmediatoSinEsperarAlSiguienteTick() {
         MotorEjecucion motor = crearMotor(List.of(), false);
         motor.preparar();
         motor.iniciar();
@@ -511,12 +511,8 @@ class MotorEjecucionTest {
         assertEquals(2, programada.tipo());
         assertEquals(INICIO.plusMinutes(70).toInstant().toEpochMilli(), programada.instanteMs());
         assertEquals(INICIO.plusMinutes(70 + 240).toInstant().toEpochMilli(), programada.trasladoCentralMs());
-        assertEquals("DISPONIBLE_EN_ALMACEN", unidad(motor, "A-01").estado());
-        assertFalse(hayEvento("UNIDAD_AVERIADA"));
-
-        motor.procesarTickAhora();
-
         assertEquals("AVERIADA", unidad(motor, "A-01").estado());
+        assertTrue(hayEvento("UNIDAD_AVERIADA"));
         assertEquals(1, motor.getUltimaInstantanea().indicadores().unidadesAveriadas());
         Map<String, Object> detalle = detalleDe("UNIDAD_AVERIADA");
         assertEquals("A-01", detalle.get("unidad"));
@@ -713,11 +709,46 @@ class MotorEjecucionTest {
     }
 
     @Test
+    void programarAveria_ahoraTrasReplanificarEnElMismoMinuto_tambienSeAplicaDeInmediato() {
+        MotorEjecucion motor = crearMotor(List.of(), false);
+        motor.preparar();
+        motor.iniciar();
+        pared.avanzar(Duration.ofSeconds(70));
+        motor.procesarTickAhora();
+        // El pedido corre un paso en este minuto: la avería ya no puede caer en el mismo, sino en el siguiente.
+        motor.registrarPedido(new SolicitudPedidoEnVivo(35, 20, 3, PLAZO_REGULAR));
+
+        motor.programarAveria(new SolicitudAveriaEnVivo("A-01", TipoAveria.TIPO_2));
+
+        assertEquals("AVERIADA", unidad(motor, "A-01").estado());
+        assertEquals(1, motor.getUltimaInstantanea().indicadores().unidadesAveriadas());
+    }
+
+    @Test
+    void programarAveria_instanteFuturo_esperaEnLaAgendaYSeAplicaAlLlegar() {
+        MotorEjecucion motor = crearMotor(List.of(), false);
+        motor.preparar();
+        motor.iniciar();
+        pared.avanzar(Duration.ofSeconds(70));
+        motor.procesarTickAhora();
+
+        motor.programarAveria(new SolicitudAveriaEnVivo("A-01", TipoAveria.TIPO_2,
+                INICIO.plusMinutes(75).toInstant().toEpochMilli()));
+
+        assertEquals("DISPONIBLE_EN_ALMACEN", unidad(motor, "A-01").estado());
+        assertFalse(hayEvento("UNIDAD_AVERIADA"));
+        pared.avanzar(Duration.ofSeconds(6));
+        motor.procesarTickAhora();
+        assertEquals("AVERIADA", unidad(motor, "A-01").estado());
+    }
+
+    @Test
     void cancelarAveria_averiaProgramada_laRetiraYLaUnidadAdmiteOtra() {
         MotorEjecucion motor = crearMotor(List.of(), false);
         motor.preparar();
         motor.iniciar();
-        motor.programarAveria(new SolicitudAveriaEnVivo("A-01", TipoAveria.TIPO_3));
+        motor.programarAveria(new SolicitudAveriaEnVivo("A-01", TipoAveria.TIPO_3,
+                INICIO.plusMinutes(120).toInstant().toEpochMilli()));
 
         motor.cancelarAveria("A-01");
         pared.avanzar(Duration.ofSeconds(10));

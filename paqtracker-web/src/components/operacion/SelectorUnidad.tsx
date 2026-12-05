@@ -42,6 +42,10 @@ const coincide = (u: UnidadOperacion, consulta: string) => {
 
 const porCodigo = (a: UnidadOperacion, b: UnidadOperacion) => a.codigo.localeCompare(b.codigo);
 
+/** Entre las que están fuera del almacén, primero las que van en ruta y después las que hacen su refrigerio. */
+const porRuta = (a: UnidadOperacion, b: UnidadOperacion) =>
+  Number(b.estado === 'EN_RUTA') - Number(a.estado === 'EN_RUTA') || porCodigo(a, b);
+
 export const SelectorUnidad = forwardRef<HTMLInputElement, SelectorUnidadProps>(function SelectorUnidad(
   { unidades, valor, onCambiar, esBloqueada, reloj },
   ref,
@@ -63,7 +67,7 @@ export const SelectorUnidad = forwardRef<HTMLInputElement, SelectorUnidadProps>(
     return [
       {
         titulo: 'Fuera del almacén',
-        unidades: libres.filter((u) => u.estado === 'EN_RUTA' || u.estado === 'EN_REFRIGERIO').sort(porCodigo),
+        unidades: libres.filter((u) => u.estado === 'EN_RUTA' || u.estado === 'EN_REFRIGERIO').sort(porRuta),
         bloqueado: false,
       },
       { titulo: 'En el almacén', unidades: libres.filter((u) => u.estado === 'DISPONIBLE' || u.estado === 'FUERA_DE_TURNO').sort(porCodigo), bloqueado: false },
@@ -160,7 +164,9 @@ export const SelectorUnidad = forwardRef<HTMLInputElement, SelectorUnidadProps>(
           onClick={() => setAbierta(true)}
           onBlur={() => setAbierta(false)}
           onKeyDown={alPresionar}
-          className="flex-1 min-w-0 bg-transparent outline-none text-body text-neutral-900 tabular-nums placeholder:text-neutral-400"
+          // focus-visible:outline-none: la regla global de foco (index.css) pondría un segundo marco dentro del campo,
+          // que ya marca el foco con su borde y su aro.
+          className="flex-1 min-w-0 bg-transparent outline-none focus-visible:outline-none text-body text-neutral-900 tabular-nums placeholder:text-neutral-400"
         />
         <ChevronDown className={`size-4 text-neutral-600 shrink-0 transition-transform ${abierta ? 'rotate-180' : ''}`} aria-hidden="true" />
       </div>

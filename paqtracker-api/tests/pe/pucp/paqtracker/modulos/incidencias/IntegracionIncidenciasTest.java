@@ -113,8 +113,12 @@ class IntegracionIncidenciasTest {
         RestClient cliente = cliente();
         String id = crear(cliente, "SIMULACION_PERIODO");
         cliente.post().uri("/api/ejecuciones/{id}/iniciar", id).retrieve().toBodilessEntity();
+        // Solo una avería programada se puede deshacer: la de "ahora" se aplica en el mismo registro.
+        long instanteAhora = ((Number) ((Map<?, ?>) cliente.get().uri("/api/ejecuciones/{id}/averias/estimacion", id)
+                .retrieve().body(List.class).get(0)).get("instanteMs")).longValue();
         Map<?, ?> registrada = cliente.post().uri("/api/ejecuciones/{id}/averias", id)
-                .contentType(MediaType.APPLICATION_JSON).body(Map.of("unidad", "A-01", "tipo", 3))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("unidad", "A-01", "tipo", 3, "instanteMs", instanteAhora + 2 * 60 * 60_000L))
                 .retrieve().body(Map.class);
         long averiaId = ((Number) registrada.get("id")).longValue();
 

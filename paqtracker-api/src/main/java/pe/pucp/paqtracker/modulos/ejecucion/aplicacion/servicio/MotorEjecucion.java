@@ -395,9 +395,11 @@ public final class MotorEjecucion {
 
     /**
      * Registra una averia en el instante actual del reloj o en uno futuro (CU-13, B07-B09). Valida la
-     * averia contra el estado de la ejecucion y la encola en la agenda, sin tocar la simulacion: el motor la
-     * aplica en el primer salto Sc que alcanza su instante y en ese momento repara su carga (trasvase o
-     * respaldo), sin replanificar la cola. Mientras no se aplica, se puede cancelar.
+     * averia contra el estado de la ejecucion y la encola en la agenda. Si es para "ahora" y la ejecucion corre,
+     * se aplica de inmediato, en este mismo registro, como un pedido nuevo: la unidad ya figura averiada en la
+     * instantanea que se difunde y su carga queda reparada (trasvase o respaldo), sin replanificar la cola. Si
+     * es para un instante futuro, o la ejecucion esta pausada, espera en la agenda: el motor la aplica en el
+     * primer salto Sc que alcanza su instante y mientras tanto se puede cancelar.
      *
      * @param solicitud unidad, tipo e instante opcional de la averia
      * @return averia programada, con su instante y su reincorporacion estimada
@@ -424,6 +426,9 @@ public final class MotorEjecucion {
             int instante = instanteSolicitado(solicitud.instanteMs());
             agenda.encolar(new GestorEventos.EventoAveria(idVehiculo, solicitud.tipo(), instante));
             Averia averia = new Averia(instante, idVehiculo, solicitud.tipo(), simulacion.getDuracionesAveria());
+            if (solicitud.instanteMs() == null && estado == EstadoEjecucion.EN_CURSO) {
+                aplicarAveriaAhora(instante);
+            }
             return new AveriaProgramada(configuracion.id(), codigo, solicitud.tipo().getNumero(),
                     lineaTiempo.aMilisegundos(instante),
                     lineaTiempo.aMilisegundos(averia.getInstanteReincorporacion()),
@@ -587,6 +592,18 @@ public final class MotorEjecucion {
         while (siguientePaso <= instantePaso) {
             siguientePaso += configuracion.saMinutos();
         }
+    }
+
+    /**
+     * Aplica ya las averias que vencen en el instante dado, sin esperar al siguiente salto Sc, y difunde el
+     * resultado. Si el ultimo paso ya cayo en el minuto visible, el instante es el siguiente (un paso no puede
+     * repetir el suyo), por eso se entrega la agenda hasta ese instante y no solo hasta el reloj.
+     *
+     * @param instante minuto simulado de la averia recien registrada
+     */
+    private void aplicarAveriaAhora(int instante) {
+        aplicarEventosAgendados(Math.max(minutoVisible(), instante));
+        difundirEstado();
     }
 
     /**
