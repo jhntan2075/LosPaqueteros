@@ -4,6 +4,11 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Bitácora sin replanificaciones vacías (web)
+
+- La bitácora de Operación ya no muestra las replanificaciones que no hicieron salir a ninguna unidad
+  ("0 unidades despachadas"). El planificador sigue corriendo igual; solo se ocultan esas entradas en la web.
+
 ### Día a día: las unidades ya no aparecen en otro almacén antes de salir
 
 - Causa (prueba OpeDiaDia): cada pedido registrado en un minuto que ya tuvo su paso se planificaba en el acto en
