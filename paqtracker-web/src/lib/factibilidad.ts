@@ -7,10 +7,12 @@ import {
   TIPOS_UNIDAD,
   UNIDADES,
   type AlmacenDominio,
+  type IdAlmacen,
   type PlazoHoras,
   type TipoUnidad,
 } from '../config/dominio';
 import type { Coordenada } from '../types/domain';
+import type { AlmacenOperacion, UnidadOperacion } from '../types/operacion';
 import type { NivelHolgura } from '../types/pedidos';
 import { capitalizar, unirAlternativas } from './formato';
 
@@ -42,11 +44,35 @@ export const coordenadaValida = ({ x, y }: Coordenada) =>
 
 const minutosDeViaje = (km: number, tipo: TipoUnidad) => (km / UNIDADES[tipo].velocidadKmH) * 60;
 
-export function evaluarFactibilidad(destino: Coordenada, cantidad: number, plazoHoras: PlazoHoras): EvaluacionFactibilidad {
+const ALMACEN_CENTRAL: IdAlmacen = 'CENTRAL';
+
+/**
+ * Almacenes de los que hoy puede salir una unidad: los que tienen alguna libre y, si son intermedios,
+ * stock para cargarla. Toda la flota arranca en el central, así que al inicio solo sale de ahí.
+ */
+export function almacenesDeSalida(flota: UnidadOperacion[], almacenes: AlmacenOperacion[]): IdAlmacen[] {
+  const conUnidadLibre = new Set(flota.filter((unidad) => unidad.estado === 'DISPONIBLE').map((unidad) => unidad.origen));
+  return ALMACENES.map((almacen) => almacen.id).filter((id) => {
+    const stock = almacenes.find((almacen) => almacen.id === id)?.stock;
+    return conUnidadLibre.has(id) && (stock === null || stock === undefined || stock > 0);
+  });
+}
+
+/**
+ * @param salidas almacenes con una unidad que puede salir (ver {@link almacenesDeSalida}); el origen es el más
+ *                cercano de ellos. Sin ninguno, el central: es al que vuelve la flota y nunca se queda sin stock.
+ */
+export function evaluarFactibilidad(
+  destino: Coordenada,
+  cantidad: number,
+  plazoHoras: PlazoHoras,
+  salidas: IdAlmacen[] = [ALMACEN_CENTRAL],
+): EvaluacionFactibilidad {
   const distancias = ALMACENES.map((almacen) => ({ almacen, km: distanciaManhattan(almacen.ubicacion, destino) })).sort(
     (a, b) => a.km - b.km,
   );
-  const origen = distancias[0];
+  const posibles = salidas.length > 0 ? salidas : [ALMACEN_CENTRAL];
+  const origen = distancias.find((distancia) => posibles.includes(distancia.almacen.id)) ?? distancias[0];
   const plazoMinutos = plazoHoras * 60;
 
   const llegan = TIPOS_UNIDAD.filter((tipo) => minutosDeViaje(origen.km, tipo) + TIEMPO_SERVICIO_MINUTOS <= plazoMinutos);

@@ -11,6 +11,9 @@ import pe.pucp.paqtracker.comun.excepcion.SolicitudInvalidaException;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso.CasoUsoControlarEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso.CasoUsoEjecutarDiaADia;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.HitoPedido;
+import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.Coordenada;
+import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.UnidadEnMapa;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.RegistroEjecuciones;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.ServicioEjecucion;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoConsultarDetallePedido;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoConsultarPedidos;
@@ -41,6 +44,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class IntegracionPedidosTest {
 
     private static final String PREFIJO_CODIGO = "P-";
+    private static final Coordenada ALMACEN_CENTRAL = new Coordenada(27, 14);
+    private static final long MINUTOS_EN_RUTA = 30;
+
+    @Autowired
+    private RegistroEjecuciones registro;
 
     @Autowired
     private RepositorioPedido repositorio;
@@ -105,6 +113,22 @@ class IntegracionPedidosTest {
         List<RespuestaPedido> pedidos = casoUsoConsultar.ejecutar(ServicioEjecucion.ID_DIA_A_DIA);
         assertTrue(pedidos.stream().anyMatch(pedido -> antes.pedido().codigo().equals(pedido.codigo())
                 && "Antes del reinicio".equals(pedido.cliente())));
+    }
+
+    @Test
+    void ejecutarDiaADia_trasReiniciarConUnidadesEnRuta_todaLaFlotaArrancaEnElAlmacenCentral() {
+        casoUsoDiaADia.ejecutar();
+        reloj.avanzar(Duration.ofMinutes(1));
+        casoUsoRegistrar.ejecutar(new SolicitudRegistroPedido("Antes del despliegue", 60, 45, 3, 36));
+        reloj.avanzar(Duration.ofMinutes(MINUTOS_EN_RUTA));
+        casoUsoControlar.ejecutar(ServicioEjecucion.ID_DIA_A_DIA, CasoUsoControlarEjecucion.Accion.DETENER);
+
+        casoUsoDiaADia.ejecutar();
+
+        List<UnidadEnMapa> flota = registro.obtener(ServicioEjecucion.ID_DIA_A_DIA).getUltimaInstantanea()
+                .unidades();
+        assertTrue(flota.stream().allMatch(unidad -> ALMACEN_CENTRAL.equals(unidad.ubicacionActual())),
+                "cada despliegue del dia a dia arranca con toda la flota en el central");
     }
 
     @Test
