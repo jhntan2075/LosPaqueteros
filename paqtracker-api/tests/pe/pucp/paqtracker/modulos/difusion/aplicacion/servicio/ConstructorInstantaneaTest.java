@@ -77,6 +77,32 @@ class ConstructorInstantaneaTest {
         assertFalse(ConstructorInstantanea.recorridoTerminado(unidad.getVehiculo(), null, 95));
     }
 
+    @Test
+    void ubicacionFueraDeTramo_antesDeSalir_quedaEnSuPuntoDePartidaYNoEnElDestino() {
+        UnidadEnTransito unidad = transitoDelCentralAlIntermedio(100, 160);
+
+        assertEquals(new Coordenada(27, 14), ConstructorInstantanea.ubicacionFueraDeTramo(unidad, 99.5));
+    }
+
+    @Test
+    void ubicacionFueraDeTramo_yaTermino_quedaEnSuAlmacenDeDestino() {
+        UnidadEnTransito unidad = transitoDelCentralAlIntermedio(100, 160);
+
+        assertEquals(RecorridoCamino.coordenada(unidad.getDestino().getUbicacion()),
+                ConstructorInstantanea.ubicacionFueraDeTramo(unidad, 170));
+    }
+
+    private static UnidadEnTransito transitoDelCentralAlIntermedio(int salida, int libreEn) {
+        List<Almacen> almacenes = ConfiguracionDominio.crearAlmacenes();
+        Almacen central = almacenes.get(0);
+        Almacen intermedio = almacenes.get(1);
+        Ruta ruta = new Ruta(new Vehiculo(0, TipoVehiculo.AUTO, central), central);
+        ruta.setDestino(intermedio);
+        List<Tramo> tramos = List.of(new Tramo(TipoTramo.RETORNO, central.getUbicacion(),
+                intermedio.getUbicacion(), salida, libreEn, 10, Tramo.SIN_PEDIDO, 0));
+        return new UnidadEnTransito(ruta.getVehiculo(), ruta, salida, libreEn, tramos);
+    }
+
     private static UnidadEnTransito transitoHasta(int libreEn) {
         Almacen central = ConfiguracionDominio.crearAlmacenes().get(0);
         Ruta ruta = new Ruta(new Vehiculo(0, TipoVehiculo.AUTO, central), central);

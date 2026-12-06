@@ -308,7 +308,7 @@ export const ColaPedidos: React.FC<{
               const pedidos = respuesta.registrados === 1 ? '1 pedido registrado' : `${respuesta.registrados} pedidos registrados`;
               const plan = respuesta.replanifico
                 ? `replanificado en ${respuesta.tiempoComputoMs} ms · ${respuesta.unidadesDespachadas} unidades despachadas`
-                : 'se planificarán al reanudar la operación';
+                : 'entran en la próxima planificación';
               mostrarAviso({ texto: `${pedidos} · ${plan}.` });
             }}
           />,
