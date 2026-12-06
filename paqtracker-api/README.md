@@ -36,7 +36,9 @@ Los tres escenarios corren a la vez:
 | `COLAPSO_LOGISTICO` | `POST /api/ejecuciones`; se detiene en el primer incumplimiento | k = `APP_FACTOR_COLAPSO` |
 
 Un pedido registrado a mano (CU-01) entra a la operación día a día en el minuto
-actual y **replanifica de inmediato** (CU-12), sin esperar el siguiente Sa.
+actual y **replanifica de inmediato** (CU-12), sin esperar el siguiente Sa. Si ese
+minuto ya tuvo su paso, se planifica en el minuto siguiente, cuando el reloj llega
+ahí: los registros de un mismo minuto salen juntos y el núcleo no se adelanta al reloj.
 
 El estado vivo está en memoria. Al arrancar, la API cierra en la base las
 ejecuciones que quedaron sin terminar y el día a día recupera los pedidos manuales

@@ -117,6 +117,25 @@ public class ConstructorInstantanea {
         return ruta;
     }
 
+    /**
+     * Donde esta una unidad en transito que no recorre ningun tramo en el minuto dado. Si aun no sale, en su
+     * punto de partida; si ya termino, en su almacen de destino. Antes se la ponia siempre en el destino, y una
+     * unidad despachada para un minuto que el reloj aun no alcanzaba aparecia en otro almacen antes de salir.
+     *
+     * @param transito unidad en transito
+     * @param minuto   minuto simulado actual
+     * @return coordenada de la unidad
+     */
+    static Coordenada ubicacionFueraDeTramo(UnidadEnTransito transito, double minuto) {
+        List<Tramo> tramos = transito.getTramos();
+        int salida = tramos.isEmpty() ? transito.getSalida() : tramos.get(0).getSalida();
+        if (minuto < salida) {
+            return RecorridoCamino.coordenada(tramos.isEmpty() ? transito.getOrigen().getUbicacion()
+                    : tramos.get(0).getOrigen());
+        }
+        return RecorridoCamino.coordenada(transito.getDestino().getUbicacion());
+    }
+
     /** Avance sobre el camino con el reloj del planificador: la unidad no se mueve durante su refrigerio. */
     private static double avance(Tramo tramo, double minuto) {
         return tramo.getLlegada() <= tramo.getSalida() ? 1.0 : tramo.fraccionRecorridaEn(minuto);
@@ -136,8 +155,7 @@ public class ConstructorInstantanea {
                 distanciaRuta += RecorridoCamino.longitud(parte.getCamino());
             }
             Tramo tramo = transito.tramoEnCurso((int) Math.floor(minuto)).orElse(null);
-            ubicacion = tramo == null ? RecorridoCamino.coordenada(transito.getDestino().getUbicacion())
-                    : interpolar(tramo, minuto);
+            ubicacion = tramo == null ? ubicacionFueraDeTramo(transito, minuto) : interpolar(tramo, minuto);
             tramoEnCurso = tramo == null ? null : construirTramo(tramo, contexto.lineaTiempo());
             rutaRestante = rutaRestante(transito, minuto);
             for (Tramo pendiente : transito.getTramos()) {

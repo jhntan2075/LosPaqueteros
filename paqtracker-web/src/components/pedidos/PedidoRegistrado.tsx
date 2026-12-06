@@ -118,7 +118,9 @@ export const PedidoRegistrado: React.FC<PedidoRegistradoProps> = ({
               <p className="text-body-sm text-neutral-600">
                 {vehiculo
                   ? `Asignado automáticamente a ${nombreVehiculo} e incorporado a la ruta vigente.`
-                  : 'No había una unidad libre al registrarlo: queda en espera y entra en la próxima planificación.'}
+                  : replanificacion.replanifico
+                    ? 'No había una unidad libre al registrarlo: queda en espera y entra en la próxima planificación.'
+                    : 'Queda en espera y entra en la próxima planificación.'}
               </p>
             </div>
           </div>

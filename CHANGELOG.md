@@ -4,6 +4,25 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Día a día: las unidades ya no aparecen en otro almacén antes de salir
+
+- Causa (prueba OpeDiaDia): cada pedido registrado en un minuto que ya tuvo su paso se planificaba en el acto en
+  `ultimoInstante + 1`. Con varios registros por minuto el núcleo se adelantaba al reloj visible (unos 14 min con 4
+  registradores cada 20 s), y una unidad despachada para un minuto que el reloj aún no alcanzaba se dibujaba en su
+  almacén de destino hasta su hora de salida.
+- `MotorEjecucion.replanificarAhora`: si el minuto ya tuvo su paso, el registro deja agendado un paso con
+  planificación para el minuto siguiente y lo corre el tick cuando el reloj llega ahí. Los registros de un mismo
+  minuto se planifican juntos, como mucho un minuto después; la respuesta trae `replanifico = false`. El Sa
+  periódico no cambia. Un paso de avería, que no planifica, no consume ese paso agendado.
+- Los bloqueos en vivo siguen re-trazando en el acto (`replanificarSinDiferir`): deben informar cuántas unidades
+  rodean el bloqueo y se registran en una sola llamada.
+- `ConstructorInstantanea.ubicacionFueraDeTramo`: una unidad en tránsito que aún no sale se dibuja en su punto de
+  partida, no en su almacén de destino.
+- Web: los avisos de registro dicen «entra en la próxima planificación» cuando el pedido no se planificó en el acto.
+- Pruebas: `MotorEjecucionTest` (registro en un minuto con paso y tres registros en el mismo minuto: ninguna unidad
+  sale después del reloj), `ConstructorInstantaneaTest` (antes de salir y al terminar) e `IntegracionPedidosTest`
+  con reloj controlable.
+
 ### Averías: la de «ahora» se aplica al registrarla
 
 - Antes, una avería registrada para «ahora» quedaba en la agenda del motor hasta su siguiente salto Sc (o hasta el

@@ -81,6 +81,7 @@ public final class MotorEjecucion {
     private static final Logger LOGGER = LoggerFactory.getLogger(MotorEjecucion.class);
     private static final long ESPERA_MAXIMA_SEGUNDOS = 60;
     private static final long SIN_COMPUTO = -1L;
+    private static final int SIN_PASO_DIFERIDO = -1;
     /** Cada cuanto tiempo real se guarda el resultado parcial, para no perderlo si la API se cae. */
     private static final Duration INTERVALO_GUARDADO = Duration.ofMinutes(1);
 
@@ -113,6 +114,8 @@ public final class MotorEjecucion {
     /** Plan vigente tras la ultima planificacion que termino sin colapso; null hasta la primera. */
     private volatile PlanEstable planEstable;
     private int siguientePaso;
+    /** Paso con planificacion pedido por un registro en un minuto que ya tuvo su paso, o SIN_PASO_DIFERIDO. */
+    private int pasoDiferido = SIN_PASO_DIFERIDO;
     private long pasoSc;
     private Instant ultimoGuardado = Instant.MIN;
 
@@ -315,22 +318,65 @@ public final class MotorEjecucion {
     }
 
     /**
-     * Si la ejecucion corre, ejecuta un paso en el instante del registro. Si el ultimo paso cayo en ese mismo
-     * minuto, se replanifica un minuto despues: esperar al siguiente Sa dejaria lo registrado sin ruta hasta 30
-     * minutos reales en el dia a dia.
+     * Si la ejecucion corre, ejecuta un paso en el instante del registro. Si ese minuto ya tuvo su paso, no
+     * corre otro en el minuto siguiente de inmediato: lo deja agendado y lo ejecuta el tick cuando el reloj
+     * llega a ese minuto. Antes se corria al instante en el minuto siguiente; con varios registros por minuto
+     * el nucleo se adelantaba al reloj y las unidades despachadas "en el futuro" se dibujaban en su almacen de
+     * destino antes de salir. Los registros de un mismo minuto se planifican juntos, como mucho un minuto
+     * despues.
      *
-     * @return paso ejecutado, o null si la ejecucion no corre
+     * @return paso ejecutado, o null si la ejecucion no corre o el paso quedo agendado
      */
     private ResultadoPaso replanificarAhora(int instante) {
         if (estado != EstadoEjecucion.EN_CURSO || simulacion.estaDetenida()) {
             return null;
         }
+        if (instante <= simulacion.getUltimoInstante()) {
+            diferirPaso(simulacion.getUltimoInstante() + 1);
+            return null;
+        }
+        ResultadoPaso paso = ejecutarPaso(instante);
+        descartarPasosHasta(instante);
+        return paso;
+    }
+
+    /**
+     * Como {@link #replanificarAhora}, pero sin diferir: si el minuto ya tuvo su paso, corre uno en el minuto
+     * siguiente en el acto. Lo usan los bloqueos, que deben re-trazar ya a las unidades que los cruzan e informar
+     * cuantas; se registran en una sola llamada, asi que no adelantan el nucleo mas de un minuto.
+     *
+     * @return paso ejecutado, o null si la ejecucion no corre
+     */
+    private ResultadoPaso replanificarSinDiferir(int instante) {
+        if (estado != EstadoEjecucion.EN_CURSO || simulacion.estaDetenida()) {
+            return null;
+        }
         int instantePaso = Math.max(instante, simulacion.getUltimoInstante() + 1);
         ResultadoPaso paso = ejecutarPaso(instantePaso);
-        while (siguientePaso <= instantePaso) {
+        descartarPasosHasta(instantePaso);
+        return paso;
+    }
+
+    /** Agenda un paso con planificacion para el instante dado; si ya habia uno, queda el mas temprano. */
+    private void diferirPaso(int instante) {
+        if (pasoDiferido == SIN_PASO_DIFERIDO || instante < pasoDiferido) {
+            pasoDiferido = instante;
+        }
+    }
+
+    /** Instante del proximo paso con planificacion: el siguiente Sa o el paso diferido, el que llegue antes. */
+    private int proximoPaso() {
+        return pasoDiferido == SIN_PASO_DIFERIDO ? siguientePaso : Math.min(siguientePaso, pasoDiferido);
+    }
+
+    /** Da por cubiertos los pasos con planificacion hasta el instante dado, que ya tuvo su paso. */
+    private void descartarPasosHasta(int instante) {
+        while (siguientePaso <= instante) {
             siguientePaso += configuracion.saMinutos();
         }
-        return paso;
+        if (pasoDiferido != SIN_PASO_DIFERIDO && pasoDiferido <= instante) {
+            pasoDiferido = SIN_PASO_DIFERIDO;
+        }
     }
 
     /**
@@ -361,7 +407,7 @@ public final class MotorEjecucion {
                         + lineaTiempo.formatear(bloqueo.getInstanteFin()), lineaTiempo.aMilisegundos(instante),
                         Map.of("bloqueoId", primerId + i, "puntos", solicitudes.get(i).puntos()));
             }
-            ResultadoPaso paso = replanificarAhora(instante);
+            ResultadoPaso paso = replanificarSinDiferir(instante);
             difundirEstado();
             return new ResultadoRegistroBloqueos(configuracion.id(),
                     YearMonth.from(lineaTiempo.getMinutoCero()), solicitudes, paso != null && paso.huboPlanificacion(),
@@ -589,8 +635,11 @@ public final class MotorEjecucion {
             instantePaso = Math.max(instantePaso, instante);
         }
         ejecutarPaso(instantePaso, false);
-        while (siguientePaso <= instantePaso) {
-            siguientePaso += configuracion.saMinutos();
+        // Este paso no planifica: un registro que esperaba planificarse en este minuto pasa al siguiente.
+        boolean diferidoPendiente = pasoDiferido != SIN_PASO_DIFERIDO && pasoDiferido <= instantePaso;
+        descartarPasosHasta(instantePaso);
+        if (diferidoPendiente) {
+            diferirPaso(instantePaso + 1);
         }
     }
 
@@ -618,9 +667,10 @@ public final class MotorEjecucion {
         double minuto = minutoVisible();
         aplicarEventosAgendados(minuto);
         int pasos = 0;
-        while (siguientePaso <= minuto && pasos < configuracion.maxPasosPorTick() && !simulacion.estaDetenida()) {
-            ejecutarPaso(siguientePaso);
-            siguientePaso += configuracion.saMinutos();
+        while (proximoPaso() <= minuto && pasos < configuracion.maxPasosPorTick() && !simulacion.estaDetenida()) {
+            int instante = proximoPaso();
+            ejecutarPaso(instante);
+            descartarPasosHasta(instante);
             pasos++;
             if (ampliarSiHaceFalta()) {
                 minuto = minutoVisible();

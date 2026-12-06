@@ -251,17 +251,46 @@ class MotorEjecucionTest {
     }
 
     @Test
-    void registrarPedido_enElMismoMinutoDelUltimoPaso_replanificaIgual() {
+    void registrarPedido_enElMismoMinutoDelUltimoPaso_sePlanificaCuandoElRelojLlegaAlMinutoSiguiente() {
         MotorEjecucion motor = crearMotor(List.of(), false);
         motor.preparar();
         motor.iniciar();
         pared.avanzar(Duration.ofMinutes(1));
         motor.procesarTickAhora();
+        int minutoDelPaso = ultimaSimulacion.getUltimoInstante();
 
         ResultadoRegistroPedido resultado = motor.registrarPedido(new SolicitudPedidoEnVivo(35, 20, 3, PLAZO_REGULAR));
 
-        assertTrue(resultado.replanifico());
-        assertEquals("EN_TRANSITO", resultado.pedido().estado());
+        assertFalse(resultado.replanifico());
+        assertEquals(minutoDelPaso, ultimaSimulacion.getUltimoInstante(), "el nucleo no se adelanta al reloj");
+        // Con FACTOR = 60, un segundo real es un minuto simulado.
+        pared.avanzar(Duration.ofSeconds(1));
+        motor.procesarTickAhora();
+        assertEquals(minutoDelPaso + 1, ultimaSimulacion.getUltimoInstante());
+        assertEquals("EN_TRANSITO", motor.consultarPedidos().get(0).estado());
+    }
+
+    /** Prueba OpeDiaDia: varios registradores a la vez no deben despachar unidades en un minuto aun no visible. */
+    @Test
+    void registrarPedido_variosEnElMismoMinuto_ningunaUnidadSaleDespuesDelReloj() {
+        MotorEjecucion motor = crearMotor(List.of(), false);
+        motor.preparar();
+        motor.iniciar();
+        pared.avanzar(Duration.ofMinutes(1));
+        motor.procesarTickAhora();
+        int minutoDelPaso = ultimaSimulacion.getUltimoInstante();
+
+        motor.registrarPedido(new SolicitudPedidoEnVivo(35, 20, 3, PLAZO_REGULAR));
+        motor.registrarPedido(new SolicitudPedidoEnVivo(10, 40, 2, PLAZO_REGULAR));
+        motor.registrarPedido(new SolicitudPedidoEnVivo(60, 5, 4, PLAZO_REGULAR));
+        pared.avanzar(Duration.ofSeconds(1));
+        motor.procesarTickAhora();
+
+        int minutoVisible = minutoDelPaso + 1;
+        assertEquals(minutoVisible, ultimaSimulacion.getUltimoInstante(), "los tres se planifican en un solo paso");
+        assertTrue(ultimaSimulacion.getUnidadesEnTransito().stream()
+                .allMatch(transito -> transito.getSalida() <= minutoVisible));
+        assertTrue(motor.consultarPedidos().stream().allMatch(pedido -> "EN_TRANSITO".equals(pedido.estado())));
     }
 
     @Test

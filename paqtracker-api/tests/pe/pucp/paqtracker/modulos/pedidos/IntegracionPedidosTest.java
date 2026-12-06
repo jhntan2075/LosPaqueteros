@@ -21,7 +21,8 @@ import pe.pucp.paqtracker.modulos.pedidos.aplicacion.dto.RespuestaRegistroPedido
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.dto.SolicitudRegistroPedido;
 import pe.pucp.paqtracker.modulos.pedidos.dominio.PedidoRegistrado;
 import pe.pucp.paqtracker.modulos.pedidos.dominio.RepositorioPedido;
-import java.time.Clock;
+import pe.pucp.paqtracker.soporte.RelojControlable;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
@@ -59,9 +60,14 @@ class IntegracionPedidosTest {
     @Autowired
     private CasoUsoConsultarDetallePedido casoUsoDetalle;
 
+    @Autowired
+    private RelojControlable reloj;
+
     @Test
     void registrarPedido_operacionDiaADiaEnCurso_loDespachaYLoGuardaConSuCliente() {
         casoUsoDiaADia.ejecutar();
+        // Un minuto que aun no tuvo paso: si otra prueba ya planifico en este, el registro esperaria al siguiente.
+        reloj.avanzar(Duration.ofMinutes(1));
 
         RespuestaRegistroPedido respuesta = casoUsoRegistrar.ejecutar(
                 new SolicitudRegistroPedido("Bodega Rosita", 35, 20, 3, 12));
@@ -109,14 +115,14 @@ class IntegracionPedidosTest {
                 new SolicitudRegistroPedido("Cliente", 90, 20, 3, 12)));
     }
 
-    /** Reloj real detenido el 1 de enero de 2026 a las 10:00 de Lima. */
+    /** Reloj real detenido el 1 de enero de 2026 a las 10:00 de Lima; solo avanza cuando la prueba lo mueve. */
     @TestConfiguration
     static class RelojFijo {
 
         @Bean
         @Primary
-        Clock relojFijo() {
-            return Clock.fixed(Instant.parse("2026-01-01T15:00:00Z"), ZoneId.of("America/Lima"));
+        RelojControlable relojFijo() {
+            return new RelojControlable(Instant.parse("2026-01-01T15:00:00Z"), ZoneId.of("America/Lima"));
         }
     }
 }
