@@ -400,3 +400,15 @@ describe('respaldo por avería', () => {
     expect(datos.flota[0].respaldadaPor).toEqual(['M-04']);
   });
 });
+
+describe('bitácora: replanificaciones sin despacho', () => {
+  it('omite las que no hicieron salir a ninguna unidad y conserva las que sí', () => {
+    const sinDespacho = evento({ id: 'ev-0', tipo: 'PLAN_ACTUALIZADO', detalle: { tiempoComputoMs: 3, unidadesDespachadas: 0 } });
+    const conDespacho = evento({ id: 'ev-2', tipo: 'PLAN_ACTUALIZADO', detalle: { tiempoComputoMs: 40, unidadesDespachadas: 2 } });
+    const pedido = evento({ id: 'ev-3', tipo: 'NUEVO_PEDIDO' });
+
+    const datos = construirDatosOperacion(mensajeEstado({}), INICIO_MS, [sinDespacho, conDespacho, pedido]);
+
+    expect(datos.eventos.map((e) => e.id)).toEqual(['ev-2', 'ev-3']);
+  });
+});

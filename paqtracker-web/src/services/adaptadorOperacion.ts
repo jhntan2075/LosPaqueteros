@@ -325,6 +325,14 @@ function detalleDeAveria(evento: MensajeEventoApi): string | null {
   return null;
 }
 
+/**
+ * Replanificación que no hizo salir a ninguna unidad (no había unidades libres o pedidos en espera). Se omite de la
+ * bitácora: el planificador corre cada Sa y ante cada evento, y estas entradas tapaban las que sí cambian algo.
+ */
+export function esReplanificacionSinDespacho(evento: MensajeEventoApi): boolean {
+  return evento.tipo === 'PLAN_ACTUALIZADO' && evento.detalle.unidadesDespachadas === 0;
+}
+
 /** Evento de la API como entrada de la bitácora. */
 export function adaptarEvento(evento: MensajeEventoApi): EventoBitacora {
   // Un tipo que el servidor agregue después no rompe la bitácora: se muestra con su mensaje.
@@ -447,7 +455,7 @@ export function construirDatosOperacion(mensaje: MensajeEstadoApi, ahoraMs: numb
     ),
     pedidos,
     bloqueos: mensaje.bloqueos.filter((b) => bloqueoVigenteEn(b, ahoraMs)).flatMap(adaptarBloqueo),
-    eventos: eventos.map(adaptarEvento),
+    eventos: eventos.filter((e) => !esReplanificacionSinDespacho(e)).map(adaptarEvento),
     resumen: resumir(mensaje, mensaje.pedidos, ahoraMs),
     almacenes,
     indicadores: mensaje.indicadores,
