@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pruebas de la construccion de la flota con composicion configurable (LE-019).
@@ -21,6 +22,8 @@ class ConfiguracionDominioTest {
                 TipoVehiculo.BICICLETA, TipoVehiculo.BICICLETA, TipoVehiculo.BICICLETA),
                 flota.stream().map(Vehiculo::getTipo).toList());
         assertEquals(5, flota.get(5).getId());
+        assertTrue(flota.stream().allMatch(vehiculo -> vehiculo.getPosicion() == central
+                && vehiculo.estaDisponible()), "toda la flota arranca libre en el almacen central");
     }
 
     @Test

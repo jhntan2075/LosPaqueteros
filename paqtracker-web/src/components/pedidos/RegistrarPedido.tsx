@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { User, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { ALMACENES, MALLA_ALTO_KM, MALLA_ANCHO_KM, PLAZOS_HORAS, UNIDADES, esPlazoRegular, type PlazoHoras } from '../../config/dominio';
 import { tipoDeEntrega } from '../../config/glosario';
-import { coordenadaValida, evaluarFactibilidad, type EvaluacionFactibilidad, type NivelFactibilidad } from '../../lib/factibilidad';
+import { almacenesDeSalida, coordenadaValida, evaluarFactibilidad, type EvaluacionFactibilidad, type NivelFactibilidad } from '../../lib/factibilidad';
 import { diasDeDiferencia, formatearDiaMes, formatearDuracion, formatearHora, sumarMinutos } from '../../lib/formato';
 import { nodoEn, proyectar, tramoOrtogonal, trazado, type Vista } from '../../lib/malla';
 import { cn } from '../../lib/clases';
@@ -166,7 +166,9 @@ export const RegistrarPedido: React.FC<RegistrarPedidoProps> = ({ onCancelar, on
   const destino = { x: Number(x), y: Number(y) };
   const destinoCompleto = x !== '' && y !== '';
   const destinoValido = destinoCompleto && coordenadaValida(destino);
-  const evaluacion = destinoValido && cantidadValida && plazoHoras !== null ? evaluarFactibilidad(destino, cantidad, plazoHoras) : null;
+  const salidas = almacenesDeSalida(datos.flota, datos.almacenes);
+  const evaluacion =
+    destinoValido && cantidadValida && plazoHoras !== null ? evaluarFactibilidad(destino, cantidad, plazoHoras, salidas) : null;
 
   const horaLimite = plazoHoras === null ? null : sumarMinutos(reloj, plazoHoras * 60);
   const diasLimite = horaLimite === null ? null : diasDeDiferencia(reloj, horaLimite);
@@ -196,11 +198,11 @@ export const RegistrarPedido: React.FC<RegistrarPedidoProps> = ({ onCancelar, on
     }
   };
 
-  const segundoAlmacen = evaluacion?.distancias[1];
+  const segundoAlmacen = evaluacion?.distancias.find((distancia) => distancia !== evaluacion.origen);
   const ayudaDestino = !destinoCompleto
     ? `Ingresa X de 0 a ${MALLA_ANCHO_KM} e Y de 0 a ${MALLA_ALTO_KM} (km desde la esquina de la malla).`
     : destinoValido && evaluacion
-      ? `Ruta directa: ${evaluacion.origen.km} km desde ${evaluacion.origen.almacen.nombre} (almacén más próximo)` +
+      ? `Ruta directa: ${evaluacion.origen.km} km desde ${evaluacion.origen.almacen.nombre} (el más próximo con unidades libres)` +
         (segundoAlmacen ? ` · ${segundoAlmacen.km} km desde ${segundoAlmacen.almacen.nombre}` : '')
       : undefined;
   const errorDestino =
