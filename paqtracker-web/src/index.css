@@ -37,7 +37,7 @@ body {
 /* Semáforo de carga en texto y bordes (lib/semaforo.ts): mismo tono, más brillo sobre fondo oscuro. */
 :root.oscuro .text-\[\#64748B\] { color: #94A3B8; }
 :root.oscuro .text-\[\#15803D\] { color: #4ADE80; }
-:root.oscuro .text-\[\#B45309\] { color: #FBA04B; }
+:root.oscuro .text-\[\#A16207\] { color: #FBA04B; }
 :root.oscuro .text-\[\#B91C1C\] { color: #F87171; }
 :root.oscuro .border-\[\#CBD5E1\] { border-color: #3C4A64; }
 /* Hito más reciente de la trazabilidad (Operación). */

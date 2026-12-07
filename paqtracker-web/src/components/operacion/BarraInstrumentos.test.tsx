@@ -40,7 +40,7 @@ describe('BarraInstrumentos', () => {
   it('flota y almacenes llevan el semáforo en color y forma (G01–G04)', () => {
     montar();
     for (const nombre of [/^Flota:/, /^Almacenes:/]) {
-      expect(pestana(nombre).innerHTML, String(nombre)).toContain('text-[#B45309]');
+      expect(pestana(nombre).innerHTML, String(nombre)).toContain('text-[#A16207]');
       expect(pestana(nombre).querySelector('svg path, svg rect, svg circle'), String(nombre)).toBeTruthy();
     }
   });

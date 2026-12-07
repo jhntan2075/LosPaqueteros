@@ -68,7 +68,7 @@ describe('Íconos de unidad · vista superior', () => {
   it('cada tipo tiene su propio dibujo, con el color de la carga y contorno blanco', () => {
     expect(new Set(TIPOS_UNIDAD.map((t) => dibujo(t))).size).toBe(3);
     for (const tipo of TIPOS_UNIDAD) {
-      expect(dibujo(tipo, '#B45309'), tipo).toContain('#B45309');
+      expect(dibujo(tipo, '#C77700'), tipo).toContain('#C77700');
       expect(dibujo(tipo), tipo).toContain('#FFFFFF');
     }
   });

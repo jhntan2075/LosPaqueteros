@@ -103,7 +103,7 @@ export const IlustracionOperacion: React.FC = () => {
         <text x="186" y="284">Central</text>
         <AlmacenIntermedio x={392} y={364} color="#15803D" fraccion={0.6} />
         <text x="406" y="368">Interm. 1 / 60 %</text>
-        <AlmacenIntermedio x={84} y={84} color="#B45309" fraccion={0.4} />
+        <AlmacenIntermedio x={84} y={84} color="#C77700" fraccion={0.4} />
         <text x="98" y="88">Interm. 2 / 40 %</text>
       </g>
 

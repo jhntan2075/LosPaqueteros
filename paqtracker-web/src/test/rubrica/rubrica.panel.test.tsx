@@ -127,7 +127,7 @@ describe('Rúbrica · panel · almacenes', () => {
   it('C60 · el stock del almacén usa semáforo + vacío en el panel (40 % ámbar y 10 % rojo) y avisa el stock bajo', () => {
     const { container } = montarOperacion();
     tocar(objetoMapa(container, 'almacen:INTERMEDIO_1')!);
-    expect(panel().getByText('40/100').className).toContain('text-[#B45309]');
+    expect(panel().getByText('40/100').className).toContain('text-[#A16207]');
     expect(panel().queryByText(/Stock bajo/)).toBeNull();
     tocar(objetoMapa(container, 'almacen:INTERMEDIO_2')!);
     expect(panel().getByText('10/100').className).toContain('text-[#B91C1C]');

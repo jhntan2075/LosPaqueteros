@@ -260,7 +260,7 @@ const guardarLeyendaAbierta = (abierta: boolean) => {
   }
 };
 
-const COLOR_NIVEL: Record<NivelHolgura, string> = { ROJO: '#B91C1C', AMBAR: '#B45309', VERDE: '#15803D', CERRADO: '#94A3B8' };
+const COLOR_NIVEL: Record<NivelHolgura, string> = { ROJO: '#B91C1C', AMBAR: '#C77700', VERDE: '#15803D', CERRADO: '#94A3B8' };
 
 const ESTILO_PILDORA = 'h-8 max-sm:h-11 whitespace-nowrap bg-superficie shadow-xs rounded-full border border-neutral-200 flex items-center';
 

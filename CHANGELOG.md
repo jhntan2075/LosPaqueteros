@@ -17,6 +17,9 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
   centro y, al seleccionarlo, el anillo es concéntrico. Conserva el color y la marca de la holgura (cuadrado,
   triángulo, círculo o «!» en el crítico). Cambia también en la leyenda, la lista de atención y los minimapas de
   pedidos. Alternativas en `docs/prototipos/iconos-destino.html`.
+- El ámbar del semáforo pasa de `#B45309` (naranja oscuro, casi marrón) a un ámbar más dorado en dos tonos del mismo
+  matiz: `#C77700` en íconos, bordes y rellenos (3,46:1 sobre blanco) y `#A16207` en texto (4,92:1). Comparación en
+  `docs/prototipos/ambar.html`.
 - Prototipos de comparación en `docs/prototipos/iconos-almacen.html` y `iconos-almacen-central.html`.
 
 ### Simulación: subida de archivos por cola, una fila por archivo (API y web)

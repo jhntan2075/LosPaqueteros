@@ -37,7 +37,7 @@ import {
 
 const ROJO = '#B91C1C';
 const VERDE = '#15803D';
-const AMBAR = '#B45309';
+const AMBAR = '#C77700';
 const GRIS = '#64748B';
 
 /**

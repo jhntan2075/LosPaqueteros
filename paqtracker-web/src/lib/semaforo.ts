@@ -41,32 +41,36 @@ export function nivelDeStock(stock: number, capacidad: number): NivelCarga {
   return fraccion < CORTE_STOCK.ambar ? 'AMBAR' : 'VERDE';
 }
 
-/** Vacío en gris pizarra (contraste 4,8:1 sobre blanco): se dibuja hueco, no relleno. */
+/**
+ * Vacío en gris pizarra (contraste 4,8:1 sobre blanco): se dibuja hueco, no relleno. El ámbar usa dos tonos del
+ * mismo matiz: `#C77700` en íconos, bordes y rellenos (3,46:1 sobre blanco, ≥ 3:1 para gráficos) y `#A16207` en
+ * texto (4,92:1, ≥ 4,5:1).
+ */
 export const COLOR_SEMAFORO: Record<NivelCarga, string> = {
   VACIO: '#64748B',
   VERDE: '#15803D',
-  AMBAR: '#B45309',
+  AMBAR: '#C77700',
   ROJO: '#B91C1C',
 };
 
 export const TEXTO_SEMAFORO: Record<NivelCarga, string> = {
   VACIO: 'text-[#64748B]',
   VERDE: 'text-[#15803D]',
-  AMBAR: 'text-[#B45309]',
+  AMBAR: 'text-[#A16207]',
   ROJO: 'text-[#B91C1C]',
 };
 
 export const BORDE_SEMAFORO: Record<NivelCarga, string> = {
   VACIO: 'border-[#CBD5E1]',
   VERDE: 'border-[#15803D]',
-  AMBAR: 'border-[#B45309]',
+  AMBAR: 'border-[#C77700]',
   ROJO: 'border-[#B91C1C]',
 };
 
 export const FONDO_SEMAFORO: Record<NivelCarga, string> = {
   VACIO: 'bg-[#64748B]',
   VERDE: 'bg-[#15803D]',
-  AMBAR: 'bg-[#B45309]',
+  AMBAR: 'bg-[#C77700]',
   ROJO: 'bg-[#B91C1C]',
 };
 

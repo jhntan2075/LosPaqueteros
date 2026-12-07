@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tono de ámbar del semáforo · PaqTracker</title>
+<style>
+  :root { --tinta:#0D152E; --gris:#5B6478; --borde:#E2E8F0; --fondo:#F4F6FA; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, 'Segoe UI', sans-serif; color:var(--tinta); background:var(--fondo); }
+  main { max-width:1080px; margin:0 auto; padding:20px 16px 48px; display:flex; flex-direction:column; gap:16px; }
+  h1 { font-size:20px; margin:0; } h2 { font-size:16px; margin:0; } h3 { font-size:12px; margin:0 0 6px; color:var(--gris); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  p { margin:0; } .nota { color:var(--gris); font-size:13px; }
+  section { background:#fff; border:1px solid var(--borde); border-radius:10px; padding:14px 16px; display:flex; flex-direction:column; gap:12px; }
+  .fila { display:flex; flex-wrap:wrap; gap:18px; align-items:center; }
+  .muestra { width:56px; height:56px; border-radius:8px; border:1px solid rgba(0,0,0,.15); }
+  .cifras { font-size:13px; display:grid; grid-template-columns:auto auto; gap:2px 14px; }
+  .ok { color:#15803D; font-weight:600; } .no { color:#B91C1C; font-weight:600; }
+  .oscuro { background:#0F1729; padding:10px; border-radius:8px; display:flex; gap:18px; align-items:center; }
+  .chip { font-weight:600; font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>¿Cuál es el tono correcto de ámbar para el semáforo?</h1>
+    <p class="nota">Prototipo local: no cambia la aplicación. Cada candidato se ve como relleno de ícono (con su marca blanca), como almacén al 40 %, como texto sobre blanco y sobre el fondo oscuro, junto al verde y al rojo del semáforo. Los contrastes son WCAG: 3:1 para íconos y 4,5:1 para texto.</p>
+  </header>
+  <div id="c" style="display:contents"></div>
+</main>
+<script>
+const VERDE = '#15803D', ROJO = '#B91C1C';
+const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const matiz = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); const m = Math.max(r, g, b), n = Math.min(r, g, b); if (m === n) return 0; const d = m - n; const t = m === r ? ((g - b) / d) % 6 : m === g ? (b - r) / d + 2 : (r - g) / d + 4; return Math.round(((t * 60) + 360) % 360); };
+const CANDIDATOS = [
+  { n:'Actual · #B45309 (amber-700)', c:'#B45309', nota:'Naranja oscuro, casi marrón. Cumple todo, pero no se lee como ámbar.' },
+  { n:'#D97706 (amber-600)', c:'#D97706', nota:'Ámbar oscuro, más dorado que el actual. Cumple 3:1 como ícono; como texto sobre blanco no llega a 4,5:1.' },
+  { n:'#C77700', c:'#C77700', nota:'Punto medio: algo más oscuro que el D97706 y más dorado que el actual.' },
+  { n:'#F59E0B (amber-500)', c:'#F59E0B', nota:'El ámbar “de semáforo” de las librerías. Sobre blanco no llega a 3:1.' },
+  { n:'#FFBF00 (ámbar puro)', c:'#FFBF00', nota:'El ámbar estricto. Sobre blanco casi no se ve: solo serviría con contorno oscuro.' },
+];
+const SOMBRA = 'filter="drop-shadow(0px 1px 1.5px rgba(0,0,0,0.24))"';
+const marcaCuad = '<rect x="-3" y="-3" width="6" height="6" rx=".5" fill="#fff"/>';
+const marcaTri = '<path d="M0 -4.5L4.5 3.2H-4.5Z" fill="#fff"/>';
+const marcaExc = '<rect x="-1" y="-5.5" width="2" height="5.5" rx="1" fill="#fff"/><circle cy="2.9" r="1.2" fill="#fff"/>';
+const marcador = (c, m) => `<svg width="32" height="32" viewBox="-16 -16 32 32"><circle r="10" fill="${c}" stroke="#fff" stroke-width="1.5" ${SOMBRA}/>${m}</svg>`;
+const CASA = 'M0 -11L12 -3V11H-12V-3L0 -11Z';
+const almacen = (c, f, k) => `<svg width="34" height="34" viewBox="-17 -17 34 34"><clipPath id="k${k}"><path d="${CASA}"/></clipPath><path d="${CASA}" fill="#fff" ${SOMBRA}/><g clip-path="url(#k${k})"><rect x="-12" y="-11" width="24" height="22" fill="#E2E8F0"/><rect x="-12" y="${11 - 22 * f}" width="24" height="${22 * f}" fill="${c}"/></g><path d="${CASA}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/></svg>`;
+let k = 0;
+document.getElementById('c').innerHTML = CANDIDATOS.map((d) => {
+  const sobreBlanco = cr(d.c, '#FFFFFF'), sobreMapa = cr(d.c, '#F8FAFC'), sobreOscuro = cr(d.c, '#0F1729');
+  const fmt = (v, min) => `<span class="${v >= min ? 'ok' : 'no'}">${v.toFixed(2)}:1 ${v >= min ? '✓' : '✗'}</span>`;
+  return `<section>
+    <h2>${d.n}</h2><p class="nota">${d.nota}</p>
+    <div class="fila">
+      <div class="muestra" style="background:${d.c}"></div>
+      <div class="cifras"><span>Matiz</span><b>${matiz(d.c)}°</b><span>Ícono sobre blanco (≥ 3)</span>${fmt(sobreBlanco, 3)}<span>Ícono sobre el lienzo del mapa (≥ 3)</span>${fmt(sobreMapa, 3)}<span>Texto sobre blanco (≥ 4,5)</span>${fmt(sobreBlanco, 4.5)}<span>Sobre fondo oscuro (≥ 3)</span>${fmt(sobreOscuro, 3)}</div>
+      <div>${marcador(VERDE, marcaCuad)}${marcador(d.c, marcaTri)}${marcador(ROJO, marcaExc)}</div>
+      <div>${almacen(VERDE, 0.8, ++k)}${almacen(d.c, 0.4, ++k)}${almacen(ROJO, 0.1, ++k)}</div>
+      <div><span class="chip" style="color:${VERDE}">Holgado</span> · <span class="chip" style="color:${d.c}">Ajustado</span> · <span class="chip" style="color:${ROJO}">Crítico</span></div>
+      <div class="oscuro">${marcador(d.c, marcaTri)}<span class="chip" style="color:${d.c}">Ajustado</span></div>
+    </div>
+  </section>`;
+}).join('');
+</script>
+</body>
+</html>
