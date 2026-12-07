@@ -12,6 +12,19 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
   número y el color de la peor situación (avería, o la carga más alta). Con un clic se abren en abanico, cada
   una con su código y su línea guía; otro clic, `Esc` o un toque en el fondo las vuelve a juntar. Elegir una
   unidad del marcador lo mantiene abierto, y el tooltip resume cuántas hay, de qué tipo y su peor situación.
+- En un abanico pegado al borde del mapa, los rótulos van hacia el lado que tiene lugar y no se salen.
+- Las rutas de las unidades de un marcador cerrado quedan de fondo hasta que se abre.
+- La unidad con el cursor encima se dibuja al frente (la seleccionada sigue por encima de todas).
+- El tooltip de un almacén indica cuántas unidades están saliendo de él en ese momento.
+- Campos numéricos de «Registrar pedido»: un solo marco de foco, no dos.
+
+### Averías: respuesta «APLICADA» y replanificación inmediata (API y web)
+
+- `POST /api/ejecuciones/{id}/averias` responde `estado: APLICADA` cuando la avería es para ahora y la ejecución
+  corre (la unidad ya figura averiada), y `PROGRAMADA` si espera su instante. La web ya no la trata como pendiente,
+  así que no ofrece «Deshacer» sobre una avería que ya no se puede deshacer.
+- Al aplicar una avería «ahora», la cola de pedidos se replanifica un minuto simulado después, igual que con un
+  pedido nuevo, sin esperar al siguiente Sa.
 
 ### Bitácora sin replanificaciones vacías (web)
 

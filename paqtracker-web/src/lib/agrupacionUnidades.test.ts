@@ -113,6 +113,24 @@ describe('agruparUnidades · marcador desde 5 unidades', () => {
     expect([...lugares.values()].every((l) => l.rotuloDx === 0 && l.rotuloDy === 0)).toBe(true);
   });
 
+  it('junto al borde derecho, el rótulo de una unidad va hacia adentro y no se sale del lienzo', () => {
+    const { lugares } = agruparTodo(juntas(6, 590, 100), { abierto: 'A-01', anchoLienzo: 600 });
+
+    for (const lugar of lugares.values()) {
+      const x = 590 + lugar.dx;
+      if (x + 44 > 596) expect(lugar.lado).toBe(-1);
+    }
+    expect([...lugares.values()].some((l) => l.lado === -1)).toBe(true);
+  });
+
+  it('junto al borde izquierdo, el rótulo va hacia la derecha', () => {
+    const { lugares } = agruparTodo(juntas(6, 10, 100), { abierto: 'A-01', anchoLienzo: 600 });
+
+    for (const lugar of lugares.values()) {
+      if (10 + lugar.dx - 44 < 4) expect(lugar.lado).toBe(1);
+    }
+  });
+
   it('la unidad seleccionada abre su marcador para que se vea', () => {
     const { marcadores, lugares } = agruparTodo(juntas(6), { seleccionada: 'A-04' });
 

@@ -16,6 +16,10 @@ export const UMBRAL_MARCADOR = 5;
 /** Radio mínimo (px) del abanico de un marcador abierto, y separación entre sus unidades sobre el arco. */
 export const RADIO_ABANICO_MIN_PX = 34;
 export const PASO_ABANICO_PX = 26;
+/** Lo que un rótulo del abanico necesita a cada lado de su ícono para no salirse del lienzo. */
+export const RESERVA_ROTULO_PX = 44;
+/** Margen (px) que se deja al borde del lienzo. */
+const MARGEN_LIENZO_PX = 4;
 
 /** Una unidad tal como la ve el agrupamiento: su código, su punto en pantalla y su sentido de marcha. */
 export interface UnidadParaAgrupar {
@@ -60,19 +64,30 @@ export interface OpcionesAgrupacion {
   abierto?: string | null;
   /** Unidad seleccionada: si está en un marcador, ese marcador se muestra abierto para que se vea. */
   seleccionada?: string | null;
+  /** Ancho del lienzo (px): el rótulo de cada unidad del abanico va hacia donde hay lugar. */
+  anchoLienzo?: number;
 }
 
 /** Un grupo avanza en vertical (íconos lado a lado, códigos en columna) si todos sus miembros suben o bajan. */
 const esVertical = (sentido: string) => sentido.startsWith('rotate');
 
 /** Reparte las unidades de un marcador abierto sobre un círculo alrededor de su centro, desde arriba. */
-function abanico(grupo: UnidadParaAgrupar[], centro: { x: number; y: number }) {
+function abanico(grupo: UnidadParaAgrupar[], centro: { x: number; y: number }, anchoLienzo: number) {
   const radio = Math.max(RADIO_ABANICO_MIN_PX, (grupo.length * PASO_ABANICO_PX) / (2 * Math.PI));
   return grupo.map((u, i) => {
     const angulo = -Math.PI / 2 + (2 * Math.PI * i) / grupo.length;
     const rx = Math.cos(angulo) * radio;
     const ry = Math.sin(angulo) * radio;
-    return { codigo: u.codigo, rx, ry, dx: centro.x + rx - u.p.x, dy: centro.y + ry - u.p.y, lado: (rx >= -0.5 ? 1 : -1) as 1 | -1 };
+    // Hacia afuera del círculo, salvo que ahí no quepa el rótulo: entonces hacia el lado que tenga lugar.
+    const x = centro.x + rx;
+    const haciaAfuera: 1 | -1 = rx >= -0.5 ? 1 : -1;
+    const lado: 1 | -1 =
+      haciaAfuera === 1 && x + RESERVA_ROTULO_PX > anchoLienzo - MARGEN_LIENZO_PX
+        ? -1
+        : haciaAfuera === -1 && x - RESERVA_ROTULO_PX < MARGEN_LIENZO_PX
+          ? 1
+          : haciaAfuera;
+    return { codigo: u.codigo, rx, ry, dx: x - u.p.x, dy: centro.y + ry - u.p.y, lado };
   });
 }
 
@@ -88,7 +103,7 @@ function abanico(grupo: UnidadParaAgrupar[], centro: { x: number; y: number }) {
 export function agruparUnidades(
   unidades: UnidadParaAgrupar[],
   previos: Map<string, string>,
-  { abierto = null, seleccionada = null }: OpcionesAgrupacion = {},
+  { abierto = null, seleccionada = null, anchoLienzo = Infinity }: OpcionesAgrupacion = {},
 ): Agrupacion {
   const items = [...unidades].sort((a, b) => a.codigo.localeCompare(b.codigo));
   const grupos: UnidadParaAgrupar[][] = [];
@@ -116,7 +131,7 @@ export function agruparUnidades(
         y: grupo.reduce((suma, u) => suma + u.p.y, 0) / grupo.length,
       };
       const abre = id === abierto || (seleccionada !== null && grupo.some((u) => u.codigo === seleccionada));
-      const puestos = abre ? abanico(grupo, centro) : [];
+      const puestos = abre ? abanico(grupo, centro, anchoLienzo) : [];
       for (const { codigo, dx, dy, lado } of puestos) lugares.set(codigo, { dx, dy, rotuloDx: 0, rotuloDy: 0, lado });
       marcadores.push({
         id,

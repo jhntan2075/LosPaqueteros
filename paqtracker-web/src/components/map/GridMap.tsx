@@ -25,6 +25,7 @@ import {
 } from '../../lib/malla';
 import { opcionesBusqueda, type OpcionBusqueda } from '../../lib/busquedaMapa';
 import { agruparUnidades, SIN_AGRUPACION, type Agrupacion, type Marcador } from '../../lib/agrupacionUnidades';
+import { distanciaManhattan } from '../../lib/factibilidad';
 import { almacenEn, destinoCargaAveriada, fueraDelAlmacen, motivoRescate, ocupacionAlmacenes, ocupacionFlota, rotuloRescate, textoRescate } from '../../lib/operacion';
 import { almacenPasaFiltros, cantidadFiltros, guardarFiltros, leerFiltros, SIN_FILTROS, unidadPasaFiltros, type FiltrosMapa as Filtros } from '../../lib/filtrosMapa';
 import { COLOR_STOCK, NIVELES_CARGA, nivelDeOcupacion, type NivelCarga } from '../../lib/semaforo';
@@ -613,6 +614,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     ? agruparUnidades(unidadesParaAgrupar(separarUnidades(unidadesVisibles).enCalle, vista), gruposPrevios.current, {
         abierto: grupoAbierto,
         seleccionada: unidadDeSeleccion(seleccion),
+        anchoLienzo: lienzo.ancho,
       })
     : SIN_AGRUPACION;
   const destinosVisibles = filtrosActivos === 0 ? destinos : destinos.filter((d) => codigosVisibles.has(d.unidad));
@@ -996,6 +998,16 @@ function sobreTramo(p: Coordenada, a: Coordenada, b: Coordenada): boolean {
 /** Pedidos que se nombran en el tooltip de un almacén; el resto se resume como "+N". */
 const MAX_PEDIDOS_TOOLTIP = 3;
 
+/** Unidades que acaban de salir de un almacén y siguen a menos de 2 km de él, p. ej. "Saliendo ahora: 7 unidades". */
+const RADIO_SALIDA_KM = 2;
+function unidadesSaliendo(unidades: UnidadOperacion[], almacen: (typeof ALMACENES)[number]): string | undefined {
+  const saliendo = unidades.filter(
+    (u) => u.estado === 'EN_RUTA' && u.origen === almacen.id && distanciaManhattan(u.posicion, almacen.ubicacion) <= RADIO_SALIDA_KM,
+  );
+  if (saliendo.length === 0) return undefined;
+  return `Saliendo ahora: ${saliendo.length} ${saliendo.length === 1 ? 'unidad' : 'unidades'}`;
+}
+
 /** Pedidos a bordo de las unidades que salieron del almacén, p. ej. "Salen: #1001, #1002 +3". */
 function pedidosQueSalen(unidades: UnidadOperacion[], almacen: AlmacenOperacion['id']): string | undefined {
   const codigos = [...new Set(unidades.filter((u) => u.origen === almacen).flatMap((u) => u.paradas.map((p) => p.pedido)))];
@@ -1077,7 +1089,7 @@ function contenidoTooltip(
       detalle: nivel
         ? `Stock ${estado?.porcentajeStock} % · ${(estado?.stockBajo && nivel !== 'VACIO' ? alertaStockBajo() : NOMBRE_STOCK[nivel]).toLowerCase()}`
         : 'Stock ilimitado',
-      extra: pedidosQueSalen(datos.unidades, a.id),
+      extra: [unidadesSaliendo(datos.unidades, a), pedidosQueSalen(datos.unidades, a.id)].filter((linea): linea is string => Boolean(linea)),
       color: nivel ? COLOR_STOCK[nivel] : undefined,
       punto: a.ubicacion,
       alzaPx: 15,
@@ -1252,6 +1264,9 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   const atenuar = (cuenta: boolean, seleccionado = false) => (foco && !cuenta && !seleccionado ? 0.2 : undefined);
   const unidadSeleccionada = (codigo: string) =>
     (seleccion?.tipo === 'vehiculo' && seleccion.codigo === codigo) || (seleccion?.tipo === 'fraccion' && seleccion.unidad === codigo);
+  // De atrás hacia adelante: el resto, la que tiene el cursor encima y, al final, la seleccionada.
+  const ordenDeApilado = (codigo: string) =>
+    unidadSeleccionada(codigo) ? 2 : previa?.tipo === 'vehiculo' && previa.codigo === codigo ? 1 : 0;
 
   // Una averiada tipo 2 o 3 pasa al central a las 4 h y sigue averiada ahí: se dibuja aparte (ver separarUnidades).
   const { enCalle, enAlmacen } = separarUnidades(unidades);
@@ -1491,8 +1506,13 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           const { recorrido, pendiente } = dividirRuta(unidad);
           const destacada = unidadesDestacadas.has(unidad.codigo);
           const atenuada = unidadesDestacadas.size > 0 && !destacada;
+          // La unidad de un marcador cerrado no se ve: su ruta queda de fondo hasta que se abra o se elija.
+          const deMarcadorCerrado = ocultasPorMarcador.has(unidad.codigo) && !destacada;
           return (
-            <g key={`ruta-${unidad.codigo}`} opacity={foco && !foco.unidades.has(unidad.codigo) && !destacada ? 0.15 : atenuada ? 0.35 : 1}>
+            <g
+              key={`ruta-${unidad.codigo}`}
+              opacity={foco && !foco.unidades.has(unidad.codigo) && !destacada ? 0.15 : deMarcadorCerrado ? 0.2 : atenuada ? 0.35 : 1}
+            >
               {recorrido.length > 1 && <path d={trazado(vista, recorrido)} fill="none" stroke={COLOR_RUTA_RECORRIDA} strokeWidth="2" />}
               <path
                 d={trazado(vista, pendiente)}
@@ -1604,7 +1624,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
       {capas.unidades &&
         [...enCalle]
           .filter((u) => !ocultasPorMarcador.has(u.codigo))
-          .sort((a, b) => Number(unidadSeleccionada(a.codigo)) - Number(unidadSeleccionada(b.codigo)))
+          .sort((a, b) => ordenDeApilado(a.codigo) - ordenDeApilado(b.codigo))
           .map((u) => dibujarUnidad(u, 0))}
 
       {/* --- ALMACENES (posiciones de ConfiguracionDominio): al final, para que su símbolo y su rótulo

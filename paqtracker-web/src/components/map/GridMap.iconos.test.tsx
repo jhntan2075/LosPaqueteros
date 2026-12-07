@@ -210,6 +210,35 @@ describe('Mapa · marcador de unidades juntas', () => {
     expect(tooltip).toContain('Clic para ver cada unidad');
   });
 
+  it('las rutas de las unidades de un marcador cerrado quedan de fondo', () => {
+    const { container } = montarOperacion({ datos: enjambre(5) });
+    const rutas = [...container.querySelectorAll('g[opacity="0.2"]')];
+
+    expect(rutas.length).toBe(5);
+    clic(objetoMapa(container, 'grupo:A-01')!);
+    expect(container.querySelectorAll('g[opacity="0.2"]').length).toBe(0);
+  });
+
+  it('el tooltip del almacén cuenta las unidades que están saliendo', () => {
+    const salida = (i: number) => ({ estado: 'EN_RUTA' as const, almacenOrigen: 'CENTRAL' as const, ubicacionActual: { x: 27, y: 15 }, id: i + 1, codigo: `A-0${i + 1}` });
+    const datos = datosRubrica({ unidades: [0, 1, 2].map((i) => unidadApi(salida(i))) });
+    const { container } = montarOperacion({ datos });
+
+    fireEvent.pointerMove(objetoMapa(container, 'almacen:CENTRAL')!, { clientX: 10, clientY: 10 });
+
+    expect(screen.getByRole('tooltip').textContent).toContain('Saliendo ahora: 3 unidades');
+  });
+
+  it('la unidad con el cursor encima se dibuja al frente, salvo que haya otra seleccionada', () => {
+    const { container } = montarOperacion();
+    const codigos = () => [...container.querySelectorAll('[data-objeto^="vehiculo:"]')].map((el) => el.getAttribute('data-objeto'));
+    const primera = codigos()[0]!;
+
+    fireEvent.pointerMove(objetoMapa(container, primera.replace('vehiculo:', 'vehiculo:'))!, { clientX: 10, clientY: 10 });
+
+    expect(codigos()[codigos().length - 1]).toBe(primera);
+  });
+
   it('el marcador toma el color de la peor situación y avisa si hay averiadas', () => {
     const { container } = montarOperacion({
       datos: enjambre(5, (i) => (i === 4 ? { estado: 'AVERIADA', averia: { tipo: 1, inicioMs: AHORA_MS - 1000, finMs: AHORA_MS + 3_600_000 } as never } : {})),

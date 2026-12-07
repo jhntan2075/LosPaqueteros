@@ -58,7 +58,7 @@ const InputCoordenada: React.FC<{ id?: string; eje: 'X' | 'Y'; valor: string; ma
       onChange={(e) => onCambiar(e.target.value)}
       aria-label={`Coordenada ${eje} del nodo de destino (0 a ${maximo})`}
       aria-describedby={ayuda}
-      className={`w-full min-w-0 bg-transparent text-body font-medium tabular-nums text-neutral-900 outline-none ${SIN_SPINNER}`}
+      className={`w-full min-w-0 bg-transparent text-body font-medium tabular-nums text-neutral-900 focus-visible:outline-none ${SIN_SPINNER}`}
     />
   </label>
 );
@@ -291,7 +291,7 @@ export const RegistrarPedido: React.FC<RegistrarPedidoProps> = ({ onCancelar, on
                   onBlur={() => cantidadTexto !== '' && !cantidadValida && cambiarCantidad(cantidad)}
                   aria-label="Cantidad de unidades de P"
                   aria-describedby="pedido-cantidad-ayuda"
-                  className={`h-full min-w-0 flex-1 bg-transparent text-center text-title-sm tabular-nums text-neutral-900 outline-none ${SIN_SPINNER}`}
+                  className={`h-full min-w-0 flex-1 bg-transparent text-center text-title-sm tabular-nums text-neutral-900 focus-visible:outline-none ${SIN_SPINNER}`}
                 />
                 <button
                   type="button"
