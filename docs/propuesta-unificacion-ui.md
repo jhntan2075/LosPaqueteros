@@ -79,7 +79,7 @@ dos formas (`text-xs` vs `text-[12px]`), lo que impide controlarlos desde un sol
 | Ver en el mapa | `MapIcon` (capas del mapa) | `MapPin` (*Ubicar en el mapa en vivo*, detalle de pedido) |
 | Error | `AlertTriangle` (avisos, incidencias) | `XCircle` (Registrar pedido) |
 | Advertencia en texto | `AlertTriangle` | `▲` como carácter (Diagnóstico del colapso) |
-| Destino, almacén, unidad en un mapa | `simbolos.tsx` + `iconosVehiculo.ts` | SVG exportados de Figma en el minimapa de *Pedido registrado* (`pedidos/iconos.tsx`: `MarcadorAlmacen`, otro `PinDestino`, `IconoVehiculo`) |
+| Destino, almacén, unidad en un mapa | `simbolos.tsx` + `iconosVehiculo.ts` | SVG exportados de Figma en el minimapa de *Pedido registrado* (`pedidos/iconos.tsx`: `MarcadorAlmacen`, otro pin de destino, `IconoVehiculo`; ya reemplazados por `simbolos.tsx`) |
 
 ### 1.5 Estructura de pantalla y patrones de interacción
 
@@ -147,7 +147,7 @@ Tabla de reemplazo (aplicable con búsqueda y reemplazo, revisando caso a caso):
 | `#DBEAFE`, `#EFF6FF`, `blue-50/100` | `primary-100` / `primary-50` | Fondo de selección, aviso informativo |
 | `#B91C1C`, `rose-*`, `red-*` | `critical-600` (texto, borde) / `critical-50` (fondo) | Error, colapso, crítico |
 | `#15803D`, `emerald-*`, `green-*` | `ok-700` (texto) / `ok-600` (relleno) / `ok-50` (fondo) | Éxito, en plazo |
-| `#B45309`, `amber-*` | `warn-700` (texto) / `warn-500` (relleno) / `warn-50` (fondo) | Atención, ajustado |
+| `#B45309`, `amber-*` | `warn-700` (texto) / `warn-500` (relleno) / `warn-50` (fondo) | Atención, ajustado. El ámbar del semáforo de holgura del mapa es aparte: `#C77700` en gráficos y `#A16207` en texto (`lib/semaforo.ts`) |
 
 Una sola decisión de color por estado, repetida en todas las pantallas:
 **crítico = `critical`, atención = `warn`, correcto = `ok`, informativo = `info`, acción = `primary`.**
@@ -214,13 +214,13 @@ barra de paneles, panel lateral). Las demás pantallas se alinean a ellos. Si Op
 
 #### b) Símbolos del dominio, tal como están en Operación
 
-- Mapa: `map/simbolos.tsx` (`PinDestino`, `AlmacenCentral`, `AlmacenIntermedio`, `MarcaSemaforo`,
+- Mapa: `map/simbolos.tsx` (`MarcadorDestino`, `AlmacenCentral`, `AlmacenIntermedio`, `MarcaSemaforo`,
   `InsigniaStockBajo`, `InsigniaAveria`, `MarcaBloqueo`, `LineaBloqueo`) y `map/iconosVehiculo.ts`
   (auto, moto, bicicleta; colores de D11 y C24).
 - Nivel de holgura: `PuntoHolgura` (punto de 7 px), que Operación ya usa en Resumen, Pedidos y en el
   panel lateral.
 - Cualquier mapa o minimapa fuera de Operación dibuja con **estos mismos símbolos**. El minimapa de
-  *Pedido registrado* deja los SVG de Figma (`MarcadorAlmacen`, el otro `PinDestino` e
+  *Pedido registrado* deja los SVG de Figma (`MarcadorAlmacen`, el otro pin de destino e
   `IconoVehiculo` de `pedidos/iconos.tsx`) y pasa a `MiniMapaMalla` + `simbolos.tsx`, como ya hace
   Configuración. Después se borran los SVG de `assets/figma/pedidos` que queden sin uso, salvo los
   del punto de holgura.

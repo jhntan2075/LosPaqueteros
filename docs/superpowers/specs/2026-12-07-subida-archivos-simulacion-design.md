@@ -166,7 +166,17 @@ líneas, subiendo los meses uno tras otro al mismo lote.
 
 - Lo único que crecía con el tamaño del lote era la validación; se dejó constante. El resto del tiempo es el insert
   y no se tocó.
-- **Límite de la medición:** es H2, no MySQL. El tiempo real de inserción en MySQL **no se midió**; la meta de ~2 s
-  por archivo grande queda por confirmar con la base real.
+- **MySQL real (medido después):** la misma prueba contra MySQL 8.0.40 en un contenedor aparte (puerto 3307, sin tocar
+  la base de desarrollo), con `rewriteBatchedStatements=true` como en `application.yml`:
+
+  | Concepto | Resultado (60 archivos de enero 2026 a diciembre 2030) |
+  |---|---|
+  | Total de `importar.ejecutar` | 27 760 ms (**462 ms por archivo**) |
+  | Validar la existencia del mes y la ejecución | 2–4 ms por archivo, sin crecer con el lote |
+  | Guardar (insertar las líneas) | ≈ 97 % del tiempo: de 100 ms (276 líneas) a ~1 s (18 mil líneas) |
+  | Archivo más grande (18 195 líneas) | 2 003 ms: el único que llega a la meta de ~2 s; el resto de los grandes, ≤ 1 s |
+
+  La meta de ~2 s por archivo grande se cumple. La medición es secuencial y local; con tres subidas a la vez el
+  servidor serializa parte de las inserciones, así que el total real depende de la red y de la base del despliegue.
 - En la web el cambio grande es de percepción y de paralelismo: el primer archivo va solo (crea el lote) y los demás
   suben de tres en tres, sin bloquear el formulario.
