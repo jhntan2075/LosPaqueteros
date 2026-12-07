@@ -183,7 +183,7 @@ describe('Rúbrica · panel · pedidos', () => {
     expect(panel().getByRole('heading', { name: 'Pedido #1001' })).toBeTruthy();
   });
 
-  it('C67 · el pedido seleccionado se marca con un anillo en su punto de llegada, no en la cabeza del pin', () => {
+  it('C67 · el pedido seleccionado se marca con un anillo concéntrico con su marcador, en el punto de llegada', () => {
     const { container } = montarOperacion();
     const pin = objetoMapa(container, 'pedido:#1001')!;
     expect(pin.querySelector('[data-seleccion-destino]')).toBeNull();
@@ -192,7 +192,7 @@ describe('Rúbrica · panel · pedidos', () => {
 
     const anillo = objetoMapa(container, 'pedido:#1001')!.querySelector('[data-seleccion-destino]')!;
     expect(anillo).not.toBeNull();
-    // Centrado en el nodo de llegada (la punta del pin: el origen del grupo del pedido).
+    // Centrado en el nodo de llegada (el origen del grupo del pedido), como el marcador.
     expect([anillo.getAttribute('cx'), anillo.getAttribute('cy')]).toEqual([null, null]);
     expect(container.querySelectorAll('[data-seleccion-destino]')).toHaveLength(1);
   });

@@ -13,8 +13,10 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
   unos 60 px de ancho en vez de más de 100. Al ubicarlo se cuida que ninguna de las dos líneas tape una unidad.
 - Rótulos más chicos: el nombre del almacén baja de 13 a 12 px y su porcentaje de 12 a 11 px; el código de cada
   unidad baja de 12 a 11 px. La regla de letra mínima del mapa (12 px) admite ahora estos rótulos de 11 px.
-- Un destino seleccionado se marca con un anillo en su punto de llegada, a los pies del pin, y no en la cabeza: ahí
-  terminan las rutas. Prototipos de comparación en `docs/prototipos/iconos-destino.html`.
+- El destino de un pedido ya no es un pin sino un círculo centrado en su punto de llegada: las rutas terminan en su
+  centro y, al seleccionarlo, el anillo es concéntrico. Conserva el color y la marca de la holgura (cuadrado,
+  triángulo, círculo o «!» en el crítico). Cambia también en la leyenda, la lista de atención y los minimapas de
+  pedidos. Alternativas en `docs/prototipos/iconos-destino.html`.
 - Prototipos de comparación en `docs/prototipos/iconos-almacen.html` y `iconos-almacen-central.html`.
 
 ### Simulación: subida de archivos por cola, una fila por archivo (API y web)

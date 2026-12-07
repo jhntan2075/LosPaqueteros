@@ -4,7 +4,7 @@ import type { NivelHolgura } from '../../types/pedidos';
 import { cn } from '../../lib/clases';
 import { COLOR_SEMAFORO, COLOR_STOCK } from '../../lib/semaforo';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
-import { AlmacenCentral, AlmacenIntermedio, MarcaSemaforo, PinDestino } from '../map/simbolos';
+import { AlmacenCentral, AlmacenIntermedio, MarcaSemaforo, MarcadorDestino } from '../map/simbolos';
 import { iconoVehiculo } from '../map/iconosVehiculo';
 
 /** Marca del semáforo de holgura, en color y forma: círculo, triángulo o cuadrado; cerrado, círculo hueco. */
@@ -45,10 +45,10 @@ export const SimboloUnidad: React.FC<{ tipo: TipoUnidad; color: string; hueco?: 
   return <image href={icono.href} x={x - icono.centroX} y={y - icono.centroY} width={icono.ancho} height={icono.alto} />;
 };
 
-/** Pin de destino en un minimapa (dentro de un <svg>), con la punta sobre (x, y). */
+/** Marcador de destino en un minimapa (dentro de un <svg>), centrado en (x, y). */
 export const SimboloDestino: React.FC<{ color: string; critico?: boolean; x: number; y: number }> = ({ color, critico, x, y }) => (
   <g transform={`translate(${x}, ${y})`}>
-    <PinDestino color={color} critico={critico} />
+    <MarcadorDestino color={color} critico={critico} />
   </g>
 );
 

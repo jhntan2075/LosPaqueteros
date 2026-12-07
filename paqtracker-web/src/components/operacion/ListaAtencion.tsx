@@ -10,7 +10,7 @@ import { admisionDeBloqueos } from '../../lib/bloqueos';
 import { COLOR_SEMAFORO, COLOR_STOCK } from '../../lib/semaforo';
 import type { Coordenada } from '../../types/domain';
 import type { SeleccionPanel } from '../../types/operacion';
-import { AlmacenIntermedio, InsigniaAveria, MarcaBloqueo, PinDestino } from '../map/simbolos';
+import { AlmacenIntermedio, InsigniaAveria, MarcaBloqueo, MarcadorDestino } from '../map/simbolos';
 import { TituloGrupo } from '../ui';
 
 // "Requiere atención": las alertas de la ejecución por tema y con lo urgente primero. El stock bajo va antes de
@@ -73,8 +73,8 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
     // Pedido: rojo si es crítico, ámbar si va ajustado y gris si espera unidad.
     const color = a.gravedad === 'critica' ? COLOR_SEMAFORO.ROJO : a.id.startsWith('espera-') ? COLOR_SEMAFORO.VACIO : COLOR_SEMAFORO.AMBAR;
     return (
-      <svg width="16" height="21" viewBox="-10 -25 20 27">
-        <PinDestino color={color} critico={a.gravedad === 'critica'} />
+      <svg width="16" height="16" viewBox="-11 -11 22 22">
+        <MarcadorDestino color={color} critico={a.gravedad === 'critica'} />
       </svg>
     );
   };

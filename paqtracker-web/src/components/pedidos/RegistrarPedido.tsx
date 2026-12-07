@@ -131,7 +131,7 @@ const MiniMapaDestino: React.FC<{
               </RotuloMapa>
             )}
             {destino && pDestino && (
-              <RotuloMapa x={pDestino.x} y={pDestino.y + 4} anchoMapa={ancho} className="tabular-nums text-neutral-900">
+              <RotuloMapa x={pDestino.x} y={pDestino.y + 16} anchoMapa={ancho} className="tabular-nums text-neutral-900">
                 ({destino.x},{destino.y})
               </RotuloMapa>
             )}

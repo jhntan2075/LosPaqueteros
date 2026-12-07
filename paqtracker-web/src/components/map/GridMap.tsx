@@ -45,7 +45,6 @@ import {
   COLOR_RUTA_RECORRIDA,
   ESCALA_ICONO,
   GROSOR_LINEA_BLOQUEO,
-  CENTRO_CABEZA_PIN,
   COLOR_EN_ENTREGA,
   InsigniaAveria,
   InsigniaRefrigerio,
@@ -53,7 +52,7 @@ import {
   COLOR_BLOQUEO,
   MarcaBloqueo,
   OPACIDAD_LINEA_BLOQUEO,
-  PinDestino,
+  MarcadorDestino,
 } from './simbolos';
 import haloSeleccion from '../../assets/figma/pedidos/halo.svg';
 import type { Coordenada } from '../../types/domain';
@@ -985,6 +984,8 @@ const ROTULO_ALMACEN_PX = 18;
 /** Separación vertical (px) entre las líneas del rótulo de un almacén: el nombre y su porcentaje de stock. */
 const INTERLINEA_ROTULO_PX = 14;
 const ICONO = `scale(${ESCALA_ICONO})`;
+/** Cuánto sube (px) el marcador del pedido que una unidad está entregando, para no tapar su ícono. */
+const DESPLAZAMIENTO_ENTREGA_PX = 16;
 
 const fraccionRestante = (desde: Date, vuelve: Date, ahora: Date) => {
   const total = vuelve.getTime() - desde.getTime();
@@ -1567,11 +1568,11 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
               data-objeto={`pedido:${d.pedido}`}
               opacity={atenuar(foco?.pedidos.has(d.pedido) ?? false, seleccionado)}
             >
-              <AreaClic y={CENTRO_CABEZA_PIN * ESCALA_ICONO} />
+              <AreaClic />
               <g data-icono transform={ICONO}>
-                {/* La selección se marca en el punto de llegada (la punta del pin, donde terminan las rutas), no en la cabeza. */}
-                {seleccionado && <circle data-seleccion-destino r="9" fill="#1E40AF" fillOpacity="0.18" stroke="#1E40AF" strokeWidth="2" />}
-                <PinDestino color={entregando ? COLOR_EN_ENTREGA : COLOR_NIVEL[d.nivel]} critico={!entregando && d.nivel === 'ROJO'} />
+                {/* El marcador está centrado en el punto de llegada: el anillo de selección es concéntrico. */}
+                {seleccionado && <circle data-seleccion-destino r="14" fill="none" stroke="#1E40AF" strokeWidth="2" />}
+                <MarcadorDestino color={entregando ? COLOR_EN_ENTREGA : COLOR_NIVEL[d.nivel]} critico={!entregando && d.nivel === 'ROJO'} />
               </g>
             </g>
           );
@@ -1591,9 +1592,12 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
                 data-objeto={`vehiculo:${u.codigo}`}
                 opacity={atenuar((foco?.unidades.has(u.codigo) || foco?.pedidos.has(u.pedidoEnEntrega!)) ?? false, unidadSeleccionada(u.codigo))}
               >
-                <AreaClic y={CENTRO_CABEZA_PIN * ESCALA_ICONO} />
-                <g data-icono transform={ICONO}>
-                  <PinDestino color={COLOR_EN_ENTREGA} />
+                {/* El marcador va sobre la unidad, no encima de su ícono. */}
+                <g transform={`translate(0, ${-DESPLAZAMIENTO_ENTREGA_PX})`}>
+                  <AreaClic />
+                  <g data-icono transform={ICONO}>
+                    <MarcadorDestino color={COLOR_EN_ENTREGA} />
+                  </g>
                 </g>
               </g>
             );

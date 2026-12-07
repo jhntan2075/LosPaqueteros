@@ -9,7 +9,7 @@ import { montarOperacion } from '../../test/rubrica/montaje';
 import type { MensajeEstadoApi } from '../../types/api';
 
 // Detalle de pedido y de unidad: cliente, vehículos de un pedido fraccionado, llegada estimada con fecha,
-// trazabilidad en orden, qué hace la unidad y el pin del pedido que se está entregando.
+// trazabilidad en orden, qué hace la unidad y el marcador del pedido que se está entregando.
 
 beforeEach(() => {
   prepararEntornoMapa();
@@ -121,23 +121,23 @@ describe('Pedido en entrega', () => {
     return datosCon({ a01: { ubicacionActual: { x: 27, y: 24 }, tramoEnCurso: servicio, rutaRestante: [{ x: 27, y: 24 }] } });
   };
 
-  it('el pin del pedido que se está entregando cambia de color y su tooltip lo indica', () => {
+  it('el marcador del pedido que se está entregando cambia de color y su tooltip lo indica', () => {
     const { container } = montarOperacion({ datos: entregando() });
     const pin = objetoMapa(container, 'pedido:#1001')!;
-    expect(pin.querySelector('path')!.getAttribute('fill')).toBe('#7C3AED');
+    expect(pin.querySelector('[data-icono] circle[r="10"]')!.getAttribute('fill')).toBe('#7C3AED');
     // Los demás pines conservan el color de su holgura.
-    expect(objetoMapa(container, 'pedido:#1002')!.querySelector('path')!.getAttribute('fill')).toBe('#B91C1C');
+    expect(objetoMapa(container, 'pedido:#1002')!.querySelector('[data-icono] circle[r="10"]')!.getAttribute('fill')).toBe('#B91C1C');
     fireEvent.pointerMove(pin, { clientX: 10, clientY: 10 });
     expect(screen.getByRole('tooltip').textContent).toContain('Entregando ahora · A-01');
   });
 
-  it('si el pedido ya salió de las paradas (el servidor lo da por entregado al llegar), el pin se dibuja en la unidad', () => {
+  it('si el pedido ya salió de las paradas (el servidor lo da por entregado al llegar), el marcador se dibuja en la unidad', () => {
     const datos = entregando();
     datos.flota.find((u) => u.codigo === 'A-01')!.paradas = [];
     const { container } = montarOperacion({ datos });
     expect(objetoMapa(container, 'pedido:#1001')).toBeNull();
     const [pin, unidad] = Array.from(container.querySelectorAll('[data-objeto="vehiculo:A-01"]'));
-    expect(pin.querySelector('path')!.getAttribute('fill')).toBe('#7C3AED');
+    expect(pin.querySelector('[data-icono] circle[r="10"]')!.getAttribute('fill')).toBe('#7C3AED');
     expect(pin.getAttribute('transform')).toBe(unidad.getAttribute('transform'));
     fireEvent.pointerMove(pin, { clientX: 10, clientY: 10 });
     expect(screen.getByRole('tooltip').textContent).toContain('Entregando #1001');

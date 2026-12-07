@@ -16,16 +16,7 @@ export const RADIO_CLIC = 12;
 /** Área de clic invisible bajo el dibujo de un objeto del mapa. */
 export const AreaClic: React.FC<{ y?: number }> = ({ y = 0 }) => <circle data-area-clic cx="0" cy={y} r={RADIO_CLIC} fill="transparent" />;
 
-/** Gota de 18 × 24 con la punta en (0, 0) y la cabeza circular centrada en (0, -15). */
-const PIN_PATH = 'M0 0C-3.4 -5.4 -9 -10.4 -9 -15C-9 -19.97 -4.97 -24 0 -24C4.97 -24 9 -19.97 9 -15C9 -10.4 3.4 -5.4 0 0Z';
-/** Centro de la cabeza del pin, para el halo de selección. */
-export const CENTRO_CABEZA_PIN = -15;
-
-/**
- * Pin de destino: la punta marca el nodo de entrega y el color es la holgura del pedido. El crítico
- * lleva un signo de admiración además del rojo, para no depender solo del color.
- */
-/** Pin del pedido que una unidad está entregando en este momento: distinto de los colores de holgura. */
+/** Marcador del pedido que una unidad está entregando en este momento: distinto de los colores de holgura. */
 export const COLOR_EN_ENTREGA = '#7C3AED';
 
 /**
@@ -43,27 +34,35 @@ export const COLOR_RUTA_PENDIENTE = '#5B6B84';
 /** Grosor (px) de la línea del tramo bloqueado. */
 export const GROSOR_LINEA_BLOQUEO = 2;
 
-/** Marca blanca de la cabeza del pin: la holgura no se distingue solo por el color (WCAG 1.4.1). */
-const MarcaPin: React.FC<{ color: string }> = ({ color }) => {
+/** Radio (px, sin escala) del marcador de destino. */
+export const RADIO_MARCADOR_DESTINO = 10;
+
+/** Marca blanca del marcador: la holgura no se distingue solo por el color (WCAG 1.4.1). */
+const MarcaHolgura: React.FC<{ color: string }> = ({ color }) => {
   if (color === COLOR_SEMAFORO.VERDE) {
-    return <rect data-marca="cuadrado" x="-3" y={CENTRO_CABEZA_PIN - 3} width="6" height="6" rx="0.5" fill="#FFFFFF" />;
+    return <rect data-marca="cuadrado" x="-3" y="-3" width="6" height="6" rx="0.5" fill="#FFFFFF" />;
   }
   if (color === COLOR_SEMAFORO.AMBAR) {
-    return <path data-marca="triangulo" d={`M0 ${CENTRO_CABEZA_PIN - 4.5}L4.5 ${CENTRO_CABEZA_PIN + 3.2}H-4.5Z`} fill="#FFFFFF" />;
+    return <path data-marca="triangulo" d="M0 -4.5L4.5 3.2H-4.5Z" fill="#FFFFFF" />;
   }
-  return <circle cx="0" cy={CENTRO_CABEZA_PIN} r="3" fill="#FFFFFF" />;
+  return <circle r="3" fill="#FFFFFF" />;
 };
 
-export const PinDestino: React.FC<{ color: string; critico?: boolean }> = ({ color, critico = false }) => (
+/**
+ * Marcador de destino: un círculo centrado en el nodo de entrega, así que las rutas llegan a su centro y el
+ * anillo de selección es concéntrico. El color es la holgura del pedido; el crítico lleva además un signo de
+ * admiración.
+ */
+export const MarcadorDestino: React.FC<{ color: string; critico?: boolean }> = ({ color, critico = false }) => (
   <>
-    <path d={PIN_PATH} fill={color} stroke="#FFFFFF" strokeWidth="1.5" strokeLinejoin="round" filter={SOMBRA} />
+    <circle r={RADIO_MARCADOR_DESTINO} fill={color} stroke="#FFFFFF" strokeWidth="1.5" filter={SOMBRA} />
     {critico ? (
       <g data-marca="exclamacion">
-        <rect x="-1" y="-20" width="2" height="5.5" rx="1" fill="#FFFFFF" />
-        <circle cx="0" cy="-11.6" r="1.2" fill="#FFFFFF" />
+        <rect x="-1" y="-5.5" width="2" height="5.5" rx="1" fill="#FFFFFF" />
+        <circle cy="2.9" r="1.2" fill="#FFFFFF" />
       </g>
     ) : (
-      <MarcaPin color={color} />
+      <MarcaHolgura color={color} />
     )}
   </>
 );

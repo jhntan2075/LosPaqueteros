@@ -66,7 +66,7 @@ const MiniMapaRuta: React.FC<{ pedido: Pedido; vehiculo: VehiculoAsignado; unida
             <RotuloMapa x={pUnidad.x} y={pUnidad.y + 10} anchoMapa={ancho} className="tabular-nums text-neutral-900">
               {vehiculo.codigo}
             </RotuloMapa>
-            <RotuloMapa x={pDestino.x} y={pDestino.y + 2} anchoMapa={ancho} className="tabular-nums text-neutral-900">
+            <RotuloMapa x={pDestino.x} y={pDestino.y + 16} anchoMapa={ancho} className="tabular-nums text-neutral-900">
               ({destino.x},{destino.y})
             </RotuloMapa>
           </>

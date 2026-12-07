@@ -28,7 +28,7 @@ import {
   LineaBloqueo,
   MarcaBloqueo,
   MarcaSemaforo,
-  PinDestino,
+  MarcadorDestino,
 } from './simbolos';
 
 // Capas y leyenda del mapa: panel flotante y no modal, para usarlo sin dejar de ver el mapa. Qué capas
@@ -156,10 +156,10 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
         nombre="En refrigerio"
         detalle="anillo = lo que falta"
       />
-      <Fila simbolo={<Simbolo caja="-14 -27 28 29"><PinDestino color={VERDE} /></Simbolo>} nombre="Destino holgado" detalle="color y forma = holgura" />
-      <Fila simbolo={<Simbolo caja="-14 -27 28 29"><PinDestino color={AMBAR} /></Simbolo>} nombre="Destino ajustado" />
-      <Fila simbolo={<Simbolo caja="-14 -27 28 29"><PinDestino color={ROJO} critico /></Simbolo>} nombre="Destino crítico" />
-      <Fila simbolo={<Simbolo caja="-14 -27 28 29"><PinDestino color={COLOR_EN_ENTREGA} /></Simbolo>} nombre="Entregando ahora" detalle="la unidad está en el destino" />
+      <Fila simbolo={<Simbolo caja="-14 -14 28 28"><MarcadorDestino color={VERDE} /></Simbolo>} nombre="Destino holgado" detalle="color y forma = holgura" />
+      <Fila simbolo={<Simbolo caja="-14 -14 28 28"><MarcadorDestino color={AMBAR} /></Simbolo>} nombre="Destino ajustado" />
+      <Fila simbolo={<Simbolo caja="-14 -14 28 28"><MarcadorDestino color={ROJO} critico /></Simbolo>} nombre="Destino crítico" />
+      <Fila simbolo={<Simbolo caja="-14 -14 28 28"><MarcadorDestino color={COLOR_EN_ENTREGA} /></Simbolo>} nombre="Entregando ahora" detalle="la unidad está en el destino" />
       <Fila
         simbolo={<Simbolo caja="-14 -11 28 22"><line x1="-12" y1="0" x2="12" y2="0" stroke={COLOR_RUTA_RECORRIDA} strokeWidth="2" /></Simbolo>}
         nombre="Tramo recorrido"

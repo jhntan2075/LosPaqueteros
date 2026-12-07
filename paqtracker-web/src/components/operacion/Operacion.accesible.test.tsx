@@ -6,7 +6,7 @@ import { COLOR_SEMAFORO } from '../../lib/semaforo';
 import { datosRubrica, prepararEntornoMapa } from '../../test/rubrica/escenario';
 import { renderConDatos } from '../../test/rubrica/montaje';
 import { PuntoHolgura } from '../pedidos/iconos';
-import { PinDestino } from '../map/simbolos';
+import { MarcadorDestino } from '../map/simbolos';
 import { ModuloOperacion } from './ModuloOperacion';
 import { PestanaEstado } from './PestanaEstado';
 
@@ -25,7 +25,7 @@ const nada = () => {};
 const pin = (color: string, critico = false) =>
   render(
     <svg>
-      <PinDestino color={color} critico={critico} />
+      <MarcadorDestino color={color} critico={critico} />
     </svg>,
   ).container;
 const punto = (nivel: 'ROJO' | 'AMBAR' | 'VERDE') => render(<PuntoHolgura nivel={nivel} />).container.innerHTML;
