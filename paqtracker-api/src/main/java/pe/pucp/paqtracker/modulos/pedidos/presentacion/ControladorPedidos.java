@@ -2,6 +2,7 @@ package pe.pucp.paqtracker.modulos.pedidos.presentacion;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,6 +19,7 @@ import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoConsultarPed
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoImportarBloqueos;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoImportarMantenimiento;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoImportarPedidos;
+import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoQuitarArchivoDeLote;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.casouso.CasoUsoRegistrarPedido;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.dto.RespuestaDetallePedido;
 import pe.pucp.paqtracker.modulos.pedidos.aplicacion.dto.RespuestaImportacion;
@@ -41,6 +43,7 @@ public class ControladorPedidos {
     private final CasoUsoImportarMantenimiento casoUsoImportarMantenimiento;
     private final CasoUsoConsultarPedidos casoUsoConsultar;
     private final CasoUsoConsultarDetallePedido casoUsoDetalle;
+    private final CasoUsoQuitarArchivoDeLote casoUsoQuitar;
 
     /**
      * @param casoUsoRegistrar             CU-01
@@ -49,17 +52,20 @@ public class ControladorPedidos {
      * @param casoUsoImportarMantenimiento carga de planes de mantenimiento para una simulacion
      * @param casoUsoConsultar             CU-04
      * @param casoUsoDetalle               CU-04, detalle con trazabilidad
+     * @param casoUsoQuitar                quita un archivo de un lote ya subido
      */
     public ControladorPedidos(CasoUsoRegistrarPedido casoUsoRegistrar, CasoUsoImportarPedidos casoUsoImportar,
                               CasoUsoImportarBloqueos casoUsoImportarBloqueos,
                               CasoUsoImportarMantenimiento casoUsoImportarMantenimiento,
-                              CasoUsoConsultarPedidos casoUsoConsultar, CasoUsoConsultarDetallePedido casoUsoDetalle) {
+                              CasoUsoConsultarPedidos casoUsoConsultar, CasoUsoConsultarDetallePedido casoUsoDetalle,
+                              CasoUsoQuitarArchivoDeLote casoUsoQuitar) {
         this.casoUsoRegistrar = casoUsoRegistrar;
         this.casoUsoImportar = casoUsoImportar;
         this.casoUsoImportarBloqueos = casoUsoImportarBloqueos;
         this.casoUsoImportarMantenimiento = casoUsoImportarMantenimiento;
         this.casoUsoConsultar = casoUsoConsultar;
         this.casoUsoDetalle = casoUsoDetalle;
+        this.casoUsoQuitar = casoUsoQuitar;
     }
 
     /**
@@ -143,6 +149,42 @@ public class ControladorPedidos {
     public RespuestaImportacion importarMantenimiento(@RequestParam("file") MultipartFile archivo,
                                                       @RequestParam(value = "lote", required = false) String lote) {
         return casoUsoImportarMantenimiento.ejecutar(archivo.getOriginalFilename(), leer(archivo), vacioANulo(lote));
+    }
+
+    /**
+     * Quita del lote el archivo de pedidos de un mes; no falla si ya no estaba.
+     *
+     * @param lote lote ya subido
+     * @param mes  mes del archivo, YYYYMM
+     */
+    @DeleteMapping("/archivos/pedidos/{lote}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void quitarPedidos(@PathVariable String lote, @RequestParam("mes") String mes) {
+        casoUsoQuitar.quitarPedidos(lote, mes);
+    }
+
+    /**
+     * Quita del lote el archivo de bloqueos de un mes; no falla si ya no estaba.
+     *
+     * @param lote lote ya subido
+     * @param mes  mes del archivo, YYYYMM
+     */
+    @DeleteMapping("/archivos/bloqueos/{lote}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void quitarBloqueos(@PathVariable String lote, @RequestParam("mes") String mes) {
+        casoUsoQuitar.quitarBloqueos(lote, mes);
+    }
+
+    /**
+     * Quita del lote un plan de mantenimiento; no falla si ya no estaba.
+     *
+     * @param lote    lote ya subido
+     * @param archivo nombre del archivo, tal como se subio
+     */
+    @DeleteMapping("/archivos/mantenimiento/{lote}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void quitarMantenimiento(@PathVariable String lote, @RequestParam("archivo") String archivo) {
+        casoUsoQuitar.quitarMantenimiento(lote, archivo);
     }
 
     private static String vacioANulo(String texto) {

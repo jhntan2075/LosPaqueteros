@@ -36,6 +36,8 @@ public class RepositorioPedidoJpa implements RepositorioPedido {
     private static final String INSERTAR = "INSERT INTO pedido (origen, lote, mes_archivo, orden, ejecucion_id, "
             + "cliente, destino_x, destino_y, cantidad, plazo_horas, registrado_en, hora_limite, cantidad_entregada) "
             + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)";
+    private static final String BORRAR_MES = "DELETE FROM pedido WHERE lote = ? AND mes_archivo = ? "
+            + "AND ejecucion_id IS NULL";
     private static final String ALGUNA_FILA_DEL_LOTE = "SELECT 1 FROM pedido WHERE lote = ? LIMIT 1";
     private static final String ALGUNA_FILA_DEL_MES = "SELECT 1 FROM pedido WHERE lote = ? AND mes_archivo = ? LIMIT 1";
     private static final String PRIMERA_EJECUCION_DEL_LOTE = "SELECT ejecucion_id FROM pedido WHERE lote = ? LIMIT 1";
@@ -95,6 +97,12 @@ public class RepositorioPedidoJpa implements RepositorioPedido {
     public Set<YearMonth> mesesDelLote(String lote) {
         return springData.buscarMesesDelLote(lote).stream().filter(Objects::nonNull)
                 .map(mes -> YearMonth.parse(mes, FORMATO_MES)).collect(Collectors.toSet());
+    }
+
+    @Override
+    @Transactional
+    public int borrarMes(String lote, YearMonth mes) {
+        return jdbc.update(BORRAR_MES, lote, mes.format(FORMATO_MES));
     }
 
     @Override

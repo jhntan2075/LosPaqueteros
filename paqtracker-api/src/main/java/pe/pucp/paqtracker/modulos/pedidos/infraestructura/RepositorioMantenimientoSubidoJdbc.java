@@ -35,6 +35,8 @@ public class RepositorioMantenimientoSubidoJdbc implements RepositorioMantenimie
             + "AND ejecucion_id IS NOT NULL";
     private static final String VINCULAR = "UPDATE mantenimiento_subido SET ejecucion_id = ? WHERE lote = ? "
             + "AND ejecucion_id IS NULL";
+    private static final String BORRAR_ARCHIVO = "DELETE FROM mantenimiento_subido WHERE lote = ? AND archivo = ? "
+            + "AND ejecucion_id IS NULL";
     private static final String BORRAR_SIN_EJECUCION = "DELETE FROM mantenimiento_subido WHERE ejecucion_id IS NULL";
 
     private static final RowMapper<MantenimientoSubido> FILA = (fila, numero) -> new MantenimientoSubido(
@@ -83,6 +85,12 @@ public class RepositorioMantenimientoSubidoJdbc implements RepositorioMantenimie
     public boolean tieneEjecucion(String lote) {
         Long vinculados = jdbc.queryForObject(CONTAR_VINCULADOS, Long.class, lote);
         return vinculados != null && vinculados > 0;
+    }
+
+    @Override
+    @Transactional
+    public int borrarArchivo(String lote, String archivo) {
+        return jdbc.update(BORRAR_ARCHIVO, lote, archivo);
     }
 
     @Override

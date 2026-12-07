@@ -36,6 +36,8 @@ public class RepositorioBloqueoJdbc implements RepositorioBloqueo {
     private static final DateTimeFormatter FORMATO_MES = DateTimeFormatter.ofPattern("yyyyMM");
     private static final String VINCULAR = "UPDATE bloqueo SET ejecucion_id = ? WHERE lote = ? "
             + "AND ejecucion_id IS NULL";
+    private static final String BORRAR_MES = "DELETE FROM bloqueo WHERE lote = ? AND mes_archivo = ? "
+            + "AND ejecucion_id IS NULL";
     private static final String BORRAR_SIN_EJECUCION = "DELETE FROM bloqueo WHERE ejecucion_id IS NULL";
 
     private final JdbcTemplate jdbc;
@@ -82,6 +84,12 @@ public class RepositorioBloqueoJdbc implements RepositorioBloqueo {
     public boolean tieneEjecucion(String lote) {
         Long vinculados = jdbc.queryForObject(CONTAR_VINCULADOS, Long.class, lote);
         return vinculados != null && vinculados > 0;
+    }
+
+    @Override
+    @Transactional
+    public int borrarMes(String lote, YearMonth mes) {
+        return jdbc.update(BORRAR_MES, lote, mes.format(FORMATO_MES));
     }
 
     @Override

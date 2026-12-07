@@ -66,6 +66,13 @@ public class RepositorioPedidoEnMemoria implements RepositorioPedido {
     }
 
     @Override
+    public int borrarMes(String lote, YearMonth mes) {
+        int antes = pedidos.size();
+        pedidos.removeIf(pedido -> Objects.equals(lote, pedido.lote()) && mes.format(FORMATO_MES).equals(pedido.mesArchivo()));
+        return antes - pedidos.size();
+    }
+
+    @Override
     public boolean tieneEjecucion(String lote) {
         return pedidos.stream().anyMatch(pedido -> Objects.equals(lote, pedido.lote()) && pedido.ejecucionId() != null);
     }

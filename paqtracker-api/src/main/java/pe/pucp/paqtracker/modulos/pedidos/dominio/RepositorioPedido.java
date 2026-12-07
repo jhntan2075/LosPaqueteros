@@ -68,6 +68,15 @@ public interface RepositorioPedido {
     boolean tieneEjecucion(String lote);
 
     /**
+     * Quita del lote el archivo de un mes, para volver a subirlo o descartarlo.
+     *
+     * @param lote lote de una corrida sin ejecucion
+     * @param mes  mes del archivo
+     * @return pedidos borrados; 0 si el lote no traia ese mes
+     */
+    int borrarMes(String lote, YearMonth mes);
+
+    /**
      * @param lote  lote
      * @param desde inicio, incluido
      * @param hasta fin, excluido

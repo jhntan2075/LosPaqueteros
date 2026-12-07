@@ -34,6 +34,15 @@ public interface RepositorioMantenimientoSubido {
     boolean tieneEjecucion(String lote);
 
     /**
+     * Quita del lote las intervenciones de un archivo, para volver a subirlo o descartarlo.
+     *
+     * @param lote    lote de una corrida sin ejecucion
+     * @param archivo nombre del archivo, tal como se subio
+     * @return intervenciones borradas; 0 si el lote no traia ese archivo
+     */
+    int borrarArchivo(String lote, String archivo);
+
+    /**
      * @param lote        lote de una corrida sin ejecucion
      * @param ejecucionId ejecucion que lo usa
      * @return intervenciones vinculadas; 0 si el lote no existe o ya tenia ejecucion

@@ -64,6 +64,11 @@ class CasoUsoRegistrarBloqueosTest {
         }
 
         @Override
+        public int borrarMes(String lote, YearMonth mes) {
+            return 0;
+        }
+
+        @Override
         public int vincularLote(String lote, String ejecucionId) {
             return 0;
         }

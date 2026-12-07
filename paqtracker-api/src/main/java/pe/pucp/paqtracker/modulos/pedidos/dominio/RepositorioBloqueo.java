@@ -33,6 +33,15 @@ public interface RepositorioBloqueo {
     boolean tieneEjecucion(String lote);
 
     /**
+     * Quita del lote el archivo de un mes, para volver a subirlo o descartarlo.
+     *
+     * @param lote lote de una corrida sin ejecucion
+     * @param mes  mes del archivo
+     * @return bloqueos borrados; 0 si el lote no traia ese mes
+     */
+    int borrarMes(String lote, YearMonth mes);
+
+    /**
      * @param lote        lote de una corrida sin ejecucion
      * @param ejecucionId ejecucion que lo usa
      * @return bloqueos vinculados; 0 si el lote no existe o ya tenia ejecucion
