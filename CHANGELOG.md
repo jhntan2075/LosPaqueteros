@@ -4,6 +4,15 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Mapa: las unidades que coinciden ya no se tapan entre sí (web)
+
+- Las unidades que quedan juntas en pantalla se abren una al lado de otra, vayan o no en el mismo sentido;
+  antes solo se separaban las que avanzaban igual y el resto se encimaba.
+- Desde cinco unidades juntas (p. ej. una salida masiva de un almacén) el mapa dibuja un solo marcador con el
+  número y el color de la peor situación (avería, o la carga más alta). Con un clic se abren en abanico, cada
+  una con su código y su línea guía; otro clic, `Esc` o un toque en el fondo las vuelve a juntar. Elegir una
+  unidad del marcador lo mantiene abierto, y el tooltip resume cuántas hay, de qué tipo y su peor situación.
+
 ### Bitácora sin replanificaciones vacías (web)
 
 - La bitácora de Operación ya no muestra las replanificaciones que no hicieron salir a ninguna unidad

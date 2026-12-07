@@ -24,7 +24,7 @@ import {
   type Vista,
 } from '../../lib/malla';
 import { opcionesBusqueda, type OpcionBusqueda } from '../../lib/busquedaMapa';
-import { agruparUnidades } from '../../lib/agrupacionUnidades';
+import { agruparUnidades, SIN_AGRUPACION, type Agrupacion, type Marcador } from '../../lib/agrupacionUnidades';
 import { almacenEn, destinoCargaAveriada, fueraDelAlmacen, motivoRescate, ocupacionAlmacenes, ocupacionFlota, rotuloRescate, textoRescate } from '../../lib/operacion';
 import { almacenPasaFiltros, cantidadFiltros, guardarFiltros, leerFiltros, SIN_FILTROS, unidadPasaFiltros, type FiltrosMapa as Filtros } from '../../lib/filtrosMapa';
 import { COLOR_STOCK, NIVELES_CARGA, nivelDeOcupacion, type NivelCarga } from '../../lib/semaforo';
@@ -76,7 +76,7 @@ export interface DestinoMapa {
 export type ObjetoMapa = SeleccionResaltable;
 
 /** Objeto bajo el cursor: muestra su tooltip. Los bloqueos tienen tooltip pero no se seleccionan. */
-type ObjetoHover = { tipo: ObjetoMapa['tipo'] | 'bloqueo'; codigo: string };
+type ObjetoHover = { tipo: ObjetoMapa['tipo'] | 'bloqueo' | 'grupo'; codigo: string };
 
 export interface GridMapHandle {
   /**
@@ -350,6 +350,10 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   // Esc cierra el panel abierto, como los demás paneles flotantes.
   useCerrarConEscape(leyendaAbierta, () => alternarLeyenda(false), containerRef);
   useCerrarConEscape(filtrosAbiertos, () => setFiltrosAbiertos(false), containerRef);
+  // Marcador de unidades juntas que el usuario abrió (código de la primera del grupo).
+  const [grupoAbierto, setGrupoAbierto] = useState<string | null>(null);
+  useCerrarConEscape(grupoAbierto !== null, () => setGrupoAbierto(null), containerRef);
+  const gruposPrevios = useRef(new Map<string, string>());
   const [filtros, setFiltros] = useState<Filtros>(leerFiltros);
   const cambiarFiltros = (nuevos: Filtros) => {
     setFiltros(nuevos);
@@ -523,9 +527,24 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     if (!a.activo) return;
     a.activo = false;
     const fueClic = Math.hypot(e.clientX - a.inicioX, e.clientY - a.inicioY) <= TOLERANCIA_CLIC_PX;
-    if (!fueClic || !a.objeto) return;
+    if (!fueClic) return;
+    // Un toque en el fondo pliega el marcador abierto.
+    if (!a.objeto) {
+      setGrupoAbierto(null);
+      return;
+    }
     const [tipo, codigo] = a.objeto.split(':');
+    if (tipo === 'grupo') {
+      const marcador = agrupacion.marcadores.find((m) => m.id === codigo);
+      if (marcador?.abierto) {
+        // Si lo elegido está dentro, se suelta también: si no, la selección lo mantendría abierto.
+        setGrupoAbierto(null);
+        if (seleccion && marcador.codigos.includes(unidadDeSeleccion(seleccion) ?? '')) onQuitarSeleccion?.();
+      } else setGrupoAbierto(codigo);
+      return;
+    }
     if (tipo === 'bloqueo') return;
+    if (!agrupacion.marcadores.some((m) => m.id === grupoAbierto && m.codigos.includes(codigo))) setGrupoAbierto(null);
     if (onQuitarSeleccion && seleccion?.tipo === tipo && seleccion.codigo === codigo) {
       onQuitarSeleccion();
       return;
@@ -589,6 +608,13 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   const unidadesVisibles =
     filtrosActivos === 0 ? unidades : unidades.filter((u) => codigosSeleccionados.has(u.codigo) || unidadPasaFiltros(filtros, u));
   const codigosVisibles = new Set(unidadesVisibles.map((u) => u.codigo));
+  // Unidades que coinciden en pantalla: se abren una al lado de otra o, desde cinco, se resumen en un marcador.
+  const agrupacion: Agrupacion = vista
+    ? agruparUnidades(unidadesParaAgrupar(separarUnidades(unidadesVisibles).enCalle, vista), gruposPrevios.current, {
+        abierto: grupoAbierto,
+        seleccionada: unidadDeSeleccion(seleccion),
+      })
+    : SIN_AGRUPACION;
   const destinosVisibles = filtrosActivos === 0 ? destinos : destinos.filter((d) => codigosVisibles.has(d.unidad));
   const almacenesOcultos = new Set<IdAlmacen>(
     ALMACENES.filter(
@@ -808,6 +834,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           seleccion={seleccion}
           foco={foco}
           previa={isDragging ? null : hover}
+          agrupacion={agrupacion}
           nodoActivo={nodoActivo}
           mostrarReticula={cursorEnMapa}
         />
@@ -815,7 +842,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
 
       {/* Tooltip del objeto bajo el cursor (identifica; el detalle se abre con clic) */}
       {vista && hover && !isDragging && (
-        <TooltipObjeto objeto={hover} vista={vista} lienzo={lienzo} unidades={unidades} destinos={destinos} bloqueos={bloqueos} almacenes={almacenes} />
+        <TooltipObjeto objeto={hover} vista={vista} lienzo={lienzo} unidades={unidades} destinos={destinos} bloqueos={bloqueos} almacenes={almacenes} marcadores={agrupacion.marcadores} />
       )}
 
       {/* Esquina inferior derecha: nodo bajo el cursor (aria-live="off": cambia con cada movimiento). */}
@@ -850,9 +877,70 @@ interface CapasMapaProps {
   foco: GridMapProps['foco'];
   /** Objeto bajo el cursor: si es una unidad o un destino, su ruta se destaca sin necesidad de hacer clic. */
   previa: ObjetoHover | null;
+  /** Unidades que coinciden en pantalla: su lugar en el grupo y los marcadores. */
+  agrupacion: Agrupacion;
   nodoActivo: Coordenada;
   mostrarReticula: boolean;
 }
+
+/** Unidad (código) que la selección señala, si señala alguna. */
+const unidadDeSeleccion = (seleccion: ObjetoMapa | null): string | null =>
+  seleccion?.tipo === 'vehiculo' ? seleccion.codigo : seleccion?.tipo === 'fraccion' ? seleccion.unidad : null;
+
+/**
+ * Unidades que se dibujan sobre la calle y las averiadas que están en un almacén. Sobre el nodo del almacén
+ * las taparían su símbolo y su rótulo, así que estas se dibujan aparte, una por fila.
+ */
+function separarUnidades(unidades: UnidadOperacion[]) {
+  const filasPorAlmacen = new Map<string, number>();
+  const enAlmacen: { unidad: UnidadOperacion; fila: number }[] = [];
+  const enCalle: UnidadOperacion[] = [];
+  for (const u of unidades.filter(fueraDelAlmacen)) {
+    const almacen = u.estado === 'AVERIADA' ? almacenEn(u.posicion) : undefined;
+    if (!almacen) {
+      enCalle.push(u);
+      continue;
+    }
+    const fila = filasPorAlmacen.get(almacen.id) ?? 0;
+    filasPorAlmacen.set(almacen.id, fila + 1);
+    enAlmacen.push({ unidad: u, fila });
+  }
+  return { enCalle, enAlmacen };
+}
+
+const unidadesParaAgrupar = (enCalle: UnidadOperacion[], vista: Vista) =>
+  enCalle.map((u) => ({ codigo: u.codigo, p: proyectar(vista, u.posicion), sentido: orientacionIcono(u) ?? '' }));
+
+/** Centro en la malla (km) de un conjunto de unidades. */
+function centroDeUnidades(codigos: string[], unidades: UnidadOperacion[]): Coordenada {
+  const miembros = unidades.filter((u) => codigos.includes(u.codigo));
+  const n = Math.max(1, miembros.length);
+  return { x: miembros.reduce((s, u) => s + u.posicion.x, 0) / n, y: miembros.reduce((s, u) => s + u.posicion.y, 0) / n };
+}
+
+/** Qué tan urgente es mirar una unidad: averiada primero y luego la carga más alta. */
+const gravedadDeUnidad = (u: UnidadOperacion) =>
+  u.estado === 'AVERIADA' ? NIVELES_CARGA.length : NIVELES_CARGA.indexOf(nivelDeOcupacion(u.carga, u.capacidad));
+
+/** Resumen de un marcador: cuántas unidades hay, de qué tipo y la peor situación (con su color). */
+function resumirMarcador(codigos: string[], unidades: UnidadOperacion[]) {
+  const miembros = unidades.filter((u) => codigos.includes(u.codigo));
+  const peor = miembros.reduce((a, b) => (gravedadDeUnidad(b) > gravedadDeUnidad(a) ? b : a), miembros[0]);
+  const averiadas = miembros.filter((u) => u.estado === 'AVERIADA').length;
+  const composicion = TIPOS_UNIDAD.map((t) => [t, miembros.filter((u) => u.tipo === t).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([t, n]) => `${n} ${UNIDADES[t].nombre}${n === 1 ? '' : 's'}`)
+    .join(' · ');
+  const situacion = !peor
+    ? ''
+    : averiadas > 0
+      ? `${averiadas} ${averiadas === 1 ? 'averiada' : 'averiadas'}`
+      : `Peor carga: ${NOMBRE_CARGA[nivelDeOcupacion(peor.carga, peor.capacidad)].toLowerCase()}`;
+  return { total: miembros.length, composicion, situacion, color: peor ? colorDeUnidad(peor) : '#64748B', hayAveriadas: averiadas > 0 };
+}
+
+/** Radio (px) del círculo de un marcador de unidades juntas. */
+const RADIO_MARCADOR_PX = 13;
 
 /** Ámbar del rótulo de una unidad que rescata: el warn-700 de la paleta (texto sobre blanco con contraste AA). */
 const COLOR_RESCATE = '#B44D08';
@@ -919,7 +1007,7 @@ function pedidosQueSalen(unidades: UnidadOperacion[], almacen: AlmacenOperacion[
 /** Contenido del tooltip y punto del mapa sobre el que se ancla (encima del símbolo). */
 function contenidoTooltip(
   objeto: ObjetoHover,
-  datos: Pick<GridMapProps, 'unidades' | 'destinos' | 'bloqueos'> & { almacenes: AlmacenOperacion[] },
+  datos: Pick<GridMapProps, 'unidades' | 'destinos' | 'bloqueos'> & { almacenes: AlmacenOperacion[]; marcadores?: Marcador[] },
   reloj: Date,
   pedidos: Record<string, PedidoOperacion>,
 ): { titulo: string; detalle: string; extra?: string | string[]; color?: string; punto: Coordenada; alzaPx: number } | null {
@@ -995,6 +1083,19 @@ function contenidoTooltip(
       alzaPx: 15,
     };
   }
+  if (objeto.tipo === 'grupo') {
+    const m = datos.marcadores?.find((x) => x.id === objeto.codigo);
+    if (!m) return null;
+    const resumen = resumirMarcador(m.codigos, datos.unidades);
+    return {
+      titulo: `${resumen.total} unidades juntas`,
+      detalle: resumen.composicion,
+      extra: [resumen.situacion, m.abierto ? 'Clic para juntarlas' : 'Clic para ver cada unidad'],
+      color: resumen.color,
+      punto: centroDeUnidades(m.codigos, datos.unidades),
+      alzaPx: 18,
+    };
+  }
   const b = datos.bloqueos.find((x) => x.id === objeto.codigo);
   if (!b) return null;
   return {
@@ -1007,7 +1108,10 @@ function contenidoTooltip(
 }
 
 const TooltipObjeto: React.FC<
-  { objeto: ObjetoHover; vista: Vista; lienzo: Lienzo } & Pick<GridMapProps, 'unidades' | 'destinos' | 'bloqueos'> & { almacenes: AlmacenOperacion[] }
+  { objeto: ObjetoHover; vista: Vista; lienzo: Lienzo } & Pick<GridMapProps, 'unidades' | 'destinos' | 'bloqueos'> & {
+      almacenes: AlmacenOperacion[];
+      marcadores: Marcador[];
+    }
 > = ({ objeto, vista, lienzo, ...datos }) => {
   // El mapa siempre se dibuja dentro del contexto de una ejecución: su reloj fecha la reincorporación.
   const { reloj, pedidos } = useDatosOperacion();
@@ -1088,6 +1192,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   almacenesOcultos,
   seleccion, foco,
   previa,
+  agrupacion,
   nodoActivo,
   mostrarReticula,
 }) => {
@@ -1148,22 +1253,8 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   const unidadSeleccionada = (codigo: string) =>
     (seleccion?.tipo === 'vehiculo' && seleccion.codigo === codigo) || (seleccion?.tipo === 'fraccion' && seleccion.unidad === codigo);
 
-  // Una averiada tipo 2 o 3 pasa al central a las 4 h y sigue averiada ahí. Sobre el nodo del almacén la
-  // taparían su símbolo y su rótulo, así que se dibuja aparte, encima de los almacenes y bajo su símbolo.
-  const visibles = unidades.filter(fueraDelAlmacen);
-  const filasPorAlmacen = new Map<string, number>();
-  const enAlmacen: { unidad: UnidadOperacion; fila: number }[] = [];
-  const enCalle: UnidadOperacion[] = [];
-  for (const u of visibles) {
-    const almacen = u.estado === 'AVERIADA' ? almacenEn(u.posicion) : undefined;
-    if (!almacen) {
-      enCalle.push(u);
-      continue;
-    }
-    const fila = filasPorAlmacen.get(almacen.id) ?? 0;
-    filasPorAlmacen.set(almacen.id, fila + 1);
-    enAlmacen.push({ unidad: u, fila });
-  }
+  // Una averiada tipo 2 o 3 pasa al central a las 4 h y sigue averiada ahí: se dibuja aparte (ver separarUnidades).
+  const { enCalle, enAlmacen } = separarUnidades(unidades);
 
   // En la malla acotada los rótulos no se salen del lienzo (mapa angosto).
   const marco = lienzo.acotada ? { x0: 0, y0: 0, x1: lienzo.ancho, y1: lienzo.alto } : undefined;
@@ -1215,12 +1306,9 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
     return todos.map((a) => ({ ...a, posicion: posiciones.get(a.almacen.id)! }));
   })();
 
-  // Unidades que van juntas por la misma calle y en el mismo sentido: se dibujan una al costado de la otra.
-  const gruposPrevios = useRef(new Map<string, string>());
-  const lugaresEnGrupo = agruparUnidades(
-    enCalle.map((u) => ({ codigo: u.codigo, p: proyectar(vista, u.posicion), sentido: orientacionIcono(u) ?? '' })),
-    gruposPrevios.current,
-  );
+  // Unidades que coinciden en pantalla: las de un marcador cerrado no se dibujan sueltas.
+  const lugaresEnGrupo = agrupacion.lugares;
+  const ocultasPorMarcador = new Set(agrupacion.marcadores.filter((m) => !m.abierto).flatMap((m) => m.codigos));
 
   const dibujarUnidad = (u: UnidadOperacion, desplazamientoY: number) => {
     const { x, y } = proyectar(vista, u.posicion);
@@ -1239,7 +1327,8 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
       (averiada && u.averia) || refrigerio
         ? 23 + u.codigo.length * ANCHO_LETRA_ROTULO_PX
         : (u.codigo.length + (averiada ? 11 : 0) + (u.rescate ? rotuloRescate(u.rescate).length + 3 : 0)) * ANCHO_LETRA_ROTULO_PX;
-    const lado = x + lugar.dx + lugar.rotuloDx + rotuloX + anchoRotulo > lienzo.ancho - 4 ? -1 : 1;
+    // En el abanico de un marcador el rótulo va hacia afuera, del lado donde quedó su ícono.
+    const lado = lugar.lado ?? (x + lugar.dx + lugar.rotuloDx + rotuloX + anchoRotulo > lienzo.ancho - 4 ? -1 : 1);
     const anclaje = lado === -1 ? 'end' : undefined;
     return (
       // El grupo exterior lo mueve useDeslizamientoUnidades (reescribe su transform); el desplazamiento
@@ -1273,7 +1362,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           {/* En un grupo vertical los códigos van en columna junto al borde del grupo (derecho o izquierdo). */}
           <g
             data-rotulo-unidad
-            transform={`translate(${lado === 1 ? lugar.rotuloDx : -lugar.rotuloDx - 2 * lugar.dx}, ${lugar.rotuloDy})`}
+            transform={lugar.lado !== undefined ? undefined : `translate(${lado === 1 ? lugar.rotuloDx : -lugar.rotuloDx - 2 * lugar.dx}, ${lugar.rotuloDy})`}
           >
           {averiada ? (
             u.averia ? (
@@ -1479,10 +1568,44 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
             );
           })}
 
+      {/* --- MARCADORES: desde cinco unidades juntas, un círculo con el número y el color de la peor. Abierto,
+          sus unidades salen en abanico, unidas al centro por una línea guía. --- */}
+      {capas.unidades &&
+        agrupacion.marcadores.map((m) => {
+          const resumen = resumirMarcador(m.codigos, unidades);
+          const centro = centroDeUnidades(m.codigos, unidades);
+          const { x, y } = proyectar(vista, centro);
+          return (
+            <g
+              key={`grupo:${m.id}`}
+              transform={`translate(${x}, ${y})`}
+              className="cursor-pointer"
+              data-objeto={`grupo:${m.id}`}
+              data-marcador={m.abierto ? 'abierto' : 'cerrado'}
+              data-mover={`grupo:${m.id}`}
+              data-kx={centro.x}
+              data-ky={centro.y}
+            >
+              {m.anillo.map((a) => (
+                <line key={a.codigo} x1="0" y1="0" x2={a.dx} y2={a.dy} stroke="#94A3B8" strokeWidth="1.5" strokeDasharray="3 3" pointerEvents="none" />
+              ))}
+              <circle r={RADIO_MARCADOR_PX + 3} fill="transparent" />
+              <circle r={RADIO_MARCADOR_PX} fill="#FFFFFF" stroke={resumen.color} strokeWidth="4" />
+              {resumen.hayAveriadas && <circle r={RADIO_MARCADOR_PX + 4} fill="none" stroke={resumen.color} strokeWidth="1.5" strokeDasharray="2 2" />}
+              <text textAnchor="middle" y="4.5" fill="#1E293B" fontSize="13" fontWeight="600" className="tabular-nums" pointerEvents="none">
+                {m.codigos.length}
+              </text>
+            </g>
+          );
+        })}
+
       {/* --- UNIDADES en ruta (color por ocupación, CF-02) y averiadas en el punto de la avería --- */}
       {/* La unidad seleccionada se dibuja al final: queda encima de las que la rodean en un grupo. */}
       {capas.unidades &&
-        [...enCalle].sort((a, b) => Number(unidadSeleccionada(a.codigo)) - Number(unidadSeleccionada(b.codigo))).map((u) => dibujarUnidad(u, 0))}
+        [...enCalle]
+          .filter((u) => !ocultasPorMarcador.has(u.codigo))
+          .sort((a, b) => Number(unidadSeleccionada(a.codigo)) - Number(unidadSeleccionada(b.codigo)))
+          .map((u) => dibujarUnidad(u, 0))}
 
       {/* --- ALMACENES (posiciones de ConfiguracionDominio): al final, para que su símbolo y su rótulo
           nunca queden tapados por una ruta o una unidad que pase cerca. --- */}

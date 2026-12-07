@@ -5,6 +5,7 @@ import { TIPOS_UNIDAD, type TipoUnidad } from '../../config/dominio';
 import { COLOR_SEMAFORO } from '../../lib/semaforo';
 import { iconoVehiculo } from './iconosVehiculo';
 import { clienteApi } from '../../services/clienteApi';
+import { unidadApi } from '../../test/fabricas';
 import { AHORA_MS, datosRubrica, mensajeRubrica, objetoMapa, prepararEntornoMapa } from '../../test/rubrica/escenario';
 import { montarOperacion } from '../../test/rubrica/montaje';
 
@@ -130,3 +131,93 @@ describe('Mapa · unidades juntas', () => {
     expect(codigos()[codigos().length - 1]).toBe('vehiculo:A-01');
   });
 });
+
+describe('Mapa · marcador de unidades juntas', () => {
+  /** `n` unidades en ruta en el mismo punto (la A-01 de la rúbrica a mitad de su tramo). */
+  const enjambre = (n: number, sobrescribir: (i: number) => Parameters<typeof unidadApi>[0] = () => ({})) => {
+    const base = mensajeRubrica().unidades![0];
+    return datosRubrica({
+      unidades: Array.from({ length: n }, (_, i) =>
+        unidadApi({ ...base, id: i + 1, codigo: `A-0${i + 1}`, ...sobrescribir(i) }),
+      ),
+    });
+  };
+  const clic = (el: Element) => {
+    fireEvent.pointerDown(el, { button: 0, clientX: 50, clientY: 50, pointerId: 1 });
+    fireEvent.pointerUp(el, { button: 0, clientX: 50, clientY: 50, pointerId: 1 });
+  };
+  const marcador = (c: HTMLElement) => c.querySelector('[data-marcador]');
+  const unidadesDibujadas = (c: HTMLElement) => c.querySelectorAll('[data-objeto^="vehiculo:"]').length;
+
+  it('desde cinco unidades juntas se dibuja un solo marcador con el número, no las cinco', () => {
+    const { container } = montarOperacion({ datos: enjambre(5) });
+
+    expect(marcador(container)?.getAttribute('data-marcador')).toBe('cerrado');
+    expect(marcador(container)?.textContent).toBe('5');
+    expect(unidadesDibujadas(container)).toBe(0);
+  });
+
+  it('con cuatro unidades juntas no hay marcador: se ven las cuatro una al lado de la otra', () => {
+    const { container } = montarOperacion({ datos: enjambre(4) });
+
+    expect(marcador(container)).toBeNull();
+    expect(unidadesDibujadas(container)).toBe(4);
+  });
+
+  it('un clic en el marcador muestra cada unidad, y otro clic las junta de nuevo', () => {
+    const { container } = montarOperacion({ datos: enjambre(6) });
+
+    clic(objetoMapa(container, 'grupo:A-01')!);
+    expect(marcador(container)?.getAttribute('data-marcador')).toBe('abierto');
+    expect(unidadesDibujadas(container)).toBe(6);
+
+    clic(objetoMapa(container, 'grupo:A-01')!);
+    expect(marcador(container)?.getAttribute('data-marcador')).toBe('cerrado');
+    expect(unidadesDibujadas(container)).toBe(0);
+  });
+
+  it('Escape y un clic en el fondo también lo pliegan', () => {
+    const { container } = montarOperacion({ datos: enjambre(5) });
+    const mapa = container.querySelector('[role="region"]')!;
+
+    clic(objetoMapa(container, 'grupo:A-01')!);
+    fireEvent.keyDown(mapa, { key: 'Escape' });
+    expect(marcador(container)?.getAttribute('data-marcador')).toBe('cerrado');
+
+    clic(objetoMapa(container, 'grupo:A-01')!);
+    clic(mapa);
+    expect(marcador(container)?.getAttribute('data-marcador')).toBe('cerrado');
+  });
+
+  it('una unidad del marcador abierto se puede elegir y el marcador sigue abierto', () => {
+    const { container } = montarOperacion({ datos: enjambre(5) });
+
+    clic(objetoMapa(container, 'grupo:A-01')!);
+    clic(objetoMapa(container, 'vehiculo:A-03')!);
+
+    expect(marcador(container)?.getAttribute('data-marcador')).toBe('abierto');
+    expect(unidadesDibujadas(container)).toBe(5);
+  });
+
+  it('el tooltip dice cuántas hay, de qué tipo y cómo ver cada una', () => {
+    const { container } = montarOperacion({ datos: enjambre(5, (i) => (i === 0 ? { tipo: 'MOTO' } : {})) });
+
+    fireEvent.pointerMove(objetoMapa(container, 'grupo:A-01')!, { clientX: 10, clientY: 10 });
+    const tooltip = screen.getByRole('tooltip').textContent ?? '';
+
+    expect(tooltip).toContain('5 unidades juntas');
+    expect(tooltip).toContain('1 moto · 4 autos');
+    expect(tooltip).toContain('Clic para ver cada unidad');
+  });
+
+  it('el marcador toma el color de la peor situación y avisa si hay averiadas', () => {
+    const { container } = montarOperacion({
+      datos: enjambre(5, (i) => (i === 4 ? { estado: 'AVERIADA', averia: { tipo: 1, inicioMs: AHORA_MS - 1000, finMs: AHORA_MS + 3_600_000 } as never } : {})),
+    });
+
+    fireEvent.pointerMove(objetoMapa(container, 'grupo:A-01')!, { clientX: 10, clientY: 10 });
+
+    expect(screen.getByRole('tooltip').textContent).toContain('1 averiada');
+  });
+});
+
