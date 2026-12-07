@@ -36,6 +36,9 @@ public class RepositorioPedidoJpa implements RepositorioPedido {
     private static final String INSERTAR = "INSERT INTO pedido (origen, lote, mes_archivo, orden, ejecucion_id, "
             + "cliente, destino_x, destino_y, cantidad, plazo_horas, registrado_en, hora_limite, cantidad_entregada) "
             + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)";
+    private static final String ALGUNA_FILA_DEL_LOTE = "SELECT 1 FROM pedido WHERE lote = ? LIMIT 1";
+    private static final String ALGUNA_FILA_DEL_MES = "SELECT 1 FROM pedido WHERE lote = ? AND mes_archivo = ? LIMIT 1";
+    private static final String PRIMERA_EJECUCION_DEL_LOTE = "SELECT ejecucion_id FROM pedido WHERE lote = ? LIMIT 1";
     private static final String ACTUALIZAR_AVANCE = "UPDATE pedido SET estado = ?, cantidad_entregada = ?, "
             + "entregado_en = ?, retraso_minutos = ? WHERE id = ?";
 
@@ -95,8 +98,21 @@ public class RepositorioPedidoJpa implements RepositorioPedido {
     }
 
     @Override
+    public boolean existeLote(String lote) {
+        return !jdbc.queryForList(ALGUNA_FILA_DEL_LOTE, Integer.class, lote).isEmpty();
+    }
+
+    @Override
+    public boolean tieneMes(String lote, YearMonth mes) {
+        return !jdbc.queryForList(ALGUNA_FILA_DEL_MES, Integer.class, lote, mes.format(FORMATO_MES)).isEmpty();
+    }
+
+    @Override
     public boolean tieneEjecucion(String lote) {
-        return springData.contarVinculadosDelLote(lote) > 0;
+        // Una simulacion toma el lote entero de una vez (vincularLote), asi que basta mirar una fila cualquiera.
+        // Contar los vinculados recorria todo el lote en cada archivo subido.
+        List<String> primera = jdbc.queryForList(PRIMERA_EJECUCION_DEL_LOTE, String.class, lote);
+        return !primera.isEmpty() && primera.get(0) != null;
     }
 
     @Override

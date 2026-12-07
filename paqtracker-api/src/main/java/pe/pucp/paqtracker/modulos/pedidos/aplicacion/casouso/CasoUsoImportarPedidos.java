@@ -70,8 +70,8 @@ public class CasoUsoImportarPedidos {
             throw new SolicitudInvalidaException("El archivo de ventas esta vacio");
         }
         if (loteExistente != null) {
-            AmpliacionLote.validar("pedidos", loteExistente, mesArchivo, repositorio.mesesDelLote(loteExistente),
-                    repositorio.tieneEjecucion(loteExistente));
+            AmpliacionLote.validar("pedidos", loteExistente, mesArchivo, repositorio.existeLote(loteExistente),
+                    repositorio.tieneMes(loteExistente, mesArchivo), repositorio.tieneEjecucion(loteExistente));
         }
         List<String> lineas = new String(contenido, StandardCharsets.UTF_8).lines().toList();
         ResultadoValidacion validacion = CargadorPedidos.validar(lineas);

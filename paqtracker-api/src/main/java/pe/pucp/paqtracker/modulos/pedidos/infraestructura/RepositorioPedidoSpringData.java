@@ -43,13 +43,6 @@ public interface RepositorioPedidoSpringData extends JpaRepository<EntidadPedido
     List<String> buscarMesesDelLote(@Param("lote") String lote);
 
     /**
-     * @param lote lote
-     * @return pedidos del lote que ya tienen ejecucion
-     */
-    @Query("select count(p) from EntidadPedido p where p.lote = :lote and p.ejecucionId is not null")
-    long contarVinculadosDelLote(@Param("lote") String lote);
-
-    /**
      * @param lote        lote de una corrida sin ejecucion
      * @param ejecucionId ejecucion que lo usa
      * @return filas actualizadas

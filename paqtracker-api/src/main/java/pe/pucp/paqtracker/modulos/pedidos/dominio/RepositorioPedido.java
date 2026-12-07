@@ -44,6 +44,25 @@ public interface RepositorioPedido {
 
     /**
      * @param lote lote de una corrida
+     * @return true si el lote tiene al menos un pedido. Las implementaciones sobre una base grande lo responden sin
+     *         recorrer el lote
+     */
+    default boolean existeLote(String lote) {
+        return !mesesDelLote(lote).isEmpty();
+    }
+
+    /**
+     * @param lote lote de una corrida
+     * @param mes  mes de un archivo
+     * @return true si el lote ya trae un archivo de ese mes. Las implementaciones sobre una base grande lo
+     *         responden sin recorrer el lote
+     */
+    default boolean tieneMes(String lote, YearMonth mes) {
+        return mesesDelLote(lote).contains(mes);
+    }
+
+    /**
+     * @param lote lote de una corrida
      * @return true si alguna simulacion ya tomo el lote
      */
     boolean tieneEjecucion(String lote);

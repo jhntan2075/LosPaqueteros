@@ -38,6 +38,32 @@ public final class AmpliacionLote {
         }
     }
 
+    /**
+     * Igual que {@link #validar(String, String, YearMonth, Set, boolean)}, con las respuestas ya calculadas: sirve
+     * cuando contar los meses del lote saldria caro (un lote de pedidos puede tener un millon de filas).
+     *
+     * @param tipo           "pedidos" o "bloqueos", para el mensaje
+     * @param lote           lote al que se agrega el archivo
+     * @param mes            mes del archivo
+     * @param existeLote     true si el lote existe
+     * @param mesRepetido    true si el lote ya trae ese mes
+     * @param tieneEjecucion true si alguna simulacion ya tomo el lote
+     */
+    public static void validar(String tipo, String lote, YearMonth mes, boolean existeLote, boolean mesRepetido,
+                               boolean tieneEjecucion) {
+        if (!existeLote) {
+            throw new RecursoNoEncontradoException("el lote de " + tipo, lote);
+        }
+        if (tieneEjecucion) {
+            throw new OperacionNoPermitidaException("Los archivos de " + tipo + " de este lote ya los usa una "
+                    + "simulación; vuelva a subirlos para la nueva");
+        }
+        if (mesRepetido) {
+            throw new OperacionNoPermitidaException("Ya se subió un archivo de " + tipo + " del mes "
+                    + mes.format(FORMATO_MES) + " para esta simulación");
+        }
+    }
+
     private AmpliacionLote() {
     }
 }
