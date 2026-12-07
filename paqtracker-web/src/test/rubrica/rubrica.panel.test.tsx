@@ -183,6 +183,20 @@ describe('Rúbrica · panel · pedidos', () => {
     expect(panel().getByRole('heading', { name: 'Pedido #1001' })).toBeTruthy();
   });
 
+  it('C67 · el pedido seleccionado se marca con un anillo en su punto de llegada, no en la cabeza del pin', () => {
+    const { container } = montarOperacion();
+    const pin = objetoMapa(container, 'pedido:#1001')!;
+    expect(pin.querySelector('[data-seleccion-destino]')).toBeNull();
+
+    tocar(pin);
+
+    const anillo = objetoMapa(container, 'pedido:#1001')!.querySelector('[data-seleccion-destino]')!;
+    expect(anillo).not.toBeNull();
+    // Centrado en el nodo de llegada (la punta del pin: el origen del grupo del pedido).
+    expect([anillo.getAttribute('cx'), anillo.getAttribute('cy')]).toEqual([null, null]);
+    expect(container.querySelectorAll('[data-seleccion-destino]')).toHaveLength(1);
+  });
+
   it('C67 · un pedido fraccionado en dos unidades resalta las dos rutas', () => {
     // #1001 repartido entre A-01 y M-01: ambas lo llevan en sus paradas.
     const base = mensajeRubrica();

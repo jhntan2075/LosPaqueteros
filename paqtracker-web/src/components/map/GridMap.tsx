@@ -1569,7 +1569,8 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
             >
               <AreaClic y={CENTRO_CABEZA_PIN * ESCALA_ICONO} />
               <g data-icono transform={ICONO}>
-                {seleccionado && <circle cx="0" cy={CENTRO_CABEZA_PIN} r="13" fill="none" stroke="#1E40AF" strokeWidth="2" />}
+                {/* La selección se marca en el punto de llegada (la punta del pin, donde terminan las rutas), no en la cabeza. */}
+                {seleccionado && <circle data-seleccion-destino r="9" fill="#1E40AF" fillOpacity="0.18" stroke="#1E40AF" strokeWidth="2" />}
                 <PinDestino color={entregando ? COLOR_EN_ENTREGA : COLOR_NIVEL[d.nivel]} critico={!entregando && d.nivel === 'ROJO'} />
               </g>
             </g>

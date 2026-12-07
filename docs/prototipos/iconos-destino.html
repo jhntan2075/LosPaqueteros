@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Íconos de destino · PaqTracker</title>
+<style>
+  :root { --tinta:#0D152E; --gris:#5B6478; --borde:#E2E8F0; --fondo:#F4F6FA; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, 'Segoe UI', sans-serif; color:var(--tinta); background:var(--fondo); }
+  main { max-width:1080px; margin:0 auto; padding:20px 16px 48px; display:flex; flex-direction:column; gap:16px; }
+  h1 { font-size:20px; margin:0; } h2 { font-size:16px; margin:0; } h3 { font-size:12px; margin:0 0 6px; color:var(--gris); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  p { margin:0; } .nota { color:var(--gris); font-size:13px; }
+  section { background:#fff; border:1px solid var(--borde); border-radius:10px; padding:14px 16px; display:flex; flex-direction:column; gap:12px; }
+  .fila { display:flex; flex-wrap:wrap; gap:8px; }
+  .t { display:flex; flex-direction:column; align-items:center; gap:2px; font-size:12px; color:var(--gris); }
+  .t svg { border:1px solid #94A3B8; display:block; }
+  .pros { display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:13px; }
+  .pros ul { margin:0; padding-left:18px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Íconos de destino: que el punto de llegada quede en el centro</h1>
+    <p class="nota">Prototipo local: no cambia la aplicación. Cada mosaico es un nodo de la malla (las líneas punteadas de la ruta llegan al centro del cuadro). Se muestra a tamaño real del mapa (escala 0,75) y ampliado, con fondo claro y oscuro, en los estados holgado, ajustado, crítico, entregando y seleccionado.</p>
+  </header>
+  <div id="d" style="display:contents"></div>
+</main>
+<script>
+const C = { verde:'#15803D', ambar:'#B45309', rojo:'#B91C1C', entrega:'#7C3AED' };
+const SOMBRA = 'filter="drop-shadow(0px 1px 1.5px rgba(0,0,0,0.24))"';
+const PIN = 'M0 0C-3.4 -5.4 -9 -10.4 -9 -15C-9 -19.97 -4.97 -24 0 -24C4.97 -24 9 -19.97 9 -15C9 -10.4 3.4 -5.4 0 0Z';
+const ESTADOS = [
+  { n:'Holgado', c:C.verde, m:'cuadrado' }, { n:'Ajustado', c:C.ambar, m:'triangulo' },
+  { n:'Crítico', c:C.rojo, m:'excl' }, { n:'Entregando', c:C.entrega, m:'circulo' },
+  { n:'Seleccionado', c:C.ambar, m:'triangulo', sel:true },
+];
+// Marca blanca dentro del ícono, centrada en (cx, cy).
+const marca = (m, cx, cy, k = 1) => {
+  const w = '#fff';
+  if (m === 'cuadrado') return `<rect x="${cx - 3 * k}" y="${cy - 3 * k}" width="${6 * k}" height="${6 * k}" rx=".5" fill="${w}"/>`;
+  if (m === 'triangulo') return `<path d="M${cx} ${cy - 4.5 * k}L${cx + 4.5 * k} ${cy + 3.2 * k}H${cx - 4.5 * k}Z" fill="${w}"/>`;
+  if (m === 'excl') return `<rect x="${cx - 1}" y="${cy - 5}" width="2" height="5.5" rx="1" fill="${w}"/><circle cx="${cx}" cy="${cy + 3.4}" r="1.2" fill="${w}"/>`;
+  return `<circle cx="${cx}" cy="${cy}" r="${3 * k}" fill="${w}"/>`;
+};
+const anillo = (oscuro) => (oscuro ? '#93C5FD' : '#1E40AF');
+
+const VARIANTES = [
+  {
+    nombre: 'Actual · pin con el anillo en la cabeza',
+    idea: 'La punta marca el punto de llegada y el anillo de selección rodea la cabeza, unos 11 px más arriba.',
+    pro: ['Es lo que se conoce hoy'], contra: ['El anillo no rodea el punto de llegada: el pin parece desplazado de donde llegan las rutas'],
+    dibujar: (e, o) => `${e.sel ? `<circle cy="-15" r="13" fill="none" stroke="${anillo(o)}" stroke-width="2"/>` : ''}
+      <path d="${PIN}" fill="${e.c}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" ${SOMBRA}/>${marca(e.m, 0, -15)}`,
+  },
+  {
+    nombre: 'A · Marcador circular centrado en el punto',
+    idea: 'Un círculo con la misma marca de holgura (cuadrado, triángulo, círculo o signo de admiración). El centro del círculo es el punto de llegada y el anillo de selección es concéntrico.',
+    pro: ['Las rutas llegan exactamente al centro', 'Selección simétrica: el anillo rodea el punto y el ícono', 'Mismo código de forma y color que el pin'],
+    contra: ['Deja de verse como un pin: se parece más a un punto de la red', 'Hay que cambiar el pin también en la leyenda y las listas'],
+    dibujar: (e, o) => `${e.sel ? `<circle r="14" fill="none" stroke="${anillo(o)}" stroke-width="2"/>` : ''}
+      <circle r="10" fill="${e.c}" stroke="#fff" stroke-width="1.5" ${SOMBRA}/>${marca(e.m, 0, e.m === 'excl' ? -0.5 : 0)}`,
+  },
+  {
+    nombre: 'B · Pin con el punto de llegada marcado al pie',
+    idea: 'El pin se queda como está, pero lo seleccionado se marca con un anillo en el punto de llegada, a los pies del pin, donde terminan las rutas.',
+    pro: ['Conserva el pin', 'La selección dice dónde llega la entrega'], contra: ['El anillo queda medio tapado por la punta del pin', 'Sin selección, la punta sigue siendo el único indicador del punto'],
+    dibujar: (e, o) => `${e.sel ? `<circle r="9" fill="${anillo(o)}" fill-opacity=".18" stroke="${anillo(o)}" stroke-width="2"/>` : ''}
+      <path d="${PIN}" fill="${e.c}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" ${SOMBRA}/>${marca(e.m, 0, -15)}`,
+  },
+  {
+    nombre: 'C · Pin centrado en la cabeza',
+    idea: 'El pin sube hasta que el centro de su cabeza queda sobre el punto de llegada; la punta sobresale hacia abajo y el anillo es concéntrico con la cabeza.',
+    pro: ['Anillo y punto coinciden', 'Sigue pareciendo un pin'], contra: ['La punta señala un lugar vacío bajo el nodo: engaña, porque sugiere que el destino está más abajo'],
+    dibujar: (e, o) => `<g transform="translate(0 15)">${e.sel ? `<circle cy="-15" r="13" fill="none" stroke="${anillo(o)}" stroke-width="2"/>` : ''}
+      <path d="${PIN}" fill="${e.c}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" ${SOMBRA}/>${marca(e.m, 0, -15)}</g>`,
+  },
+];
+
+function mosaico(v, e, oscuro, k, ancho = 120, alto = 110) {
+  const fondo = oscuro ? '#0F172A' : '#FFFFFF', rejilla = oscuro ? '#1E293B' : '#E2E8F0', ruta = oscuro ? '#60A5FA' : '#5B6B84';
+  const nx = ancho / 2, ny = alto * 0.68;
+  let g = '';
+  for (let x = nx % 24; x <= ancho; x += 24) g += `<path d="M${x} 0V${alto}" stroke="${rejilla}"/>`;
+  for (let y = ny % 24; y <= alto; y += 24) g += `<path d="M0 ${y}H${ancho}" stroke="${rejilla}"/>`;
+  return `<div class="t"><svg width="${ancho * k}" height="${alto * k}" viewBox="0 0 ${ancho} ${alto}" style="background:${fondo}">${g}
+    <path d="M${nx} 0V${ny}M0 ${ny}H${nx}" stroke="${ruta}" stroke-width="2" stroke-dasharray="6 4" fill="none"/>
+    <circle cx="${nx}" cy="${ny}" r="2" fill="${ruta}"/>
+    <g transform="translate(${nx} ${ny}) scale(.75)">${v.dibujar(e, oscuro)}</g></svg>${e.n}</div>`;
+}
+
+document.getElementById('d').innerHTML = VARIANTES.map((v) => `
+  <section aria-label="${v.nombre}">
+    <h2>${v.nombre}</h2><p class="nota">${v.idea}</p>
+    <div><h3>Fondo claro, tamaño real</h3><div class="fila">${ESTADOS.map((e) => mosaico(v, e, false, 1)).join('')}</div></div>
+    <div><h3>Fondo oscuro, tamaño real</h3><div class="fila">${ESTADOS.map((e) => mosaico(v, e, true, 1)).join('')}</div></div>
+    <div><h3>Ampliado (×2): seleccionado y crítico</h3><div class="fila">${[ESTADOS[4], ESTADOS[2]].map((e) => mosaico(v, e, true, 2)).join('')}${mosaico(v, ESTADOS[4], false, 2)}</div></div>
+    <div class="pros"><div><h3>A favor</h3><ul>${v.pro.map((t) => `<li>${t}</li>`).join('')}</ul></div><div><h3>En contra</h3><ul>${v.contra.map((t) => `<li>${t}</li>`).join('')}</ul></div></div>
+  </section>`).join('');
+</script>
+</body>
+</html>
