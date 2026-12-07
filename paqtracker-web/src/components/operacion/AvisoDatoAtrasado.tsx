@@ -1,7 +1,9 @@
 import React from 'react';
 import { WifiOff } from 'lucide-react';
+import { useAnuncio } from '../../hooks/useAnuncio';
 import { useDescartable } from '../../hooks/useDescartable';
 import { formatearAntiguedad } from '../../lib/formato';
+import { Aviso } from '../ui';
 
 // Que el dato esté atrasado debe notarse sin abrir ningún panel (visibilidad del estado del sistema). Se puede
 // cerrar con la ✕; vuelve a aparecer si el dato se atrasa otra vez.
@@ -11,22 +13,27 @@ const ATRASO_S = 10;
 
 export const AvisoDatoAtrasado: React.FC<{ conectado: boolean; segundos?: number }> = ({ conectado, segundos }) => {
   const { visible, cerrar } = useDescartable(!conectado || (segundos ?? 0) >= ATRASO_S);
+  const titulo = conectado ? 'Sin actualizaciones' : 'Sin conexión';
+  // Se anuncia el hecho, no el contador, que cambia cada segundo y no debe leerse cada vez.
+  useAnuncio('dato', visible ? (conectado ? 'Los datos del mapa no se están actualizando' : 'Sin conexión con el servidor, reintentando') : null);
   if (!visible) return null;
   const antiguedad = segundos === undefined ? null : formatearAntiguedad(segundos);
   return (
-    <div
+    <Aviso
       data-aviso="dato"
-      className="pointer-events-auto flex items-center gap-2 rounded-card border border-warn-500 bg-warn-50 py-1 pl-3 pr-1 text-body-sm font-medium text-warn-700 shadow-overlay"
+      flotante
+      tono="warn"
+      icono={WifiOff}
+      className="font-medium"
+      onCerrar={cerrar}
+      etiquetaCerrar="Cerrar aviso de conexión"
     >
-      <WifiOff aria-hidden="true" className="size-3.5 shrink-0" />
       <span>
-        {/* El contador queda fuera de la región anunciada: cambiaría cada segundo. */}
-        <span role="status">{conectado ? 'Sin actualizaciones' : 'Sin conexión'}</span>
+        <span>{titulo}</span>
         {antiguedad && <span>{conectado ? ` hace ${antiguedad}` : ` · último dato hace ${antiguedad}`}</span>}
+        {/* El cliente reintenta solo (STOMP): se dice, para que no parezca que hay que hacer algo. */}
+        {!conectado && <span> · reintentando</span>}
       </span>
-      <button type="button" onClick={cerrar} aria-label="Cerrar aviso de conexión" title="Cerrar" className="size-6 rounded-full text-warn-700 hover:bg-warn-500/15">
-        ✕
-      </button>
-    </div>
+    </Aviso>
   );
 };

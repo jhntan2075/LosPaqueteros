@@ -309,7 +309,7 @@ export const ColaPedidos: React.FC<{
               const plan = respuesta.replanifico
                 ? `replanificado en ${respuesta.tiempoComputoMs} ms · ${respuesta.unidadesDespachadas} unidades despachadas`
                 : 'entran en la próxima planificación';
-              mostrarAviso({ texto: `${pedidos} · ${plan}.` });
+              mostrarAviso({ texto: `${pedidos} · ${plan}` });
             }}
           />,
           document.body,

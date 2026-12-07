@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Plus, X } from 'lucide-react';
 import { cn } from '../../lib/clases';
-import { Aviso, Boton, Campo, EncabezadoPagina, Entrada, FilaDato, Insignia, Pestanas, Tarjeta } from '.';
+import { Aviso, Boton, BotonCerrar, Campo, EncabezadoPagina, Entrada, FilaDato, Insignia, Pestanas, Tarjeta } from '.';
 
 afterEach(cleanup);
 
@@ -106,6 +106,45 @@ describe('Insignia, FilaDato y Aviso', () => {
   it('el aviso de error se anuncia con role alert', () => {
     render(<Aviso tono="critical" role="alert">No se pudo guardar</Aviso>);
     expect(screen.getByRole('alert').textContent).toContain('No se pudo guardar');
+  });
+});
+
+describe('BotonCerrar y Aviso flotante', () => {
+  it('el botón de cerrar se nombra con lo que cierra, lleva el ícono X y no usa el carácter ✕', () => {
+    const onClick = vi.fn();
+    render(<BotonCerrar etiqueta="Cerrar aviso de conexión" onClick={onClick} />);
+    const boton = screen.getByRole('button', { name: 'Cerrar aviso de conexión' });
+    expect(boton.getAttribute('title')).toBe('Cerrar');
+    expect(boton.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(boton.textContent).toBe('');
+    fireEvent.click(boton);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+  it('el aviso muestra la acción y luego el botón de cerrar, solo si se le pasa onCerrar', () => {
+    const onCerrar = vi.fn();
+    const { rerender } = render(<Aviso tono="warn" flotante accion={<button type="button">Reintentar</button>}>Sin conexión</Aviso>);
+    expect(screen.queryByRole('button', { name: 'Cerrar aviso' })).toBeNull();
+    rerender(
+      <Aviso tono="warn" flotante accion={<button type="button">Reintentar</button>} onCerrar={onCerrar}>
+        Sin conexión
+      </Aviso>,
+    );
+    const botones = screen.getAllByRole('button').map((b) => b.textContent || b.getAttribute('aria-label'));
+    expect(botones).toEqual(['Reintentar', 'Cerrar aviso']);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar aviso' }));
+    expect(onCerrar).toHaveBeenCalledOnce();
+  });
+  it('flotante se puede tocar y lleva sombra; una marca propia reemplaza al ícono', () => {
+    const { container } = render(
+      <Aviso tono="critical" flotante marca={<i data-marca />}>
+        Crítico
+      </Aviso>,
+    );
+    const caja = container.firstElementChild as HTMLElement;
+    expect(caja.className).toContain('pointer-events-auto');
+    expect(caja.className).toContain('shadow-overlay');
+    expect(container.querySelector('[data-marca]')).toBeTruthy();
+    expect(container.querySelector('svg')).toBeNull();
   });
 });
 

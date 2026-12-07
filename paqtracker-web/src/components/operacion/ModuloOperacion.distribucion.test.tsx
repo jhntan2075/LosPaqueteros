@@ -272,13 +272,15 @@ describe('Operación · resaltar un total', () => {
 
 describe('Operación · avisos sobre el mapa', () => {
   const aviso = () => document.querySelector('[data-aviso="dato"]')?.textContent ?? '';
-  const anunciado = () => document.querySelector('[data-aviso="dato"] [role="status"]')!.textContent;
+  // Lo que oye un lector de pantalla: la región fija de anuncios, no la tarjeta con su contador.
+  const anunciado = () => [...document.querySelectorAll('[data-anuncios] p')].map((p) => p.textContent);
 
   it('el texto anunciado no cambia con cada segundo de atraso', () => {
     const { actualizar } = montar({ props: { segundosDesdeActualizacion: 12 } });
-    expect(anunciado()).toBe('Sin actualizaciones');
+    expect(anunciado()).toContain('Los datos del mapa no se están actualizando');
     actualizar(undefined, { segundosDesdeActualizacion: 13 });
-    expect(anunciado()).toBe('Sin actualizaciones');
+    expect(anunciado()).toContain('Los datos del mapa no se están actualizando');
+    expect(anunciado().some((texto) => texto?.includes('13'))).toBe(false);
     expect(aviso()).toContain('hace 13 s');
   });
   it('dato de hace 12 s: aviso con el panel cerrado', () => {
@@ -287,7 +289,7 @@ describe('Operación · avisos sobre el mapa', () => {
   });
   it('sin conexión: aviso con la antigüedad del último dato', () => {
     montar({ props: { conectado: false, segundosDesdeActualizacion: 12 } });
-    expect(aviso()).toContain('Sin conexión · último dato hace 12 s');
+    expect(aviso()).toContain('Sin conexión · último dato hace 12 s · reintentando');
   });
   it('con el dato al día no hay aviso', () => {
     montar({ props: { segundosDesdeActualizacion: 3 } });
@@ -300,7 +302,7 @@ describe('Operación · avisos sobre el mapa', () => {
     expect(screen.queryByText(/Crítico nuevo/)).toBeNull();
     act(() => actualizar(datos));
     expect(screen.getByText(/Crítico nuevo: Bicicleta B-01/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Ver' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver críticos' }));
     expect(cambios.at(-1)).toBe('resumen');
     expect(screen.queryByText(/Crítico nuevo/)).toBeNull();
   });

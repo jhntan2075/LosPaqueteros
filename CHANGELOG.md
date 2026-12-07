@@ -4,6 +4,32 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Avisos y snackbars: una forma por clase, cerrar unificado y mejor lectura (web)
+
+- Tres formas, una por clase de mensaje: el snackbar (evento), la tarjeta `Aviso flotante` (estado que pide
+  atención) y la píldora neutra (modo de la vista). Las averías pasan de píldora a tarjeta ámbar con el mismo
+  tono que el aviso de conexión, y el motivo se ve en una segunda línea (antes solo en el tooltip). «Ver
+  diagnóstico del colapso» deja de tener forma de píldora: es un botón.
+- `BotonCerrar` único: ícono `X` en vez del carácter `✕`, misma forma y tamaño (40 px en celular), con la etiqueta
+  de lo que cierra. `Aviso` admite `flotante`, `marca`, `onCerrar` y `etiquetaCerrar`; los cuatro avisos del mapa
+  dejaron de repetir clases a mano.
+- Snackbar: se detiene con el puntero o el foco encima; dura 12 s si trae acción («Deshacer»); un error no se
+  cierra solo y va a una región `role="alert"`; una confirmación no desplaza a un aviso con acción (hace cola) y un
+  error sí. El ícono va en un círculo de tono, que cumple el contraste de 3:1 en los dos temas (antes ✓ y ⚠
+  quedaban en 2,3:1 y 2,6:1 en el oscuro). Entra con una subida corta que respeta «reducir movimiento». Los errores
+  técnicos («Error 500», «Failed to fetch») se cambian por un texto que dice qué hacer.
+- Lectores de pantalla: los avisos del mapa ya no llevan su propio `role="status"` (una región que se monta con su
+  contenido suele no leerse). Dicen una frase corta a una región `aria-live` fija del mapa, sin el contador de
+  segundos.
+- Microcopy: «Sin conexión · último dato hace 54 s · reintentando»; «Ver críticos» y «Cerrar aviso de críticos» en
+  lugar de «Ver» y «Descartar aviso»; los snackbars sin punto final y en participio («Valores por defecto
+  restablecidos», «Operación día a día reiniciada con los parámetros vigentes»). Sin cambio: «replanificado en N ms»
+  en la subida de pedidos, porque el tiempo de cómputo es parte del criterio CPA-055.
+- Teclado: Ctrl+Z (⌘Z) ejecuta el «Deshacer» de una avería recién registrada mientras se ve el aviso, sin tener que
+  llegar con Tab hasta el final de la página. No actúa sobre un campo de texto y figura en la ayuda de Operación.
+- El snackbar también sale animado (baja y se desvanece en 150 ms); con «reducir movimiento» se quita al instante.
+- Documentado en `docs/design-system.md` («Avisos: tres formas») y `docs/propuesta-unificacion-ui.md` §2.5.
+
 ### Mapa: el zoom ya no manda la vista a otra parte (web)
 
 - Al llegar al tope de zoom (o al mínimo) la vista saltaba hasta ~850 px lejos del cursor, porque el desplazamiento se

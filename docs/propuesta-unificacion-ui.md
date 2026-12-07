@@ -277,7 +277,8 @@ Cada uno reemplaza variantes que hoy están copiadas en varios archivos:
 | `TituloGrupo` | con dato a la derecha | `TituloSeccion` (Operación), `Titulo` (Diagnóstico), `h4` de Pedidos |
 | `FilaDato` | etiqueta / valor, separador opcional | `Dato`, `FilaResumen`, filas del detalle de pedido |
 | `Indicador` | etiqueta, valor `kpi`, detalle, tono | `Indicador` de Métricas, `CeldaKpi` de Pedidos |
-| `Aviso` | `info/ok/warn/critical`, con ícono y acción opcional | Bordes izquierdos de 3 px, caja azul de Configuración, errores en rojo sueltos |
+| `Aviso` | `info/ok/warn/critical/neutral`, con ícono (o marca propia), acción y `onCerrar` opcionales; `flotante` para la columna de avisos del mapa | Bordes izquierdos de 3 px, caja azul de Configuración, errores en rojo sueltos, y las tarjetas de dato atrasado, críticos, sin pedidos y averías |
+| `BotonCerrar` | tonos `neutro/advertencia/critico/inverso`; etiqueta obligatoria | El carácter `✕` y los botones de cerrar escritos a mano en avisos, píldoras y snackbar |
 | `EstadoVacio` | ícono, título, texto, acción | Vacío de la cola, *Aún no hay simulaciones*, `EstadoConexion` |
 | `Pestanas` | `subrayado` (navegación de contenido) y `segmentado` (cambio de modo) | Pestañas de Simulación e Informe, filtros rápidos de Pedidos |
 

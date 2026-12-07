@@ -25,7 +25,7 @@ export function useRegistroBloqueo(): { abrir: () => void; dialogo: React.ReactN
               respuesta.rutasRecalculadas === 0
                 ? 'ninguna unidad en ruta lo cruzaba'
                 : `${respuesta.rutasRecalculadas} ${respuesta.rutasRecalculadas === 1 ? 'unidad lo rodea' : 'unidades lo rodean'}`;
-            mostrarAviso({ texto: `${bloqueos} · ${rutas}.` });
+            mostrarAviso({ texto: `${bloqueos} · ${rutas}` });
           }}
         />,
         document.body,

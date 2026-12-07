@@ -18,6 +18,7 @@ const ATAJOS: { tecla: string; accion: string }[] = [
   { tecla: 'L', accion: 'Abrir o cerrar las capas y la leyenda' },
   { tecla: '?', accion: 'Mostrar esta ayuda' },
   { tecla: 'Esc', accion: 'Cerrar lo de arriba: diálogo, detalle, resaltado' },
+  { tecla: 'Ctrl + Z', accion: 'Deshacer la avería recién registrada, mientras se ve el aviso' },
 ];
 
 interface DialogoAyudaProps {

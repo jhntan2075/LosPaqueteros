@@ -5,6 +5,7 @@ import { useControlEjecucion } from '../../hooks/useEjecuciones';
 import { TITULO_OPERACION, useNavegacionPanel } from '../../hooks/useNavegacionPanel';
 import { usePanelDeTrabajo } from '../../hooks/usePanelDeTrabajo';
 import { useSegundosDesde } from '../../hooks/useSegundosDesde';
+import { ProveedorAnuncios } from '../layout/Anuncios';
 import { AvisoDatoAtrasado } from '../operacion/AvisoDatoAtrasado';
 import type { SeleccionResaltable } from '../../lib/envios';
 import { fueraDelAlmacen, resumenRiesgo } from '../../lib/operacion';
@@ -170,7 +171,7 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
         onCerrarPanel={verDiagnostico ? () => setDiagnosticoCerrado(true) : trabajo.cerrarPanel}
         conAtajos={false}
         mapa={({ solape, celular }) => (
-          <>
+          <ProveedorAnuncios>
             <GridMap
               ref={mapaRef}
               unidades={datos.flota.filter(fueraDelAlmacen)}
@@ -212,7 +213,7 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
                   variante="peligro-secundario"
                   tamano="sm"
                   onClick={reabrirDiagnostico}
-                  className="pointer-events-auto rounded-full border-critical-600 px-3.5 shadow-xs"
+                  className="pointer-events-auto border-critical-600 bg-superficie shadow-overlay"
                 >
                   Ver diagnóstico del colapso
                 </Boton>
@@ -229,7 +230,7 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
                 </Pildora>
               )}
             </ColumnaAvisos>
-          </>
+          </ProveedorAnuncios>
         )}
         panel={
           verDiagnostico ? (

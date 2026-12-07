@@ -1,6 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
+import { useAnuncio } from '../../hooks/useAnuncio';
+import { useCierreAutomatico } from '../../hooks/useCierreAutomatico';
 import type { AlertaOperacion } from '../../lib/atencion';
 import { MarcaSemaforo } from '../map/simbolos';
+import { Aviso, Boton } from '../ui';
 
 // Aviso agrupado de críticos nuevos, sobre el mapa. No usa el aviso global: ese muestra uno a la vez y
 // taparía el "Deshacer" de una avería recién registrada. No roba el foco.
@@ -12,40 +15,32 @@ export const AvisoCriticos: React.FC<{ alertas: AlertaOperacion[]; onVer: () => 
   onVer,
   onDescartar,
 }) => {
-  // Con el puntero o el foco encima no se va (WCAG 2.2.1).
-  const [retenido, setRetenido] = useState(false);
-  const descartar = useRef(onDescartar);
-  useEffect(() => {
-    descartar.current = onDescartar;
-  });
   const clave = alertas.map((a) => a.id).join('|');
+  // Con el puntero o el foco encima no se va (WCAG 2.2.1).
+  const { retenido, soltar, propsRetener } = useCierreAutomatico({ duracionMs: clave ? DURACION_MS : null, alVencer: onDescartar, reinicio: clave });
   // Al desaparecer (visto o descartado) no llega mouseleave ni blur: la retención se suelta aquí.
-  if (retenido && !clave) setRetenido(false);
-  useEffect(() => {
-    if (!clave || retenido) return;
-    const temporizador = setTimeout(() => descartar.current(), DURACION_MS);
-    return () => clearTimeout(temporizador);
-  }, [clave, retenido]);
+  if (retenido && !clave) soltar();
+  const texto = alertas.length === 0 ? null : alertas.length === 1 ? `Crítico nuevo: ${alertas[0].titulo}` : `${alertas.length} críticos nuevos`;
+  useAnuncio('criticos', alertas.length === 0 ? null : alertas.length === 1 ? `Hay un pedido crítico más: ${alertas[0].titulo}` : `Hay ${alertas.length} avisos críticos más`);
 
-  if (alertas.length === 0) return null;
+  if (!texto) return null;
   return (
-    <div
-      onMouseEnter={() => setRetenido(true)}
-      onMouseLeave={() => setRetenido(false)}
-      onFocus={() => setRetenido(true)}
-      onBlur={() => setRetenido(false)}
-      className="pointer-events-auto flex max-w-full items-center gap-2 rounded-card border border-critical-600/40 bg-superficie py-1 pl-3 pr-1 text-body-sm text-neutral-900 shadow-overlay"
+    <Aviso
+      {...propsRetener}
+      data-aviso="criticos"
+      flotante
+      tono="critical"
+      marca={<MarcaSemaforo nivel="ROJO" />}
+      accion={
+        <Boton variante="secundario" tamano="sm" onClick={onVer}>
+          Ver críticos
+        </Boton>
+      }
+      onCerrar={onDescartar}
+      etiquetaCerrar="Cerrar aviso de críticos"
+      tituloCerrar="Cerrar"
     >
-      <MarcaSemaforo nivel="ROJO" />
-      <span role="status" className="min-w-0 truncate font-medium">
-        {alertas.length === 1 ? `Crítico nuevo: ${alertas[0].titulo}` : `${alertas.length} críticos nuevos`}
-      </span>
-      <button type="button" onClick={onVer} className="min-h-6 rounded-control px-2 font-medium text-primary-700 hover:bg-primary-50">
-        Ver
-      </button>
-      <button type="button" onClick={onDescartar} aria-label="Descartar aviso" className="size-6 rounded-control text-neutral-600 hover:bg-neutral-100">
-        ✕
-      </button>
-    </div>
+      <span className="block min-w-0 break-words font-medium">{texto}</span>
+    </Aviso>
   );
 };

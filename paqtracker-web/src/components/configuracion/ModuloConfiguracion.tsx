@@ -183,7 +183,7 @@ export const ModuloConfiguracion: React.FC = () => {
     try {
       tomarGuardados(await guardarParametrosDominio(parametros));
       setPendienteDiaADia(true);
-      avisar({ texto: 'Parámetros guardados: rigen para las simulaciones nuevas.' });
+      avisar({ texto: 'Parámetros guardados: rigen para las simulaciones nuevas' });
     } catch (e) {
       setErrorApi(e instanceof ErrorDeApi ? e.message : 'No se pudieron guardar los parámetros.');
     } finally {
@@ -198,11 +198,11 @@ export const ModuloConfiguracion: React.FC = () => {
       if (confirmacion === 'restablecer') {
         tomarGuardados(await restablecerParametrosDominio());
         setPendienteDiaADia(true);
-        avisar({ texto: 'Se restablecieron los valores por defecto.' });
+        avisar({ texto: 'Valores por defecto restablecidos' });
       } else {
         await clienteApi.reiniciarDiaADia();
         setPendienteDiaADia(false);
-        avisar({ texto: 'La operación día a día se reinició con los parámetros vigentes.' });
+        avisar({ texto: 'Operación día a día reiniciada con los parámetros vigentes' });
       }
       setConfirmacion(null);
     } catch (e) {

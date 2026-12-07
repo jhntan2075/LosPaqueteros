@@ -136,7 +136,8 @@ el buscador y los bloqueos acercan. Al abrir un detalle el foco va a su título 
 (`useFocoDeDetalle`).
 
 **Avisos sobre el mapa**, en una sola columna y por prioridad: dato atrasado, críticos nuevos, sin pedidos
-pendientes, resaltado, seguimiento. En celular, "sin pedidos pendientes" va en la franja libre sobre el mapa.
+pendientes, averías, resaltado, seguimiento. En celular, "sin pedidos pendientes" va en la franja libre sobre el mapa.
+Ver «Avisos: tres formas» más abajo.
 
 **Atajos.** `/` buscar · `]` panel · `1`–`5` pestañas · `F` solo mapa · `L` capas ·
 `?` ayuda · `Esc` cierra lo de arriba. Los de una tecla se desactivan en la ayuda (WCAG 2.1.4).
@@ -217,6 +218,7 @@ Escala única definida en `tailwind.config.js` (`theme.extend.fontSize`); no se 
 | `shadow-xs` | sombra mínima | Tarjeta |
 | `shadow-overlay` | sombra de capa | Cajón, popover, diálogo |
 | `motion-safe:animate-entrar-derecha` | 200 ms | Entrada de cajones laterales |
+| `motion-safe:animate-subir` · `animate-bajar` | 180 · 150 ms | Entrada de avisos y snackbars · salida del snackbar |
 
 Espaciado en la escala de Tailwind: múltiplos de 4 px entre bloques; los medios pasos (2, 6, 10 y 14 px) se
 admiten dentro de filas y controles de los paneles densos.
@@ -228,10 +230,45 @@ insignia de avería (11 px) (`src/config/tipografiaOperacion.test.ts`).
 
 Las pantallas componen con `src/components/ui` en lugar de repetir clases: `Boton` (primario,
 secundario, fantasma, peligro, peligro-secundario × sm/md/lg), `Campo` + `Entrada`/`Selector`,
-`Insignia`, `Tarjeta`, `EncabezadoPagina`, `TituloGrupo`, `FilaDato`, `Indicador`, `Aviso`,
-`EstadoVacio` y `Pestanas`. Para combinar clases se usa `cn` (`src/lib/clases.ts`), que conoce los
+`Insignia`, `Tarjeta`, `EncabezadoPagina`, `TituloGrupo`, `FilaDato`, `Indicador`, `Aviso` (en línea o
+`flotante`), `BotonCerrar`, `EstadoVacio` y `Pestanas`. Para combinar clases se usa `cn` (`src/lib/clases.ts`), que conoce los
 tokens propios. Reglas: un `Boton primario` por vista; lo destructivo usa `peligro` y pasa por
 `DialogoConfirmacion`; insignias y estados con mayúscula inicial.
+
+## Avisos: tres formas
+
+La forma dice qué clase de mensaje es. Una cosa nueva usa la forma de su clase; no se inventa una cuarta.
+
+| Clase | Qué comunica | Forma | Dónde |
+|---|---|---|---|
+| **Evento** | Algo acaba de pasar y se va solo | Snackbar: caja `bg-inverso` abajo al centro, `rounded-control`, ícono en círculo de tono | `layout/Avisos.tsx` (`useAvisos`) |
+| **Estado** | Hay una condición activa y dura mientras exista | Tarjeta `Aviso flotante`: `rounded-card`, borde, `shadow-overlay`; solo cambia el tono (`warn`, `critical`, `neutral`) | Columna de avisos del mapa |
+| **Modo** | Cómo se está mirando la vista; no es una alerta | `Pildora` neutra, `rounded-full`, `shadow-xs` | Resaltado, seguimiento, solo mapa |
+
+Reglas comunes:
+
+- **Cerrar** es siempre `BotonCerrar`: ícono `X` (nunca el carácter `✕`), `rounded-control`, 24 px (40 px en
+  pantallas táctiles estrechas) y etiqueta que dice qué cierra: «Cerrar aviso de conexión», «Cerrar aviso de B-03».
+  Quitar un modo usa su verbo («Quitar resaltado», «Dejar de seguir»).
+- **Tono**: `warn` es atención o retraso (dato atrasado, averías), `critical` es lo que exige actuar, `neutral` es
+  información. El tono nunca va solo: lleva ícono y texto.
+- **Duración del snackbar**: 7 s; 12 s si trae una acción («Deshacer»); un error no se cierra solo. Con el puntero
+  o el foco encima el plazo se detiene (WCAG 2.2.1) y al soltarlo corre completo (`useCierreAutomatico`). Una
+  confirmación no desplaza a un aviso con acción: espera su turno; un error sí lo desplaza. Si la acción lo pide
+  (`conAtajo`, hoy «Deshacer» de una avería), **Ctrl+Z (⌘Z)** la ejecuta mientras el aviso se ve, salvo sobre un
+  campo de texto; está en la ayuda de Operación y, al llevar modificador, no entra en el interruptor de atajos
+  de una tecla (WCAG 2.1.4).
+- **Lectores de pantalla**: el snackbar usa dos regiones fijas, `role="status"` para confirmaciones y
+  `role="alert"` para errores. Los avisos del mapa no llevan su propio `role="status"` (una región que se monta con
+  su contenido suele no leerse): piden decir una frase corta a la región `aria-live` fija de su mapa
+  (`useAnuncio`, `ProveedorAnuncios`). Lo anunciado no repite el texto visible ni incluye el contador.
+- **Contraste del ícono del snackbar**: va dentro de un círculo `ok-50`/`critical-50` con `ok-700`/`critical-700`
+  (5,8:1 a 7,9:1 en los dos temas), porque el fondo `inverso` cambia con el tema.
+- **Movimiento**: entran con `motion-safe:animate-subir` (180 ms) y el snackbar sale con `animate-bajar` (150 ms);
+  con «reducir movimiento» aparecen y se quitan sin animar ni esperar.
+- **Textos del snackbar**: frases cortas en participio, sin punto final (`Valores por defecto restablecidos`,
+  `Bloqueo registrado · 2 unidades lo rodean`). Un error es una oración completa con punto que dice qué pasó y qué
+  hacer (`mensajeDeError` cambia los mensajes técnicos, como «Error 500», por uno de respaldo).
 
 ## Íconos
 

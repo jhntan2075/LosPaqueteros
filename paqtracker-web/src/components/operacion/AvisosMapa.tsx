@@ -1,18 +1,22 @@
 import React, { useState } from 'react';
+import { useAnuncio } from '../../hooks/useAnuncio';
 import { motivoRescate, textoRescate } from '../../lib/operacion';
 import type { UnidadOperacion } from '../../types/operacion';
+import { Aviso, BotonCerrar } from '../ui';
 
 // Lo que flota sobre un mapa, en Operación y en la corrida: una sola columna centrada bajo el buscador, para que
-// los avisos y las píldoras nunca se superpongan.
+// los avisos y las píldoras nunca se superpongan. Dos formas, cada una con su significado:
+//  · tarjeta (`Aviso flotante`): un estado que pide atención y dura mientras exista (dato atrasado, críticos,
+//    sin pedidos, averías); solo cambia el tono.
+//  · píldora (`Pildora`): un modo de la vista, neutro y sin alerta (resaltado, seguimiento, solo mapa).
 
 const CLASE_PILDORA =
-  'pointer-events-auto flex h-7 items-center gap-1.5 rounded-full border border-neutral-200 bg-superficie pl-3 pr-1 text-body-sm text-neutral-900 shadow-xs whitespace-nowrap';
-const CLASE_CERRAR = 'size-6 rounded-full text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900';
+  'pointer-events-auto flex min-h-7 items-center gap-1.5 rounded-full border border-neutral-200 bg-superficie pl-3 pr-1 text-body-sm text-neutral-900 shadow-xs whitespace-nowrap';
 
 /** `solape`: ancho que tapa el panel flotante; la columna se centra en lo que queda libre. */
 export const ColumnaAvisos: React.FC<{ solape: number; children: React.ReactNode }> = ({ solape, children }) => (
   <div
-    className="pointer-events-none absolute left-1/2 top-14 z-10 flex max-w-[calc(100%-96px)] -translate-x-1/2 flex-col items-center gap-1.5"
+    className="pointer-events-none absolute left-1/2 top-14 z-10 flex w-max max-w-[calc(100%-96px)] -translate-x-1/2 flex-col items-center gap-1.5"
     style={solape > 0 ? { left: `calc(50% - ${solape / 2}px)` } : undefined}
   >
     {children}
@@ -24,14 +28,13 @@ export const Pildora: React.FC<{ children: React.ReactNode }> = ({ children }) =
 /** Total de Estado que el mapa está resaltando. */
 export const PildoraResaltado: React.FC<{ etiqueta: string; onQuitar: () => void; conEsc?: boolean }> = ({ etiqueta, onQuitar, conEsc = true }) => (
   <Pildora>
+    {/* Lo provoca la persona al pulsar un total: no necesita el anunciador de los avisos que aparecen solos. */}
     <span role="status">Resaltado: {etiqueta}</span>
-    <button type="button" onClick={onQuitar} aria-label="Quitar resaltado" title={conEsc ? 'Quitar (Esc)' : 'Quitar'} className={CLASE_CERRAR}>
-      ✕
-    </button>
+    <BotonCerrar etiqueta="Quitar resaltado" titulo={conEsc ? 'Quitar (Esc)' : 'Quitar'} onClick={onQuitar} />
   </Pildora>
 );
 
-/** Avisos de avería que se nombran sobre el mapa; el resto se resume en una píldora "+N avisos más". */
+/** Avisos de avería que se nombran sobre el mapa; el resto se resume en una tarjeta "+N avisos más". */
 const MAX_AVISOS_AVERIA = 2;
 const enMinuscula = (texto: string) => texto.charAt(0).toLowerCase() + texto.slice(1);
 
@@ -67,6 +70,20 @@ function avisosDeAveria(flota: UnidadOperacion[]): AvisoAveria[] {
   return [...rescates, ...esperas];
 }
 
+/** Una avería explicada: la primera línea abre la unidad; el motivo se ve debajo (ya no solo en un tooltip). */
+const AvisoDeAveria: React.FC<{ aviso: AvisoAveria; onVer: (codigo: string) => void; onCerrar: () => void }> = ({ aviso, onVer, onCerrar }) => {
+  // El anuncio es corto y distinto del texto visible: dice dónde mirar, no lo repite.
+  useAnuncio(`averia:${aviso.clave}`, `Aviso de avería en ${aviso.codigo}`);
+  return (
+    <Aviso flotante tono="warn" onCerrar={onCerrar} etiquetaCerrar={`Cerrar aviso de ${aviso.codigo}`}>
+      <button type="button" onClick={() => onVer(aviso.codigo)} className="block text-left font-medium hover:underline">
+        <span className="font-semibold">{aviso.codigo}</span> · {aviso.texto}
+      </button>
+      <p className="text-neutral-700">{aviso.detalle}</p>
+    </Aviso>
+  );
+};
+
 /**
  * Averías en curso explicadas sobre el mapa (revisión 5D): un trasbordo (una unidad se desvía hacia otra) o una
  * avería tipo 1 en que la misma unidad sigue con sus pedidos. Tocar el aviso abre la unidad; la ✕ lo descarta.
@@ -80,27 +97,20 @@ export const AvisosAveria: React.FC<{ flota: UnidadOperacion[]; onVer: (codigo: 
   return (
     <>
       {avisos.slice(0, MAX_AVISOS_AVERIA).map((a) => (
-        <div key={a.clave} className={`${CLASE_PILDORA} border-warn-500 bg-warn-50`}>
-          <button type="button" onClick={() => onVer(a.codigo)} title={a.detalle} className="flex items-center gap-1.5 hover:underline">
-            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warn-500" />
-            <span role="status">
-              <span className="font-semibold">{a.codigo}</span> · {a.texto}
-            </span>
-          </button>
-          <button type="button" onClick={() => descartar([a.clave])} aria-label={`Cerrar aviso de ${a.codigo}`} title="Cerrar" className={CLASE_CERRAR}>
-            ✕
-          </button>
-        </div>
+        <AvisoDeAveria key={a.clave} aviso={a} onVer={onVer} onCerrar={() => descartar([a.clave])} />
       ))}
       {resto > 0 && (
-        <Pildora>
-          <span>
-            +{resto} {resto === 1 ? 'aviso' : 'avisos'} de avería más
-          </span>
-          <button type="button" onClick={() => descartar(avisos.map((a) => a.clave))} aria-label="Cerrar todos los avisos de avería" title="Cerrar todos" className={CLASE_CERRAR}>
-            ✕
-          </button>
-        </Pildora>
+        <Aviso
+          flotante
+          tono="neutral"
+          icono={null}
+          className="items-center py-1.5 font-medium"
+          onCerrar={() => descartar(avisos.map((a) => a.clave))}
+          etiquetaCerrar="Cerrar todos los avisos de avería"
+          tituloCerrar="Cerrar todos"
+        >
+          {`+${resto} ${resto === 1 ? 'aviso' : 'avisos'} de avería más`}
+        </Aviso>
       )}
     </>
   );
@@ -112,8 +122,6 @@ export const PildoraSiguiendo: React.FC<{ codigo: string; onDejar: () => void }>
     <span role="status" aria-label={`Siguiendo ${codigo}`}>
       Siguiendo {codigo}
     </span>
-    <button type="button" onClick={onDejar} aria-label="Dejar de seguir" className={CLASE_CERRAR}>
-      ✕
-    </button>
+    <BotonCerrar etiqueta="Dejar de seguir" titulo="Dejar de seguir" onClick={onDejar} />
   </Pildora>
 );

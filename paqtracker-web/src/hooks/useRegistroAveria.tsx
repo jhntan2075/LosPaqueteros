@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DialogoRegistrarAveria } from '../components/operacion/DialogoRegistrarAveria';
+import { mensajeDeError } from '../lib/errores';
 import { formatearMomento } from '../lib/formato';
 import { useAvisos } from './useAvisos';
 import { useAverias } from './useAverias';
@@ -25,9 +26,9 @@ export function useRegistroAveria(onRegistrada: (codigoUnidad: string) => void):
   const deshacerAveria = async (codigoUnidad: string) => {
     try {
       await cancelar(datos.ejecucionId, codigoUnidad);
-      mostrarAviso({ texto: `Avería de ${codigoUnidad} cancelada: sigue en servicio.` });
+      mostrarAviso({ texto: `Avería de ${codigoUnidad} cancelada: sigue en servicio` });
     } catch (e) {
-      mostrarAviso({ tipo: 'error', texto: e instanceof Error ? e.message : 'No se pudo deshacer la avería.' });
+      mostrarAviso({ tipo: 'error', texto: mensajeDeError(e, 'No se pudo deshacer la avería. Intenta de nuevo.') });
     }
   };
   // Diálogo de registro de avería: null cerrado; con unidad, abierto desde su detalle.
@@ -49,7 +50,7 @@ export function useRegistroAveria(onRegistrada: (codigoUnidad: string) => void):
             mostrarAviso({
               texto: `Avería registrada en ${respuesta.unidad} · vuelve a operar ${formatearMomento(new Date(respuesta.reincorporacionMs), datos.reloj)}`,
               // Deshacer es la acción más valiosa justo después de registrar; la bitácora está a una pestaña.
-              accion: { etiqueta: 'Deshacer', alHacer: () => deshacerAveria(respuesta.unidad) },
+              accion: { etiqueta: 'Deshacer', alHacer: () => deshacerAveria(respuesta.unidad), conAtajo: true },
             });
           }}
         />,

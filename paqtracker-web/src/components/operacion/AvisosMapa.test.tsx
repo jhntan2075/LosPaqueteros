@@ -50,6 +50,14 @@ describe('avisos de avería sobre el mapa', () => {
     expect(screen.getByText(/va a recoger la carga/)).toBeTruthy();
   });
 
+  it('el motivo se ve en pantalla, no solo en un tooltip, y los avisos son tarjetas con botón de cerrar', () => {
+    render(<AvisosAveria flota={[rescatando]} onVer={() => {}} />);
+    expect(screen.getByText(/M-02 tiene una avería tipo 3 · así se entrega #1030/)).toBeTruthy();
+    const boton = screen.getByRole('button', { name: 'Cerrar aviso de A-06' });
+    expect(boton.textContent).toBe('');
+    expect(boton.closest('.rounded-card')).toBeTruthy();
+  });
+
   it('con más de dos avisos resume el resto y los cierra todos de una vez', () => {
     const otras = ['B-04', 'B-05'].map((codigo) => ({ ...tipo1ConCarga, codigo }));
     render(<AvisosAveria flota={[rescatando, tipo1ConCarga, ...otras]} onVer={() => {}} />);
@@ -60,6 +68,13 @@ describe('avisos de avería sobre el mapa', () => {
 });
 
 describe('aviso de dato atrasado', () => {
+  it('sin conexión dice que se reintenta; con conexión pero sin datos, no', () => {
+    const { container, rerender } = render(<AvisoDatoAtrasado conectado={false} segundos={54} />);
+    expect(container.textContent).toBe('Sin conexión · último dato hace 54 s · reintentando');
+    rerender(<AvisoDatoAtrasado conectado segundos={54} />);
+    expect(container.textContent).toBe('Sin actualizaciones hace 54 s');
+  });
+
   it('se cierra con la ✕ y vuelve a aparecer si el dato se atrasa otra vez', () => {
     const { rerender } = render(<AvisoDatoAtrasado conectado={false} segundos={30} />);
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar aviso de conexión' }));

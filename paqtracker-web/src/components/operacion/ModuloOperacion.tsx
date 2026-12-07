@@ -13,6 +13,7 @@ import type { Coordenada } from '../../types/domain';
 import type { PestanaPanel, SubvistaOperacion } from '../../types/operacion';
 import { GridMap, type DestinoMapa, type GridMapHandle } from '../map/GridMap';
 import { AreaMapaPanel } from './AreaMapaPanel';
+import { ProveedorAnuncios } from '../layout/Anuncios';
 import { AvisoCriticos } from './AvisoCriticos';
 import { AvisoDatoAtrasado } from './AvisoDatoAtrasado';
 import { AvisoSinPedidos } from './AvisoSinPedidos';
@@ -165,7 +166,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
       onAbrirPestana={abrirPestana}
       onCerrarPanel={cerrarPanel}
       mapa={({ solape }) => (
-        <>
+        <ProveedorAnuncios>
           <GridMap
             ref={mapaRef}
             unidades={unidadesEnMapa}
@@ -248,7 +249,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
               <AvisoSinPedidos onRegistrar={onRegistrarPedido} />
             </div>
           )}
-        </>
+        </ProveedorAnuncios>
       )}
       panel={
         <PanelLateral

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ProveedorAnuncios } from '../components/layout/Anuncios';
 import { AvisoCriticos } from '../components/operacion/AvisoCriticos';
 import type { AlertaOperacion } from '../lib/atencion';
 import { useCriticosNuevos } from './useCriticosNuevos';
@@ -68,32 +69,49 @@ describe('useCriticosNuevos', () => {
 describe('AvisoCriticos', () => {
   const montarAviso = (alertas: AlertaOperacion[]) => {
     const manejadores = { onVer: vi.fn(), onDescartar: vi.fn() };
-    render(<AvisoCriticos alertas={alertas} {...manejadores} />);
+    render(
+      <ProveedorAnuncios>
+        <AvisoCriticos alertas={alertas} {...manejadores} />
+      </ProveedorAnuncios>,
+    );
     return manejadores;
   };
+  const tarjeta = () => document.querySelector<HTMLElement>('[data-aviso="criticos"]')!;
+  const anunciado = () => [...document.querySelectorAll('[data-anuncios] p')].map((p) => p.textContent);
 
   it('tres críticos nuevos se agrupan; uno solo muestra su título', () => {
     montarAviso([B, C, D]);
-    expect(screen.getByRole('status').textContent).toBe('3 críticos nuevos');
+    expect(tarjeta().textContent).toContain('3 críticos nuevos');
     cleanup();
     montarAviso([B]);
-    expect(screen.getByRole('status').textContent).toBe('Crítico nuevo: Pedido B');
+    expect(tarjeta().textContent).toContain('Crítico nuevo: Pedido B');
   });
-  it('los botones van fuera del mensaje anunciado y el aviso no roba el foco', () => {
+  it('lo anunciado es solo el mensaje (sin botones) y el aviso no roba el foco', () => {
     const m = montarAviso([B]);
-    expect(screen.getByRole('status').querySelector('button')).toBeNull();
+    expect(anunciado()).toEqual(['Hay un pedido crítico más: Pedido B']);
     expect(document.activeElement).toBe(document.body);
-    fireEvent.click(screen.getByRole('button', { name: 'Ver' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver críticos' }));
     expect(m.onVer).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Descartar aviso' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar aviso de críticos' }));
     expect(m.onDescartar).toHaveBeenCalled();
+  });
+  it('al irse el aviso deja de anunciarse', () => {
+    const aviso = (alertas: AlertaOperacion[]) => (
+      <ProveedorAnuncios>
+        <AvisoCriticos alertas={alertas} onVer={vi.fn()} onDescartar={vi.fn()} />
+      </ProveedorAnuncios>
+    );
+    const { rerender } = render(aviso([B]));
+    expect(anunciado()).toHaveLength(1);
+    rerender(aviso([]));
+    expect(anunciado()).toEqual([]);
   });
   it('cerrado con el puntero encima, el siguiente aviso vuelve a irse solo', () => {
     const onDescartar = vi.fn();
     const aviso = (alertas: AlertaOperacion[]) => <AvisoCriticos alertas={alertas} onVer={vi.fn()} onDescartar={onDescartar} />;
     const { rerender } = render(aviso([B]));
-    fireEvent.mouseEnter(screen.getByRole('status').parentElement!);
-    // "Descartar" vacía la lista: el aviso desaparece sin que llegue a salir el puntero.
+    fireEvent.mouseEnter(tarjeta());
+    // "Cerrar" vacía la lista: el aviso desaparece sin que llegue a salir el puntero.
     rerender(aviso([]));
     rerender(aviso([C]));
     act(() => vi.advanceTimersByTime(10_000));
@@ -101,10 +119,10 @@ describe('AvisoCriticos', () => {
   });
   it('se va solo a los 10 s, salvo con el puntero o el foco encima', () => {
     const m = montarAviso([B]);
-    fireEvent.mouseEnter(screen.getByRole('status').parentElement!);
+    fireEvent.mouseEnter(tarjeta());
     act(() => vi.advanceTimersByTime(30_000));
     expect(m.onDescartar).not.toHaveBeenCalled();
-    fireEvent.mouseLeave(screen.getByRole('status').parentElement!);
+    fireEvent.mouseLeave(tarjeta());
     act(() => vi.advanceTimersByTime(10_000));
     expect(m.onDescartar).toHaveBeenCalledTimes(1);
   });

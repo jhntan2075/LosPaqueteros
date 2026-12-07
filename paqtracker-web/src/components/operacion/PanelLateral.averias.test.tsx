@@ -79,7 +79,7 @@ describe('PanelLateral · averías', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar avería' }));
     await waitFor(() => expect(averias.cancelar).toHaveBeenCalledWith('ej-1', 'A-01'));
-    expect(mostrarAviso).toHaveBeenCalledWith({ texto: 'Avería de A-01 cancelada: sigue en servicio.' });
+    expect(mostrarAviso).toHaveBeenCalledWith({ texto: 'Avería de A-01 cancelada: sigue en servicio' });
   });
 
   it('si ya se aplicó, cancelar muestra un aviso de error', async () => {

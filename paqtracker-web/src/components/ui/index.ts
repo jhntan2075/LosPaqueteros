@@ -8,5 +8,6 @@ export { Tarjeta } from './Tarjeta';
 export { EncabezadoPagina } from './EncabezadoPagina';
 export { TituloGrupo, FilaDato, Indicador } from './Datos';
 export { Aviso, type TonoAviso } from './Aviso';
+export { BotonCerrar, type TonoBotonCerrar } from './BotonCerrar';
 export { EstadoVacio } from './EstadoVacio';
 export { Pestanas, type OpcionPestana } from './Pestanas';
