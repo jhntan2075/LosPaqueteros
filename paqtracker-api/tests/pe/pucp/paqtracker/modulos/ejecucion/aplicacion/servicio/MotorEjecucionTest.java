@@ -536,6 +536,7 @@ class MotorEjecucionTest {
 
         AveriaProgramada programada = motor.programarAveria(new SolicitudAveriaEnVivo("A-01", TipoAveria.TIPO_2));
 
+        assertTrue(programada.aplicada());
         assertEquals("A-01", programada.codigoUnidad());
         assertEquals(2, programada.tipo());
         assertEquals(INICIO.plusMinutes(70).toInstant().toEpochMilli(), programada.instanteMs());
@@ -754,6 +755,27 @@ class MotorEjecucionTest {
     }
 
     @Test
+    void programarAveria_ahoraConLaEjecucionEnCurso_replanificaLaColaAlMinutoSiguienteSinEsperarAlSa() {
+        MotorEjecucion motor = crearMotor(pedidos(), false);
+        motor.preparar();
+        motor.iniciar();
+        // El pedido 3 entra en el minuto 45 y esperaria al Sa del minuto 60 para planificarse.
+        pared.avanzar(Duration.ofSeconds(46));
+        motor.procesarTickAhora();
+        int antes = eventos.size();
+
+        motor.programarAveria(new SolicitudAveriaEnVivo("A-01", TipoAveria.TIPO_2));
+        assertFalse(eventos.subList(antes, eventos.size()).stream().anyMatch(e -> e.tipo().equals("PLAN_ACTUALIZADO")),
+                "el paso de la averia no planifica");
+        // Un minuto simulado despues corre el paso con planificacion que dejo agendada la averia.
+        pared.avanzar(Duration.ofSeconds(2));
+        motor.procesarTickAhora();
+
+        assertTrue(eventos.subList(antes, eventos.size()).stream().anyMatch(e -> e.tipo().equals("PLAN_ACTUALIZADO")),
+                "la cola se replanifica un minuto despues de la averia, antes del siguiente Sa");
+    }
+
+    @Test
     void programarAveria_instanteFuturo_esperaEnLaAgendaYSeAplicaAlLlegar() {
         MotorEjecucion motor = crearMotor(List.of(), false);
         motor.preparar();
@@ -761,9 +783,10 @@ class MotorEjecucionTest {
         pared.avanzar(Duration.ofSeconds(70));
         motor.procesarTickAhora();
 
-        motor.programarAveria(new SolicitudAveriaEnVivo("A-01", TipoAveria.TIPO_2,
+        AveriaProgramada programada = motor.programarAveria(new SolicitudAveriaEnVivo("A-01", TipoAveria.TIPO_2,
                 INICIO.plusMinutes(75).toInstant().toEpochMilli()));
 
+        assertFalse(programada.aplicada());
         assertEquals("DISPONIBLE_EN_ALMACEN", unidad(motor, "A-01").estado());
         assertFalse(hayEvento("UNIDAD_AVERIADA"));
         pared.avanzar(Duration.ofSeconds(6));

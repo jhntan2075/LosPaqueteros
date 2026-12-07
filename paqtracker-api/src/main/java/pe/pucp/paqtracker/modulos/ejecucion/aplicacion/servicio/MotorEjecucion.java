@@ -443,8 +443,8 @@ public final class MotorEjecucion {
      * Registra una averia en el instante actual del reloj o en uno futuro (CU-13, B07-B09). Valida la
      * averia contra el estado de la ejecucion y la encola en la agenda. Si es para "ahora" y la ejecucion corre,
      * se aplica de inmediato, en este mismo registro, como un pedido nuevo: la unidad ya figura averiada en la
-     * instantanea que se difunde y su carga queda reparada (trasvase o respaldo), sin replanificar la cola. Si
-     * es para un instante futuro, o la ejecucion esta pausada, espera en la agenda: el motor la aplica en el
+     * instantanea que se difunde y su carga queda reparada (trasvase o respaldo); la cola se replanifica un minuto
+     * despues, como con un pedido nuevo, sin esperar al siguiente Sa. Si es para un instante futuro, o la ejecucion esta pausada, espera en la agenda: el motor la aplica en el
      * primer salto Sc que alcanza su instante y mientras tanto se puede cancelar.
      *
      * @param solicitud unidad, tipo e instante opcional de la averia
@@ -472,13 +472,15 @@ public final class MotorEjecucion {
             int instante = instanteSolicitado(solicitud.instanteMs());
             agenda.encolar(new GestorEventos.EventoAveria(idVehiculo, solicitud.tipo(), instante));
             Averia averia = new Averia(instante, idVehiculo, solicitud.tipo(), simulacion.getDuracionesAveria());
-            if (solicitud.instanteMs() == null && estado == EstadoEjecucion.EN_CURSO) {
+            boolean aplicada = solicitud.instanteMs() == null && estado == EstadoEjecucion.EN_CURSO;
+            if (aplicada) {
                 aplicarAveriaAhora(instante);
             }
             return new AveriaProgramada(configuracion.id(), codigo, solicitud.tipo().getNumero(),
                     lineaTiempo.aMilisegundos(instante),
                     lineaTiempo.aMilisegundos(averia.getInstanteReincorporacion()),
-                    averia.tieneTraslado() ? lineaTiempo.aMilisegundos(averia.getInstanteTraslado()) : null);
+                    averia.tieneTraslado() ? lineaTiempo.aMilisegundos(averia.getInstanteTraslado()) : null,
+                    aplicada);
         });
     }
 
@@ -652,6 +654,11 @@ public final class MotorEjecucion {
      */
     private void aplicarAveriaAhora(int instante) {
         aplicarEventosAgendados(Math.max(minutoVisible(), instante));
+        // La unidad averiada ya no puede tomar lo que se le habia previsto: la cola se replanifica en el siguiente
+        // minuto (el paso de la averia no planifica) y se agrupa con los demas registros de ese minuto.
+        if (!simulacion.estaDetenida()) {
+            diferirPaso(simulacion.getUltimoInstante() + 1);
+        }
         difundirEstado();
     }
 

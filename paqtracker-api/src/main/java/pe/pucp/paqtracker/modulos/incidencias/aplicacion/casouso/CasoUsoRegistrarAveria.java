@@ -17,7 +17,7 @@ import java.time.Instant;
 
 /**
  * Implementa CU-13 Registrar averia: valida la averia, la encola en la agenda del motor de la ejecucion
- * (que la aplica y repara su carga en su siguiente salto Sc) y guarda su registro. No modifica el estado de la
+ * (que la aplica de inmediato si es para ahora, o en el salto Sc que alcance su instante) y guarda su registro. No modifica el estado de la
  * simulacion directamente.
  */
 @Service
@@ -25,6 +25,8 @@ public class CasoUsoRegistrarAveria {
 
     /** Estado de una averia ya encolada que el motor aun no aplica. */
     public static final String ESTADO_PROGRAMADA = "PROGRAMADA";
+    /** Estado de una averia que el motor aplico en el mismo registro: la unidad ya figura averiada. */
+    public static final String ESTADO_APLICADA = "APLICADA";
 
     private final ServicioEjecucion servicioEjecucion;
     private final RepositorioAveria repositorio;
@@ -61,7 +63,8 @@ public class CasoUsoRegistrarAveria {
                 programada.codigoUnidad(), programada.tipo(), Instant.ofEpochMilli(programada.instanteMs()),
                 relojPared.instant(), null));
         return new RespuestaRegistroAveria(registrada.id(), programada.ejecucionId(), programada.codigoUnidad(),
-                programada.tipo(), ESTADO_PROGRAMADA, programada.instanteMs(), programada.reincorporacionMs(),
+                programada.tipo(), programada.aplicada() ? ESTADO_APLICADA : ESTADO_PROGRAMADA,
+                programada.instanteMs(), programada.reincorporacionMs(),
                 programada.trasladoCentralMs());
     }
 

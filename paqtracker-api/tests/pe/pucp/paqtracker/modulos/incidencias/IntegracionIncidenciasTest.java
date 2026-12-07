@@ -50,7 +50,7 @@ class IntegracionIncidenciasTest {
         assertEquals(id, respuesta.get("ejecucionId"));
         assertEquals("M-02", respuesta.get("unidad"));
         assertEquals(1, respuesta.get("tipo"));
-        assertEquals("PROGRAMADA", respuesta.get("estado"));
+        assertEquals("APLICADA", respuesta.get("estado"), "una avería de ahora ya está aplicada");
         assertNotNull(respuesta.get("id"));
         assertNotNull(respuesta.get("instanteMs"));
         assertNotNull(respuesta.get("reincorporacionMs"));

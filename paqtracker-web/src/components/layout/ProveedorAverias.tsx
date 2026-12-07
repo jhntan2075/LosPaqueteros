@@ -29,8 +29,9 @@ export const ProveedorAverias: React.FC<{ children: React.ReactNode }> = ({ chil
     } catch (error) {
       throw new Error(mensajeDeError(error, unidad));
     }
-    // useAveriaPendiente decide con el reloj de la ejecución cuándo deja de estar "aplicándose".
-    setPendientes((previos) => ({ ...previos, [claveAveria(ejecucionId, unidad)]: respuesta }));
+    // Una avería ya aplicada no queda pendiente: no se muestra "aplicándose" ni se ofrece deshacerla.
+    // Si es programada, useAveriaPendiente decide con el reloj de la ejecución cuándo deja de estar "aplicándose".
+    if (respuesta.estado === 'PROGRAMADA') setPendientes((previos) => ({ ...previos, [claveAveria(ejecucionId, unidad)]: respuesta }));
     return respuesta;
   }, []);
 

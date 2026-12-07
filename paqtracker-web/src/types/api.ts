@@ -45,13 +45,16 @@ export interface AveriaEnCursoApi {
   trasladoCentralMs: number | null;
 }
 
-/** Respuesta de POST /api/ejecuciones/{id}/averias: la avería queda programada para el siguiente Sc. */
+/**
+ * Respuesta de POST /api/ejecuciones/{id}/averias. APLICADA: la unidad ya figura averiada (avería "ahora" con la
+ * ejecución en curso). PROGRAMADA: espera su instante y, mientras tanto, se puede deshacer.
+ */
 export interface RespuestaRegistroAveriaApi {
   id: number;
   ejecucionId: string;
   unidad: string;
   tipo: 1 | 2 | 3;
-  estado: 'PROGRAMADA';
+  estado: 'PROGRAMADA' | 'APLICADA';
   instanteMs: number;
   reincorporacionMs: number;
   trasladoCentralMs: number | null;

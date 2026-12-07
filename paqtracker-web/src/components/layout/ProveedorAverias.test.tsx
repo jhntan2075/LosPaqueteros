@@ -38,6 +38,18 @@ describe('ProveedorAverias', () => {
     expect(result.current.pendientes).toEqual({ 'ej-1:M-03': respuesta });
   });
 
+  it('una avería ya aplicada no queda pendiente: no se ofrece deshacerla', async () => {
+    const aplicada: RespuestaRegistroAveriaApi = { ...respuesta, estado: 'APLICADA' };
+    vi.spyOn(clienteApi, 'registrarAveria').mockResolvedValue(aplicada);
+    const { result } = montar();
+
+    await act(async () => {
+      await expect(result.current.registrar('ej-1', 'M-03', 2)).resolves.toBe(aplicada);
+    });
+
+    expect(result.current.pendientes).toEqual({});
+  });
+
   it.each([
     [new ErrorDeApi(0, 'x'), /Revisa la conexión/],
     [new ErrorDeApi(404, 'x'), /No se encontró la unidad M-03/],

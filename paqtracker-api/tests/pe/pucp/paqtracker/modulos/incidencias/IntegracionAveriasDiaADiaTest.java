@@ -66,6 +66,7 @@ class IntegracionAveriasDiaADiaTest {
         controlar.ejecutar(ServicioEjecucion.ID_DIA_A_DIA, CasoUsoControlarEjecucion.Accion.DETENER);
 
         assertEquals(ServicioEjecucion.ID_DIA_A_DIA, respuesta.ejecucionId(), "la web sigue viendo el id en memoria");
+        assertEquals("PROGRAMADA", respuesta.estado(), "una avería futura espera en la agenda");
         // La fila del mes la comparten las dos pruebas: se mira solo la avería de esta.
         List<AveriaRegistrada> guardadas = repositorio.listarPorEjecucion(FILA_DEL_MES).stream()
                 .filter(guardada -> guardada.id().equals(respuesta.id())).toList();
@@ -86,6 +87,7 @@ class IntegracionAveriasDiaADiaTest {
         assertEquals(1, repositorio.listarPorEjecucion(FILA_DEL_MES).stream()
                 .filter(guardada -> guardada.id().equals(respuesta.id())).count());
         assertTrue(averiada, "la unidad figura averiada en cuanto se registra, sin esperar al siguiente salto");
+        assertEquals("APLICADA", respuesta.estado());
     }
 
     /** Reloj real detenido el 15 de junio de 2026 a las 10:00 de Lima. */
