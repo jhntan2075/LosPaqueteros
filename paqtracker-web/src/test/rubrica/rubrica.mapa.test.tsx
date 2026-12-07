@@ -162,10 +162,10 @@ describe('Rúbrica · MAPA · almacenes intermedios', () => {
     const insignia = (id: string) => objetoMapa(container, `almacen:${id}`)!.querySelector('circle[r="6"]');
     expect(insignia('INTERMEDIO_1')).toBeNull();
     expect(insignia('INTERMEDIO_2')).toBeTruthy();
-    // La barra interior es proporcional al stock.
-    const barra = (id: string) => Number(objetoMapa(container, `almacen:${id}`)!.querySelectorAll('rect')[1].getAttribute('height'));
-    expect(barra('INTERMEDIO_1')).toBeCloseTo(12 * 0.4);
-    expect(barra('INTERMEDIO_2')).toBeCloseTo(12 * 0.1);
+    // El interior de la silueta es el medidor: la altura del color es proporcional al stock.
+    const barra = (id: string) => Number(objetoMapa(container, `almacen:${id}`)!.querySelectorAll('[data-medidor-stock] rect')[1].getAttribute('height'));
+    expect(barra('INTERMEDIO_1')).toBeCloseTo(19.8 * 0.4);
+    expect(barra('INTERMEDIO_2')).toBeCloseTo(19.8 * 0.1);
   });
 
   it('C16 · el intermedio presenta la lista de pedidos que arriban (o salen) al pasar el mouse', () => {

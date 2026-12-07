@@ -982,6 +982,8 @@ function posicionDeSeleccion(seleccion: ObjetoMapa | null, unidades: UnidadOpera
 }
 /** Distancia del centro de un almacén a su rótulo. */
 const ROTULO_ALMACEN_PX = 18;
+/** Separación vertical (px) entre las líneas del rótulo de un almacén: el nombre y su porcentaje de stock. */
+const INTERLINEA_ROTULO_PX = 14;
 const ICONO = `scale(${ESCALA_ICONO})`;
 
 const fraccionRestante = (desde: Date, vuelve: Date, ahora: Date) => {
@@ -1292,29 +1294,37 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
         });
 
   // C22: nombre y stock de cada almacén, a la derecha de su símbolo y, si ahí se saldría o quedaría sobre una
-  // unidad, a la izquierda, debajo o encima.
+  // unidad, a la izquierda, debajo o encima. Con stock van en dos líneas (el nombre y, debajo, el porcentaje):
+  // ocupan unos 60 px de ancho en vez de más de 100.
   const rotulosAlmacen = (() => {
     const todos = ALMACENES.filter((a) => !almacenesOcultos.has(a.id)).map((almacen) => {
       const { x, y } = proyectar(vista, almacen.ubicacion);
       const stock = stockDe(almacenes, almacen.id);
-      const etiqueta = stock === undefined ? almacen.nombre : `${almacen.nombreCorto.replace('Int.', 'Interm.')} / ${stock} %`;
-      return { almacen, x, y, stock, etiqueta, ancho: etiqueta.length * ANCHO_LETRA_ROTULO_PX };
+      const lineas = stock === undefined ? [almacen.nombre] : [almacen.nombreCorto.replace('Int.', 'Interm.'), `${stock} %`];
+      return { almacen, x, y, stock, lineas, ancho: Math.max(...lineas.map((l) => l.length)) * ANCHO_LETRA_ROTULO_PX };
     });
     const posiciones = colocarRotulos(
-      todos.map(({ almacen, x, y, ancho }) => ({
-        id: almacen.id,
-        candidatos: (
-          [
-            { dx: ROTULO_ALMACEN_PX, dy: 5, anclaje: undefined, desde: 0 },
-            { dx: -ROTULO_ALMACEN_PX, dy: 5, anclaje: 'end', desde: -ancho },
-            { dx: 0, dy: 27, anclaje: 'middle', desde: -ancho / 2 },
-            { dx: 0, dy: -17, anclaje: 'middle', desde: -ancho / 2 },
-          ] as const
-        ).map(({ dx, dy, anclaje, desde }) => {
-          const x0 = x + dx + desde;
-          return { valor: { dx, dy, anclaje }, caja: { x0, y0: y + dy - 15, x1: x0 + ancho, y1: y + dy + 3 } };
-        }),
-      })),
+      todos.map(({ almacen, x, y, ancho, lineas }) => {
+        // dy es la línea base de la primera línea: al costado el texto se centra en el símbolo; encima se sube
+        // según cuántas líneas lleva para no tocarlo.
+        const dos = lineas.length > 1;
+        const costado = dos ? -1 : 5;
+        const encima = dos ? -31 : -17;
+        return {
+          id: almacen.id,
+          candidatos: (
+            [
+              { dx: ROTULO_ALMACEN_PX, dy: costado, anclaje: undefined, desde: 0 },
+              { dx: -ROTULO_ALMACEN_PX, dy: costado, anclaje: 'end', desde: -ancho },
+              { dx: 0, dy: 27, anclaje: 'middle', desde: -ancho / 2 },
+              { dx: 0, dy: encima, anclaje: 'middle', desde: -ancho / 2 },
+            ] as const
+          ).map(({ dx, dy, anclaje, desde }) => {
+            const x0 = x + dx + desde;
+            return { valor: { dx, dy, anclaje }, caja: { x0, y0: y + dy - 15, x1: x0 + ancho, y1: y + dy + INTERLINEA_ROTULO_PX * (lineas.length - 1) + 3 } };
+          }),
+        };
+      }),
       [...iconosUnidad(), ...todos.map(({ almacen, x, y }) => ({ x0: x - 12, y0: y - 12, x1: x + 12, y1: y + 12, de: almacen.id }))],
       marco,
     );
@@ -1630,7 +1640,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
       {/* --- ALMACENES (posiciones de ConfiguracionDominio): al final, para que su símbolo y su rótulo
           nunca queden tapados por una ruta o una unidad que pase cerca. --- */}
       {capas.almacenes &&
-        rotulosAlmacen.map(({ almacen, x, y, stock, etiqueta, posicion }) => {
+        rotulosAlmacen.map(({ almacen, x, y, stock, lineas, posicion }) => {
           const estado = almacenes.find((a) => a.id === almacen.id);
           const nivel = estado?.nivelStock;
           // Semáforo + vacío de stock (verde = abastecido); vacío deja el depósito hueco y rojo.
@@ -1656,17 +1666,22 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
                   </g>
                 )}
               </g>
-              <text
-                x={posicion.dx}
-                y={posicion.dy}
-                textAnchor={posicion.anclaje}
-                fill="#64748B"
-                fontSize="13"
-                fontWeight="500"
-                {...halo}
-              >
-                {etiqueta}
-              </text>
+              <g data-rotulo-almacen>
+                {lineas.map((linea, i) => (
+                  <text
+                    key={i}
+                    x={posicion.dx}
+                    y={posicion.dy + i * INTERLINEA_ROTULO_PX}
+                    textAnchor={posicion.anclaje}
+                    fill={i === 0 ? '#334155' : '#475569'}
+                    fontSize={i === 0 ? 13 : 12}
+                    fontWeight={i === 0 ? 600 : 500}
+                    {...halo}
+                  >
+                    {linea}
+                  </text>
+                ))}
+              </g>
             </g>
           );
         })}

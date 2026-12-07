@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Almacén central · PaqTracker</title>
+<style>
+  :root { --tinta:#0D152E; --gris:#5B6478; --borde:#E2E8F0; --fondo:#F4F6FA; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, 'Segoe UI', sans-serif; color:var(--tinta); background:var(--fondo); }
+  main { max-width:1080px; margin:0 auto; padding:20px 16px 48px; display:flex; flex-direction:column; gap:16px; }
+  h1 { font-size:20px; margin:0; } h2 { font-size:16px; margin:0; } h3 { font-size:12px; margin:0 0 6px; color:var(--gris); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  p { margin:0; } .nota { color:var(--gris); font-size:13px; }
+  section { background:#fff; border:1px solid var(--borde); border-radius:10px; padding:14px 16px; display:flex; flex-direction:column; gap:12px; }
+  .par { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; max-width:420px; }
+  .caja { display:flex; flex-direction:column; align-items:center; gap:4px; padding:10px 4px; background:#FAFBFD; border:1px dashed var(--borde); border-radius:8px; font-size:12px; color:var(--gris); }
+  .real { display:flex; flex-wrap:wrap; gap:18px; align-items:center; font-size:12px; color:var(--gris); }
+  .real span { display:inline-flex; align-items:center; gap:6px; }
+  .pros { display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:13px; }
+  .pros ul { margin:0; padding-left:18px; }
+  svg.mapa { width:100%; max-width:640px; display:block; border:1px solid #94A3B8; background:#fff; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Almacén central: que no parezca una casa</h1>
+    <p class="nota">Prototipo local: no cambia la aplicación. Cada versión se ve ampliada, a tamaño real del mapa (escala 0,75) y en un mini mapa junto a los intermedios (el diseño 1 elegido, con stock de 40 % y 10 %). La primera es la actual.</p>
+  </header>
+  <div id="diseños" style="display:contents"></div>
+</main>
+<script>
+const COLOR = { rojo:'#B91C1C', ambar:'#B45309', verde:'#15803D' };
+const colorDe = (f) => (f < 0.2 ? COLOR.rojo : f < 0.5 ? COLOR.ambar : COLOR.verde);
+const SOMBRA = 'filter="drop-shadow(0px 1px 1.5px rgba(0,0,0,0.24))"';
+let n = 0;
+const OSCURO = '#0F172A';
+
+const estrella = (cx, cy, R, r) => {
+  const p = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5, rad = i % 2 ? r : R;
+    p.push(`${(cx + rad * Math.cos(a)).toFixed(2)} ${(cy + rad * Math.sin(a)).toFixed(2)}`);
+  }
+  return `M${p.join('L')}Z`;
+};
+const puerta = (x, ancho, alto = 7, base = 12) => `<rect x="${x}" y="${base - alto}" width="${ancho}" height="${alto}" rx=".6" fill="#fff"/>`;
+const lamas = (x, ancho, alto, base = 12) => `<path d="${[1, 2].map((k) => `M${x} ${base - alto + (alto * k) / 3}H${x + ancho}`).join('')}" stroke="${OSCURO}" stroke-width=".8" stroke-opacity=".55"/>`;
+
+const CENTRALES = [
+  {
+    nombre: 'Actual · casa con puerta',
+    idea: 'La silueta de casa de cinco lados con una puerta al centro.',
+    pro: ['Es lo que el usuario conoce hoy'], contra: ['Es el dibujo típico de “casa”, justo lo que no se quiere'],
+    ancho: 30,
+    dibujar: () => `<path d="M0 -13L14 -4V13H-14V-4L0 -13Z" fill="${OSCURO}" stroke="#fff" stroke-width="2" stroke-linejoin="round" ${SOMBRA}/><rect x="-4" y="3" width="8" height="10" rx="1" fill="#fff"/>`,
+  },
+  {
+    nombre: 'A · Nave con tres muelles de carga',
+    idea: 'Techo bajo y ancho con tres puertas de muelle al frente: lo que se ve en un centro de distribución.',
+    pro: ['Las tres puertas dicen “aquí se carga y descarga”', 'Más ancho que alto: ya no es una casa', 'Se distingue del intermedio por ser oscura y tener varias puertas'],
+    contra: ['Con tres puertas, el detalle fino se pierde si se achica más'],
+    ancho: 30,
+    dibujar: () => `<path d="M-14 -5L0 -11L14 -5V12H-14Z" fill="${OSCURO}" stroke="#fff" stroke-width="2" stroke-linejoin="round" ${SOMBRA}/>${puerta(-10.5, 5.5)}${puerta(-2.75, 5.5)}${puerta(5, 5.5)}`,
+  },
+  {
+    nombre: 'B · Nave de dientes de sierra',
+    idea: 'El techo en dientes de sierra de las naves industriales y dos puertas de muelle.',
+    pro: ['El techo en sierra es lo más típico de una fábrica o un almacén grande', 'Silueta única: ningún otro ícono del mapa la tiene'],
+    contra: ['Los dientes, a 0,75, miden unos 7 px: se ven pero sin detalle', 'Es lo más recargado'],
+    ancho: 30,
+    dibujar: () => `<path d="M-14 12V-1L-4.67 -9V-1L4.67 -9V-1L14 -9V12Z" fill="${OSCURO}" stroke="#fff" stroke-width="2" stroke-linejoin="round" ${SOMBRA}/>${puerta(-9.5, 7, 7)}${puerta(2.5, 7, 7)}`,
+  },
+  {
+    nombre: 'C · Nave de techo plano con estrella',
+    idea: 'Bloque de techo plano con dos muelles y una estrella: “el principal”.',
+    pro: ['La estrella dice “principal” sin leer nada', 'Forma de caja: nada de casa', 'Sencilla y limpia a tamaño chico'],
+    contra: ['La estrella puede leerse como “favorito” si no se explica en la leyenda'],
+    ancho: 30,
+    dibujar: () => `<path d="M-14 -8H14V12H-14Z" fill="${OSCURO}" stroke="#fff" stroke-width="2" stroke-linejoin="round" ${SOMBRA}/><path d="${estrella(0, -2.1, 4.4, 1.9)}" fill="#fff"/>${puerta(-10, 7, 6)}${puerta(3, 7, 6)}`,
+  },
+  {
+    nombre: 'D · Nave de techo bajo con estrella',
+    idea: 'La nave A (techo bajo y a dos aguas) con la estrella sobre las puertas.',
+    pro: ['Une las dos cosas: parece nave y marca “principal”', 'La estrella ocupa el hueco que deja el techo'],
+    contra: ['Techo, estrella y puertas en 28 px: es lo más cargado de las versiones de techo plano'],
+    ancho: 30,
+    dibujar: () => `<path d="M-14 -5L0 -11L14 -5V12H-14Z" fill="${OSCURO}" stroke="#fff" stroke-width="2" stroke-linejoin="round" ${SOMBRA}/><path d="${estrella(0, -2.3, 3.8, 1.7)}" fill="#fff"/>${puerta(-10, 6.5, 5.5)}${puerta(3.5, 6.5, 5.5)}`,
+  },
+];
+
+// Intermedio elegido (diseño 1): casa llena, todo el interior es el medidor.
+const CASA = 'M0 -11L12 -3V11H-12V-3L0 -11Z';
+const intermedio = (f) => {
+  const k = `i${++n}`, c = colorDe(f);
+  return `<path d="${CASA}" fill="#fff" ${SOMBRA}/><clipPath id="${k}"><path d="${CASA}"/></clipPath>
+    <g clip-path="url(#${k})"><rect x="-12" y="-11" width="24" height="22" fill="#E2E8F0"/><rect x="-12" y="${11 - 22 * f}" width="24" height="${22 * f}" fill="${c}"/></g>
+    <path d="${CASA}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`;
+};
+
+const svg = (w, h, cuerpo) => `<svg width="${w}" height="${h}" viewBox="${-w / 2} ${-h / 2} ${w} ${h}">${cuerpo}</svg>`;
+
+function miniMapa(d) {
+  const W = 640, H = 170;
+  let rejilla = '';
+  for (let x = 0; x <= W; x += 32) rejilla += `<path d="M${x} 0V${H}" stroke="#E2E8F0"/>`;
+  for (let y = 0; y <= H; y += 32) rejilla += `<path d="M0 ${y}H${W}" stroke="#E2E8F0"/>`;
+  const rotulo = (x, y, a, b) => `<text x="${x}" y="${y - 2}" font-size="13" font-weight="600" fill="#334155" stroke="#fff" stroke-width="3" paint-order="stroke">${a}</text>${b ? `<text x="${x}" y="${y + 12}" font-size="12" font-weight="500" fill="#475569" stroke="#fff" stroke-width="3" paint-order="stroke">${b}</text>` : ''}`;
+  return `<svg class="mapa" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mini mapa">
+    ${rejilla}<path d="M64 40H224V128H420" fill="none" stroke="#5B6B84" stroke-width="2" stroke-dasharray="5 4"/>
+    <g transform="translate(64 40) scale(.75)">${d.dibujar()}</g>${rotulo(86, 38, 'Central')}
+    <g transform="translate(224 128) scale(.75)">${intermedio(0.4)}</g>${rotulo(240, 126, 'Int. 1', '40 %')}
+    <g transform="translate(420 128) scale(.75)">${intermedio(0.1)}</g>${rotulo(436, 126, 'Int. 2', '10 %')}
+  </svg>`;
+}
+
+document.getElementById('diseños').innerHTML = CENTRALES.map((d) => `
+  <section aria-label="${d.nombre}">
+    <h2>${d.nombre}</h2><p class="nota">${d.idea}</p>
+    <div class="par">
+      <div class="caja">${svg(d.ancho * 3 + 12, 96, `<g transform="scale(3)">${d.dibujar()}</g>`)}Central, ×3</div>
+      <div class="caja">${svg(96, 96, `<g transform="scale(3)">${intermedio(0.6)}</g>`)}Intermedio al 60 %, ×3</div>
+    </div>
+    <div><h3>Tamaño real del mapa (escala 0,75)</h3>
+      <div class="real"><span>${svg(40, 32, `<g transform="scale(.75)">${d.dibujar()}</g>`)}Central</span><span>${svg(32, 30, `<g transform="scale(.75)">${intermedio(0.6)}</g>`)}Intermedio</span></div></div>
+    <div><h3>En el mapa</h3>${miniMapa(d)}</div>
+    <div class="pros"><div><h3>A favor</h3><ul>${d.pro.map((t) => `<li>${t}</li>`).join('')}</ul></div><div><h3>En contra</h3><ul>${d.contra.map((t) => `<li>${t}</li>`).join('')}</ul></div></div>
+  </section>`).join('');
+</script>
+</body>
+</html>

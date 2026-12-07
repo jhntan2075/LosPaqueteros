@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { AlmacenIntermedio as AlmacenIntermedioMapa } from '../map/simbolos';
 
 // Ilustración del panel de marca del login: la malla de la ciudad con los tres almacenes, un bloqueo y
 // unidades que recorren rutas en ángulo recto. Es decorativa (antes de iniciar sesión la API no entrega
@@ -22,16 +23,11 @@ const AlmacenCentral: React.FC<{ x: number; y: number }> = ({ x, y }) => (
   </g>
 );
 
-const AlmacenIntermedio: React.FC<{ x: number; y: number; color: string; fraccion: number }> = ({ x, y, color, fraccion }) => {
-  const alto = 12 * fraccion;
-  return (
-    <g transform={`translate(${x} ${y}) scale(0.9)`}>
-      <path d="M0 -11L12 -3V11H-12V-3L0 -11Z" fill="#FFFFFF" stroke={color} strokeWidth="2" strokeLinejoin="round" />
-      <rect x="-10" y="-2" width="20" height="12" rx="1" fill="#E2E8F0" />
-      <rect x="-10" y={10 - alto} width="20" height={alto} rx="1" fill={color} />
-    </g>
-  );
-};
+const AlmacenIntermedio: React.FC<{ x: number; y: number; color: string; fraccion: number }> = ({ x, y, color, fraccion }) => (
+  <g transform={`translate(${x} ${y}) scale(0.9)`}>
+    <AlmacenIntermedioMapa color={color} fraccionStock={fraccion} />
+  </g>
+);
 
 /** Marcas de la leyenda del panel de marca (login): las mismas figuras de almacén, en miniatura. */
 export const MarcaLeyendaCentral: React.FC = () => (

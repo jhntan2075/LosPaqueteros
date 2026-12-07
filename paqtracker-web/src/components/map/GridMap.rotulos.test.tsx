@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AHORA_MS, datosRubrica, objetoMapa, prepararEntornoMapa } from '../../test/rubrica/escenario';
 import { renderConDatos } from '../../test/rubrica/montaje';
 import { ALMACENES } from '../../config/dominio';
+import type { AlmacenOperacion } from '../../types/operacion';
 import { GridMap } from './GridMap';
 
 // Rótulos legibles (C22): cada unidad lleva solo su código, siempre en el mismo sitio; las unidades que
@@ -21,9 +22,15 @@ const unidad = (codigo: string, x: number, y: number, extra: Partial<typeof plan
   ruta: [],
   ...extra,
 });
+// Con stock, el rótulo de un intermedio lleva dos líneas (nombre y porcentaje); el central no tiene tope.
+const almacenes: AlmacenOperacion[] = [
+  { id: 'CENTRAL', stock: null, capacidad: null, porcentajeStock: null, nivelStock: null, stockBajo: false },
+  { id: 'INTERMEDIO_1', stock: 40, capacidad: 100, porcentajeStock: 40, nivelStock: 'AMBAR', stockBajo: false },
+  { id: 'INTERMEDIO_2', stock: 10, capacidad: 100, porcentajeStock: 10, nivelStock: 'ROJO', stockBajo: true },
+];
 const mapa = (unidades: ReturnType<typeof unidad>[]) =>
   renderConDatos(
-    <GridMap unidades={unidades} destinos={[]} bloqueos={[]} seleccion={null} riesgo={{ rojo: 0, ambar: 0 }} onSeleccionar={() => {}} onAbrirIncidencias={() => {}} acotada />,
+    <GridMap unidades={unidades} almacenes={almacenes} destinos={[]} bloqueos={[]} seleccion={null} riesgo={{ rojo: 0, ambar: 0 }} onSeleccionar={() => {}} onAbrirIncidencias={() => {}} acotada />,
   );
 
 type Caja = { x0: number; x1: number; y0: number; y1: number };
@@ -84,33 +91,46 @@ describe('GridMap · rótulos sin encimarse', () => {
     expect(textos).toEqual(['A-01']);
   });
 
+  /** Caja de cada línea del rótulo de un almacén (nombre y, si hay, su porcentaje), en px del lienzo. */
+  const cajasDelRotulo = (objeto: Element) => {
+    const [ax, ay] = numeros(objeto);
+    return [...objeto.querySelectorAll('[data-rotulo-almacen] > text')].map((texto) => {
+      const ancho = texto.textContent!.length * 7;
+      const anclaje = texto.getAttribute('text-anchor');
+      const inicio = ax + Number(texto.getAttribute('x'));
+      const x0 = anclaje === 'end' ? inicio - ancho : anclaje === 'middle' ? inicio - ancho / 2 : inicio;
+      const base = ay + Number(texto.getAttribute('y'));
+      return { x0, x1: x0 + ancho, y0: base - 15, y1: base + 3 };
+    });
+  };
+
   it('el stock de un almacén no queda bajo una unidad que está a su derecha (C22)', () => {
     const intermedio = ALMACENES.find((a) => a.id === 'INTERMEDIO_2')!;
     const { x, y } = intermedio.ubicacion;
     const { container } = mapa([unidad('A-01', x + 4, y)]);
     const objeto = objetoMapa(container, 'almacen:INTERMEDIO_2')!;
-    const [ax, ay] = numeros(objeto);
-    const texto = objeto.querySelector('text')!;
-    const ancho = texto.textContent!.length * 7;
-    const anclaje = texto.getAttribute('text-anchor');
-    const inicio = ax + Number(texto.getAttribute('x'));
-    const x0 = anclaje === 'end' ? inicio - ancho : anclaje === 'middle' ? inicio - ancho / 2 : inicio;
-    const base = ay + Number(texto.getAttribute('y'));
     const [ux, uy] = numeros(objetoMapa(container, 'vehiculo:A-01')!);
-    expect(seCruzan({ x0, x1: x0 + ancho, y0: base - 15, y1: base + 3 }, { x0: ux - 11, x1: ux + 11, y0: uy - 11, y1: uy + 11 })).toBe(false);
+    const cajas = cajasDelRotulo(objeto);
+    expect(cajas.map((c) => c.x1 - c.x0)).toHaveLength(2); // nombre y porcentaje, en dos líneas
+    for (const caja of cajas) {
+      expect(seCruzan(caja, { x0: ux - 11, x1: ux + 11, y0: uy - 11, y1: uy + 11 })).toBe(false);
+    }
+  });
+
+  it('el rótulo de un almacén con stock lleva el nombre y el porcentaje en dos líneas, más angosto que en una', () => {
+    const { container } = mapa([]);
+    const objeto = objetoMapa(container, 'almacen:INTERMEDIO_1')!;
+    const lineas = [...objeto.querySelectorAll('[data-rotulo-almacen] > text')].map((t) => t.textContent);
+    expect(lineas).toEqual(['Interm. 1', '40 %']);
+    const [primera, segunda] = [...objeto.querySelectorAll('[data-rotulo-almacen] > text')];
+    expect(Number(segunda.getAttribute('y')) - Number(primera.getAttribute('y'))).toBe(14);
+    expect(Math.max(...lineas.map((l) => l!.length)) * 7).toBeLessThan('Interm. 1 / 40 %'.length * 7 * 0.7);
   });
 
   it('el código de una unidad junto al central no tapa el nombre del almacén', () => {
     const central = ALMACENES.find((a) => a.id === 'CENTRAL')!;
     const { container } = mapa([unidad('A-01', central.ubicacion.x + 1, central.ubicacion.y)]);
     const objeto = objetoMapa(container, 'almacen:CENTRAL')!;
-    const [ax, ay] = numeros(objeto);
-    const texto = objeto.querySelector('text')!;
-    const ancho = texto.textContent!.length * 7;
-    const anclaje = texto.getAttribute('text-anchor');
-    const inicio = ax + Number(texto.getAttribute('x'));
-    const x0 = anclaje === 'end' ? inicio - ancho : anclaje === 'middle' ? inicio - ancho / 2 : inicio;
-    const base = ay + Number(texto.getAttribute('y'));
-    expect(seCruzan(rotuloDe(container, 'A-01'), { x0, x1: x0 + ancho, y0: base - 15, y1: base + 3 })).toBe(false);
+    for (const caja of cajasDelRotulo(objeto)) expect(seCruzan(rotuloDe(container, 'A-01'), caja)).toBe(false);
   });
 });

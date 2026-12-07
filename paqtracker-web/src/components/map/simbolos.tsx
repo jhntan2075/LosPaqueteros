@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { COLOR_SEMAFORO, COLOR_STOCK, type NivelCarga } from '../../lib/semaforo';
 import { COLOR_AVERIA } from './iconosVehiculo';
 
@@ -76,17 +76,29 @@ export const AlmacenCentral: React.FC = () => (
   </>
 );
 
+/** Interior de la silueta del depósito intermedio (el contorno de 2 px queda fuera): de y = -9,8 a y = 10. */
+const INTERIOR_ALMACEN = 'M0 -9.8L11 -2.47V10H-11V-2.47Z';
+const TOP_INTERIOR = -9.8;
+const ALTO_INTERIOR = 19.8;
+
 /**
- * Depósito intermedio (24 × 22, centrado en el nodo): misma silueta sin rellenar; la barra interior
- * es el stock y el color del contorno y de la barra, su semáforo.
+ * Depósito intermedio (24 × 22, centrado en el nodo): misma silueta sin rellenar. Todo el interior es el
+ * medidor de stock: se llena de abajo hacia arriba hasta el nivel y, lleno, queda por completo del color
+ * del semáforo, que es también el del contorno.
  */
 export const AlmacenIntermedio: React.FC<{ color: string; fraccionStock?: number }> = ({ color, fraccionStock }) => {
-  const alto = 12 * Math.min(1, Math.max(0, fraccionStock ?? 0));
+  const idRecorte = `almacen-interior-${useId().replace(/:/g, '')}`;
+  const alto = ALTO_INTERIOR * Math.min(1, Math.max(0, fraccionStock ?? 0));
   return (
     <>
       <path d="M0 -11L12 -3V11H-12V-3L0 -11Z" fill="#FFFFFF" stroke={color} strokeWidth="2" strokeLinejoin="round" filter={SOMBRA} />
-      <rect x="-10" y="-2" width="20" height="12" rx="1" fill="#E2E8F0" />
-      {fraccionStock !== undefined && <rect x="-10" y={10 - alto} width="20" height={alto} rx="1" fill={color} />}
+      <clipPath id={idRecorte}>
+        <path d={INTERIOR_ALMACEN} />
+      </clipPath>
+      <g clipPath={`url(#${idRecorte})`} data-medidor-stock>
+        <rect x="-11" y={TOP_INTERIOR} width="22" height={ALTO_INTERIOR} fill="#E2E8F0" />
+        {fraccionStock !== undefined && alto > 0 && <rect x="-11" y={TOP_INTERIOR + ALTO_INTERIOR - alto} width="22" height={alto} fill={color} />}
+      </g>
     </>
   );
 };

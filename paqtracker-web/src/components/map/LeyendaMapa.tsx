@@ -118,7 +118,7 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
       <Fila
         simbolo={<Simbolo caja="-14 -14 28 28"><AlmacenIntermedio color={VERDE} fraccionStock={0.6} /></Simbolo>}
         nombre="Almacén intermedio"
-        detalle="barra = stock"
+        detalle="relleno = stock"
       />
       <Fila
         simbolo={

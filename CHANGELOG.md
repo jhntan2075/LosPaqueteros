@@ -4,6 +4,15 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Mapa: almacenes con el nivel de stock en todo el ícono y rótulo en dos líneas (web)
+
+- El almacén intermedio se llena por completo según su stock: todo el interior de la silueta es el medidor, de abajo
+  hacia arriba, y lleno queda del color del semáforo. Antes solo se llenaba una franja baja. La leyenda dice
+  «relleno = stock» y la ilustración del login usa el mismo ícono.
+- El rótulo de un almacén con stock pasa a dos líneas, el nombre y debajo el porcentaje (`Interm. 1` / `40 %`), y ocupa
+  unos 60 px de ancho en vez de más de 100. Al ubicarlo se cuida que ninguna de las dos líneas tape una unidad.
+- Prototipos de comparación en `docs/prototipos/iconos-almacen.html` y `iconos-almacen-central.html`.
+
 ### Simulación: subida de archivos por cola, una fila por archivo (API y web)
 
 - Pedidos, bloqueos y mantenimiento se arrastran a la zona o se eligen (también una carpeta, que toma solo los
