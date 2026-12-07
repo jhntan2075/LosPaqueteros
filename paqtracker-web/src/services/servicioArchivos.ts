@@ -31,6 +31,15 @@ export function mesDeArchivo(nombre: string, respaldo: string | null): string | 
 }
 
 /**
+ * Quita de su lote un archivo ya guardado, para descartarlo o volver a subirlo. En pedidos y bloqueos se
+ * identifica por su mes; en mantenimiento, por el nombre.
+ */
+export async function quitarArchivo(tipo: TipoArchivo, lote: string, referencia: { mes: string; nombre: string }): Promise<void> {
+  if (tipo === 'mantenimiento') await clienteApi.quitarMantenimiento(lote, referencia.nombre);
+  else await clienteApi.quitarMes(tipo, lote, referencia.mes);
+}
+
+/**
  * Sube un archivo. Sin lote, el servidor crea uno nuevo; con lote, agrega el archivo a ese lote para que la
  * simulación reciba varios (rechaza un mes, o un mantenimiento, que el lote ya trae). El mes no se usa en el
  * mantenimiento.

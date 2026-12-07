@@ -170,6 +170,13 @@ export const clienteApi = {
   /** Reinicia la operación día a día desde ahora con los parámetros vigentes; conserva y replanifica sus pedidos. */
   reiniciarDiaADia: () => enviarJson<EjecucionApi>(`/ejecuciones/${ID_DIA_A_DIA}/reiniciar`),
 
+  /** Quita del lote el archivo de pedidos o bloqueos de un mes; no falla si ya no estaba. */
+  quitarMes: (tipo: 'pedidos' | 'bloqueos', lote: string, mes: string) =>
+    eliminar(`/archivos/${tipo}/${encodeURIComponent(lote)}?mes=${encodeURIComponent(mes)}`),
+  /** Quita del lote un plan de mantenimiento, por el nombre con que se subió. */
+  quitarMantenimiento: (lote: string, archivo: string) =>
+    eliminar(`/archivos/mantenimiento/${encodeURIComponent(lote)}?archivo=${encodeURIComponent(archivo)}`),
+
   /** Mes en formato YYYYMM. */
   subirVentas: (archivo: File, mes: string, lote?: string) => subirArchivo('/archivos/pedidos', archivo, mes, lote),
   subirBloqueos: (archivo: File, mes: string, lote?: string) =>
