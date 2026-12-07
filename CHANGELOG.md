@@ -4,6 +4,16 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Mapa: el zoom ya no manda la vista a otra parte (web)
+
+- Al llegar al tope de zoom (o al mínimo) la vista saltaba hasta ~850 px lejos del cursor, porque el desplazamiento se
+  calculaba con la escala pedida y no con la que quedaba tras el límite. Ahora el punto bajo el cursor se mantiene
+  y, en el tope, seguir acercando no mueve la vista.
+- Los botones «Acercar» y «Alejar» y las teclas `+` y `-` acercan hacia el centro de lo que se ve. Con el panel
+  derecho abierto acercaban hacia el centro del contenedor entero, que queda bajo el panel, y el mapa se corría.
+- Sin cambio: mientras la malla es más angosta o baja que el lienzo, el zoom la sigue centrando en ese eje para no
+  dejar espacio vacío (el punto bajo el cursor se desliza hasta unos 60 px por paso hasta que la malla llena el área).
+
 ### Mapa: almacenes con el nivel de stock en todo el ícono y rótulo en dos líneas (web)
 
 - El almacén intermedio se llena por completo según su stock: todo el interior de la silueta es el medidor, de abajo

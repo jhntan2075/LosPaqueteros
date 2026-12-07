@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { escalaMinimaPermitida, limitarVista, nodoEn, pasoCuadricula, proyectar, puntoEnRecorrido, tramoOrtogonal, type Lienzo } from './malla';
+import { acercarEn, ESCALA_MAXIMA, escalaMinimaPermitida, limitarVista, nodoEn, pasoCuadricula, proyectar, puntoEnRecorrido, tramoOrtogonal, type Lienzo, type Vista } from './malla';
 
 describe('malla', () => {
   it('proyectar deja el origen (0,0) abajo a la izquierda y la y crece hacia arriba', () => {
@@ -59,5 +59,34 @@ describe('lienzo acotado a la malla', () => {
     const libre = { ...lienzo, acotada: false };
     expect(escalaMinimaPermitida(libre)).toBeCloseTo(18.88 * 0.6);
     expect(limitarVista({ escala: 40, x: 500, y: 0 }, libre).x).toBe(500);
+  });
+});
+
+describe('zoom con la rueda (acercarEn)', () => {
+  const lienzo: Lienzo = { ancho: 1400, alto: 1000, margen: 28 };
+  const bajoElCursor = (v: Vista, px: number, py: number) => ({ x: (px - v.x) / v.escala, y: (py - v.y) / v.escala });
+
+  it('mantiene fijo el punto de la malla que está bajo el cursor', () => {
+    const inicial: Vista = { escala: 10, x: 100, y: 80 };
+    const antes = bajoElCursor(inicial, 700, 400);
+    const despues = bajoElCursor(acercarEn(inicial, 1.5, 700, 400, lienzo), 700, 400);
+    expect(despues.x).toBeCloseTo(antes.x);
+    expect(despues.y).toBeCloseTo(antes.y);
+  });
+
+  it('al llegar al tope de zoom el punto bajo el cursor sigue ahí: no salta a otra parte', () => {
+    // De 70 a 80 px/km (tope) con un factor que pediría 140: el desplazamiento se calcula con la escala que queda.
+    const inicial: Vista = { escala: 70, x: -2000, y: -1500 };
+    const nueva = acercarEn(inicial, 2, 700, 400, lienzo);
+    expect(nueva.escala).toBe(ESCALA_MAXIMA);
+    const antes = bajoElCursor(inicial, 700, 400);
+    const despues = bajoElCursor(nueva, 700, 400);
+    expect(despues.x).toBeCloseTo(antes.x);
+    expect(despues.y).toBeCloseTo(antes.y);
+  });
+
+  it('en el tope, seguir acercando no mueve la vista', () => {
+    const enElTope: Vista = { escala: ESCALA_MAXIMA, x: -2000, y: -1500 };
+    expect(acercarEn(enElTope, 1.15, 300, 200, lienzo)).toEqual(enElTope);
   });
 });

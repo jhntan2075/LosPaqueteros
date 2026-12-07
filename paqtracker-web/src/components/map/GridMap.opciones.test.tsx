@@ -27,6 +27,26 @@ const base = {
   onAbrirIncidencias: () => {},
 };
 
+describe('GridMap · zoom de los botones y las teclas', () => {
+  const destino = [{ pedido: '#1001', destino: { x: 35, y: 25 }, nivel: 'VERDE' as const, holgura: '8 h', unidad: 'A-01' }];
+  const posicion = (contenedor: HTMLElement) => posicionEnPantalla(objetoMapa(contenedor, 'pedido:#1001')!);
+
+  it('con el panel abierto acerca hacia el centro de lo que se ve, no del contenedor entero', () => {
+    vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta.includes('reduce'), addEventListener() {}, removeEventListener() {} }));
+    const panel = 420;
+    const { container } = renderConDatos(<GridMap {...base} destinos={destino} anchoPanelDerecho={panel} />);
+    const antes = posicion(container);
+    fireEvent.click(screen.getByRole('button', { name: 'Acercar' }));
+    const despues = posicion(container);
+    // El punto fijo es el centro del área libre: lo que queda a la izquierda del panel.
+    const centro = { x: (ANCHO_MAPA - panel) / 2, y: ALTO_MAPA / 2 };
+    const factor = 1.25;
+    expect(despues.x - centro.x).toBeCloseTo((antes.x - centro.x) * factor, 3);
+    expect(despues.y - centro.y).toBeCloseTo((antes.y - centro.y) * factor, 3);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('GridMap · tooltip', () => {
   // #1001 existe en el escenario de la rúbrica; se dibuja donde diga el destino de la prueba.
   const destinoEn = (y: number) => [{ pedido: '#1001', destino: { x: 35, y }, nivel: 'VERDE' as const, holgura: '8 h', unidad: 'A-01' }];

@@ -75,10 +75,15 @@ const limitarEjeAcotado = (inicio: number, extension: number, disponible: number
   return Math.min(margenInicio + HOLGURA_ARRASTRE_PX, Math.max(minimo, inicio));
 };
 
+/** Escala dentro del mínimo y el máximo permitidos. */
+const limitarEscala = (escala: number, lienzo: Lienzo) => {
+  const minima = escalaMinimaPermitida(lienzo);
+  return Math.min(Math.max(escala, minima), Math.max(minima, ESCALA_MAXIMA));
+};
+
 /** Ajusta una vista para que respete la escala mínima, máxima y los bordes de la malla. */
 export function limitarVista(vista: Vista, lienzo: Lienzo): Vista {
-  const minima = escalaMinimaPermitida(lienzo);
-  const escala = Math.min(Math.max(vista.escala, minima), Math.max(minima, ESCALA_MAXIMA));
+  const escala = limitarEscala(vista.escala, lienzo);
   const limitar = lienzo.acotada ? limitarEjeAcotado : limitarEje;
   return {
     escala,
@@ -128,13 +133,15 @@ export function vistaDeLimites(puntos: Coordenada[], lienzo: Lienzo, extensionMi
   );
 }
 
-/** Cambia la escala manteniendo fijo el punto de pantalla (px, py), como la rueda del mouse en un mapa. */
+/**
+ * Cambia la escala manteniendo fijo el punto de pantalla (px, py), como la rueda del mouse en un mapa. El
+ * desplazamiento se calcula con la escala que de verdad queda (tras el tope y el mínimo): si se calculara con la
+ * pedida, al llegar al límite la vista saltaría lejos del cursor.
+ */
 export function acercarEn(vista: Vista, factor: number, px: number, py: number, lienzo: Lienzo): Vista {
-  const escala = vista.escala * factor;
-  return limitarVista(
-    { escala, x: px - (px - vista.x) * (escala / vista.escala), y: py - (py - vista.y) * (escala / vista.escala) },
-    lienzo,
-  );
+  const escala = limitarEscala(vista.escala * factor, lienzo);
+  const razon = escala / vista.escala;
+  return limitarVista({ escala, x: px - (px - vista.x) * razon, y: py - (py - vista.y) * razon }, lienzo);
 }
 
 /**

@@ -402,10 +402,13 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   const centroLibreY =
     lienzo.margenInferior === undefined ? alto / 2 : ((lienzo.margenSuperior ?? lienzo.margen) + alto - lienzo.margenInferior) / 2;
 
+  // Centro horizontal del área libre: el del lienzo menos el panel derecho, que tapa parte del mapa.
+  const centroLibreX = (ancho - anchoPanelDerecho) / 2;
+
   // Centra el nodo en el área libre (descontando el panel derecho).
   const centrarEn = (punto: Coordenada) => {
     if (!vista) return false;
-    const centroX = (ancho - anchoPanelDerecho) / 2;
+    const centroX = centroLibreX;
     let escala = Math.max(vista.escala, ESCALA_AL_CENTRAR);
     if (acotada) {
       // Acotada, un objeto cercano a un borde solo queda al centro con más zoom: se acerca lo que haga falta, con tope.
@@ -562,7 +565,9 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   const acercarAlCentro = (factor: number) => {
     if (!vista) return;
     onVistaMovida?.();
-    animarA(acercarEn(vista, factor, ancho / 2, alto / 2, lienzo));
+    // Se acerca hacia el centro de lo que se ve, no del contenedor: con el panel abierto el centro del contenedor
+    // queda bajo el panel y el mapa se correría hacia otro lado.
+    animarA(acercarEn(vista, factor, centroLibreX, centroLibreY, lienzo));
   };
   const verTodo = () => {
     onVistaMovida?.();
