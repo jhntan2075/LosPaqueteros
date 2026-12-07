@@ -24,6 +24,7 @@ import {
   type Vista,
 } from '../../lib/malla';
 import { opcionesBusqueda, type OpcionBusqueda } from '../../lib/busquedaMapa';
+import { agruparUnidades } from '../../lib/agrupacionUnidades';
 import { almacenEn, destinoCargaAveriada, fueraDelAlmacen, motivoRescate, ocupacionAlmacenes, ocupacionFlota, rotuloRescate, textoRescate } from '../../lib/operacion';
 import { almacenPasaFiltros, cantidadFiltros, guardarFiltros, leerFiltros, SIN_FILTROS, unidadPasaFiltros, type FiltrosMapa as Filtros } from '../../lib/filtrosMapa';
 import { COLOR_STOCK, NIVELES_CARGA, nivelDeOcupacion, type NivelCarga } from '../../lib/semaforo';
@@ -857,65 +858,6 @@ interface CapasMapaProps {
 const COLOR_RESCATE = '#B44D08';
 
 
-/** Distancia (px) a la que dos unidades que van en el mismo sentido se dibujan una al lado de la otra. */
-const JUNTAS_PX = 14;
-/** Ya juntas, se separan solo al alejarse más que esto: así el grupo no se arma y desarma con cada tic. */
-const SEPARADAS_PX = 24;
-/** Separación (px) entre los centros de las unidades de un grupo. */
-const PASO_GRUPO_PX = 18;
-/** Alto (px) de cada rótulo en la columna de un grupo que avanza en vertical. */
-const ALTO_ROTULO_GRUPO_PX = 14;
-
-/** Lugar de una unidad dentro de su grupo: corrimiento del ícono y de su rótulo, en px. */
-interface LugarEnGrupo {
-  dx: number;
-  dy: number;
-  rotuloDx: number;
-  rotuloDy: number;
-}
-
-/**
- * Unidades que coinciden en la misma calle y sentido se dibujan pegadas, una al costado de otra (en
- * perpendicular a la marcha), en lugar de encimarse. `previos` recuerda el grupo de cada unidad en el render
- * anterior (código → código del primero del grupo) y se actualiza: con ese recuerdo el grupo se deshace recién
- * cuando se alejan de verdad. Las que avanzan en vertical quedan lado a lado y sus códigos en columna a la derecha.
- */
-function agruparUnidades(unidades: UnidadOperacion[], vista: Vista, previos: Map<string, string>): Map<string, LugarEnGrupo> {
-  const items = [...unidades]
-    .sort((a, b) => a.codigo.localeCompare(b.codigo))
-    .map((u) => ({ u, p: proyectar(vista, u.posicion), sentido: orientacionIcono(u) ?? '' }));
-  const grupos: (typeof items)[] = [];
-  for (const item of items) {
-    const anterior = previos.get(item.u.codigo);
-    const cabe = (grupo: typeof items) => {
-      const primero = grupo[0];
-      const umbral = anterior === primero.u.codigo ? SEPARADAS_PX : JUNTAS_PX;
-      return primero.sentido === item.sentido && Math.hypot(primero.p.x - item.p.x, primero.p.y - item.p.y) < umbral;
-    };
-    const grupo = grupos.find((g) => g[0].u.codigo === anterior && cabe(g)) ?? grupos.find(cabe);
-    if (grupo) grupo.push(item);
-    else grupos.push([item]);
-  }
-  previos.clear();
-  const lugares = new Map<string, LugarEnGrupo>();
-  for (const grupo of grupos) {
-    if (grupo.length < 2) continue;
-    const vertical = grupo[0].sentido.startsWith('rotate');
-    const medio = (grupo.length - 1) / 2;
-    grupo.forEach(({ u }, i) => {
-      previos.set(u.codigo, grupo[0].u.codigo);
-      const corrimiento = (i - medio) * PASO_GRUPO_PX;
-      lugares.set(
-        u.codigo,
-        vertical
-          ? { dx: corrimiento, dy: 0, rotuloDx: medio * PASO_GRUPO_PX - corrimiento, rotuloDy: (i - medio) * ALTO_ROTULO_GRUPO_PX }
-          : { dx: 0, dy: corrimiento, rotuloDx: 0, rotuloDy: 0 },
-      );
-    });
-  }
-  return lugares;
-}
-
 /** Unidades cuya ruta se destaca al pasar el mouse: la unidad misma, o las que llevan o entregan el pedido. */
 function unidadesDePrevia(previa: ObjetoHover | null, destinos: DestinoMapa[], unidades: UnidadOperacion[]): string[] {
   if (previa?.tipo === 'vehiculo') return [previa.codigo];
@@ -1275,7 +1217,10 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
 
   // Unidades que van juntas por la misma calle y en el mismo sentido: se dibujan una al costado de la otra.
   const gruposPrevios = useRef(new Map<string, string>());
-  const lugaresEnGrupo = agruparUnidades(enCalle, vista, gruposPrevios.current);
+  const lugaresEnGrupo = agruparUnidades(
+    enCalle.map((u) => ({ codigo: u.codigo, p: proyectar(vista, u.posicion), sentido: orientacionIcono(u) ?? '' })),
+    gruposPrevios.current,
+  );
 
   const dibujarUnidad = (u: UnidadOperacion, desplazamientoY: number) => {
     const { x, y } = proyectar(vista, u.posicion);
@@ -1535,7 +1480,9 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           })}
 
       {/* --- UNIDADES en ruta (color por ocupación, CF-02) y averiadas en el punto de la avería --- */}
-      {capas.unidades && enCalle.map((u) => dibujarUnidad(u, 0))}
+      {/* La unidad seleccionada se dibuja al final: queda encima de las que la rodean en un grupo. */}
+      {capas.unidades &&
+        [...enCalle].sort((a, b) => Number(unidadSeleccionada(a.codigo)) - Number(unidadSeleccionada(b.codigo))).map((u) => dibujarUnidad(u, 0))}
 
       {/* --- ALMACENES (posiciones de ConfiguracionDominio): al final, para que su símbolo y su rótulo
           nunca queden tapados por una ruta o una unidad que pase cerca. --- */}

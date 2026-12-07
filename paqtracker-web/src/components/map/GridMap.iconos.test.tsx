@@ -115,3 +115,18 @@ describe('Mapa · color de los almacenes intermedios', () => {
     expect(screen.getByRole('tooltip').textContent).toContain('Stock 0 % · vacío');
   });
 });
+
+describe('Mapa · unidades juntas', () => {
+  it('la unidad seleccionada se dibuja al final, encima de las que la rodean', () => {
+    const { container } = montarOperacion();
+    const codigos = () => [...container.querySelectorAll('[data-objeto^="vehiculo:"]')].map((el) => el.getAttribute('data-objeto'));
+    expect(codigos().length).toBeGreaterThan(1);
+    expect(codigos()[codigos().length - 1]).not.toBe('vehiculo:A-01');
+
+    const unidad = objetoMapa(container, 'vehiculo:A-01')!;
+    fireEvent.pointerDown(unidad, { button: 0, clientX: 50, clientY: 50, pointerId: 1 });
+    fireEvent.pointerUp(unidad, { button: 0, clientX: 50, clientY: 50, pointerId: 1 });
+
+    expect(codigos()[codigos().length - 1]).toBe('vehiculo:A-01');
+  });
+});
