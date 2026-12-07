@@ -1,16 +1,19 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, Minus, Play } from 'lucide-react';
 import { UNIDADES } from '../../config/dominio';
 import { VELOCIDAD_POR_DEFECTO, VELOCIDADES, minutosReales } from '../../config/velocidad';
 import { crearEIniciarSimulacion, mensajeDeError } from '../../hooks/useEjecuciones';
 import { cn } from '../../lib/clases';
 import { formatearFechaLarga, formatearMiles } from '../../lib/formato';
-import { ARCHIVO_POR_MES, NOMBRE_REGISTRO, mesDeArchivo, subirArchivo } from '../../services/servicioArchivos';
+import { useColaArchivos, type ColaArchivos } from '../../hooks/useColaArchivos';
+import { NOMBRE_REGISTRO } from '../../services/servicioArchivos';
 import type { ComposicionFlotaApi, EjecucionApi } from '../../types/api';
 import { IndicadorRadio } from '../layout/IndicadorRadio';
 import { SelectorVelocidad } from './SelectorVelocidad';
 import { Aviso, Boton, Campo, EncabezadoPagina, Entrada, FilaDato } from '../ui';
-import type { ArchivoCargado, EscenarioSimulacion, TipoArchivo } from '../../types/simulacion';
+import type { EscenarioSimulacion, TipoArchivo } from '../../types/simulacion';
+import { textoAvance } from '../../lib/archivosSimulacion';
+import { RanuraArchivos } from './RanuraArchivos';
 import { SeccionConfiguracion } from './SeccionConfiguracion';
 import { SeccionSemaforos, type EstadoSemaforos } from './SeccionSemaforos';
 
@@ -27,6 +30,9 @@ const ESCENARIOS: { valor: EscenarioSimulacion; titulo: string; descripcion: str
 
 // Qué es cada archivo, dicho en palabras del operador. El nombre del archivo queda en la etiqueta porque es lo que
 // el usuario busca en su carpeta; la ayuda va aparte, bajo la etiqueta, y dice si es obligatorio y para qué sirve.
+const TIPOS_ARCHIVO: TipoArchivo[] = ['pedidos', 'bloqueos', 'mantenimiento'];
+const ETIQUETA_PREPARACION: Record<TipoArchivo, string> = { pedidos: 'Pedidos', bloqueos: 'Bloqueos', mantenimiento: 'Mantenimiento' };
+
 const ARCHIVOS: { tipo: TipoArchivo; etiqueta: string; ayuda: string }[] = [
   { tipo: 'pedidos', etiqueta: 'Pedidos (ventas.AAAAMM.txt)', ayuda: 'Obligatorio · los pedidos a entregar. Un archivo por mes; puedes elegir varios a la vez.' },
   { tipo: 'bloqueos', etiqueta: 'Bloqueos (bloqueo.AAMM.txt)', ayuda: 'Opcional · tramos de calle cerrados durante el periodo.' },
@@ -42,111 +48,6 @@ const FLOTA = [
   { clave: 'motos', etiqueta: 'Motos' },
   { clave: 'bicicletas', etiqueta: 'Bicicletas' },
 ] as const;
-
-const VACIO_POR_TIPO: Record<TipoArchivo, string> = {
-  pedidos: 'Aún no subes ningún archivo',
-  bloqueos: 'Sin archivo, no habrá bloqueos',
-  mantenimiento: 'Sin archivo, no habrá mantenimientos',
-};
-
-/** "mes 202603" o "meses 202603, 202604", para los avisos. */
-const textoMeses = (meses: string[]) => (meses.length === 1 ? `mes ${meses[0]}` : `meses ${meses.join(', ')}`);
-
-const FilaArchivo: React.FC<{ tipo: TipoArchivo; archivo: ArchivoCargado }> = ({ tipo, archivo }) => {
-  const nombres = NOMBRE_REGISTRO[tipo];
-  return (
-    <div className="flex min-h-8 w-full flex-wrap items-center gap-x-2.5 rounded-control border border-neutral-300 bg-superficie px-2.5 py-1 text-body-sm">
-      <span className="min-w-0 truncate tabular-nums text-neutral-900">"{archivo.nombre}"</span>
-      <span className="ml-auto whitespace-nowrap tabular-nums text-neutral-600">
-        {formatearMiles(archivo.registros)} {archivo.registros === 1 ? nombres.singular : nombres.plural} · {archivo.mes}
-      </span>
-    </div>
-  );
-};
-
-const RanuraArchivo: React.FC<{
-  tipo: TipoArchivo;
-  etiqueta: string;
-  ayuda: string;
-  archivos: ArchivoCargado[];
-  rechazado?: ArchivoCargado;
-  subiendo: boolean;
-  onCargar: (archivos: File[]) => void;
-  onQuitar: () => void;
-}> = ({ tipo, etiqueta, ayuda, archivos, rechazado, subiendo, onCargar, onQuitar }) => {
-  const entrada = useRef<HTMLInputElement>(null);
-  const id = `archivo-${tipo}`;
-  const hayArchivos = archivos.length > 0;
-  const porMes = ARCHIVO_POR_MES[tipo];
-  return (
-    <div className="flex flex-col gap-2">
-      {/* Etiqueta y ayuda van juntas; el espacio mayor las separa de lo que se sube. */}
-      <div className="flex flex-col gap-0.5">
-        <label htmlFor={id} className="text-body-sm font-medium text-neutral-700">
-          {etiqueta}
-        </label>
-        <p id={`${id}-ayuda`} className="text-caption text-neutral-600">
-          {ayuda}
-        </p>
-      </div>
-      {archivos.map((archivo) => (
-        <FilaArchivo key={`${archivo.nombre}-${archivo.mes}`} tipo={tipo} archivo={archivo} />
-      ))}
-      <div className="flex min-h-8 w-full flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-control border border-dashed border-neutral-400 bg-neutral-50 py-0.5 pl-2.5 pr-0.5 text-body-sm">
-        <span className="min-w-0 flex-1 tabular-nums text-neutral-600">
-          {subiendo
-            ? 'Revisando el archivo…'
-            : hayArchivos
-              ? `Puedes agregar otros ${porMes ? 'meses' : 'archivos'}`
-              : VACIO_POR_TIPO[tipo]}
-        </span>
-        {hayArchivos && (
-          <Boton variante="fantasma" tamano="sm" disabled={subiendo} onClick={onQuitar} className="text-neutral-600">
-            Quitar
-          </Boton>
-        )}
-        <Boton
-          variante="fantasma"
-          tamano="sm"
-          disabled={subiendo}
-          onClick={() => entrada.current?.click()}
-          className="text-primary-600 hover:text-primary-700"
-        >
-          {hayArchivos ? (porMes ? 'Agregar mes' : 'Agregar archivo') : 'Elegir archivos'}
-        </Boton>
-        <input
-          ref={entrada}
-          id={id}
-          aria-describedby={`${id}-ayuda`}
-          type="file"
-          accept=".txt"
-          multiple
-          className="sr-only"
-          onChange={(evento) => {
-            const elegidos = Array.from(evento.target.files ?? []);
-            if (elegidos.length > 0) onCargar(elegidos);
-            evento.target.value = '';
-          }}
-        />
-      </div>
-      {rechazado && rechazado.lineasInvalidas.length > 0 && (
-        <Aviso tono="critical" compacto role="alert">
-          "{rechazado.nombre}": {rechazado.lineasInvalidas.length}{' '}
-          {rechazado.lineasInvalidas.length === 1 ? 'línea no respeta' : 'líneas no respetan'} el formato (
-          {rechazado.lineasInvalidas.length === 1 ? 'línea' : 'líneas'} {rechazado.lineasInvalidas.slice(0, 5).join(', ')}
-          {rechazado.lineasInvalidas.length > 5 ? '…' : ''}). No se subió el archivo: corrige esas líneas y vuélvelo a subir.
-        </Aviso>
-      )}
-      {hayArchivos && (
-        <Aviso tono="ok" compacto>
-          {porMes
-            ? `Guardado para esta simulación (${textoMeses(archivos.map((a) => a.mes))}).`
-            : `Guardado para esta simulación (${archivos.length} ${archivos.length === 1 ? 'archivo' : 'archivos'}).`}
-        </Aviso>
-      )}
-    </div>
-  );
-};
 
 interface ConfiguracionEscenarioProps {
   onAbrir: (ejecucion: EjecucionApi) => void;
@@ -191,11 +92,16 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
   const [escenario, setEscenario] = useState<EscenarioSimulacion>(base?.tipoEscenario === 'COLAPSO_LOGISTICO' ? 'COLAPSO_LOGISTICO' : 'SIMULACION_PERIODO');
   const [fecha, setFecha] = useState(base?.fechaInicio ?? '');
   const [hora, setHora] = useState(base?.horaInicio ? base.horaInicio.slice(0, 5) : '00:00');
-  // Archivos guardados por tipo, uno por mes; todos los de un tipo comparten el lote del primero.
-  const [archivos, setArchivos] = useState<Record<TipoArchivo, ArchivoCargado[]>>({ pedidos: [], bloqueos: [], mantenimiento: [] });
-  // Último archivo rechazado por líneas inválidas: impide ejecutar hasta subir uno válido o quitarlo.
-  const [rechazados, setRechazados] = useState<Partial<Record<TipoArchivo, ArchivoCargado>>>({});
-  const [subiendo, setSubiendo] = useState<TipoArchivo | null>(null);
+  // Cola de subida de cada tipo de archivo: una fila por archivo; todos los de un tipo comparten el lote del primero.
+  const colas: Record<TipoArchivo, ColaArchivos> = {
+    pedidos: useColaArchivos('pedidos'),
+    bloqueos: useColaArchivos('bloqueos'),
+    mantenimiento: useColaArchivos('mantenimiento'),
+  };
+  const listos = (tipo: TipoArchivo) => colas[tipo].items.filter((i) => i.estado === 'listo');
+  const loteDe = (tipo: TipoArchivo) => listos(tipo)[0]?.lote ?? undefined;
+  const subiendo = TIPOS_ARCHIVO.some((tipo) => colas[tipo].hayEnCurso);
+  const porTerminar = TIPOS_ARCHIVO.reduce((suma, tipo) => suma + colas[tipo].resumen.pendientes, 0);
   // Texto de cada entrada tal como se escribe (sin ceros a la izquierda): un input numérico controlado
   // con valor 0 mostraba "01" al teclear 1, porque el número no cambiaba de 1 a 1 y React no lo reescribía.
   const [textoFlota, setTextoFlota] = useState<Record<keyof ComposicionFlotaApi, string>>({
@@ -219,8 +125,8 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
   const inicioValido = inicio !== null && !Number.isNaN(inicio.getTime());
   const totalFlota = flota.autos + flota.motos + flota.bicicletas;
   const flotaValida = totalFlota > 0;
-  const archivosValidos = Object.values(rechazados).every((rechazado) => rechazado === undefined);
-  const listo = inicioValido && flotaValida && archivosValidos && semaforos.valido && subiendo === null && !enviando;
+  const archivosValidos = TIPOS_ARCHIVO.every((tipo) => colas[tipo].resumen.errores === 0);
+  const listo = inicioValido && flotaValida && archivosValidos && semaforos.valido && !subiendo && !enviando;
 
   const faltantes = [
     !inicioValido && 'la fecha de inicio',
@@ -229,66 +135,13 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
     !semaforos.valido && 'rangos del semáforo completos y en orden',
   ].filter(Boolean) as string[];
 
-  /** Mes de cada archivo elegido, o un mensaje de error si falta alguno o se repite. */
-  const mesesElegidos = (tipo: TipoArchivo, elegidos: File[]): { archivo: File; mes: string }[] | string => {
-    // El mantenimiento trae la fecha en cada línea: cada archivo se distingue por su nombre.
-    if (!ARCHIVO_POR_MES[tipo]) {
-      const nombres = new Set(archivos[tipo].map((a) => a.nombre));
-      const ordenados = [...elegidos].sort((a, b) => a.name.localeCompare(b.name));
-      const repetido = ordenados.find((archivo) => nombres.has(archivo.name));
-      if (repetido) return `Ya subiste "${repetido.name}" para esta simulación.`;
-      return ordenados.map((archivo) => ({ archivo, mes: '' }));
-    }
-    // Solo un archivo suelto, sin otros meses cargados, puede tomar el mes de la fecha de inicio.
-    const respaldo = elegidos.length === 1 && archivos[tipo].length === 0 && fecha ? fecha.slice(0, 7).replace('-', '') : null;
-    const conMes: { archivo: File; mes: string }[] = [];
-    const vistos = new Set(archivos[tipo].map((a) => a.mes));
-    for (const archivo of [...elegidos].sort((a, b) => a.name.localeCompare(b.name))) {
-      const mes = mesDeArchivo(archivo.name, respaldo);
-      if (!mes) {
-        const ejemplo = tipo === 'pedidos' ? 'ventas.202603.txt' : 'bloqueo.2603.txt';
-        return `No se reconoce el mes de "${archivo.name}". Ponle el mes al nombre del archivo, por ejemplo ${ejemplo}.`;
-      }
-      if (vistos.has(mes)) return `Ya hay un archivo de ${NOMBRE_REGISTRO[tipo].plural} del mes ${mes} para esta simulación.`;
-      vistos.add(mes);
-      conMes.push({ archivo, mes });
-    }
-    return conMes;
-  };
-
-  /** Sube los archivos uno tras otro: el primero crea el lote (si no hay) y los demás agregan su mes. */
-  const cargar = async (tipo: TipoArchivo, elegidos: File[]) => {
-    const conMes = mesesElegidos(tipo, elegidos);
-    if (typeof conMes === 'string') {
-      setError(conMes);
-      return;
-    }
-    setError(null);
-    setRechazados((previos) => ({ ...previos, [tipo]: undefined }));
-    setSubiendo(tipo);
-    let lote = archivos[tipo][0]?.lote ?? null;
-    try {
-      for (const { archivo, mes } of conMes) {
-        const resultado = await subirArchivo(tipo, archivo, mes, lote);
-        if (!resultado.guardado) {
-          setRechazados((previos) => ({ ...previos, [tipo]: resultado }));
-          break;
-        }
-        lote = resultado.lote;
-        setArchivos((previos) => ({ ...previos, [tipo]: [...previos[tipo], resultado] }));
-      }
-    } catch (e) {
-      setError(mensajeDeError(e, `No se pudieron subir los archivos de ${NOMBRE_REGISTRO[tipo].plural}. Inténtalo de nuevo.`));
-    } finally {
-      setSubiendo(null);
-    }
-  };
-
-  /** Empieza de nuevo: el próximo archivo crea otro lote; el anterior se borra al reiniciar la API. */
-  const quitar = (tipo: TipoArchivo) => {
-    setArchivos((previos) => ({ ...previos, [tipo]: [] }));
-    setRechazados((previos) => ({ ...previos, [tipo]: undefined }));
-  };
+  // Salir con archivos subiéndose los dejaría a medias: el navegador pide confirmar.
+  useEffect(() => {
+    if (!subiendo) return;
+    const avisar = (evento: BeforeUnloadEvent) => evento.preventDefault();
+    window.addEventListener('beforeunload', avisar);
+    return () => window.removeEventListener('beforeunload', avisar);
+  }, [subiendo]);
 
   const ejecutar = async () => {
     if (!listo || !fecha) return;
@@ -301,9 +154,9 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
         horaInicio: hora,
         dias: escenario === 'SIMULACION_PERIODO' ? DIAS_PERIODO : undefined,
         flota,
-        lotePedidos: archivos.pedidos[0]?.lote ?? undefined,
-        loteBloqueos: archivos.bloqueos[0]?.lote ?? undefined,
-        loteMantenimiento: archivos.mantenimiento[0]?.lote ?? undefined,
+        lotePedidos: loteDe('pedidos'),
+        loteBloqueos: loteDe('bloqueos'),
+        loteMantenimiento: loteDe('mantenimiento'),
         factorAceleracion: velocidad,
         rangosSemaforo: semaforos.rangos ?? undefined,
       });
@@ -318,7 +171,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
     setTextoFlota((previa) => ({ ...previa, [clave]: valor.replace(/\D/g, '').replace(/^0+(?=\d)/, '') }));
 
   const resumenArchivo = (tipo: TipoArchivo) => {
-    const lista = archivos[tipo];
+    const lista = listos(tipo);
     const total = lista.reduce((suma, a) => suma + a.registros, 0);
     const nombres = NOMBRE_REGISTRO[tipo];
     const registros = `${formatearMiles(total)} ${total === 1 ? nombres.singular : nombres.plural}`;
@@ -334,25 +187,17 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
       valor: inicioValido ? formatearFechaLarga(inicio, false) : 'Sin definir',
       estado: inicioValido ? 'ok' : 'pendiente',
     },
-    {
-      id: 'seccion-datos',
-      etiqueta: 'Pedidos',
-      valor: archivos.pedidos.length > 0 ? resumenArchivo('pedidos') : 'Sin archivo',
-      estado: rechazados.pedidos ? 'error' : archivos.pedidos.length > 0 ? 'ok' : 'aviso',
-      ayuda: archivos.pedidos.length > 0 ? undefined : 'Sin pedidos no se puede ejecutar la simulación.',
-    },
-    {
-      id: 'seccion-datos',
-      etiqueta: 'Bloqueos',
-      valor: archivos.bloqueos.length > 0 ? resumenArchivo('bloqueos') : 'Sin archivo',
-      estado: rechazados.bloqueos ? 'error' : archivos.bloqueos.length > 0 ? 'ok' : 'opcional',
-    },
-    {
-      id: 'seccion-datos',
-      etiqueta: 'Mantenimiento',
-      valor: archivos.mantenimiento.length > 0 ? resumenArchivo('mantenimiento') : 'Sin archivo',
-      estado: rechazados.mantenimiento ? 'error' : archivos.mantenimiento.length > 0 ? 'ok' : 'opcional',
-    },
+    ...(['pedidos', 'bloqueos', 'mantenimiento'] as const).map((tipo): ItemPreparacion => {
+      const { resumen } = colas[tipo];
+      const obligatorio = tipo === 'pedidos';
+      return {
+        id: 'seccion-datos',
+        etiqueta: ETIQUETA_PREPARACION[tipo],
+        valor: resumen.pendientes > 0 || resumen.errores > 0 ? textoAvance(resumen) : resumen.listos > 0 ? resumenArchivo(tipo) : 'Sin archivo',
+        estado: resumen.errores > 0 ? 'error' : resumen.pendientes > 0 ? 'aviso' : resumen.listos > 0 ? 'ok' : obligatorio ? 'aviso' : 'opcional',
+        ayuda: obligatorio && resumen.total === 0 ? 'Sin pedidos no se puede ejecutar la simulación.' : undefined,
+      };
+    }),
     {
       id: 'seccion-flota',
       etiqueta: 'Flota',
@@ -443,18 +288,15 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
                 descripcion="Sube los archivos con los que correrá. Solo se usan en esta simulación."
                 className="lg:col-span-2"
               >
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-6">
                   {ARCHIVOS.map(({ tipo, etiqueta, ayuda }) => (
-                    <RanuraArchivo
+                    <RanuraArchivos
                       key={tipo}
                       tipo={tipo}
                       etiqueta={etiqueta}
                       ayuda={ayuda}
-                      archivos={archivos[tipo]}
-                      rechazado={rechazados[tipo]}
-                      subiendo={subiendo === tipo}
-                      onCargar={(elegidos) => cargar(tipo, elegidos)}
-                      onQuitar={() => quitar(tipo)}
+                      cola={colas[tipo]}
+                      respaldoMes={fecha ? fecha.slice(0, 7).replace('-', '') : null}
                     />
                   ))}
                 </div>
@@ -535,6 +377,11 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
                 {error && (
                   <Aviso tono="critical" role="alert">
                     {error}
+                  </Aviso>
+                )}
+                {subiendo && (
+                  <Aviso tono="neutral">
+                    Espera a que terminen de subir los archivos ({porTerminar} por terminar). Mientras tanto puedes seguir con el resto.
                   </Aviso>
                 )}
                 {!listo && !enviando && faltantes.length > 0 && (

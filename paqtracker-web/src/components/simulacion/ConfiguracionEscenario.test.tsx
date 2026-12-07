@@ -258,7 +258,7 @@ describe('Nueva simulación · datos', () => {
     expect(within(seccion).getByText(/Obligatorio · los pedidos a entregar/)).toBeTruthy();
     expect(within(seccion).getByText(/Opcional · tramos de calle cerrados/)).toBeTruthy();
     expect(within(seccion).getByText(/Opcional · días en que una unidad no está disponible/)).toBeTruthy();
-    expect(within(seccion).getByText('Sin archivo, no habrá bloqueos')).toBeTruthy();
+    expect(within(seccion).getByText(/Sin archivo, no habrá bloqueos/)).toBeTruthy();
     expect(within(seccion).queryByText(/lector del planificador/)).toBeNull();
     expect(screen.getByLabelText('Pedidos (ventas.AAAAMM.txt)').getAttribute('aria-describedby')).toBe('archivo-pedidos-ayuda');
   });

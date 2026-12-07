@@ -152,3 +152,21 @@ Nombres de componentes y archivos nuevos, el detalle visual de la fila (se parte
 - Pruebas del endpoint de borrado y de que un mes quitado se puede volver a subir.
 - Pruebas de rúbrica existentes sin cambios.
 - Medición antes y después, anotada en este documento.
+
+## Medición (resultado)
+
+Prueba opt-in `MedicionImportacionTest` (`-Dmedicion=true -Dmeses=61`), sobre **H2 en memoria** y archivos de ~17 mil
+líneas, subiendo los meses uno tras otro al mismo lote.
+
+| Paso | Antes | Después |
+|---|---|---|
+| Validar que el lote existe y que el mes no está repetido (`mesesDelLote`, `tieneEjecucion`) | crecía con los meses del lote: ~70–80 ms por archivo con 61 meses | constante (una fila del lote; sin ordenar ni contar) |
+| Insertar las líneas | ~160–190 ms por archivo | sin cambios: domina el tiempo |
+| 60 archivos seguidos | — | ≈ 6,2 s en total |
+
+- Lo único que crecía con el tamaño del lote era la validación; se dejó constante. El resto del tiempo es el insert
+  y no se tocó.
+- **Límite de la medición:** es H2, no MySQL. El tiempo real de inserción en MySQL **no se midió**; la meta de ~2 s
+  por archivo grande queda por confirmar con la base real.
+- En la web el cambio grande es de percepción y de paralelismo: el primer archivo va solo (crea el lote) y los demás
+  suben de tres en tres, sin bloquear el formulario.

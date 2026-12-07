@@ -4,6 +4,20 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Simulación: subida de archivos por cola, una fila por archivo (API y web)
+
+- Pedidos, bloqueos y mantenimiento se arrastran a la zona o se eligen (también una carpeta, que toma solo los
+  archivos del tipo y avisa de los demás). Cada archivo tiene su fila con su estado (en cola, guardando, listo, con
+  error), un resumen anunciado a lectores de pantalla («12 de 60 listos · 1 con error») y botones para quitar o
+  reintentar uno solo, o «Quitar todos».
+- La subida corre en segundo plano: el primer archivo crea el lote y los demás suben de tres en tres; un error en un
+  archivo no frena a los otros. El formulario sigue usable y «Ejecutar simulación» solo se bloquea mientras haya
+  archivos sin terminar o con error.
+- Nuevos `DELETE /api/archivos/pedidos/{lote}?mes=`, `/archivos/bloqueos/{lote}?mes=` y
+  `/archivos/mantenimiento/{lote}?archivo=` (204) para quitar un archivo de un lote que aún no usa ninguna simulación.
+- Validar un archivo de un lote ya no recorre el lote: el costo dejó de crecer con los meses subidos. El tiempo de
+  inserción en MySQL no se midió (solo H2); detalle en el documento de diseño.
+
 ### Mapa: las unidades que coinciden ya no se tapan entre sí (web)
 
 - Las unidades que quedan juntas en pantalla se abren una al lado de otra, vayan o no en el mismo sentido;

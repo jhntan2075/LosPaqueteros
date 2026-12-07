@@ -109,6 +109,10 @@ export function resumenCola(items: ItemArchivo[]): { total: number; listos: numb
   };
 }
 
+/** Texto del avance de una cola: "12 de 60 listos · 1 con error". */
+export const textoAvance = (r: ReturnType<typeof resumenCola>) =>
+  `${r.listos} de ${r.total} ${r.listos === 1 ? 'listo' : 'listos'}${r.errores > 0 ? ` · ${r.errores} con error` : ''}`;
+
 /** "mes 202603", "meses 202603, 202604" o, con más de 6, "60 meses, de 202601 a 203012". */
 export function mesesTexto(meses: string[]): string {
   if (meses.length === 1) return `mes ${meses[0]}`;

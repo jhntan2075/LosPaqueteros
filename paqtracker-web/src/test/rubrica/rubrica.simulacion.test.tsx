@@ -162,7 +162,10 @@ describe('Rúbrica · carga de datos por GUI', () => {
     fireEvent.change(screen.getByLabelText('Pedidos (ventas.AAAAMM.txt)'), { target: { files: [new File(['x'], 'ventas.202603.txt')] } });
     await screen.findByText(/Guardado para esta simulación/);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar' }));
+    const quitar = vi.spyOn(clienteApi, 'quitarMes').mockResolvedValue(undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar ventas.202603.txt' }));
+    await waitFor(() => expect(quitar).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Quitar ventas.202603.txt' })).toBeNull());
     fireEvent.change(screen.getByLabelText('Pedidos (ventas.AAAAMM.txt)'), { target: { files: [new File(['y'], 'ventas.202603.txt')] } });
 
     await waitFor(() => expect(subir).toHaveBeenCalledTimes(2));
