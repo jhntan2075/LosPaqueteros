@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useImperativeHandle, forwardRef, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useImperativeHandle, forwardRef, useMemo, useContext } from 'react';
 import { ZoomIn, ZoomOut, Maximize2, MapIcon, ListFilter, X } from 'lucide-react';
 import { ALMACENES, MALLA_ALTO_KM, MALLA_ANCHO_KM, TIPOS_UNIDAD, UNIDADES, type IdAlmacen } from '../../config/dominio';
 import { alertaStockBajo, NOMBRE_CARGA, NOMBRE_STOCK, NOMBRE_HOLGURA, SITUACION_UNIDAD, nombreAveria } from '../../config/glosario';
@@ -6,7 +6,7 @@ import { useCerrarConEscape } from '../../hooks/useCerrarConEscape';
 import { cn } from '../../lib/clases';
 import { useTamanoElemento } from '../../hooks/useTamanoElemento';
 import { capitalizar, formatearMomento } from '../../lib/formato';
-import { useDatosOperacion } from '../../hooks/useDatosOperacion';
+import { ContextoDatosOperacion, useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useDeslizamientoUnidades } from '../../hooks/useDeslizamientoUnidades';
 import {
   acercarEn,
@@ -53,6 +53,7 @@ import {
   MarcaBloqueo,
   OPACIDAD_LINEA_BLOQUEO,
   MarcadorDestino,
+  RADIO_MARCADOR_DESTINO,
 } from './simbolos';
 import haloSeleccion from '../../assets/figma/pedidos/halo.svg';
 import type { Coordenada } from '../../types/domain';
@@ -148,8 +149,6 @@ const MARCO_ACOTADO_PX = 28;
 const LIENZO_BASE = { margen: 32, margenSuperior: 56, ajuste: 'contener' } as const;
 /** Operación: marco fuera de la ciudad, el mínimo para que ningún símbolo de un borde se corte. */
 const LIENZO_ACOTADO = { margen: MARCO_ACOTADO_PX, margenSuperior: MARCO_ACOTADO_PX, ajuste: 'contener', acotada: true } as const;
-/** Tope (px/km) del zoom extra con que se centra un objeto cercano a un borde de la malla acotada. */
-const ESCALA_MAXIMA_AL_CENTRAR = 40;
 
 /** Franjas que ocupan en celular el buscador (arriba) y las dos filas de controles (abajo). */
 const FRANJA_BUSCADOR_PX = 56;
@@ -210,8 +209,13 @@ const FRANJA_CONTROLES_PX = 52;
 const MARGEN_A_LA_VISTA_PX = 24;
 /** Desplazamiento máximo (px) para considerar un toque como clic y no como arrastre. */
 const TOLERANCIA_CLIC_PX = 4;
-/** Escala mínima (px/km) al centrar en un objeto. */
-const ESCALA_AL_CENTRAR = 26;
+/**
+ * Zoom mínimo al centrar en un objeto, como múltiplo de la vista completa: acerca lo mismo en cualquier pantalla y no
+ * baja el zoom que el usuario ya tenía.
+ */
+const FACTOR_ZOOM_AL_CENTRAR = 1.8;
+/** Tope del zoom extra (veces la vista completa) con que se centra un objeto cercano a un borde de la malla acotada. */
+const FACTOR_ZOOM_MAXIMO_AL_CENTRAR = 3;
 /** Zoom de los botones y de las teclas + y -. */
 const FACTOR_BOTON = 1.25;
 /** Desplazamiento de las flechas del teclado. */
@@ -335,6 +339,10 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   const [hover, setHover] = useState<ObjetoHover | null>(null);
   // La retícula del nodo bajo el cursor solo se muestra mientras el cursor está sobre el mapa.
   const [cursorEnMapa, setCursorEnMapa] = useState(false);
+  // Modo de objetos por teclado: con Intro en el mapa enfocado, cada objeto pasa a ser un punto de la
+  // tabulación (Intro o Espacio lo selecciona, Esc sale). Apagado, el mapa es un solo punto de foco.
+  const [modoObjetos, setModoObjetos] = useState(false);
+  const datosOperacion = useContext(ContextoDatosOperacion);
   const [leyendaAbierta, setLeyendaAbierta] = useState(leerLeyendaAbierta);
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
   // Capas y leyenda y Filtros comparten la esquina: abrir uno cierra el otro.
@@ -409,12 +417,14 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   const centrarEn = (punto: Coordenada) => {
     if (!vista) return false;
     const centroX = centroLibreX;
-    let escala = Math.max(vista.escala, ESCALA_AL_CENTRAR);
+    const base = escalaDeEncuadre(lienzo);
+    let escala = Math.max(vista.escala, base * FACTOR_ZOOM_AL_CENTRAR);
     if (acotada) {
-      // Acotada, un objeto cercano a un borde solo queda al centro con más zoom: se acerca lo que haga falta, con tope.
+      // Acotada, un objeto cercano a un borde solo queda al centro con más zoom: se acerca lo que haga falta, con tope
+      // relativo a la vista completa (así no depende del tamaño de la ventana).
       const kmAlBorde = (valor: number, total: number) => Math.max(1, Math.min(valor, total - valor));
       const necesaria = Math.max(centroX / kmAlBorde(punto.x, MALLA_ANCHO_KM), centroLibreY / kmAlBorde(punto.y, MALLA_ALTO_KM));
-      escala = Math.max(escala, Math.min(necesaria, ESCALA_MAXIMA_AL_CENTRAR));
+      escala = Math.max(escala, Math.min(necesaria, base * FACTOR_ZOOM_MAXIMO_AL_CENTRAR));
     }
     animarA(limitarVista({ escala, x: centroX - punto.x * escala, y: centroLibreY - filaEnPantalla(punto.y) * escala }, lienzo));
     return true;
@@ -523,20 +533,9 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     }
   };
 
-  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    setIsDragging(false);
-    const a = arrastreRef.current;
-    if (!a.activo) return;
-    a.activo = false;
-    const fueClic = Math.hypot(e.clientX - a.inicioX, e.clientY - a.inicioY) <= TOLERANCIA_CLIC_PX;
-    if (!fueClic) return;
-    // Un toque en el fondo pliega el marcador abierto.
-    if (!a.objeto) {
-      setGrupoAbierto(null);
-      return;
-    }
-    const [tipo, codigo] = a.objeto.split(':');
+  // Seleccionar (o plegar un grupo) un objeto del mapa: lo comparten el clic y el teclado.
+  const activarObjeto = (id: string) => {
+    const [tipo, codigo] = id.split(':');
     if (tipo === 'grupo') {
       const marcador = agrupacion.marcadores.find((m) => m.id === codigo);
       if (marcador?.abierto) {
@@ -554,6 +553,22 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     }
     if (vistaUsuario === null) setVistaDelClic(vista);
     onSeleccionar({ tipo: tipo as 'pedido' | 'vehiculo' | 'almacen', codigo });
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    setIsDragging(false);
+    const a = arrastreRef.current;
+    if (!a.activo) return;
+    a.activo = false;
+    const fueClic = Math.hypot(e.clientX - a.inicioX, e.clientY - a.inicioY) <= TOLERANCIA_CLIC_PX;
+    if (!fueClic) return;
+    // Un toque en el fondo pliega el marcador abierto.
+    if (!a.objeto) {
+      setGrupoAbierto(null);
+      return;
+    }
+    activarObjeto(a.objeto);
   };
 
   // Elegir una opción del buscador: se selecciona y el mapa se centra en ella.
@@ -576,7 +591,20 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
 
   // Teclado con el mapa enfocado: + y - acercan y alejan, 0 encuadra la malla, las flechas desplazan.
   const alPresionarTecla = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    // Esc sale del modo de objetos desde cualquiera de ellos y devuelve el foco al mapa.
+    if (modoObjetos && e.key === 'Escape') {
+      setModoObjetos(false);
+      setHover(null);
+      containerRef.current?.focus();
+      e.preventDefault();
+      return;
+    }
     if (!vista || e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Enter') {
+      setModoObjetos(true);
+      e.preventDefault();
+      return;
+    }
     const desplazamientos: Record<string, [number, number]> = {
       ArrowLeft: [PASO_TECLADO_PX, 0],
       ArrowRight: [-PASO_TECLADO_PX, 0],
@@ -592,6 +620,33 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
       animarA(limitarVista({ ...vista, x: vista.x + dx, y: vista.y + dy }, lienzo));
     } else return;
     e.preventDefault();
+  };
+
+  // Atributos de un objeto del mapa en modo teclado: punto de tabulación con nombre y estado hablados
+  // (los mismos del tooltip); Intro o Espacio lo selecciona como un clic.
+  const accesoTeclado: AccesoTeclado = (id) => {
+    if (!modoObjetos) return {};
+    const [tipo, codigo] = id.split(':');
+    const contenido = contenidoTooltip(
+      { tipo: tipo as ObjetoHover['tipo'], codigo },
+      { unidades, destinos, bloqueos, almacenes, marcadores: agrupacion.marcadores },
+      datosOperacion?.reloj ?? new Date(),
+      datosOperacion?.pedidos ?? {},
+    );
+    return {
+      tabIndex: 0,
+      role: 'button',
+      'data-teclado': '',
+      'aria-label': contenido ? `${contenido.titulo}. ${contenido.detalle}` : id,
+      onFocus: () => setHover({ tipo: tipo as ObjetoHover['tipo'], codigo }),
+      onBlur: () => setHover(null),
+      onKeyDown: (e: React.KeyboardEvent<SVGGElement>) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        e.stopPropagation();
+        activarObjeto(id);
+      },
+    };
   };
 
   const escalaBase = ancho > 0 ? escalaDeEncuadre(lienzo) : 1;
@@ -647,10 +702,13 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       onKeyDown={alPresionarTecla}
+      onBlur={(e) => {
+        if (modoObjetos && !e.currentTarget.contains(e.relatedTarget as Node | null)) setModoObjetos(false);
+      }}
       tabIndex={0}
       role="region"
       aria-roledescription="mapa"
-      aria-label="Mapa de la malla. Con el mapa enfocado: + y - acercan y alejan, 0 muestra la malla completa y las flechas desplazan."
+      aria-label="Mapa de la malla. Con el mapa enfocado: + y - acercan y alejan, 0 muestra la malla completa, las flechas desplazan e Intro permite recorrer sus objetos con Tab."
       onPointerEnter={() => setCursorEnMapa(true)}
       onPointerLeave={() => {
         setHover(null);
@@ -843,6 +901,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           agrupacion={agrupacion}
           nodoActivo={nodoActivo}
           mostrarReticula={cursorEnMapa}
+          accesoTeclado={accesoTeclado}
         />
       )}
 
@@ -869,6 +928,8 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   );
 });
 
+type AccesoTeclado = (id: string) => React.SVGAttributes<SVGGElement> & { 'data-teclado'?: string };
+
 interface CapasMapaProps {
   vista: Vista;
   lienzo: Lienzo;
@@ -887,6 +948,8 @@ interface CapasMapaProps {
   agrupacion: Agrupacion;
   nodoActivo: Coordenada;
   mostrarReticula: boolean;
+  /** Atributos de teclado de un objeto ([data-objeto]); vacíos fuera del modo de objetos. */
+  accesoTeclado: AccesoTeclado;
 }
 
 /** Unidad (código) que la selección señala, si señala alguna. */
@@ -989,8 +1052,11 @@ const ROTULO_ALMACEN_PX = 18;
 /** Separación vertical (px) entre las líneas del rótulo de un almacén: el nombre y su porcentaje de stock. */
 const INTERLINEA_ROTULO_PX = 14;
 const ICONO = `scale(${ESCALA_ICONO})`;
-/** Cuánto sube (px) el marcador del pedido que una unidad está entregando, para no tapar su ícono. */
-const DESPLAZAMIENTO_ENTREGA_PX = 16;
+/**
+ * Cuánto sube (px) el marcador del pedido que una unidad está entregando para no tapar su ícono: media altura del
+ * ícono de la unidad (20 px) más el radio del marcador a escala del mapa, más 1 px de aire.
+ */
+const DESPLAZAMIENTO_ENTREGA_PX = 10 + RADIO_MARCADOR_DESTINO * ESCALA_ICONO + 1;
 
 const fraccionRestante = (desde: Date, vuelve: Date, ahora: Date) => {
   const total = vuelve.getTime() - desde.getTime();
@@ -1215,6 +1281,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   agrupacion,
   nodoActivo,
   mostrarReticula,
+  accesoTeclado,
 }) => {
   // Reloj simulado de la ejecución: mide cuánto le falta a cada avería.
   const { reloj } = useDatosOperacion();
@@ -1369,6 +1436,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
         transform={`translate(${x}, ${y})`}
         className="cursor-pointer"
         data-objeto={`vehiculo:${u.codigo}`}
+        {...accesoTeclado(`vehiculo:${u.codigo}`)}
         opacity={atenuar(foco?.unidades.has(u.codigo) ?? false, seleccionada)}
         data-mover={u.codigo}
         data-kx={u.posicion.x}
@@ -1571,6 +1639,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
               transform={`translate(${x}, ${y})`}
               className="cursor-pointer"
               data-objeto={`pedido:${d.pedido}`}
+              {...accesoTeclado(`pedido:${d.pedido}`)}
               opacity={atenuar(foco?.pedidos.has(d.pedido) ?? false, seleccionado)}
             >
               <AreaClic />
@@ -1621,6 +1690,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
               transform={`translate(${x}, ${y})`}
               className="cursor-pointer"
               data-objeto={`grupo:${m.id}`}
+              {...accesoTeclado(`grupo:${m.id}`)}
               data-marcador={m.abierto ? 'abierto' : 'cerrado'}
               data-mover={`grupo:${m.id}`}
               data-kx={centro.x}
@@ -1662,6 +1732,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
               transform={`translate(${x}, ${y})`}
               className="cursor-pointer"
               data-objeto={`almacen:${almacen.id}`}
+              {...accesoTeclado(`almacen:${almacen.id}`)}
               opacity={atenuar(false, seleccion?.tipo === 'almacen' && seleccion.codigo === almacen.id)}
             >
               <AreaClic />

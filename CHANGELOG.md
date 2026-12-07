@@ -13,6 +13,14 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
   derecho abierto acercaban hacia el centro del contenedor entero, que queda bajo el panel, y el mapa se corría.
 - Sin cambio: mientras la malla es más angosta o baja que el lienzo, el zoom la sigue centrando en ese eje para no
   dejar espacio vacío (el punto bajo el cursor se desliza hasta unos 60 px por paso hasta que la malla llena el área).
+- Al seleccionar algo desde el buscador, el detalle o «Seguir en el mapa», el mapa se centra con un zoom relativo: 1,8
+  veces la vista completa, igual en cualquier pantalla, y nunca baja el que ya tenías. Un objeto cercano al borde se
+  acerca solo lo que hace falta para quedar al centro, con tope de 3 veces la vista completa (antes el zoom y el tope
+  eran px/km fijos y variaban con el tamaño de la ventana). En seguimiento el zoom no se va acumulando.
+- El marcador de «entregando» se separa de la unidad según el radio del marcador (antes un valor estimado de 16 px).
+- Acceso por teclado a los objetos del mapa: con el mapa enfocado, Intro activa el modo de objetos y Tab recorre
+  unidades, destinos, almacenes y marcadores de grupo. Cada uno se anuncia con su nombre y estado (los del tooltip),
+  Intro o Espacio lo selecciona, y Esc o sacar el foco del mapa vuelve al modo normal.
 
 ### Mapa: almacenes con el nivel de stock en todo el ícono y rótulo en dos líneas (web)
 
@@ -44,7 +52,8 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 - Nuevos `DELETE /api/archivos/pedidos/{lote}?mes=`, `/archivos/bloqueos/{lote}?mes=` y
   `/archivos/mantenimiento/{lote}?archivo=` (204) para quitar un archivo de un lote que aún no usa ninguna simulación.
 - Validar un archivo de un lote ya no recorre el lote: el costo dejó de crecer con los meses subidos. El tiempo de
-  inserción en MySQL no se midió (solo H2); detalle en el documento de diseño.
+  inserción en MySQL 8 (medida en un contenedor aparte): 462 ms por archivo en promedio, ~1 s los de 17 mil líneas; detalle
+  en el documento de diseño.
 
 ### Mapa: las unidades que coinciden ya no se tapan entre sí (web)
 

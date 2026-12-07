@@ -47,6 +47,53 @@ describe('GridMap · zoom de los botones y las teclas', () => {
   });
 });
 
+describe('GridMap · zoom al centrar en un objeto', () => {
+  const sinAnimacion = () => vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta.includes('reduce'), addEventListener() {}, removeEventListener() {} }));
+  const porcentaje = () => screen.getByRole('button', { name: 'Ver la malla completa' }).parentElement!.textContent!.match(/(\d+)%/)![1];
+  const centrar = (punto: { x: number; y: number }) => {
+    sinAnimacion();
+    const ref = createRef<GridMapHandle>();
+    const vista = renderConDatos(<GridMap {...base} ref={ref} acotada />);
+    act(() => {
+      ref.current!.centrarEn(punto);
+    });
+    return vista;
+  };
+
+  it('acerca 1,8 veces la vista completa, igual en cualquier pantalla', () => {
+    centrar({ x: 35, y: 25 });
+    expect(porcentaje()).toBe('180');
+  });
+
+  it('un objeto junto al borde acerca solo lo que hace falta para centrarlo, con tope de 3 veces la vista completa', () => {
+    centrar({ x: 3, y: 4 });
+    expect(porcentaje()).toBe('300');
+    vi.unstubAllGlobals();
+  });
+
+  it('un objeto a media distancia del borde acerca más de 1,8 veces pero menos que el tope', () => {
+    centrar({ x: 12, y: 8 });
+    const zoom = Number(porcentaje());
+    expect(zoom).toBeGreaterThan(180);
+    expect(zoom).toBeLessThanOrEqual(300);
+    vi.unstubAllGlobals();
+  });
+
+  it('centrar de nuevo no baja el zoom que el usuario ya tenía', () => {
+    sinAnimacion();
+    const ref = createRef<GridMapHandle>();
+    renderConDatos(<GridMap {...base} ref={ref} acotada />);
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Acercar' }));
+    const antes = Number(porcentaje());
+    expect(antes).toBeGreaterThan(180);
+    act(() => {
+      ref.current!.centrarEn({ x: 20, y: 20 });
+    });
+    expect(Number(porcentaje())).toBe(antes);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('GridMap · tooltip', () => {
   // #1001 existe en el escenario de la rúbrica; se dibuja donde diga el destino de la prueba.
   const destinoEn = (y: number) => [{ pedido: '#1001', destino: { x: 35, y }, nivel: 'VERDE' as const, holgura: '8 h', unidad: 'A-01' }];
@@ -337,5 +384,67 @@ describe('GridMap · Esc sin choques', () => {
     expect(screen.getByRole('region', { name: 'Filtros del mapa' })).toBeTruthy();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('region', { name: 'Filtros del mapa' })).toBeNull();
+  });
+});
+
+describe('GridMap · objetos del mapa con el teclado', () => {
+  const destinos = [
+    { pedido: '#1001', destino: { x: 35, y: 25 }, nivel: 'VERDE' as const, holgura: '8 h', unidad: 'A-01' },
+    { pedido: '#1002', destino: { x: 20, y: 10 }, nivel: 'ROJO' as const, holgura: '1 h', unidad: 'A-01' },
+  ];
+  const mapa = () => screen.getByRole('region', { name: /^Mapa de la malla/ });
+  const conModo = (onSeleccionar = vi.fn()) => {
+    const vista = renderConDatos(<GridMap {...base} destinos={destinos} onSeleccionar={onSeleccionar} />);
+    return { ...vista, onSeleccionar };
+  };
+
+  it('sin activarlo, los objetos no son puntos de tabulación', () => {
+    const { container } = conModo();
+    expect(container.querySelector('[data-objeto][tabindex]')).toBeNull();
+  });
+
+  it('Intro en el mapa enfocado vuelve cada objeto un botón con nombre y estado', () => {
+    const { container } = conModo();
+    mapa().focus();
+    fireEvent.keyDown(mapa(), { key: 'Enter' });
+    const pedido = objetoMapa(container, 'pedido:#1001')!;
+    expect(pedido.getAttribute('tabindex')).toBe('0');
+    expect(pedido.getAttribute('role')).toBe('button');
+    expect(pedido.getAttribute('aria-label')).toMatch(/^Pedido #1001\./);
+  });
+
+  it('Intro o Espacio sobre un objeto lo selecciona', () => {
+    const { container, onSeleccionar } = conModo();
+    fireEvent.keyDown(mapa(), { key: 'Enter' });
+    fireEvent.keyDown(objetoMapa(container, 'pedido:#1002')!, { key: 'Enter' });
+    fireEvent.keyDown(objetoMapa(container, 'pedido:#1001')!, { key: ' ' });
+    expect(onSeleccionar).toHaveBeenNthCalledWith(1, { tipo: 'pedido', codigo: '#1002' });
+    expect(onSeleccionar).toHaveBeenNthCalledWith(2, { tipo: 'pedido', codigo: '#1001' });
+  });
+
+  it('al enfocar un objeto se muestra su tooltip', () => {
+    const { container } = conModo();
+    fireEvent.keyDown(mapa(), { key: 'Enter' });
+    fireEvent.focus(objetoMapa(container, 'pedido:#1001')!);
+    expect(screen.getByRole('tooltip').textContent).toMatch(/Pedido #1001/);
+  });
+
+  it('Esc sale del modo y devuelve el foco al mapa', () => {
+    const { container } = conModo();
+    mapa().focus();
+    fireEvent.keyDown(mapa(), { key: 'Enter' });
+    const pedido = objetoMapa(container, 'pedido:#1001')!;
+    act(() => (pedido as unknown as HTMLElement).focus());
+    fireEvent.keyDown(pedido, { key: 'Escape' });
+    expect(objetoMapa(container, 'pedido:#1001')!.hasAttribute('tabindex')).toBe(false);
+    expect(document.activeElement).toBe(mapa());
+  });
+
+  it('al sacar el foco del mapa el modo se apaga', () => {
+    const { container } = conModo();
+    mapa().focus();
+    fireEvent.keyDown(mapa(), { key: 'Enter' });
+    fireEvent.blur(mapa(), { relatedTarget: document.body });
+    expect(objetoMapa(container, 'pedido:#1001')!.hasAttribute('tabindex')).toBe(false);
   });
 });

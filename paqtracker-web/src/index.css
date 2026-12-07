@@ -46,6 +46,10 @@ body {
 /* Mapa y minimapas (clase `lienzo-mapa`): lienzo, cuadrícula, rótulos, halos y rutas. Los símbolos con
    significado (semáforo, averías, almacenes, bloqueos) conservan su color: llevan contorno blanco y se
    distinguen igual sobre fondo oscuro. */
+/* Objetos del mapa recorridos con el teclado (modo de objetos de GridMap). */
+.lienzo-mapa [data-teclado]:focus { outline: none; }
+.lienzo-mapa [data-teclado]:focus-visible { outline: 2px solid #1E40AF; outline-offset: 4px; border-radius: 4px; }
+:root.oscuro .lienzo-mapa [data-teclado]:focus-visible { outline-color: #93C5FD; }
 :root.oscuro .lienzo-mapa [fill="#F8FAFC"] { fill: #0F1729; }
 :root.oscuro .lienzo-mapa [stroke="#E2E8F0"] { stroke: #1E293B; }
 :root.oscuro .lienzo-mapa rect[stroke="#CBD5E1"] { stroke: #3C4A64; }
