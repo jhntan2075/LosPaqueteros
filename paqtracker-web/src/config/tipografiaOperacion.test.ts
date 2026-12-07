@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-// Letra mínima de Operación y del mapa: 12 px en texto, sin negrita de 700.
+// Letra mínima de Operación y del mapa: 12 px en texto, sin negrita de 700. Los rótulos de las unidades del mapa
+// (su código) y el porcentaje de stock de un almacén van a 11 px para no cargar el mapa.
 
 const fuentes = Object.entries(
   import.meta.glob(['../components/{operacion,map}/*.tsx', '!../components/{operacion,map}/*.test.tsx'], {
@@ -21,8 +22,8 @@ describe('Tipografía de Operación', () => {
     expect(conCoincidencia(/fontSize=(?:"|\{)(?:[0-9]|10)(?:"|\})/)).toEqual([]);
   });
 
-  it('el único rótulo de 11 px es el número dentro de la insignia de avería', () => {
-    expect(conCoincidencia(/fontSize=(?:"|\{)11(?:"|\})/)).toEqual(['../components/map/simbolos.tsx']);
+  it('los únicos rótulos de 11 px son el número de la insignia de avería y el código de las unidades del mapa', () => {
+    expect(conCoincidencia(/fontSize=(?:"|\{)11(?:"|\})/).sort()).toEqual(['../components/map/GridMap.tsx', '../components/map/simbolos.tsx']);
   });
 
   it('el mapa no usa negrita de 700', () => {

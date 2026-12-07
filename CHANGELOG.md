@@ -11,6 +11,8 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
   «relleno = stock» y la ilustración del login usa el mismo ícono.
 - El rótulo de un almacén con stock pasa a dos líneas, el nombre y debajo el porcentaje (`Interm. 1` / `40 %`), y ocupa
   unos 60 px de ancho en vez de más de 100. Al ubicarlo se cuida que ninguna de las dos líneas tape una unidad.
+- Rótulos más chicos: el nombre del almacén baja de 13 a 12 px y su porcentaje de 12 a 11 px; el código de cada
+  unidad baja de 12 a 11 px. La regla de letra mínima del mapa (12 px) admite ahora estos rótulos de 11 px.
 - Prototipos de comparación en `docs/prototipos/iconos-almacen.html` y `iconos-almacen-central.html`.
 
 ### Simulación: subida de archivos por cola, una fila por archivo (API y web)

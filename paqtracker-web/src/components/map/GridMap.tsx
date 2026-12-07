@@ -203,7 +203,7 @@ const lienzoDe = (
   }
   return { ancho, alto, ...base, ...franjas, margenDerecho: anchoPanelDerecho > 0 ? anchoPanelDerecho + 24 : base.margen };
 };
-/** Ancho medio estimado (px) de una letra del rótulo de un almacén (13 px). */
+/** Ancho medio estimado (px) de una letra de un rótulo del mapa; conservador para letra de 11 a 13 px. */
 const ANCHO_LETRA_ROTULO_PX = 7;
 /** Franja superior ocupada por los controles flotantes: los rótulos del eje x se dibujan debajo. */
 const FRANJA_CONTROLES_PX = 52;
@@ -1398,12 +1398,12 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
                     <InsigniaAveria tipo={u.averia.tipo} restante={fraccionRestante(u.averia.desde, u.averia.vuelve, reloj)} />
                   </g>
                 </g>
-                <text x={lado * (rotuloX + 23)} textAnchor={anclaje} y="4" fill={color} fontSize="12" fontWeight="600" {...halo}>
+                <text x={lado * (rotuloX + 23)} textAnchor={anclaje} y="4" fill={color} fontSize="11" fontWeight="600" {...halo}>
                   {u.codigo}
                 </text>
               </>
             ) : (
-              <text x={lado * rotuloX} textAnchor={anclaje} y="4" fill={color} fontSize="12" fontWeight="600" {...halo}>
+              <text x={lado * rotuloX} textAnchor={anclaje} y="4" fill={color} fontSize="11" fontWeight="600" {...halo}>
                 {u.codigo} · averiada
               </text>
             )
@@ -1415,14 +1415,14 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
                   <InsigniaRefrigerio restante={u.refrigerio ? fraccionRestante(u.refrigerio.desde, u.refrigerio.vuelve, reloj) : undefined} />
                 </g>
               </g>
-              <text x={lado * (rotuloX + 23)} textAnchor={anclaje} y="4" fill="#334155" fontSize="12" fontWeight="600" {...halo}>
+              <text x={lado * (rotuloX + 23)} textAnchor={anclaje} y="4" fill="#334155" fontSize="11" fontWeight="600" {...halo}>
                 {u.codigo}
               </text>
             </>
           ) : (
             // Solo el código identifica la unidad (la carga está en el color del ícono y en el tooltip). Si
             // rescata a una averiada, dice a quién, para que el desvío no parezca un error.
-            <text x={lado * rotuloX} textAnchor={anclaje} y="4" fill="#334155" fontSize="12" fontWeight="600" {...halo}>
+            <text x={lado * rotuloX} textAnchor={anclaje} y="4" fill="#334155" fontSize="11" fontWeight="600" {...halo}>
               {u.codigo}
               {u.rescate && <tspan fill={COLOR_RESCATE}>{` · ${rotuloRescate(u.rescate)}`}</tspan>}
             </text>
@@ -1674,7 +1674,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
                     y={posicion.dy + i * INTERLINEA_ROTULO_PX}
                     textAnchor={posicion.anclaje}
                     fill={i === 0 ? '#334155' : '#475569'}
-                    fontSize={i === 0 ? 13 : 12}
+                    fontSize={i === 0 ? 12 : 11}
                     fontWeight={i === 0 ? 600 : 500}
                     {...halo}
                   >
