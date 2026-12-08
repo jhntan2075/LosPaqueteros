@@ -220,7 +220,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
             }
           />
           {/* Una sola columna, por prioridad: dato atrasado, críticos, sin pedidos, resaltado, seguimiento. Nunca se superponen. */}
-          <ColumnaAvisos solape={solape}>
+          <ColumnaAvisos solape={solape} celular={celular}>
             <AvisoDatoAtrasado conectado={conectado} segundos={segundosDesdeActualizacion} />
             <AvisoCriticos
               alertas={nuevos.nuevas}
@@ -230,7 +230,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
               }}
               onDescartar={nuevos.descartar}
             />
-            {!celular && <AvisoSinPedidos onRegistrar={onRegistrarPedido} />}
+            <AvisoSinPedidos onRegistrar={onRegistrarPedido} />
             <AvisosAveria
               flota={datos.flota}
               onVer={(codigo) => {
@@ -251,12 +251,6 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
               </Pildora>
             )}
           </ColumnaAvisos>
-          {celular && (
-            // El aviso va en la franja libre de arriba, bajo el buscador, para no tapar los almacenes.
-            <div className="pointer-events-none absolute inset-x-2 top-14 z-10 flex justify-center">
-              <AvisoSinPedidos onRegistrar={onRegistrarPedido} />
-            </div>
-          )}
         </ProveedorAnuncios>
       )}
       panel={

@@ -30,6 +30,8 @@ export const AvisoCriticos: React.FC<{ alertas: AlertaOperacion[]; onVer: () => 
       data-aviso="criticos"
       flotante
       tono="critical"
+      // Una sola línea con un botón al lado: el texto se centra con él, no pegado arriba.
+      className="items-center"
       marca={<MarcaSemaforo nivel="ROJO" />}
       accion={
         <Boton variante="secundario" tamano="sm" onClick={onVer}>

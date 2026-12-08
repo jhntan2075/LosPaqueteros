@@ -19,6 +19,8 @@ export const AvisoSinPedidos: React.FC<{ onRegistrar?: () => void }> = ({ onRegi
     <Aviso
       flotante
       tono="neutral"
+      // Sin la segunda línea el título queda solo junto al botón: se centra con él.
+      className={todasDisponibles ? undefined : 'items-center'}
       icono={PackageOpen}
       titulo="No hay pedidos pendientes"
       accion={

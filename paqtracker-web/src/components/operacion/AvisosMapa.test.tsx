@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { INICIO_MS, unidadVista } from '../../test/fabricas';
 import { destinoCargaAveriada } from '../../lib/operacion';
 import type { Parada } from '../../types/operacion';
 import { AvisoDatoAtrasado } from './AvisoDatoAtrasado';
-import { AvisosAveria } from './AvisosMapa';
+import { Aviso } from '../ui';
+import { AvisosAveria, ColumnaAvisos, Pildora } from './AvisosMapa';
 
 afterEach(cleanup);
 
@@ -82,5 +83,51 @@ describe('aviso de dato atrasado', () => {
     rerender(<AvisoDatoAtrasado conectado segundos={1} />);
     rerender(<AvisoDatoAtrasado conectado={false} segundos={30} />);
     expect(screen.getByText('Sin conexión')).toBeTruthy();
+  });
+});
+
+describe('columna de avisos del mapa', () => {
+  const tarjeta = (texto: string) => (
+    <Aviso key={texto} flotante tono="warn">
+      {texto}
+    </Aviso>
+  );
+  const visible = (texto: string) => (screen.getByText(texto).closest('[data-aviso-flotante]') as HTMLElement).style.display !== 'none';
+
+  it('en escritorio muestra todas las tarjetas y no ofrece «más avisos»', () => {
+    render(<ColumnaAvisos solape={0}>{['uno', 'dos', 'tres'].map(tarjeta)}</ColumnaAvisos>);
+    expect(['uno', 'dos', 'tres'].every(visible)).toBe(true);
+    expect(screen.queryByRole('button', { name: /más/ })).toBeNull();
+  });
+
+  it('en celular muestra las dos primeras (por prioridad) y el resto queda tras «+N avisos más»', () => {
+    render(
+      <ColumnaAvisos solape={0} celular>
+        {['uno', 'dos', 'tres', 'cuatro'].map(tarjeta)}
+        <Pildora>Resaltado</Pildora>
+      </ColumnaAvisos>,
+    );
+    expect([visible('uno'), visible('dos'), visible('tres'), visible('cuatro')]).toEqual([true, true, false, false]);
+    const mas = screen.getByRole('button', { name: '+2 avisos más' });
+    expect(mas.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(mas);
+    expect(['uno', 'dos', 'tres', 'cuatro'].every(visible)).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver menos avisos' }));
+    expect(visible('tres')).toBe(false);
+  });
+
+  it('si se cierran las tarjetas que sobran, el botón se va', async () => {
+    const { rerender } = render(
+      <ColumnaAvisos solape={0} celular>
+        {['uno', 'dos', 'tres'].map(tarjeta)}
+      </ColumnaAvisos>,
+    );
+    expect(screen.getByRole('button', { name: '+1 aviso más' })).toBeTruthy();
+    rerender(
+      <ColumnaAvisos solape={0} celular>
+        {['uno', 'dos'].map(tarjeta)}
+      </ColumnaAvisos>,
+    );
+    await waitFor(() => expect(screen.queryByRole('button', { name: /más/ })).toBeNull());
   });
 });

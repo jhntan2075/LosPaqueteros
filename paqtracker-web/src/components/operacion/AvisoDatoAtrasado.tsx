@@ -24,7 +24,7 @@ export const AvisoDatoAtrasado: React.FC<{ conectado: boolean; segundos?: number
       flotante
       tono="warn"
       icono={WifiOff}
-      className="font-medium"
+      className="items-center font-medium"
       onCerrar={cerrar}
       etiquetaCerrar="Cerrar aviso de conexión"
     >

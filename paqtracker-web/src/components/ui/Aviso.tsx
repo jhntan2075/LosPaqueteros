@@ -90,10 +90,13 @@ export const Aviso: React.FC<AvisoProps> = ({
     <div
       role={role}
       {...resto}
+      // Marca para que la columna del mapa pueda contar las tarjetas (ver `ColumnaAvisos`).
+      data-aviso-flotante={flotante ? '' : undefined}
       className={cn(
         'flex items-start gap-2 text-body-sm',
         compacto ? TEXTO[tono] : cn('rounded-card border px-3 py-2.5', CAJA[tono], flotante && CAJA_FLOTANTE[tono], onCerrar && 'pr-1.5'),
-        flotante && 'pointer-events-auto max-w-full shadow-overlay motion-safe:animate-subir',
+        // `self-stretch`: apiladas en la columna del mapa, todas las tarjetas miden lo que la más ancha (las píldoras no).
+        flotante && 'pointer-events-auto max-w-full self-stretch shadow-overlay motion-safe:animate-subir',
         className,
       )}
     >

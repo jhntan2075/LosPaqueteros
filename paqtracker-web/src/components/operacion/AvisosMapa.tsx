@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useAnuncio } from '../../hooks/useAnuncio';
 import { motivoRescate, textoRescate } from '../../lib/operacion';
 import type { UnidadOperacion } from '../../types/operacion';
@@ -10,18 +10,63 @@ import { Aviso, BotonCerrar } from '../ui';
 //    sin pedidos, averías); solo cambia el tono.
 //  · píldora (`Pildora`): un modo de la vista, neutro y sin alerta (resaltado, seguimiento, solo mapa).
 
+// En el celular las píldoras (`order-1`) van después de las tarjetas y del botón «+N avisos más» (`order-0`).
 const CLASE_PILDORA =
-  'pointer-events-auto flex min-h-7 items-center gap-1.5 rounded-full border border-neutral-200 bg-superficie pl-3 pr-1 text-body-sm text-neutral-900 shadow-xs whitespace-nowrap';
+  'pointer-events-auto flex min-h-7 max-w-full items-center gap-1.5 rounded-full border border-neutral-200 bg-superficie pl-3 pr-1 text-body-sm text-neutral-900 shadow-xs whitespace-nowrap max-sm:order-1';
 
-/** `solape`: ancho que tapa el panel flotante; la columna se centra en lo que queda libre. */
-export const ColumnaAvisos: React.FC<{ solape: number; children: React.ReactNode }> = ({ solape, children }) => (
-  <div
-    className="pointer-events-none absolute left-1/2 top-14 z-10 flex w-max max-w-[calc(100%-96px)] -translate-x-1/2 flex-col items-center gap-1.5"
-    style={solape > 0 ? { left: `calc(50% - ${solape / 2}px)` } : undefined}
-  >
-    {children}
-  </div>
-);
+/** Tarjetas que se ven a la vez en el celular; las demás quedan tras «+N avisos más». */
+const TARJETAS_EN_CELULAR = 2;
+
+/**
+ * `solape`: ancho que tapa el panel flotante; la columna se centra en lo que queda libre.
+ * `celular`: en pantalla chica la columna usa casi todo el ancho y solo muestra las dos primeras tarjetas (van por
+ * prioridad); el resto se despliega con un botón, para que los avisos no se coman el mapa.
+ */
+export const ColumnaAvisos: React.FC<{ solape: number; celular?: boolean; children: React.ReactNode }> = ({ solape, celular = false, children }) => {
+  const columna = useRef<HTMLDivElement>(null);
+  const [desplegada, setDesplegada] = useState(false);
+  const [sobran, setSobran] = useState(0);
+
+  // Cada tarjeta es un hijo directo y decide por sí misma si existe: se cuentan en el DOM, en el orden en que se ven,
+  // y se ocultan las que pasan del límite. El observador reacciona a que aparezcan o se cierren.
+  useLayoutEffect(() => {
+    const el = columna.current;
+    if (!el) return;
+    const aplicar = () => {
+      const tarjetas = Array.from(el.children).filter((hijo): hijo is HTMLElement => hijo instanceof HTMLElement && hijo.hasAttribute('data-aviso-flotante'));
+      const exceso = celular ? Math.max(0, tarjetas.length - TARJETAS_EN_CELULAR) : 0;
+      tarjetas.forEach((tarjeta, i) => {
+        tarjeta.style.display = celular && !desplegada && i >= TARJETAS_EN_CELULAR ? 'none' : '';
+      });
+      setSobran(exceso);
+      if (exceso === 0) setDesplegada(false);
+    };
+    aplicar();
+    const observador = new MutationObserver(aplicar);
+    observador.observe(el, { childList: true });
+    return () => observador.disconnect();
+  }, [celular, desplegada]);
+
+  return (
+    <div
+      ref={columna}
+      className="pointer-events-none absolute left-1/2 top-14 z-10 flex w-max max-w-[calc(100%-96px)] -translate-x-1/2 flex-col items-center gap-1.5 max-sm:max-w-[calc(100%-16px)]"
+      style={solape > 0 ? { left: `calc(50% - ${solape / 2}px)` } : undefined}
+    >
+      {children}
+      {sobran > 0 && (
+        <button
+          type="button"
+          aria-expanded={desplegada}
+          onClick={() => setDesplegada((v) => !v)}
+          className="pointer-events-auto order-0 min-h-7 rounded-full border border-neutral-200 bg-superficie px-3 text-body-sm font-medium text-primary-700 shadow-xs hover:bg-primary-50"
+        >
+          {desplegada ? 'Ver menos avisos' : `+${sobran} ${sobran === 1 ? 'aviso' : 'avisos'} más`}
+        </button>
+      )}
+    </div>
+  );
+};
 
 export const Pildora: React.FC<{ children: React.ReactNode }> = ({ children }) => <div className={CLASE_PILDORA}>{children}</div>;
 
@@ -29,7 +74,10 @@ export const Pildora: React.FC<{ children: React.ReactNode }> = ({ children }) =
 export const PildoraResaltado: React.FC<{ etiqueta: string; onQuitar: () => void; conEsc?: boolean }> = ({ etiqueta, onQuitar, conEsc = true }) => (
   <Pildora>
     {/* Lo provoca la persona al pulsar un total: no necesita el anunciador de los avisos que aparecen solos. */}
-    <span role="status">Resaltado: {etiqueta}</span>
+    {/* Las etiquetas pueden ser largas («3 envíos por salir de Intermedio 1 en las próximas 4 h · …»): se recortan con «…» y el título las completa. */}
+    <span role="status" title={`Resaltado: ${etiqueta}`} className="min-w-0 truncate">
+      Resaltado: {etiqueta}
+    </span>
     <BotonCerrar etiqueta="Quitar resaltado" titulo={conEsc ? 'Quitar (Esc)' : 'Quitar'} onClick={onQuitar} />
   </Pildora>
 );

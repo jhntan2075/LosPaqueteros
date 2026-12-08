@@ -119,8 +119,9 @@ export const ProveedorAvisos: React.FC<{ children: React.ReactNode }> = ({ child
   return (
     <ContextoAvisos.Provider value={mostrar}>
       {children}
+      {/* En celular el aviso sube sobre la barra de pestañas, que de otro modo queda tapada mientras dura. */}
       {createPortal(
-        <div className="pointer-events-none fixed bottom-11 left-1/2 z-50 w-max max-w-[calc(100vw-32px)] -translate-x-1/2">
+        <div className="pointer-events-none fixed bottom-11 max-sm:bottom-24 left-1/2 z-50 w-max max-w-[calc(100vw-32px)] -translate-x-1/2">
           {/* Dos regiones fijas: una confirmación se anuncia con calma; un error, de inmediato. */}
           <div role="status" aria-live="polite">
             {actual && !error && <Snackbar key={actual.id} aviso={actual} onCerrar={cerrar} />}

@@ -360,7 +360,7 @@ export const ListaAlmacenes: React.FC<ListaAlmacenesProps> = ({ resaltado, onRes
         </ul>
       </section>
 
-      <PieLista>Clic: ver en el mapa · números: qué unidades son · › abre el detalle</PieLista>
+      <PieLista>Clic: ver en el mapa · números: unidades · › detalle</PieLista>
     </div>
   );
 };

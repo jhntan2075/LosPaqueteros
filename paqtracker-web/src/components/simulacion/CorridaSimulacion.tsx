@@ -217,7 +217,7 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
                 </>
               }
             />
-            <ColumnaAvisos solape={solape}>
+            <ColumnaAvisos solape={solape} celular={celular}>
               {/* Terminada la corrida el servidor deja de difundir: la antigüedad del dato ya no indica un problema. */}
               {estado === 'EJECUCION' && <AvisoDatoAtrasado conectado={conectado} segundos={segundosActualizado} />}
               {/* El diagnóstico se puede cerrar para ver el mapa completo; este acceso lo reabre. */}
