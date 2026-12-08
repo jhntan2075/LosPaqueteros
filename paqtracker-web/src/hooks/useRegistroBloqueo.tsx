@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DialogoRegistrarBloqueo } from '../components/operacion/DialogoRegistrarBloqueo';
 import { useAvisos } from './useAvisos';
+import { useRaizDeVentanas } from './useRaizDeVentanas';
 
 /**
  * Registro de bloqueos del día a día reutilizable desde cualquier lista del panel. Devuelve cómo abrir el diálogo y
@@ -10,9 +11,10 @@ import { useAvisos } from './useAvisos';
 export function useRegistroBloqueo(): { abrir: () => void; dialogo: React.ReactNode } {
   const [abierto, setAbierto] = useState(false);
   const mostrarAviso = useAvisos();
+  const raiz = useRaizDeVentanas();
   return {
     abrir: () => setAbierto(true),
-    // En el body: dentro del panel flotante lo taparía el panel derecho.
+    // Fuera del panel (en el body, o en el módulo si está en pantalla completa): dentro del panel flotante lo taparía el panel derecho.
     dialogo:
       abierto &&
       createPortal(
@@ -28,7 +30,7 @@ export function useRegistroBloqueo(): { abrir: () => void; dialogo: React.ReactN
             mostrarAviso({ texto: `${bloqueos} · ${rutas}` });
           }}
         />,
-        document.body,
+        raiz,
       ),
   };
 }

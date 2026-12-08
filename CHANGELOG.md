@@ -4,6 +4,52 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Pestaña Almacenes: jerarquía más clara y contadores que despliegan sus unidades (web)
+
+- La tarjeta se lee en tres niveles: nombre con su semáforo (14 px), stock sobre capacidad en 13 px («640/1000 paq.») con
+  el porcentaje a la derecha, y los tres contadores. Desaparece el 18 px de las cifras de stock. El verde se calla: el
+  color de la cifra y el texto de estado solo aparecen en ámbar y rojo; la marca y la barra ya lo dicen. En la Central,
+  «Sin tope» deja de ser lo más grande de la tarjeta.
+- Los contadores (en camino, por salir en 4 h, entregados en 4 h) son botones con las mismas celdas que los totales de
+  Resumen (reposo, hover y «elegido» con borde azul y anillo de 1 px, esquinas completas); los que valen 0 se apagan y
+  no se pulsan. Pulsar uno despliega bajo la tarjeta las unidades que lo explican, ordenadas por hora, con la silueta de
+  su tipo (auto, moto o bicicleta), paquetes, envíos, destino y «en 15 min», y las resalta en el mapa con el mismo foco
+  y la misma píldora «Resaltado: …» de los totales (`FocoOperacion` con `tipo: 'envios'`; Esc lo quita). Una lista
+  desplegada a la vez; muestra hasta 4 unidades y «Ver las N unidades y M envíos» abre el detalle del almacén ya en esa
+  lista (`SeleccionPanel` de almacén con `vista`).
+- Línea «Próxima salida 14:35 · A-07 · en 15 min» en las tarjetas con una unidad por salir; es un atajo a esa lista.
+- La flecha `›` sigue siendo la columna de 28 px de Pedidos y Flota. `SiluetaUnidad` se comparte con el detalle del pedido.
+- No se muestra ninguna proyección de stock («quedarían N») porque la API no dice si el stock baja al salir la unidad.
+
+### Mapa a pantalla completa en Operación y en la corrida de Simulación (web)
+
+- Botón «Pantalla completa» junto a «Solo mapa», el mismo en los dos módulos (`BotonPantallaCompleta`); en Operación
+  también la tecla **P** (se desactiva con el resto de atajos de una tecla y figura en la ayuda). Esc o el mismo botón
+  salen. Se amplía el módulo con su panel y sus avisos; en Simulación, también la franja con pausa, velocidad y Detener,
+  y los relojes pasan de la barra superior (que no se ve) a una línea bajo la franja.
+- `usePantallaCompleta`: pantalla completa real del navegador sobre el contenedor del módulo, sincronizada con
+  `fullscreenchange`. Sin la API (iPhone) o si el navegador la rechaza, el módulo se amplía por CSS (`fixed inset-0`,
+  sobre la barra superior y bajo los diálogos); Esc lo cierra como a cualquier capa.
+- `useRaizDeVentanas`: lo que flota fuera del módulo no se ve en pantalla completa, así que los rangos del semáforo, el
+  registro de avería y de bloqueo, el reporte de cierre y el aviso con «Deshacer» se montan en el elemento ampliado
+  (o en `body` si no hay). Una prueba falla si aparece un `createPortal` nuevo hacia `document.body`.
+  El botón cambia de nombre al activarse («Salir de pantalla completa») y no lleva `aria-pressed`.
+
+### Barra lateral de Operación: nombres, un solo filtro, clic coherente y líneas delgadas (web)
+
+- Nombres: la pestaña «Estado» pasa a **Resumen** (con `LayoutDashboard`) y «Bitácora» a **Eventos** (`Activity`); el
+  botón de la barra superior que registra pedidos usa `PackagePlus` para no repetir el ícono de la lista. Los ids
+  internos no cambian.
+- Un solo componente de filtros (`ui/Filtros.tsx`): chips con ✓ y cantidad (se oculta con 0), segmentados, orden y
+  buscador a la misma altura (24 px; 36 px en celular) y un solo estilo de «seleccionado». Se quitan los accesos
+  rápidos duplicados de Pedidos y Flota: los chips ya traen la cantidad. Los radios de la búsqueda por tiempo dicen
+  «Hacia el destino» / «Desde el origen» y la frase se arma con la magnitud elegida.
+- Clic: en todas las listas, tocar la fila la resalta y la centra en el mapa; la flecha `›` abre el detalle. Un solo
+  pie de lista lo dice: «Clic: ver en el mapa · › abre el detalle».
+- Líneas de avance de 4 px (`BarraAvance`) en Flota, Almacenes y los detalles; antes había barras de 8 a 12 px.
+- Microcopy: «Volver a Resumen»; «Pausar» / «Reanudar · N nuevos» en Eventos; salida con acción cuando un filtro no
+  deja resultados; títulos con cifra («Stock de los almacenes · N/M paq.»).
+
 ### Avisos y snackbars: una forma por clase, cerrar unificado y mejor lectura (web)
 
 - Tres formas, una por clase de mensaje: el snackbar (evento), la tarjeta `Aviso flotante` (estado que pide

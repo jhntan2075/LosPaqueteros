@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 export type AccionAtajo =
   | 'alternarPanel'
   | 'alternarEnfoque'
+  | 'pantallaCompleta'
   | 'alternarLeyenda'
   | 'buscar'
   | 'ayuda'
@@ -19,6 +20,7 @@ export type AccionAtajo =
 const TECLAS: Record<string, AccionAtajo> = {
   ']': 'alternarPanel',
   f: 'alternarEnfoque',
+  p: 'pantallaCompleta',
   l: 'alternarLeyenda',
   '/': 'buscar',
   '?': 'ayuda',

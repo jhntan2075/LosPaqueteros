@@ -47,6 +47,8 @@ interface EncabezadoCorridaProps {
   onCambiarVelocidad?: (factor: number) => Promise<void>;
   /** Pausa la corrida en curso o reanuda la pausada; sin él no se muestra el botón. */
   onAlternarPausa?: () => Promise<void>;
+  /** La barra superior de la app no se ve (pantalla completa): los tiempos van en línea bajo la franja. */
+  relojesEnLinea?: boolean;
 }
 
 /** Preferencia del navegador: la franja de la corrida plegada. */
@@ -73,8 +75,10 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
   conectado = true,
   onCambiarVelocidad,
   onAlternarPausa,
+  relojesEnLinea = false,
 }) => {
-  const ranuraRelojes = useContext(ContextoRanuraRelojes);
+  const ranuraDeLaBarra = useContext(ContextoRanuraRelojes);
+  const ranuraRelojes = relojesEnLinea ? null : ranuraDeLaBarra;
   const [confirmandoDetener, setConfirmandoDetener] = useState(false);
   const [deteniendo, setDeteniendo] = useState(false);
   const [cambiandoVelocidad, setCambiandoVelocidad] = useState(false);

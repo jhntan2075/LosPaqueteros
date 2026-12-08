@@ -37,7 +37,7 @@ describe('PanelLateral en columna (Operación)', () => {
     const marcado = (nombre: string) => {
       const boton = screen.getByRole('button', { name: /^Filtrar lista/ });
       if (boton.getAttribute('aria-expanded') === 'false') fireEvent.click(boton);
-      return within(screen.getByRole('group', { name: 'Filtrar pedidos' })).getByRole('button', { name: nombre }).getAttribute('aria-pressed');
+      return within(screen.getByRole('group', { name: 'Filtrar pedidos' })).getByRole('button', { name: new RegExp(`^${nombre}`) }).getAttribute('aria-pressed');
     };
     expect(marcado('Todos')).toBe('true');
     cleanup();

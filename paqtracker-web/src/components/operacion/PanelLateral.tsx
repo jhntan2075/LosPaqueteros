@@ -12,10 +12,10 @@ import { destinoCargaAveriada, distanciaDesdeOrigen, fueraDelAlmacen, motivoResc
 import { BORDE_SEMAFORO, BORDE_STOCK, FONDO_SEMAFORO, FONDO_STOCK, TEXTO_SEMAFORO, TEXTO_STOCK, nivelDeOcupacion } from '../../lib/semaforo';
 import { turnoVigente } from '../../lib/turnos';
 import type { Coordenada } from '../../types/domain';
-import type { EstadoUnidad, PedidoOperacion, RescateUnidad, SeleccionPanel, UnidadOperacion } from '../../types/operacion';
+import type { EstadoUnidad, ListaEnvios, PedidoOperacion, RescateUnidad, SeleccionPanel, UnidadOperacion } from '../../types/operacion';
 import { TITULO_OPERACION, TITULO_PESTANA } from '../../hooks/useNavegacionPanel';
 import { buscarPedido, type FiltroPedidos, type SeleccionResaltable } from '../../lib/envios';
-import { Boton } from '../ui';
+import { BarraAvance, Boton } from '../ui';
 import { FilaFraccion } from './FilaFraccion';
 import { EnviosAlmacen, ListaAlmacenes } from './ListaAlmacenes';
 import { ListaPedidos } from './ListaPedidos';
@@ -431,9 +431,7 @@ const DetalleVehiculo: React.FC<
                     <span className="font-sans text-neutral-600">{NOMBRE_CARGA[nivel]}</span>
                   </div>
                 </div>
-                <div className="h-2 bg-neutral-200 rounded-full overflow-hidden">
-                  <div className={`h-full rounded-full ${FONDO_SEMAFORO[nivel]}`} style={{ width: `${Math.min(100, fraccion * 100)}%` }} />
-                </div>
+                <BarraAvance fraccion={fraccion} relleno={FONDO_SEMAFORO[nivel]} />
               </div>
             </div>
             <div className="py-1.5 border-b border-neutral-200 flex flex-col gap-0.5">
@@ -529,8 +527,9 @@ const DetalleVehiculo: React.FC<
 
 // --- Detalle de almacén --------------------------------------------------------------------------
 
-const DetalleAlmacen: React.FC<{ codigo: string } & PropsDetalle> = ({
+const DetalleAlmacen: React.FC<{ codigo: string; vista?: ListaEnvios } & PropsDetalle> = ({
   codigo,
+  vista,
   onSeleccionar,
   onCentrar,
   onCerrar,
@@ -582,9 +581,7 @@ const DetalleAlmacen: React.FC<{ codigo: string } & PropsDetalle> = ({
                   <span className="text-neutral-600">{NOMBRE_STOCK[nivel]}</span>
                 </div>
               </div>
-              <div className="h-2 bg-neutral-200 rounded-full overflow-hidden">
-                <div className={`h-full rounded-full ${FONDO_STOCK[nivel]}`} style={{ width: `${Math.min(100, fraccion * 100)}%` }} />
-              </div>
+              <BarraAvance fraccion={fraccion} relleno={FONDO_STOCK[nivel]} />
               {stockBajo && (
                 <p role="status" className="text-body-sm font-medium text-critical-700">
                   ! {alertaStockBajo()} · recarga a las 23:59
@@ -605,7 +602,7 @@ const DetalleAlmacen: React.FC<{ codigo: string } & PropsDetalle> = ({
           {!central && <Dato etiqueta="Recarga" valor="Automática a su capacidad (23:59)" />}
           <Dato etiqueta="Unidades en ruta desde aquí" valor={salieron.length} />
         </div>
-        <EnviosAlmacen almacen={almacen.id} onSeleccionar={onSeleccionar} />
+        <EnviosAlmacen almacen={almacen.id} vistaInicial={vista} onSeleccionar={onSeleccionar} />
         <section className="px-3 pt-2.5 pb-2 flex flex-col gap-1.5">
           <TituloSeccion derecha={salieron.length > 0 ? salieron.length : undefined}>Unidades que salieron de aquí</TituloSeccion>
           {salieron.length === 0 && <p className="text-body-sm text-neutral-600">Ninguna unidad en ruta salió de este almacén.</p>}
@@ -702,11 +699,11 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
         <button
           type="button"
           onClick={volverAEstado}
-          aria-label="Volver a Estado"
+          aria-label="Volver a Resumen"
           className="inline-flex min-h-7 max-sm:min-h-11 shrink-0 self-start items-center gap-0.5 px-3 font-sans text-body-sm font-medium text-primary-600 hover:underline"
         >
           <ChevronLeft className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>Estado</span>
+          <span>Resumen</span>
         </button>
       )}
       {!esDetalle && !enColumna && (
@@ -753,6 +750,7 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
         <DetalleAlmacen
           key={seleccion.codigo}
           codigo={seleccion.codigo}
+          vista={seleccion.vista}
           onSeleccionar={onSeleccionar}
           onCentrar={onCentrar}
           onCerrar={cerrarPropio}
@@ -796,7 +794,9 @@ export const PanelLateral: React.FC<PanelLateralProps> = ({
           onCentrar={alElegirFila}
         />
       )}
-      {seleccion.tipo === 'almacenes' && <ListaAlmacenes resaltado={resaltado} onResaltar={resaltar} onSeleccionar={onSeleccionar} onCentrar={alElegirFila} />}
+      {seleccion.tipo === 'almacenes' && (
+        <ListaAlmacenes resaltado={resaltado} onResaltar={resaltar} onSeleccionar={onSeleccionar} onCentrar={alElegirFila} foco={foco} onElegir={onElegir} />
+      )}
       {seleccion.tipo === 'bitacora' && <BitacoraEventos onSeleccionar={onSeleccionar} vista={vistaBitacora} />}
       {registro.dialogo}
     </aside>

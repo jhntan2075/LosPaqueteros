@@ -6,6 +6,7 @@ import { formatearMomento } from '../lib/formato';
 import { useAvisos } from './useAvisos';
 import { useAverias } from './useAverias';
 import { useDatosOperacion } from './useDatosOperacion';
+import { useRaizDeVentanas } from './useRaizDeVentanas';
 
 /** Abre el diálogo de registro de avería; con unidad, ya elegida. */
 export type AbrirRegistroAveria = (unidad?: string) => void;
@@ -22,6 +23,7 @@ export function useRegistroAveria(onRegistrada: (codigoUnidad: string) => void):
 } {
   const datos = useDatosOperacion();
   const mostrarAviso = useAvisos();
+  const raiz = useRaizDeVentanas();
   const { cancelar } = useAverias();
   const deshacerAveria = async (codigoUnidad: string) => {
     try {
@@ -37,7 +39,8 @@ export function useRegistroAveria(onRegistrada: (codigoUnidad: string) => void):
   return {
     abrir: abrirRegistro,
     deshacer: deshacerAveria,
-    // En el body: dentro del panel izquierdo (flotante, con su propio contexto de apilamiento) lo taparía el derecho.
+    // Fuera del panel (en el body, o en el módulo si está en pantalla completa): dentro del panel izquierdo
+    // (flotante, con su propio contexto de apilamiento) lo taparía el derecho.
     dialogo:
       registro &&
       createPortal(
@@ -54,7 +57,7 @@ export function useRegistroAveria(onRegistrada: (codigoUnidad: string) => void):
             });
           }}
         />,
-        document.body,
+        raiz,
       ),
   };
 }

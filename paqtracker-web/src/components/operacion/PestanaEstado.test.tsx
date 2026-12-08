@@ -28,8 +28,8 @@ describe('Estado · totales', () => {
     const titulos = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent!);
     const posicion = (patron: RegExp) => titulos.findIndex((t) => patron.test(t));
     expect(titulos[0]).toBe('Averías activas');
-    expect(posicion(/^\d+ pedidos activos$/)).toBeGreaterThan(0);
-    expect(posicion(/^\d+ unidades$/)).toBe(posicion(/^\d+ pedidos activos$/) + 1);
+    expect(posicion(/^Pedidos activos · \d+$/)).toBeGreaterThan(0);
+    expect(posicion(/^Unidades · \d+$/)).toBe(posicion(/^Pedidos activos · \d+$/) + 1);
     expect(document.body.textContent).toContain('a tiempo');
   });
 
@@ -61,9 +61,9 @@ describe('Estado · totales', () => {
     expect(total('Refrigerio')).toBeTruthy();
   });
 
-  it('sin entregas el cumplimiento dice —', () => {
+  it('sin entregas el cumplimiento dice que aún no hay cierres', () => {
     montar(null, con({ pedidosEntregadosATiempo: 0, pedidosEntregadosConRetraso: 0, porcentajeCumplimiento: 100 }));
-    expect(document.body.textContent).toContain('Cumplimiento —');
+    expect(document.body.textContent).toContain('Cumplimiento: aún sin entregas cerradas');
     expect(document.body.textContent).not.toContain('100,0 %');
   });
 

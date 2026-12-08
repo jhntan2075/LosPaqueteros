@@ -87,7 +87,7 @@ describe('BitacoraEventos (opción A+B)', () => {
     montar();
     const filtros = within(screen.getByRole('group', { name: 'Filtrar eventos' }));
     expect(filtros.getByRole('button', { name: 'Todos (3)' })).toBeTruthy();
-    expect(filtros.getByRole('button', { name: 'Operación (0)' })).toBeTruthy();
+    expect(filtros.getByRole('button', { name: 'Operación' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
     expect(within(screen.getByRole('list', { name: 'Eventos' })).getAllByRole('listitem')).toHaveLength(4);
@@ -121,13 +121,18 @@ describe('BitacoraEventos (opción A+B)', () => {
     fireEvent.change(screen.getByLabelText('Buscar en eventos'), { target: { value: 'inexistente' } });
     expect(screen.getByText('Ningún evento coincide con la búsqueda.')).toBeTruthy();
     expect(exportar.disabled).toBe(true);
+
+    // Sin resultados hay salida: un botón quita el filtro y la búsqueda de una vez.
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar filtro y búsqueda' }));
+    expect((screen.getByLabelText('Buscar en eventos') as HTMLInputElement).value).toBe('');
+    expect(exportar.disabled).toBe(false);
   });
 
   it('permite pausar y reanudar la lista sin perder los eventos congelados', () => {
     montar();
-    const botonPausa = screen.getByRole('button', { name: 'Pausar lista' });
+    const botonPausa = screen.getByRole('button', { name: 'Pausar' });
     fireEvent.click(botonPausa);
-    expect(screen.getByRole('button', { name: 'Reanudar lista' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: /^Reanudar · 0 nuevos$/ }).getAttribute('aria-pressed')).toBe('true');
     expect(document.body.textContent).toContain('· en pausa');
   });
 });

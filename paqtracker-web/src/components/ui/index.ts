@@ -11,3 +11,14 @@ export { Aviso, type TonoAviso } from './Aviso';
 export { BotonCerrar, type TonoBotonCerrar } from './BotonCerrar';
 export { EstadoVacio } from './EstadoVacio';
 export { Pestanas, type OpcionPestana } from './Pestanas';
+export {
+  ALTURA_CONTROL,
+  BarraAvance,
+  CLASE_BOTON_COMPACTO,
+  CLASE_BUSCADOR,
+  CLASE_SELECTOR_COMPACTO,
+  ChipFiltro,
+  GrupoSegmentado,
+  OpcionSegmentada,
+  OrdenarPor,
+} from './Filtros';

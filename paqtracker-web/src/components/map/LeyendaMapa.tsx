@@ -11,6 +11,7 @@ import {
   nombreAveria,
 } from '../../config/glosario';
 import { useHayRangosPropios, useRangosSemaforo } from '../../hooks/useRangosSemaforo';
+import { useRaizDeVentanas } from '../../hooks/useRaizDeVentanas';
 import { NIVELES_CARGA, type NivelCarga } from '../../lib/semaforo';
 import { CAPAS, type Capa } from './capas';
 import { Boton } from '../ui';
@@ -78,6 +79,7 @@ interface LeyendaMapaProps {
 
 export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCambiarCapa }) => {
   const [configurando, setConfigurando] = useState(false);
+  const raiz = useRaizDeVentanas();
   // Suscrita a los rangos: al guardarlos, la tabla de abajo muestra los nuevos sin esperar a la raíz.
   useRangosSemaforo();
   // En una simulación rigen sus rangos propios, fijados al crearla: cambiar los globales no la alteraría.
@@ -235,8 +237,8 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
         </Boton>
       )}
     </div>
-    {/* En un portal: la leyenda tiene scroll propio y el diálogo debe cubrir toda la pantalla. */}
-    {configurando && createPortal(<DialogoRangosSemaforo onCerrar={() => setConfigurando(false)} />, document.body)}
+    {/* En un portal: la leyenda tiene scroll propio y el diálogo debe cubrir toda la pantalla (o el módulo ampliado). */}
+    {configurando && createPortal(<DialogoRangosSemaforo onCerrar={() => setConfigurando(false)} />, raiz)}
   </section>
   );
 };

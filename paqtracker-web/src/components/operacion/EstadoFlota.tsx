@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronRight, X } from 'lucide-react';
+import { ChevronRight, Search, X } from 'lucide-react';
 import { UNIDADES, type TipoUnidad } from '../../config/dominio';
 import { ESTADO_UNIDAD, NOMBRE_CARGA, RANGO_OCUPACION, SITUACION_UNIDAD } from '../../config/glosario';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
@@ -31,7 +31,8 @@ import type { Coordenada } from '../../types/domain';
 import type { EstadoUnidad, SeleccionPanel, UnidadOperacion } from '../../types/operacion';
 import { iconoDeCarga, iconoDeUnidad } from '../map/iconosVehiculo';
 import { MarcaSemaforo } from '../map/simbolos';
-import { FilaConBarra, TituloSeccion } from './comunes';
+import { BarraAvance, CLASE_BUSCADOR, ChipFiltro, OrdenarPor } from '../ui';
+import { FilaConBarra, PieLista, TituloSeccion } from './comunes';
 import { FiltrosPlegables } from './FiltrosPlegables';
 
 // OP-07 · Estado de la flota (Figma 1:5813). Implementado sobre la captura del frame: el contexto de
@@ -263,43 +264,27 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
   };
 
   const ordenar = (
-    <div className="flex items-center gap-1">
-      <label htmlFor="orden-unidades" className="sr-only">
-        Ordenar por
-      </label>
-      <span aria-hidden="true" className="font-sans text-body-sm text-neutral-600 whitespace-nowrap">
-        Ordenar
-      </span>
-      <select
-        id="orden-unidades"
-        value={orden}
-        onChange={(e) => cambiarOrden(e.target.value as CriterioOrden)}
-        className="h-7 px-1.5 rounded-control border border-neutral-300 bg-superficie text-body-sm text-neutral-900 focus:border-primary-600 focus:outline-none"
-      >
-        {CRITERIOS_ORDEN.map(({ valor, etiqueta }) => (
-          <option key={valor} value={valor}>
-            {etiqueta}
-          </option>
-        ))}
-      </select>
-      <button
-        type="button"
-        onClick={() => setSentido(sentido === 'ASC' ? 'DESC' : 'ASC')}
-        aria-label={sentido === 'ASC' ? 'Orden ascendente; cambiar a descendente' : 'Orden descendente; cambiar a ascendente'}
-        title={sentido === 'ASC' ? 'Menor a mayor (cambiar)' : 'Mayor a menor (cambiar)'}
-        className="flex h-7 w-7 items-center justify-center rounded-control border border-neutral-300 bg-superficie text-neutral-700 hover:bg-neutral-50 hover:text-neutral-900"
-      >
-        {sentido === 'ASC' ? <ArrowUpNarrowWide className="size-3.5" aria-hidden="true" /> : <ArrowDownWideNarrow className="size-3.5" aria-hidden="true" />}
-      </button>
-    </div>
+    <OrdenarPor
+      id="orden-unidades"
+      valor={orden}
+      opciones={CRITERIOS_ORDEN}
+      onCambiar={cambiarOrden}
+      descendente={sentido === 'DESC'}
+      onAlternarSentido={() => setSentido(sentido === 'ASC' ? 'DESC' : 'ASC')}
+    />
   );
 
+  // El texto sigue lo que se mide: llegar en cierto tiempo, o faltar cierta distancia; haber salido hace poco, o recorrido poco.
+  const FRASE_BUSQUEDA: Record<ReferenciaTiempo, Record<MagnitudBusqueda, string>> = {
+    LLEGADA: { MIN: 'Llegan en menos de', KM: 'Les faltan menos de' },
+    SALIDA: { MIN: 'Salieron hace menos de', KM: 'Recorrieron menos de' },
+  };
   const busquedaDeUnidades = (
     <fieldset className="flex flex-col gap-1.5 rounded-control border border-neutral-200 bg-neutral-50/70 p-2 text-body-sm">
       <legend className="sr-only">Buscar por tiempo o distancia del tramo en curso</legend>
       <div className="flex flex-wrap items-center gap-1.5">
         <label htmlFor="minutos-unidades" className="font-sans text-neutral-600 whitespace-nowrap">
-          Tramo ≤
+          {FRASE_BUSQUEDA[referencia][magnitud]}
         </label>
         <input
           id="minutos-unidades"
@@ -311,9 +296,9 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
           onChange={(e) => setMinutos(e.target.value)}
           step={magnitud === 'KM' ? 'any' : 1}
           aria-label={magnitud === 'KM' ? 'Kilómetros como máximo' : 'Minutos como máximo'}
-          className="h-7 w-16 px-1.5 rounded-control border border-neutral-300 bg-superficie tabular-nums text-body-sm text-neutral-900 focus:border-primary-600 focus:outline-none"
+          className="h-6 max-sm:h-9 w-16 px-1.5 rounded-control border border-neutral-300 bg-superficie tabular-nums text-body-sm text-neutral-900 focus:border-primary-600 focus:outline-none"
         />
-        <div role="radiogroup" aria-label="Magnitud de la búsqueda" className="flex rounded-control border border-neutral-300 bg-superficie overflow-hidden">
+        <div role="radiogroup" aria-label="Magnitud de la búsqueda" className="inline-flex overflow-hidden rounded-control border border-neutral-300 bg-superficie">
           {(
             [
               ['MIN', 'min'],
@@ -327,9 +312,10 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
               aria-checked={magnitud === valor}
               aria-label={valor === 'MIN' ? 'Minutos' : 'Kilómetros'}
               onClick={() => setMagnitud(valor)}
-              className={`h-6 px-2 text-body-sm font-sans ${
-                magnitud === valor ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie text-neutral-600 hover:bg-neutral-50'
-              }`}
+              className={cn(
+                'h-6 max-sm:h-9 border-l border-neutral-300 px-2 font-sans text-body-sm first:border-l-0',
+                magnitud === valor ? 'bg-primary-50 font-semibold text-primary-700' : 'bg-superficie text-neutral-600 hover:bg-neutral-50',
+              )}
             >
               {etiqueta}
             </button>
@@ -341,11 +327,11 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
           </button>
         )}
       </div>
-      <div role="radiogroup" aria-label="Referencia de tiempo" className="grid grid-cols-2 rounded-control border border-neutral-300 bg-superficie overflow-hidden">
+      <div role="radiogroup" aria-label="Referencia de tiempo" className="grid grid-cols-2 overflow-hidden rounded-control border border-neutral-300 bg-superficie">
         {(
           [
-            ['LLEGADA', 'Llegada al destino'],
-            ['SALIDA', 'Salida del origen'],
+            ['LLEGADA', 'Hacia el destino'],
+            ['SALIDA', 'Desde el origen'],
           ] as const
         ).map(([valor, etiqueta]) => (
           <button
@@ -354,9 +340,10 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
             role="radio"
             aria-checked={referencia === valor}
             onClick={() => setReferencia(valor)}
-            className={`h-7 px-2 text-body-sm font-sans truncate ${
-              referencia === valor ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie text-neutral-600 hover:bg-neutral-50'
-            }`}
+            className={cn(
+              'h-6 max-sm:h-9 border-l border-neutral-300 px-2 font-sans text-body-sm truncate first:border-l-0',
+              referencia === valor ? 'bg-primary-50 font-semibold text-primary-700' : 'bg-superficie text-neutral-600 hover:bg-neutral-50',
+            )}
           >
             {etiqueta}
           </button>
@@ -369,17 +356,9 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
     <div className="flex flex-wrap items-center gap-1 text-body-sm" role="group" aria-label="Distancia al destino">
       <span className="font-sans text-neutral-600 mr-0.5">Al destino:</span>
       {RANGOS_KM.map(({ id, etiqueta }) => (
-        <button
-          key={id}
-          type="button"
-          aria-pressed={rangosKm.has(id)}
-          onClick={() => alternarRangoKm(id)}
-          className={`px-2 py-0.5 rounded-control text-body-sm font-sans tabular-nums ${
-            rangosKm.has(id) ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie border border-neutral-200 text-neutral-600 hover:border-neutral-300'
-          }`}
-        >
+        <ChipFiltro key={id} seleccionado={rangosKm.has(id)} onClick={() => alternarRangoKm(id)}>
           {etiqueta}
-        </button>
+        </ChipFiltro>
       ))}
       {rangosKm.size > 0 && (
         <button type="button" onClick={() => cambiarRangosKm(new Set())} className="text-body-sm text-primary-700 hover:underline">
@@ -392,24 +371,12 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
   const estadosDeUnidades = (
     <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar unidades">
       {FILTROS_UNIDAD.map(({ valor, etiqueta }) => (
-        <button
-          key={valor}
-          type="button"
-          aria-pressed={!soloLlenas && filtro === valor}
-          onClick={() => elegirFiltro(valor)}
-          className={`px-2 py-1 rounded-control text-body-sm font-sans ${
-            !soloLlenas && filtro === valor ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie border border-neutral-200 text-neutral-600 hover:border-neutral-300'
-          }`}
-        >
+        <ChipFiltro key={valor} seleccionado={!soloLlenas && filtro === valor} onClick={() => elegirFiltro(valor)}>
           {etiqueta}
-        </button>
+        </ChipFiltro>
       ))}
     </div>
   );
-
-  const hayAccesosRapidos =
-    compacta &&
-    (flota.enRuta > 0 || flota.disponibles > 0 || flota.llenas.length > 0 || flota.enRefrigerio.length > 0 || flota.enMantenimiento.length > 0);
 
   return (
     <div className="flex flex-1 min-h-0 flex-col">
@@ -421,7 +388,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
               Estado de la flota · {flota.total} unidades
             </TituloSeccion>
             <div
-              className="flex gap-0.5 h-3 w-full"
+              className="flex gap-0.5 h-1 w-full"
               role="img"
               aria-label={visibles.map((s) => `${s.valor} ${s.etiqueta}`).join(', ')}
             >
@@ -467,103 +434,24 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
                     {cargaABordo === null ? 'sin unidades fuera' : `carga ${carga}/${capacidad} · ${Math.round(cargaABordo * 100)} %`}
                   </span>
                 </div>
-                <div
-                  className="h-2 bg-neutral-200 rounded-full overflow-hidden"
-                  role="meter"
-                  aria-label={`Carga a bordo de ${ETIQUETA[tipo].toLowerCase()}`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={cargaABordo === null ? 0 : Math.round(cargaABordo * 100)}
-                >
-                  {nivel && (
-                    <div className={`h-full rounded-full ${FONDO_SEMAFORO[nivel]}`} style={{ width: `${Math.min(100, (cargaABordo ?? 0) * 100)}%` }} />
-                  )}
-                </div>
+                <BarraAvance
+                  fraccion={nivel ? (cargaABordo ?? 0) : 0}
+                  relleno={nivel ? FONDO_SEMAFORO[nivel] : ''}
+                  etiqueta={`Carga a bordo de ${ETIQUETA[tipo].toLowerCase()}`}
+                />
               </div>
             );
           })}
-          <p className="text-body-sm text-neutral-600">
-            Carga: {NIVELES_CARGA.map((n) => `${NOMBRE_CARGA[n].toLowerCase()} ${RANGO_OCUPACION[n]}`).join(' · ')}
-          </p>
-          {hayAccesosRapidos && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5" role="group" aria-label="Accesos rápidos de flota">
-              {flota.enRuta > 0 && (
-                <button
-                  type="button"
-                  aria-pressed={!soloLlenas && filtro === 'EN_RUTA'}
-                  onClick={() => alternarFiltroRapido('EN_RUTA')}
-                  className={cn(
-                    'inline-flex h-7 items-center rounded-full border px-2.5 text-body-sm tabular-nums transition',
-                    !soloLlenas && filtro === 'EN_RUTA'
-                      ? 'border-primary-600 bg-primary-50 font-medium text-primary-700'
-                      : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-neutral-300',
-                  )}
-                >
-                  {flota.enRuta} en ruta
-                </button>
-              )}
-              {flota.disponibles > 0 && (
-                <button
-                  type="button"
-                  aria-pressed={!soloLlenas && filtro === 'DISPONIBLE'}
-                  onClick={() => alternarFiltroRapido('DISPONIBLE')}
-                  className={cn(
-                    'inline-flex h-7 items-center rounded-full border px-2.5 text-body-sm tabular-nums transition',
-                    !soloLlenas && filtro === 'DISPONIBLE'
-                      ? 'border-primary-600 bg-primary-50 font-medium text-primary-700'
-                      : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-neutral-300',
-                  )}
-                >
-                  {flota.disponibles} {flota.disponibles === 1 ? 'disponible' : 'disponibles'}
-                </button>
-              )}
-              {flota.llenas.length > 0 && (
-                <button
-                  type="button"
-                  aria-pressed={soloLlenas}
-                  onClick={alternarLlenas}
-                  className={cn(
-                    'inline-flex h-7 items-center rounded-full border px-2.5 text-body-sm tabular-nums transition',
-                    soloLlenas
-                      ? 'border-warn-500 bg-warn-50 font-medium text-warn-700'
-                      : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-warn-500/50',
-                  )}
-                >
-                  {flota.llenas.length} al 100 %
-                </button>
-              )}
-              {flota.enRefrigerio.length > 0 && (
-                <button
-                  type="button"
-                  aria-pressed={!soloLlenas && filtro === 'EN_REFRIGERIO'}
-                  onClick={() => alternarFiltroRapido('EN_REFRIGERIO')}
-                  className={cn(
-                    'inline-flex h-7 items-center rounded-full border px-2.5 text-body-sm tabular-nums transition',
-                    !soloLlenas && filtro === 'EN_REFRIGERIO'
-                      ? 'border-primary-600 bg-primary-50 font-medium text-primary-700'
-                      : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-neutral-300',
-                  )}
-                >
-                  {flota.enRefrigerio.length} en refrigerio
-                </button>
-              )}
-              {flota.enMantenimiento.length > 0 && (
-                <button
-                  type="button"
-                  aria-pressed={!soloLlenas && filtro === 'EN_MANTENIMIENTO'}
-                  onClick={() => alternarFiltroRapido('EN_MANTENIMIENTO')}
-                  className={cn(
-                    'inline-flex h-7 items-center rounded-full border px-2.5 text-body-sm tabular-nums transition',
-                    !soloLlenas && filtro === 'EN_MANTENIMIENTO'
-                      ? 'border-warn-500 bg-warn-50 font-medium text-warn-700'
-                      : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-warn-500/50',
-                  )}
-                >
-                  {flota.enMantenimiento.length} en mantenimiento
-                </button>
-              )}
-            </div>
-          )}
+          {/* Cada rango es un bloque con su marca: una frase corrida se partía dejando el «%» solo en la línea siguiente. */}
+          <ul aria-label="Rangos de carga" className="flex flex-wrap gap-x-3 gap-y-0.5 text-body-sm text-neutral-600">
+            <li className="text-neutral-600">Carga:</li>
+            {NIVELES_CARGA.map((n) => (
+              <li key={n} className="inline-flex items-center gap-1 whitespace-nowrap">
+                <MarcaSemaforo nivel={n} />
+                {NOMBRE_CARGA[n].toLowerCase()} {RANGO_OCUPACION[n]}
+              </li>
+            ))}
+          </ul>
         </section>
 
         {/* En el panel compacto solo queda lo que no está en Estado: unidades llenas, en refrigerio y en mantenimiento. */}
@@ -592,13 +480,14 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
           <div className="sticky top-0 z-10 border-b border-neutral-200 bg-superficie px-3 pt-2.5 pb-2 flex flex-col gap-2">
             <TituloSeccion derecha={`${unidadesFiltradas.length} de ${flota.total}`}>Todas las unidades</TituloSeccion>
             <div className="relative flex items-center">
+              <Search className="pointer-events-none absolute left-2 size-3.5 text-neutral-600" aria-hidden="true" />
               <input
                 type="search"
                 value={termino}
                 onChange={(e) => setTermino(e.target.value)}
                 placeholder="Buscar unidad por código o tipo (ej. A-01, moto)"
                 aria-label="Buscar unidad"
-                className="h-8 w-full rounded-control border border-neutral-300 bg-superficie px-2.5 pr-7 text-body-sm text-neutral-900 placeholder-neutral-400 focus:border-primary-600 focus:outline-none focus:ring-1 focus:ring-primary-600"
+                className={`${CLASE_BUSCADOR} pl-7`}
               />
               {termino !== '' && (
                 <button
@@ -656,9 +545,9 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
                 const seleccionada = unidadResaltada === u.codigo;
                 const entregando = u.estado === 'EN_RUTA' && u.situacion === 'ENTREGANDO';
                 const objeto: SeleccionResaltable = { tipo: 'vehiculo', codigo: u.codigo };
-                // Primer clic: la marca en la lista y en el mapa, y la centra; con la fila ya marcada, abre su detalle.
+                // Clic: la marca en la lista y en el mapa, y la centra. El detalle se abre con la flecha de la fila.
                 const elegir = () => {
-                  if (!onResaltar || seleccionada) {
+                  if (!onResaltar) {
                     onSeleccionar(objeto);
                     return;
                   }
@@ -759,9 +648,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
         </section>
       </div>
 
-      <div className="shrink-0 border-t border-neutral-200 bg-superficie px-3 py-1.5">
-        <p className="text-body-sm text-neutral-600">Clic: ubica en el mapa · 2.º clic o flecha: detalle</p>
-      </div>
+      <PieLista />
     </div>
   );
 };

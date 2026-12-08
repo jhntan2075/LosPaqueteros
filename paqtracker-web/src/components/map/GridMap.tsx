@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useImperativeHandle, forwardRef, useMemo, useContext } from 'react';
-import { ZoomIn, ZoomOut, Maximize2, MapIcon, ListFilter, X } from 'lucide-react';
+import { ZoomIn, ZoomOut, Grid3x3, MapIcon, ListFilter, X } from 'lucide-react';
 import { ALMACENES, MALLA_ALTO_KM, MALLA_ANCHO_KM, TIPOS_UNIDAD, UNIDADES, type IdAlmacen } from '../../config/dominio';
 import { alertaStockBajo, NOMBRE_CARGA, NOMBRE_STOCK, NOMBRE_HOLGURA, SITUACION_UNIDAD, nombreAveria } from '../../config/glosario';
 import { useCerrarConEscape } from '../../hooks/useCerrarConEscape';
@@ -811,7 +811,8 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           title="Ver la malla completa (0)"
           aria-label="Ver la malla completa"
         >
-          <Maximize2 aria-hidden="true" className="size-3.5" />
+          {/* La rejilla dice "la malla completa"; las esquinas y las flechas son de "Solo mapa" y de "Pantalla completa". */}
+          <Grid3x3 aria-hidden="true" className="size-3.5" />
         </button>
         <span className="text-body-sm tabular-nums text-center text-neutral-600 font-semibold block">
           {vista ? Math.round((vista.escala / escalaBase) * 100) : 100}%

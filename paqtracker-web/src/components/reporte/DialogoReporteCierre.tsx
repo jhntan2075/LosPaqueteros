@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useCerrarConEscape } from '../../hooks/useCerrarConEscape';
 import { useFocoAtrapado } from '../../hooks/useFocoAtrapado';
+import { useRaizDeVentanas } from '../../hooks/useRaizDeVentanas';
 import { formatearFechaLarga } from '../../lib/formato';
 import { Boton } from '../ui';
 import { ReportePlanificacion } from './ReportePlanificacion';
@@ -20,6 +21,7 @@ interface DialogoReporteCierreProps {
 
 export const DialogoReporteCierre: React.FC<DialogoReporteCierreProps> = ({ ejecucionId, diaADia, reloj, onCerrar }) => {
   const dialogo = useRef<HTMLDivElement>(null);
+  const raiz = useRaizDeVentanas();
   useFocoAtrapado(dialogo);
   useCerrarConEscape(true, onCerrar);
   return createPortal(
@@ -49,6 +51,6 @@ export const DialogoReporteCierre: React.FC<DialogoReporteCierreProps> = ({ ejec
         </div>
       </div>
     </div>,
-    document.body,
+    raiz,
   );
 };

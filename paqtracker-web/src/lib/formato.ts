@@ -48,6 +48,12 @@ export const formatearDuracion = (minutos: number) => {
   return horas === 0 ? `${resto} min` : `${horas} h ${dosDigitos(resto)} min`;
 };
 
+/** "en 35 min" / "hace 2 h 10 min" de una fecha respecto de la referencia (el reloj simulado). */
+export const formatearRelativo = (fecha: Date, referencia: Date) => {
+  const minutos = Math.round((fecha.getTime() - referencia.getTime()) / 60_000);
+  return minutos >= 0 ? `en ${formatearDuracion(minutos)}` : `hace ${formatearDuracion(-minutos)}`;
+};
+
 /** Holgura en "HH:MM", con signo negativo si ya venció: 56 → "00:56", -36 → "-00:36". */
 export const formatearHolgura = (minutos: number) => {
   const absoluto = Math.abs(Math.round(minutos));

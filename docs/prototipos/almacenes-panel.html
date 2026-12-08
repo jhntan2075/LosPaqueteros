@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaqTracker · Pestaña Almacenes: proporción, jerarquía e interacción</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Prototipo desechable con datos de muestra. Colores y escala tipográfica de tailwind.config.js:
+     caption 11 · body-sm 12 · body 13 · title-sm 14 · title 18 · kpi 22. Semáforo de stock de lib/semaforo.ts. */
+  :root {
+    --n50:#F8F9FA; --n100:#F1F3F5; --n200:#E2E5E9; --n300:#AEB8CB; --n400:#8190AA; --n500:#5F6F8C; --n600:#465572; --n700:#2F3C57; --n900:#0D152E;
+    --p50:#EEF3FF; --p100:#DCE6FF; --p600:#1B4DD9; --p700:#153CB0;
+    --verde:#15803D; --ambar:#C77700; --ambar-t:#A16207; --rojo:#B91C1C; --rojo50:#FDECEF; --crit:#C81E3A;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font:13px/20px "Fira Sans",system-ui,sans-serif; color:var(--n900); background:#CBD2DE; }
+  button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; text-align:inherit; }
+  button:focus-visible, [tabindex]:focus-visible { outline:2px solid var(--p600); outline-offset:2px; }
+  svg { flex:none; }
+  .tab { font-variant-numeric:tabular-nums; }
+
+  /* ---------- Control del prototipo ---------- */
+  .control { background:var(--n900); color:#fff; padding:8px 16px; display:flex; flex-wrap:wrap; gap:8px 28px; align-items:center; font-size:12px; position:sticky; top:0; z-index:20; }
+  .grupo { display:flex; align-items:center; gap:8px; }
+  .grupo > span { color:var(--n300); }
+  .seg { display:flex; border:1px solid var(--n600); border-radius:6px; overflow:hidden; }
+  .seg button { padding:3px 12px; }
+  .seg button[aria-pressed="true"] { background:var(--p600); font-weight:600; }
+
+  .pagina { display:grid; grid-template-columns:376px minmax(420px,1fr); gap:20px; padding:20px; max-width:1260px; margin:0 auto; align-items:start; }
+  @media (max-width:900px) { .pagina { grid-template-columns:1fr; } }
+
+  /* ---------- Panel (réplica del panel lateral, 360 px) ---------- */
+  .panel { width:360px; height:min(86vh,820px); background:#fff; border:1px solid var(--n200); border-radius:10px; box-shadow:0 8px 24px rgb(13 21 46 / .16); display:flex; flex-direction:column; overflow:hidden; position:relative; }
+  .barra { display:flex; border-bottom:1px solid var(--n200); flex:none; }
+  .barra button { flex:1; display:flex; flex-direction:column; align-items:center; gap:1px; padding:6px 0 5px; font-size:11px; line-height:14px; color:var(--n600); border-bottom:2px solid transparent; }
+  .barra b { font-size:12px; font-weight:600; }
+  .barra .on { color:var(--p700); border-bottom-color:var(--p600); background:var(--p50); }
+  .cab { flex:none; padding:10px 12px 8px; border-bottom:1px solid var(--n200); display:flex; flex-direction:column; gap:2px; }
+  .cab .t { display:flex; align-items:baseline; gap:8px; }
+  .cab h2 { font-size:11px; line-height:16px; letter-spacing:.06em; text-transform:uppercase; font-weight:600; color:var(--n600); }
+  .cab .der { margin-left:auto; font-size:12px; color:var(--n600); white-space:nowrap; }
+  .cab p { font-size:12px; line-height:16px; color:var(--n600); }
+  .lista { flex:1; min-height:0; overflow-y:auto; padding:10px 12px; display:flex; flex-direction:column; gap:8px; }
+  .pie { flex:none; border-top:1px solid var(--n200); padding:6px 12px; font-size:12px; line-height:16px; color:var(--n600); }
+  .aviso-proto { position:absolute; left:12px; right:12px; bottom:36px; background:var(--n900); color:#fff; border-radius:8px; padding:8px 12px; font-size:12px; line-height:16px; box-shadow:0 8px 24px rgb(13 21 46 / .3); }
+
+  /* ---------- Tarjeta de almacén: base común ---------- */
+  .tarj { border:1px solid var(--n200); border-radius:6px; background:#fff; display:flex; align-items:stretch; transition:border-color .12s, background-color .12s; }
+  .tarj.sel { border-color:var(--p600); background:var(--p50); box-shadow:inset 0 0 0 1px var(--p600); }
+  .tarj.baja { border-color:rgb(185 28 28 / .4); background:var(--rojo50); }
+  .cuerpo { flex:1; min-width:0; display:flex; flex-direction:column; text-align:left; }
+  .cuerpo.pulsable { cursor:pointer; border-radius:6px 0 0 6px; }
+  .cuerpo.pulsable:hover { background:rgb(248 249 250 / .7); }
+  .flecha { width:28px; display:flex; align-items:center; justify-content:center; color:var(--n600); border-radius:0 6px 6px 0; }
+  .flecha:hover { background:var(--n100); color:var(--n900); }
+  .barra4 { position:relative; height:4px; border-radius:2px; background:var(--n200); overflow:hidden; }
+  .barra4 i { position:absolute; left:0; top:0; bottom:0; border-radius:2px 0 0 2px; }
+  .barra4 u { position:absolute; top:0; bottom:0; background:repeating-linear-gradient(135deg, rgb(255 255 255 / .85) 0 2px, transparent 2px 4px); }
+  .nombre { display:flex; align-items:center; gap:8px; }
+
+  /* ---------- ANTES (réplica de la captura) ---------- */
+  .antes .tarj .cuerpo { padding:10px 12px; gap:8px; font-size:12px; line-height:16px; }
+  .antes .nom { font-weight:600; }
+  .antes .grande { font-size:18px; line-height:24px; font-weight:600; }
+  .antes .cont { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding-top:2px; }
+  .antes .cont span { display:flex; flex-direction:column; gap:2px; border:1px solid var(--n200); background:var(--n50); border-radius:6px; padding:6px 8px; min-width:0; }
+  .antes .cont b { font-size:18px; line-height:20px; font-weight:600; }
+  .antes .cont small { font-size:12px; line-height:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--n700); font-weight:500; }
+  .antes .cont .cero b, .antes .cont .cero small { color:var(--n600); }
+
+  /* ---------- DESPUÉS · A: tarjeta compacta que se despliega ---------- */
+  .A .tarj .cuerpo { padding:8px 12px 8px; gap:6px; }
+  .A .nom { font-size:14px; line-height:20px; font-weight:600; }
+  .A .xy { font-size:12px; color:var(--n600); }
+  .A .stock { display:flex; align-items:baseline; gap:6px; font-size:13px; line-height:18px; }
+  .A .stock b { font-weight:600; }
+  .A .stock .cap { color:var(--n600); font-size:12px; }
+  .A .stock .pct { margin-left:auto; font-size:12px; color:var(--n600); }
+  .A .estado { font-size:12px; font-weight:600; }
+  .A .tarj { flex-direction:column; align-items:stretch; }
+  .A .fila-a { display:flex; align-items:stretch; }
+  .A .cuerpo-a { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .A .tarj.abierta .flecha { border-radius:0 6px 0 0; }
+  .A .sel-a { display:flex; flex-direction:column; gap:6px; padding:10px 4px 0 12px; text-align:left; width:100%; border-radius:6px 0 0 0; cursor:pointer; }
+  .A .sel-a:hover { background:rgb(248 249 250 / .7); }
+  .A .resto-a { padding:8px 4px 10px 12px; display:flex; flex-direction:column; gap:6px; }
+  /* Contadores: las mismas celdas de los totales de Resumen (TotalesEstado.tsx): cajas sueltas, gap 6 px,
+     reposo neutral-200 / neutral-50, hover con borde azul, elegido = borde azul + anillo de 1 px + azul 50. */
+  .seg3 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.12fr) minmax(0,1.3fr); gap:6px; }
+  .cel { position:relative; display:flex; flex-direction:column; padding:4px 6px 5px 8px; min-width:0; text-align:left; border:1px solid var(--n200); border-radius:6px; background:var(--n50); transition:border-color .12s, background-color .12s; }
+  .cel b { font-size:13px; line-height:18px; font-weight:600; color:var(--n900); font-variant-numeric:tabular-nums; }
+  .cel span { font-size:11px; line-height:14px; color:var(--n600); white-space:nowrap; }
+  .cel:hover:not([disabled]) { border-color:var(--p600); background:rgb(238 243 255 / .4); }
+  .cel[aria-expanded="true"] { border-color:var(--p600); background:var(--p50); box-shadow:inset 0 0 0 1px var(--p600); }
+  .cel[aria-expanded="true"] b, .cel[aria-expanded="true"] span { color:var(--p700); }
+  .cel[aria-expanded="true"] span { font-weight:500; }
+  .cel[disabled] { cursor:default; }
+  .cel[disabled] b, .cel[disabled] span { color:var(--n500); }
+  .cel[disabled] b { font-weight:500; }
+  .cel .chev { position:absolute; right:5px; top:6px; width:12px; height:12px; color:var(--n400); }
+  .cel:hover:not([disabled]) .chev { color:var(--p600); }
+  .cel[aria-expanded="true"] .chev { color:var(--p600); transform:rotate(180deg); }
+  .prox { display:flex; align-items:center; gap:6px; font-size:12px; line-height:16px; color:var(--n600); text-align:left; border-radius:4px; }
+  .prox:hover { color:var(--n900); }
+  .prox b { color:var(--n900); font-weight:600; }
+  .prox svg { color:var(--n500); }
+  .alerta { font-size:12px; line-height:16px; font-weight:500; color:#A3172F; display:flex; gap:6px; align-items:flex-start; }
+  .desp { width:100%; border-top:1px solid var(--n200); background:var(--n50); border-radius:0 0 6px 6px; }
+  .desp-cab { display:flex; align-items:baseline; gap:8px; padding:8px 12px 4px; font-size:12px; line-height:16px; color:var(--n600); }
+  .desp-cab b { color:var(--n900); font-weight:600; font-size:12px; }
+  .desp-cab .r { margin-left:auto; }
+  .fu { display:grid; grid-template-columns:auto 1fr auto; gap:0 8px; align-items:center; padding:5px 12px; border-top:1px solid var(--n100); cursor:pointer; text-align:left; width:100%; }
+  .fu:hover { background:#fff; }
+  .fu.sel { background:var(--p50); }
+  .fu .cod { font-weight:600; font-size:12px; line-height:16px; display:flex; align-items:center; gap:6px; }
+  .fu .cod { min-width:62px; }
+  .fu .cod .veh { display:block; }
+  .fu .det { font-size:12px; line-height:16px; color:var(--n600); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .fu .hora { text-align:right; font-size:12px; line-height:16px; }
+  .fu .hora b { font-weight:600; color:var(--n900); display:block; }
+  .fu .hora small { color:var(--n600); font-size:11px; line-height:14px; display:block; }
+  .ver-todo { display:flex; align-items:center; gap:4px; padding:6px 12px 8px; font-size:12px; font-weight:600; color:var(--p700); }
+  .ver-todo:hover { text-decoration:underline; }
+  .proy { font-size:12px; line-height:16px; color:var(--n600); padding:0 12px 6px; }
+  .proy b { color:var(--n900); font-weight:600; }
+
+  /* ---------- DESPUÉS · B: stock compacto + tablero de movimiento ---------- */
+  .B .fila { display:grid; grid-template-columns:1fr auto; gap:2px 8px; padding:8px 12px; text-align:left; width:100%; border-radius:6px; }
+  .B .fila.chip-fila { }
+  .B .tarj .nom { font-size:13px; line-height:18px; font-weight:600; }
+  .B .fila .mini { grid-column:1 / -1; }
+  .B .fila .v { font-size:12px; color:var(--n600); white-space:nowrap; }
+  .B .fila .v b { font-size:13px; color:var(--n900); font-weight:600; }
+  .B .tablero { border:1px solid var(--n200); border-radius:6px; display:flex; flex-direction:column; overflow:hidden; }
+  .B .tablero-cab { padding:8px 12px 0; display:flex; flex-direction:column; gap:6px; }
+  .B .tablero-cab .tt { display:flex; align-items:baseline; gap:8px; }
+  .B .tablero-cab h3 { font-size:11px; line-height:16px; letter-spacing:.06em; text-transform:uppercase; font-weight:600; color:var(--n600); }
+  .B .tablero-cab .r { margin-left:auto; font-size:12px; color:var(--n600); }
+  .B .tabs { display:flex; gap:14px; border-bottom:1px solid var(--n200); margin:0 -12px; padding:0 12px; }
+  .B .tabs button { padding:2px 0 6px; font-size:12px; line-height:16px; color:var(--n600); border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap; }
+  .B .tabs button b { font-weight:600; color:var(--n900); }
+  .B .tabs button[aria-selected="true"] { color:var(--p700); font-weight:600; border-bottom-color:var(--p600); }
+  .B .tabs button[aria-selected="true"] b { color:var(--p700); }
+  .B .tabs button[disabled] { color:var(--n500); cursor:default; }
+  .B .linea { padding:8px 18px 4px 14px; }
+  .B .eje { position:relative; height:22px; }
+  .B .eje .base { position:absolute; left:0; right:0; top:10px; height:2px; background:var(--n200); border-radius:1px; }
+  .B .eje .marca { position:absolute; top:5px; width:2px; height:12px; background:var(--n300); }
+  .B .eje .marca span { position:absolute; top:13px; left:-10px; width:22px; text-align:center; font-size:11px; line-height:12px; color:var(--n500); }
+  .B .eje .pt { position:absolute; top:5px; width:12px; height:12px; margin-left:-6px; border-radius:50%; background:var(--p600); border:2px solid #fff; box-shadow:0 0 0 1px var(--p600); }
+  .B .eje .pt.dim { opacity:.25; }
+  .B .linea small { display:block; padding-top:14px; font-size:11px; color:var(--n500); }
+  .B .vacio { padding:14px 12px; font-size:12px; line-height:16px; color:var(--n600); }
+
+  /* ---------- Columna derecha: mapa y notas ---------- */
+  .lado { display:flex; flex-direction:column; gap:16px; min-width:0; }
+  .mapa-caja { background:#fff; border-radius:10px; box-shadow:0 1px 2px rgb(13 21 46 / .06); padding:12px; }
+  .mapa-caja h2 { font-size:13px; font-weight:600; margin-bottom:2px; }
+  .mapa-caja p { font-size:12px; color:var(--n600); margin-bottom:8px; }
+  .mapa-caja svg { width:100%; height:auto; display:block; background:#E9F0FF; border-radius:6px; }
+  .notas { background:#fff; border-radius:10px; box-shadow:0 1px 2px rgb(13 21 46 / .06); padding:4px 18px 18px; font-size:13px; }
+  .notas h2 { font-size:14px; margin:16px 0 6px; }
+  .notas h3 { font-size:12px; margin:10px 0 2px; color:var(--n600); text-transform:uppercase; letter-spacing:.05em; }
+  .notas li { margin-left:18px; margin-bottom:3px; }
+  .notas table { width:100%; border-collapse:collapse; font-size:12px; margin:6px 0; }
+  .notas th, .notas td { text-align:left; padding:4px 8px 4px 0; border-bottom:1px solid var(--n100); vertical-align:top; }
+  .notas th { color:var(--n600); font-weight:500; }
+  .notas code { font-size:12px; background:var(--n100); border-radius:3px; padding:0 4px; }
+  .pill { display:inline-block; font-size:11px; font-weight:600; border-radius:99px; padding:0 8px; background:#FFF3E8; color:#B44D08; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+
+<div class="control">
+  <div class="grupo"><span>Diseño</span>
+    <div class="seg" id="seg-diseno">
+      <button data-v="antes" aria-pressed="false">Antes (hoy)</button>
+      <button data-v="A" aria-pressed="true">Propuesta · Tarjeta compacta que se despliega</button>
+    </div>
+  </div>
+  <div class="grupo"><span>Situación</span>
+    <div class="seg" id="seg-esc">
+      <button data-v="captura" aria-pressed="false">Captura actual</button>
+      <button data-v="movimiento" aria-pressed="true">Con movimiento</button>
+      <button data-v="bajo" aria-pressed="false">Stock bajo</button>
+    </div>
+  </div>
+  <span style="color:var(--n300)">Reloj simulado 14:20 · Esc limpia el resaltado</span>
+</div>
+
+<div class="pagina">
+  <div>
+    <div class="panel" id="panel"></div>
+  </div>
+  <div class="lado">
+    <div class="mapa-caja">
+      <h2>Qué pasa en el mapa</h2>
+      <p id="mapa-pie">Pasa el mouse o pulsa un número del panel: las unidades de esa lista se resaltan y el resto se atenúa (el mismo «foco» de los totales de Resumen).</p>
+      <svg id="mapa" viewBox="0 0 70 50" role="img" aria-label="Mapa de muestra con los tres almacenes y las unidades"></svg>
+    </div>
+    <div class="notas" id="notas"></div>
+  </div>
+</div>
+
+<script>
+/* ------------------------------------------------------------------ datos de muestra */
+const ALM = [
+  { id:'CENTRAL', nombre:'Central', xy:[27,14] },
+  { id:'INT1', nombre:'Intermedio 1', xy:[12,38] },
+  { id:'INT2', nombre:'Intermedio 2', xy:[57,27] },
+];
+const u = (cod, paq, envios, min, hora, dest) => ({ cod, paq, envios, min, hora, dest });
+const ESC = {
+  captura: {
+    CENTRAL: { enCamino:[u('A-01',24,22,38,'15:02','4 destinos'),u('A-02',24,18,55,'15:19','3 destinos'),u('A-03',23,17,71,'15:35','3 destinos'),u('A-04',24,15,84,'15:48','2 destinos'),u('A-05',22,14,97,'16:01','2 destinos'),u('A-06',24,12,113,'16:17','2 destinos'),u('A-27',20,10,126,'16:30','2 destinos'),u('A-08',18,9,140,'16:44','1 destino'),u('A-09',16,8,152,'16:56','1 destino')], porSalir:[], entregados:[u('A-11',24,4,25,'13:55','(40,9)'),u('A-12',16,3,70,'13:10','(51,22)')] },
+    INT1: { stock:1000, cap:1000, enCamino:[], porSalir:[], entregados:[] },
+    INT2: { stock:1000, cap:1000, enCamino:[], porSalir:[], entregados:[] },
+  },
+  movimiento: {
+    CENTRAL: { enCamino:[u('A-01',24,22,38,'15:02','4 destinos'),u('A-02',24,18,55,'15:19','3 destinos'),u('A-03',23,17,71,'15:35','3 destinos'),u('A-04',24,15,84,'15:48','2 destinos'),u('A-05',22,14,97,'16:01','2 destinos'),u('A-06',24,12,113,'16:17','2 destinos'),u('A-27',20,10,126,'16:30','2 destinos'),u('A-08',18,9,140,'16:44','1 destino'),u('A-09',16,8,152,'16:56','1 destino')], porSalir:[u('A-10',24,3,10,'14:30','2 destinos')], entregados:[u('A-11',24,4,25,'13:55','(40,9)'),u('A-12',16,3,70,'13:10','(51,22)')] },
+    INT1: { stock:640, cap:1000, enCamino:[u('M-03',8,3,42,'15:02','2 destinos'),u('A-15',24,2,65,'15:25','1 destino'),u('B-05',4,1,90,'15:50','(9,44)')], porSalir:[u('A-07',24,2,15,'14:35','2 destinos'),u('M-12',8,1,30,'14:50','(18,33)'),u('B-31',4,1,80,'15:40','(7,41)')], entregados:[u('M-02',8,2,35,'13:45','(3,36)'),u('B-04',4,1,120,'12:20','(10,47)')] },
+    INT2: { stock:310, cap:1000, enCamino:[u('A-16',24,2,48,'15:08','2 destinos'),u('M-09',8,2,75,'15:35','1 destino')], porSalir:[u('A-14',24,2,5,'14:25','2 destinos'),u('M-21',8,2,40,'15:00','(60,31)'),u('B-40',4,1,110,'16:10','(55,29)')], entregados:[u('M-08',8,2,60,'13:20','(66,22)')] },
+  },
+  bajo: {
+    CENTRAL: { enCamino:[u('A-01',24,22,38,'15:02','4 destinos'),u('A-02',24,18,55,'15:19','3 destinos'),u('A-03',23,17,71,'15:35','3 destinos')], porSalir:[u('A-10',24,3,10,'14:30','2 destinos')], entregados:[u('A-11',24,4,25,'13:55','(40,9)')] },
+    INT1: { stock:520, cap:1000, enCamino:[u('M-03',8,3,42,'15:02','2 destinos')], porSalir:[u('M-12',8,1,30,'14:50','(18,33)')], entregados:[] },
+    INT2: { stock:140, cap:1000, enCamino:[u('A-16',24,2,48,'15:08','2 destinos')], porSalir:[u('A-14',24,2,5,'14:25','2 destinos'),u('A-17',24,3,20,'14:40','3 destinos'),u('A-18',24,2,45,'15:05','2 destinos'),u('A-19',24,2,75,'15:35','2 destinos'),u('A-20',24,2,100,'16:00','1 destino'),u('A-21',24,3,150,'16:50','2 destinos'),u('A-22',16,1,200,'17:40','(58,33)')], entregados:[] },
+  },
+};
+const CLAVES = [['enCamino','en camino','en camino'],['porSalir','por salir · 4 h','por salir en 4 h'],['entregados','entregados · 4 h','entregados en 4 h']];
+
+/* ------------------------------------------------------------------ estado */
+const S = { diseno:'A', esc:'movimiento', abierto:{}, foco:null, hover:null, sel:null, vistaB:'porSalir', filtroB:null, aviso:'' };
+const datos = (id) => ESC[S.esc][id];
+const envios = (id, k) => datos(id)[k].reduce((s, x) => s + x.envios, 0);
+const paq = (lista) => lista.reduce((s, x) => s + x.paq, 0);
+const nivel = (id) => { const d = datos(id); if (d.stock == null) return null; const f = d.stock / d.cap; return f === 0 ? 'VACIO' : f < .2 ? 'ROJO' : f < .5 ? 'AMBAR' : 'VERDE'; };
+const NOMBRE = { VACIO:'Vacío', VERDE:'Abastecido', AMBAR:'Stock medio', ROJO:'Stock bajo' };
+const COL = { VACIO:'#B91C1C', VERDE:'#15803D', AMBAR:'#C77700', ROJO:'#B91C1C' };
+const TXT = { VACIO:'#B91C1C', VERDE:'#15803D', AMBAR:'#A16207', ROJO:'#B91C1C' };
+const rel = (k, m) => k === 'entregados' ? `hace ${dur(m)}` : `en ${dur(m)}`;
+const dur = (m) => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`;
+const comprometido = (id) => paq(datos(id).porSalir);
+
+/* ------------------------------------------------------------------ íconos de vehículo (port de components/map/iconosVehiculo.ts) */
+const RUEDA = '#1F2937';
+const TIPO_DE = (cod) => cod[0] === 'A' ? 'AUTO' : cod[0] === 'M' ? 'MOTO' : 'BICICLETA';
+const NOMBRE_TIPO = { AUTO:'auto', MOTO:'moto', BICICLETA:'bicicleta' };
+function trazosVeh(tipo, color, detalle = '#FFFFFF') {
+  const cuerpo = `fill="${color}"`;
+  if (tipo === 'AUTO') return `<rect x="-12" y="-7" width="24" height="14" rx="5" fill="#FFFFFF"/><g fill="${RUEDA}"><rect x="-8" y="-7" width="4.5" height="2" rx="1"/><rect x="3.5" y="-7" width="4.5" height="2" rx="1"/><rect x="-8" y="5" width="4.5" height="2" rx="1"/><rect x="3.5" y="5" width="4.5" height="2" rx="1"/></g><rect x="-11" y="-5.8" width="22" height="11.6" rx="4.2" ${cuerpo}/><path d="M2.5 -4L5.8 -3.2Q6.8 0 5.8 3.2L2.5 4Z" fill="${detalle}"/><path d="M-6.8 -3.4L-4.6 -4V4L-6.8 3.4Z" fill="${detalle}"/>`;
+  if (tipo === 'MOTO') return `<g stroke="#FFFFFF" stroke-width="3.6" fill="#FFFFFF" stroke-linejoin="round"><rect x="-11" y="-2" width="22" height="4" rx="2"/><rect x="-10" y="-5" width="8" height="10" rx="1.5"/><path d="M5 -6V6"/></g><g fill="${RUEDA}"><rect x="6" y="-1.8" width="5.5" height="3.6" rx="1.6"/><rect x="-11.5" y="-1.8" width="4" height="3.6" rx="1.6"/></g><path d="M-4 -2.6L4 -3L7 0L4 3L-4 2.6Z" ${cuerpo}/><rect x="-9.5" y="-4.6" width="7.4" height="9.2" rx="1.4" ${cuerpo}/><path d="M5.2 -6V6" stroke="${RUEDA}" stroke-width="1.7" stroke-linecap="round"/>`;
+  return `<g stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" fill="none"><path d="M-11 0H11M5.5 -5.5V5.5"/></g><path d="M-11 0H-4.5M4.5 0H11" stroke="${RUEDA}" stroke-width="1.8" stroke-linecap="round"/><path d="M-6 0H6" stroke="${color}" stroke-width="1.8"/><path d="M5.5 -5.5V5.5" stroke="${color}" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="-1" cy="0" rx="3.4" ry="4.4" ${cuerpo}/><circle cx="0.2" cy="0" r="1.6" fill="${detalle}"/>`;
+}
+/** Ícono pequeño de la lista: la caja de 28×20 de la app a 24×17 (neutro, como en el detalle de pedido). */
+const icoVeh = (cod, color = '#64748B') => `<svg class="veh" width="24" height="17" viewBox="-14 -10 28 20" role="img" aria-label="${NOMBRE_TIPO[TIPO_DE(cod)]}">${trazosVeh(TIPO_DE(cod), color)}</svg>`;
+
+/* ------------------------------------------------------------------ piezas */
+const marca = (n) => n === 'VACIO' ? '<svg width="9" height="9" viewBox="0 0 9 9"><circle cx="4.5" cy="4.5" r="3.5" fill="#fff" stroke="#B91C1C" stroke-width="1.5"/></svg>'
+  : n === 'VERDE' ? '<svg width="9" height="9" viewBox="0 0 9 9"><rect x=".5" y=".5" width="8" height="8" rx="1" fill="#15803D"/></svg>'
+  : n === 'AMBAR' ? '<svg width="9" height="9" viewBox="0 0 9 9"><path d="M4.5.5 8.6 8H.4z" fill="#C77700"/></svg>'
+  : '<svg width="9" height="9" viewBox="0 0 9 9"><circle cx="4.5" cy="4.5" r="4" fill="#B91C1C"/></svg>';
+const ic = (p, s = 14) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const I = {
+  der: ic('<path d="m9 18 6-6-6-6"/>', 16), baja: ic('<path d="m6 9 6 6 6-6"/>', 12), reloj: ic('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>', 12),
+  camion: ic('<path d="M14 18V6H2v11h2M14 9h4l4 4v4h-2"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>', 12), alerta: ic('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/>', 14),
+};
+function barra(id, conGhost) {
+  const d = datos(id), n = nivel(id), f = d.stock / d.cap, c = Math.min(comprometido(id), d.stock);
+  const ghost = conGhost && c > 0 ? `<u style="left:${((d.stock - c) / d.cap) * 100}%;width:${(c / d.cap) * 100}%" title="Saldrán ${c} paq. en 4 h"></u>` : '';
+  return `<span class="barra4" aria-hidden="true"><i style="width:${f * 100}%;background:${COL[n]}"></i>${ghost}</span>`;
+}
+
+/* ------------------------------------------------------------------ ANTES */
+function htmlAntes() {
+  const cont = (id) => `<span class="cont">${CLAVES.map(([k, et]) => { const v = envios(id, k); return `<span class="${v ? '' : 'cero'}"><b>${v}</b><small>${k === 'enCamino' ? et : et.replace('entregados', v === 1 ? 'entregado' : 'entregados')}</small></span>`; }).join('')}</span>`;
+  const tarj = (a) => {
+    const d = datos(a.id), n = nivel(a.id), central = a.id === 'CENTRAL', bajo = n === 'ROJO' || n === 'VACIO';
+    return `<li class="tarj ${bajo ? 'baja' : ''}"><div class="cuerpo pulsable" style="padding:10px 12px;gap:8px">
+      <span class="nombre">${central ? '' : marca(n)}<span class="nom">${a.nombre}</span><span class="tab" style="color:var(--n600)">(${a.xy[0]},${a.xy[1]})</span></span>
+      ${central ? `<span style="display:flex;justify-content:space-between;align-items:baseline"><span class="grande">Sin tope</span><span style="color:var(--n600)">Abastece a toda la red</span></span>`
+      : `<span style="display:flex;flex-direction:column;gap:6px"><span style="display:flex;justify-content:space-between;align-items:baseline"><span class="grande tab" style="color:${TXT[n]}">${d.stock}/${d.cap}<span style="font-size:12px;font-weight:500;color:var(--n600)"> · ${Math.round(d.stock / d.cap * 100)} %</span></span><span style="color:var(--n600)">${NOMBRE[n]}</span></span>${barra(a.id, false)}</span>`}
+      ${bajo ? `<span style="color:#A3172F;font-weight:500">! Stock bajo (&lt; 20 %) · recarga a las 23:59</span>` : ''}
+      ${cont(a.id)}</div><button class="flecha" aria-label="Ver detalle">${I.der}</button></li>`;
+  };
+  const tot = ALM.filter(a => a.id !== 'CENTRAL').reduce((s, a) => s + datos(a.id).stock, 0);
+  return `<div class="antes" style="display:contents">${cab(`${tot}/2000 paq.`)}<div class="lista"><ul style="list-style:none;display:flex;flex-direction:column;gap:10px">${ALM.map(tarj).join('')}</ul></div>${pie()}</div>`;
+}
+
+/* ------------------------------------------------------------------ cabecera, barra y pie comunes */
+const barraTabs = () => `<div class="barra">${[['Resumen', S.esc === 'bajo' ? '13' : '12'], ['Pedidos', '12'], ['Flota', '74 %'], ['Almacenes', '100 %'], ['Eventos', '—']].map(([t, v], i) => `<button class="${i === 3 ? 'on' : ''}" tabindex="-1"><b>${v}</b>${t}</button>`).join('')}</div>`;
+function cab(der) {
+  return `${barraTabs()}<div class="cab"><div class="t"><h2>Stock de los almacenes</h2><span class="der tab">${der}</span></div><p class="tab">Recarga automática de intermedios: 23:59</p></div>`;
+}
+const pie = (t) => `<div class="pie">${t || 'Clic: ver en el mapa · › abre el detalle'}</div>`;
+
+/* ------------------------------------------------------------------ A */
+function listaUnidades(id, k) {
+  const lista = [...datos(id)[k]].sort((x, y) => x.min - y.min);
+  const tope = 4, ver = lista.slice(0, tope);
+  const total = envios(id, k), kg = paq(lista);
+  const verbo = k === 'porSalir' ? 'sale' : k === 'enCamino' ? 'llega' : 'entregada';
+  const filas = ver.map(x => `<button class="fu ${S.sel === x.cod ? 'sel' : ''}" data-fu="${x.cod}" data-id="${id}" data-k="${k}">
+      <span class="cod">${icoVeh(x.cod)}${x.cod}</span><span class="det">${x.paq} paq. · ${x.envios} ${x.envios === 1 ? 'envío' : 'envíos'} · → ${x.dest}</span>
+      <span class="hora"><b class="tab">${x.hora}</b><small>${rel(k, x.min)}</small></span></button>`).join('');
+  const nombreK = CLAVES.find(c => c[0] === k)[2];
+  let proy = '';
+  if (k === 'porSalir' && id !== 'CENTRAL') {
+    const d = datos(id), c = comprometido(id), queda = d.stock - c;
+    proy = `<p class="proy">Saldrán <b class="tab">${c} paq.</b> · quedarían <b class="tab" style="color:${queda <= 0 ? '#B91C1C' : 'inherit'}">${Math.max(queda, 0)}/${d.cap}</b>${queda / d.cap < .2 ? ` <span class="pill" title="Propuesta: confirmar con la API si el stock baja al salir la unidad">${queda <= 0 ? 'se vaciaría' : n === 'ROJO' ? 'seguiría bajo' : 'bajaría a stock bajo'} · por validar</span>` : ''}</p>`;
+  }
+  return `<div class="desp" role="region" aria-label="${nombreK}">
+    <div class="desp-cab"><b>${nombreK[0].toUpperCase() + nombreK.slice(1)}</b><span class="tab">${lista.length} ${lista.length === 1 ? 'unidad' : 'unidades'} · ${kg} paq.</span></div>
+    ${proy}${filas}
+    <button class="ver-todo" data-detalle="${id}" data-k="${k}">${lista.length > tope ? `Ver las ${lista.length} unidades y ${total} envíos` : `Ver los ${total} envíos en el detalle`} ${I.der.replace('width="16" height="16"', 'width="14" height="14"')}</button></div>`;
+}
+function proxima(id) {
+  const l = [...datos(id).porSalir].sort((a, b) => a.min - b.min)[0];
+  if (!l) return '';
+  return `<button class="prox" data-chip="${id}:porSalir">${I.reloj}<span>Próxima salida <b class="tab">${l.hora}</b> · ${l.cod} · ${rel('porSalir', l.min)}</span></button>`;
+}
+function tarjetaA(a) {
+  const d = datos(a.id), n = nivel(a.id), central = a.id === 'CENTRAL', bajo = n === 'ROJO' || n === 'VACIO';
+  const abiertas = CLAVES.filter(([k]) => S.abierto[a.id + ':' + k]).map(([k]) => k);
+  const chips = CLAVES.map(([k, et]) => {
+    const v = envios(a.id, k), ab = !!S.abierto[a.id + ':' + k];
+    return `<button class="cel" data-chip="${a.id}:${k}" aria-expanded="${ab}" ${v === 0 ? 'disabled' : ''} title="${v === 0 ? 'Ninguno ahora' : (ab ? 'Ocultar la lista' : 'Ver qué unidades son')}"><b>${v}</b><span>${et}</span>${v ? `<span class="chev">${I.baja}</span>` : ''}</button>`;
+  }).join('');
+  return `<li class="tarj ${S.sel === a.id ? 'sel' : ''} ${bajo ? 'baja' : ''} ${abiertas.length ? 'abierta' : ''}" data-alm="${a.id}">
+    <div class="fila-a"><div class="cuerpo-a">
+    <button class="sel-a" data-sel="${a.id}">
+      <span class="nombre">${central ? '' : marca(n)}<span class="nom">${a.nombre}</span><span class="xy tab">(${a.xy[0]},${a.xy[1]})</span></span>
+      ${central ? `<span style="font-size:12px;color:var(--n600)">Sin tope · abastece a toda la red</span>`
+      : `<span class="stock"><b class="tab">${d.stock}</b><span class="cap tab">/ ${d.cap} paq.</span>${n !== 'VERDE' ? `<span class="estado" style="color:${TXT[n]}">${NOMBRE[n]}</span>` : ''}<span class="pct tab">${Math.round(d.stock / d.cap * 100)} %</span></span>${barra(a.id, true)}`}
+    </button>
+    <div class="resto-a">
+      ${bajo ? `<span class="alerta">${I.alerta}<span>Stock bajo (&lt; 20 %) · se recarga a las 23:59</span></span>` : ''}
+      <div class="seg3" role="group" aria-label="Envíos de ${a.nombre}">${chips}</div>
+      ${abiertas.length ? '' : proxima(a.id)}
+    </div></div>
+    <button class="flecha" data-detalle="${a.id}" aria-label="Ver detalle del almacén ${a.nombre}" title="Ver detalle del almacén">${I.der}</button></div>
+    ${abiertas.map(k => listaUnidades(a.id, k)).join('')}
+  </li>`;
+}
+function htmlA() {
+  const inter = ALM.filter(a => a.id !== 'CENTRAL'), tot = inter.reduce((s, a) => s + datos(a.id).stock, 0);
+  return `<div class="A" style="display:contents">${cab(`${tot}/${inter.length * 1000} paq.`)}<div class="lista"><ul style="list-style:none;display:flex;flex-direction:column;gap:8px">${ALM.map(tarjetaA).join('')}</ul></div>${pie('Clic: ver en el mapa · números: qué unidades son · › detalle')}</div>`;
+}
+
+/* ------------------------------------------------------------------ B */
+function htmlB() {
+  const inter = ALM.filter(a => a.id !== 'CENTRAL'), tot = inter.reduce((s, a) => s + datos(a.id).stock, 0);
+  const fila = (a) => {
+    const d = datos(a.id), n = nivel(a.id), central = a.id === 'CENTRAL', bajo = n === 'ROJO' || n === 'VACIO';
+    return `<li class="tarj ${S.filtroB === a.id ? 'sel' : ''} ${bajo ? 'baja' : ''}"><button class="fila" data-filtro="${a.id}" aria-pressed="${S.filtroB === a.id}">
+      <span class="nombre">${central ? '' : marca(n)}<span class="nom">${a.nombre}</span>${bajo ? `<span style="font-size:12px;font-weight:600;color:${TXT[n]}">${NOMBRE[n]}</span>` : ''}</span>
+      <span class="v tab">${central ? 'Sin tope' : `<b>${d.stock}</b> / ${d.cap} · ${Math.round(d.stock / d.cap * 100)} %`}</span>
+      ${central ? '' : `<span class="mini">${barra(a.id, true)}</span>`}</button></li>`;
+  };
+  const ids = S.filtroB ? [S.filtroB] : ALM.map(a => a.id);
+  const k = S.vistaB;
+  const unidades = ids.flatMap(id => datos(id)[k].map(x => ({ ...x, id }))).sort((a, b) => a.min - b.min);
+  const cuenta = (kk) => ids.reduce((s, id) => s + envios(id, kk), 0);
+  const nombreAlm = (id) => ALM.find(a => a.id === id).nombre;
+  const tabs = CLAVES.map(([kk, et]) => `<button role="tab" aria-selected="${kk === k}" data-vista="${kk}"><b class="tab">${cuenta(kk)}</b> ${et}</button>`).join('');
+  // línea de 4 h para "por salir"
+  const salidas = ids.flatMap(id => datos(id).porSalir.map(x => ({ ...x, id })));
+  const eje = k === 'porSalir' ? `<div class="linea"><div class="eje" aria-hidden="true"><span class="base"></span>${[0, 1, 2, 3, 4].map(h => `<span class="marca" style="left:${h * 25}%"><span>${h === 0 ? 'ahora' : '+' + h + ' h'}</span></span>`).join('')}${salidas.filter(x => x.min <= 240).map(x => `<span class="pt ${S.hover && S.hover !== x.cod ? 'dim' : ''}" style="left:${x.min / 240 * 100}%" title="${x.cod} sale ${x.hora}"></span>`).join('')}</div><small>Salidas de las próximas 4 h</small></div>` : '';
+  const filas = unidades.slice(0, 6).map(x => `<button class="fu ${S.sel === x.cod ? 'sel' : ''}" data-fu="${x.cod}" data-id="${x.id}" data-k="${k}">
+      <span class="cod">${icoVeh(x.cod)}${x.cod}</span><span class="det">${S.filtroB ? '' : nombreAlm(x.id) + ' · '}${x.paq} paq. → ${x.dest}</span>
+      <span class="hora"><b class="tab">${x.hora}</b><small>${rel(k, x.min)}</small></span></button>`).join('');
+  return `<div class="B" style="display:contents">${cab(`${tot}/${inter.length * 1000} paq.`)}
+    <div class="lista">
+      <ul style="list-style:none;display:flex;flex-direction:column;gap:6px">${ALM.map(fila).join('')}</ul>
+      <section class="tablero" aria-label="Movimiento de los almacenes"><div class="tablero-cab">
+        <div class="tt"><h3>Movimiento${S.filtroB ? ' · ' + nombreAlm(S.filtroB) : ' · todos'}</h3><span class="r">${S.filtroB ? '<button data-filtro="" style="color:var(--p700);font-weight:600">Ver todos</button>' : 'toca un almacén para filtrar'}</span></div>
+        <div class="tabs" role="tablist">${tabs}</div></div>
+        ${eje}
+        ${unidades.length ? filas : `<p class="vacio">Ninguna unidad ${k === 'porSalir' ? 'sale en las próximas 4 h' : k === 'enCamino' ? 'va en camino ahora' : 'entregó en las últimas 4 h'}.</p>`}
+        ${unidades.length > 6 ? `<button class="ver-todo" data-detalle="${S.filtroB || 'CENTRAL'}" data-k="${k}">Ver las ${unidades.length} unidades ${I.der.replace('width="16" height="16"', 'width="14" height="14"')}</button>` : ''}
+      </section></div>${pie('Clic en un almacén: filtra · en una unidad: la resalta')}</div>`;
+}
+
+/* ------------------------------------------------------------------ mapa de muestra */
+function posUnidad(cod, origen, k, i = 0, n = 1) {
+  const [ox, oy] = ALM.find(a => a.id === origen).xy;
+  const h = [...cod].reduce((s, c) => s + c.charCodeAt(0), 0);
+  if (k === 'porSalir') { const ang = (i / Math.max(n, 1)) * Math.PI * 2 + .6; return [ox + Math.cos(ang) * 3.6, oy + Math.sin(ang) * 3.6]; }
+  const ang = h * 0.9, r = (k === 'entregados' ? 14 : 5) + (h % 12);
+  return [Math.min(67, Math.max(3, ox + Math.cos(ang) * r)), Math.min(47, Math.max(3, oy + Math.sin(ang) * r * .8))];
+}
+function pintarMapa() {
+  const mapa = document.getElementById('mapa');
+  let h = '';
+  for (let x = 0; x <= 70; x += 5) h += `<line x1="${x}" y1="0" x2="${x}" y2="50" stroke="#fff" stroke-width=".25"/>`;
+  for (let y = 0; y <= 50; y += 5) h += `<line x1="0" y1="${y}" x2="70" y2="${y}" stroke="#fff" stroke-width=".25"/>`;
+  const todas = [];
+  ALM.forEach(a => CLAVES.forEach(([k]) => datos(a.id)[k].forEach((x, i, l) => todas.push({ ...x, id: a.id, k, pos: posUnidad(x.cod, a.id, k, i, l.length) }))));
+  const focoSet = S.hover ? new Set([S.hover]) : S.foco;
+  const hay = focoSet && focoSet.size;
+  const conEtiqueta = hay && focoSet.size <= 5;
+  todas.forEach(x => {
+    const en = hay ? focoSet.has(x.cod) : true, [px, py] = x.pos, [ox, oy] = ALM.find(a => a.id === x.id).xy;
+    if (hay && en) h += `<line x1="${ox}" y1="${oy}" x2="${px}" y2="${py}" stroke="#1B4DD9" stroke-width=".35" stroke-dasharray=".8 .6" opacity=".8"/>`;
+    if (hay && en) h += `<g transform="translate(${px} ${py}) scale(.085)">${trazosVeh(TIPO_DE(x.cod), '#1B4DD9')}</g>`;
+    else h += `<circle cx="${px}" cy="${py}" r="1" fill="#0D152E" stroke="#fff" stroke-width=".4" opacity="${hay ? .18 : 1}"/>`;
+    if (conEtiqueta && en) h += `<text x="${px + 1.9}" y="${py - 1.1}" font-size="1.5" font-family="Fira Sans" font-weight="600" fill="#0D152E" paint-order="stroke" stroke="#fff" stroke-width=".4">${x.cod}</text>`;
+  });
+  ALM.forEach(a => {
+    const n = nivel(a.id), sel = S.sel === a.id || S.filtroB === a.id, c = a.id === 'CENTRAL';
+    const [x, y] = a.xy, s = c ? 3.2 : 2.6;
+    h += `<rect x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" rx=".4" fill="${c ? '#1B4DD9' : COL[n]}" stroke="#fff" stroke-width=".5"/>`;
+    if (sel) h += `<rect x="${x - s / 2 - .9}" y="${y - s / 2 - .9}" width="${s + 1.8}" height="${s + 1.8}" rx=".8" fill="none" stroke="#1B4DD9" stroke-width=".5"/>`;
+    h += `<text x="${x}" y="${y - s / 2 - 1.2}" text-anchor="middle" font-size="1.6" font-family="Fira Sans" font-weight="600" fill="#0D152E" paint-order="stroke" stroke="#fff" stroke-width=".4">${a.nombre}</text>`;
+  });
+  mapa.innerHTML = h;
+}
+
+/* ------------------------------------------------------------------ foco desde los chips abiertos */
+function recalcularFoco() {
+  const set = new Set();
+  Object.keys(S.abierto).filter(k => S.abierto[k]).forEach(clave => { const [id, k] = clave.split(':'); datos(id)[k].forEach(x => set.add(x.cod)); });
+  if (S.diseno === 'B' && S.filtroB === null) { /* sin filtro no hay foco */ }
+  else if (S.diseno === 'B') datos(S.filtroB)[S.vistaB].forEach(x => set.add(x.cod));
+  S.foco = set.size ? set : null;
+}
+
+/* ------------------------------------------------------------------ render */
+function render() {
+  const panel = document.getElementById('panel');
+  panel.innerHTML = (S.diseno === 'antes' ? htmlAntes() : S.diseno === 'A' ? htmlA() : htmlB()) + (S.aviso ? `<div class="aviso-proto" role="status">${S.aviso}</div>` : '');
+  pintarMapa(); pintarNotas();
+}
+document.getElementById('panel').addEventListener('click', (e) => {
+  const t = (s) => e.target.closest(s);
+  let b;
+  if ((b = t('[data-chip]'))) {
+    if (b.disabled) return;
+    const clave = b.dataset.chip;
+    const [id] = clave.split(':');
+    const abre = !S.abierto[clave];
+    CLAVES.forEach(([k]) => delete S.abierto[id + ':' + k]);   // una lista abierta por tarjeta
+    if (abre) S.abierto[clave] = true;
+    S.sel = id; S.aviso = '';
+  } else if ((b = t('[data-detalle]'))) {
+    const k = b.dataset.k ? CLAVES.find(c => c[0] === b.dataset.k)[2] : null;
+    S.aviso = `Aquí se abre el detalle de «${ALM.find(a => a.id === b.dataset.detalle).nombre}»${k ? ' con la pestaña «' + k + '» ya elegida' : ''} (las tres listas completas de hoy, E20–E22).`;
+  } else if ((b = t('[data-sel]'))) { S.sel = b.dataset.sel; S.aviso = ''; }
+  else if ((b = t('[data-fu]'))) { S.sel = b.dataset.fu; S.aviso = ''; }
+  else if ((b = t('[data-filtro]'))) { S.filtroB = b.dataset.filtro || null; S.sel = null; S.aviso = ''; }
+  else if ((b = t('[data-vista]'))) { S.vistaB = b.dataset.vista; S.aviso = ''; }
+  else return;
+  recalcularFoco(); render();
+});
+// Pasar el mouse por una unidad la resalta sin volver a dibujar el panel
+document.getElementById('panel').addEventListener('mouseover', (e) => { const f = e.target.closest('[data-fu]'); if (f && S.hover !== f.dataset.fu) { S.hover = f.dataset.fu; pintarMapa(); } });
+document.getElementById('panel').addEventListener('mouseout', (e) => { if (e.target.closest('[data-fu]') && S.hover) { S.hover = null; pintarMapa(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { S.abierto = {}; S.foco = null; S.sel = null; S.filtroB = null; S.aviso = ''; render(); } });
+
+function segmento(id, clave) {
+  document.querySelectorAll('#' + id + ' button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#' + id + ' button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    S[clave] = b.dataset.v; S.abierto = {}; S.foco = null; S.sel = null; S.filtroB = null; S.aviso = ''; render();
+  }));
+}
+segmento('seg-diseno', 'diseno'); segmento('seg-esc', 'esc');
+
+/* ------------------------------------------------------------------ notas */
+function pintarNotas() {
+  const el = document.getElementById('notas');
+  if (S.diseno === 'antes') {
+    el.innerHTML = `<h2>Qué falla hoy (lo que se ve en la captura)</h2><ul>
+      <li><b>Todo pesa lo mismo.</b> El nombre, «1000/1000», «Sin tope» y los tres contadores usan 12–18 px y negrita: el ojo no sabe por dónde empezar. Tres tarjetas llenan el panel y la cifra de stock pesa igual que un título.</li>
+      <li><b>Lo que va bien se grita.</b> Un almacén lleno al 100 % pinta en verde 18 px el número, la marca, el «100 %», «Abastecido» y la barra: el mismo dato cinco veces. El verde debería ser calma; el color es para lo que pide atención.</li>
+      <li><b>Los contadores son cajas iguales aunque valgan 0.</b> Seis «0» en 18 px compiten con el único 125 que importa. Además «entregados…» se corta con puntos suspensivos.</li>
+      <li><b>En la Central lo importante está al revés:</b> «Sin tope» (que no es un dato operativo) es lo más grande, y lo que mueve (125 en camino) queda en una caja pequeña.</li>
+      <li><b>Los números no se pueden pulsar.</b> Parecen botones (caja con borde) pero no hacen nada; para saber qué unidades son hay que abrir el detalle y cambiar de subpestaña.</li>
+      <li><b>Falta lo accionable:</b> cuándo sale la próxima unidad y si el stock alcanzará hasta la recarga de las 23:59.</li></ul>
+      <h3>Escala de hoy</h3><table><tr><th>Elemento</th><th>Tamaño</th></tr><tr><td>Nombre del almacén</td><td>12 px / 600</td></tr><tr><td>Stock «1000/1000»</td><td>18 px / 600 (<code>text-title</code>)</td></tr><tr><td>Contadores</td><td>18 px / 600 + etiqueta 12 px</td></tr></table>`;
+    return;
+  }
+  const comunes = `<h2>Nueva jerarquía (tres niveles, no cinco)</h2>
+  <table><tr><th>Nivel</th><th>Qué dice</th><th>Tipografía (tokens del sistema)</th></tr>
+  <tr><td>1 · Quién y cómo está</td><td>Nombre + marca del semáforo + barra de 4 px</td><td>14 px / 600 (<code>title-sm</code>); barra 4 px</td></tr>
+  <tr><td>2 · Cuánto</td><td>Stock sobre capacidad y %</td><td>13 px / 600 la cifra; «/ 1000 paq.» y «%» en 12 px gris</td></tr>
+  <tr><td>3 · Qué se mueve</td><td>En camino · por salir · entregados, y la próxima salida</td><td>chips de 24 px (los de <code>ui/Filtros.tsx</code>), 12 px</td></tr></table>
+  <ul><li>Se retira el 18 px de las tarjetas: queda para el título de un detalle o un KPI aislado (22 px).</li>
+  <li><b>El verde se calla:</b> con stock abastecido no se escribe «Abastecido» ni se pinta de verde el número; la marca ■ y la barra ya lo dicen (forma + color, WCAG 1.4.1). El texto de estado y el color de la cifra aparecen solo en ámbar y rojo.</li>
+  <li><b>El cero se apaga:</b> un chip con 0 queda sin borde, gris y no se puede pulsar.</li>
+  <li><b>La barra con trama</b> marca lo que saldrá en las próximas 4 h: se ve de un vistazo si el almacén llega a las 23:59. <span class="pill">por validar</span> con la API: ¿el stock baja al salir la unidad?</li></ul>`;
+  const rubrica = `<h2>Rúbrica 91.EvaSw</h2><table><tr><th>Ítem</th><th>Cómo se mantiene</th></tr>
+  <tr><td>E18–E19</td><td>La lista sigue mostrando stock, capacidad y semáforo (marca + barra) en cada almacén.</td></tr>
+  <tr><td>E20–E22</td><td>Los tres chips siguen mostrando cuántos hay; el detalle conserva sus tres listas completas.</td></tr>
+  <tr><td>F05, G13</td><td>Selección doble lista ↔ mapa; mismos términos (unidad, envío, paquete).</td></tr>
+  <tr><td>Datos</td><td>Todo sale de las fracciones que ya trae la API (origen, unidad, paquetes, salida, llegada). Nada inventado salvo la proyección, marcada «por validar».</td></tr></table>`;
+  if (S.diseno === 'A') {
+    el.innerHTML = `<h2>A · Tarjeta compacta que se despliega <span class="pill" style="background:#E6F6F0;color:#0E6B4C">recomendada</span></h2>
+    <p style="color:var(--n600);font-size:12px">Es la misma tarjeta de hoy, con otra proporción, y los números dejan de ser decoración: son botones.</p>
+    <h3>Revisado tras tu comentario</h3><ul>
+      <li><b>Márgenes y flecha como en el resto del panel.</b> La lista conserva los 12 px laterales de Pedidos y Flota, y el <b>›</b> vuelve a ser la misma columna de 28 px a la derecha, centrada en vertical y con el mismo fondo al pasar el mouse (<code>w-7</code>, como en <code>ListaPedidos</code> y <code>EstadoFlota</code>). Los tres contadores son las mismas celdas de los totales de Resumen (<code>TotalesEstado</code>): cajas sueltas con 6 px entre ellas; la elegida lleva borde azul, anillo de 1 px y fondo azul 50, con las esquinas completas. Si querías un <b>panel más ancho</b>, es otro cambio (el ancho lo fija el área del mapa).</li>
+      <li><b>Íconos de vehículo reales.</b> Cada unidad lleva el de su tipo —auto, moto o bicicleta, vistos desde arriba— tomados de <code>iconosVehiculo.ts</code> (los del mapa y la leyenda), a 24 × 17 px y en gris neutro como en el detalle de pedido; el tipo sale de la letra del código (A, M, B). En el mapa, las unidades resaltadas se dibujan con ese mismo ícono.</li></ul>
+    <h3>Interacción</h3><ol style="margin-left:18px">
+      <li><b>Pulsar un número</b> (en camino, por salir, entregados) <b>despliega bajo la tarjeta</b> las unidades que lo explican, ordenadas por hora, con paquetes, destino y «en 15 min». Una lista abierta por tarjeta; volver a pulsar la cierra.</li>
+      <li><b>Al abrir, el mapa resalta esas unidades</b> y atenúa el resto, igual que los totales de Resumen (consistencia). Esc lo quita.</li>
+      <li><b>Pasar el mouse por una unidad</b> (o enfocarla con teclado) la ubica en el mapa con su ruta desde el almacén.</li>
+      <li><b>Clic en una unidad</b> la selecciona (como en el resto del panel); la flecha <b>›</b> de la tarjeta abre el detalle.</li>
+      <li><b>«Próxima salida 14:35 · A-07…»</b> es un atajo: pulsarla abre «por salir». Solo aparece si hay una.</li>
+      <li><b>«Ver las N unidades y M envíos ›»</b> abre el detalle del almacén ya en esa pestaña (hoy hay que abrirlo y elegir la subpestaña).</li>
+      <li>Muestra hasta 4 unidades: el panel no se desborda aunque la Central tenga 9 en camino.</li></ol>
+    <h3>Probar</h3><ul><li>Pasa a «Con movimiento» y pulsa «4 por salir» de Intermedio 2; luego «Stock bajo» para ver la trama y el aviso de que el almacén se vaciaría.</li></ul>${comunes}${rubrica}`;
+  } else {
+    el.innerHTML = `<h2>B · Stock compacto + tablero de movimiento</h2>
+    <p style="color:var(--n600);font-size:12px">Separa «cuánto hay» de «qué se mueve»: arriba, una línea por almacén; abajo, un solo tablero con todas las unidades de la red.</p>
+    <h3>Interacción</h3><ol style="margin-left:18px">
+      <li>Las filas de almacén son <b>filtros</b>: tocar una filtra el tablero a ese almacén y lo ubica en el mapa; «Ver todos» lo quita.</li>
+      <li>El tablero tiene sus pestañas <b>Por salir · En camino · Entregados</b> con la cuenta de la selección. Por defecto abre en «Por salir» (lo accionable).</li>
+      <li>En «Por salir», una <b>línea de 4 h</b> muestra de un vistazo cuándo sale cada unidad y si se amontonan (pasa el mouse por una unidad y su punto se destaca).</li>
+      <li>Una unidad se resalta en el mapa; ver más abre el detalle.</li></ol>
+    <h3>Cuándo conviene</h3><ul><li>Si se quiere un <b>despachador</b>: ver todas las salidas de la red sin abrir almacén por almacén. Cuesta que el panel pase a tener dos zonas, y los contadores por almacén ya no están en la fila (E20–E22 quedan en el tablero y en el detalle).</li></ul>${comunes}${rubrica}`;
+  }
+}
+/* Enlaces directos: ?d=antes|A|B  &e=captura|movimiento|bajo  &abre=INT2:porSalir  &filtro=INT1  &vista=enCamino */
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (q.get('d')) S.diseno = q.get('d');
+  if (q.get('e')) S.esc = q.get('e');
+  if (q.get('abre')) S.abierto[q.get('abre')] = true;
+  if (q.get('filtro')) S.filtroB = q.get('filtro');
+  if (q.get('vista')) S.vistaB = q.get('vista');
+  document.querySelectorAll('#seg-diseno button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.diseno)));
+  document.querySelectorAll('#seg-esc button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.esc)));
+  recalcularFoco();
+})();
+render();
+</script>
+</body>
+</html>

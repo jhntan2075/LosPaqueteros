@@ -6,6 +6,7 @@ import { useCriticosNuevos } from '../../hooks/useCriticosNuevos';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { PESTANAS_OPERACION, TITULO_OPERACION, useNavegacionPanel } from '../../hooks/useNavegacionPanel';
 import { usePanelDeTrabajo } from '../../hooks/usePanelDeTrabajo';
+import { usePantallaCompleta } from '../../hooks/usePantallaCompleta';
 import { alertasOperacion } from '../../lib/atencion';
 import { fueraDelAlmacen, resumenRiesgo } from '../../lib/operacion';
 import { guardarPreferencia, leerPreferencia } from '../../lib/preferencias';
@@ -18,18 +19,16 @@ import { AvisoCriticos } from './AvisoCriticos';
 import { AvisoDatoAtrasado } from './AvisoDatoAtrasado';
 import { AvisoSinPedidos } from './AvisoSinPedidos';
 import { AvisosAveria, ColumnaAvisos, Pildora, PildoraResaltado, PildoraSiguiendo } from './AvisosMapa';
+import { BotonPantallaCompleta, claseBotonMapa } from './BotonPantallaCompleta';
 import { DialogoAyudaOperacion } from './DialogoAyudaOperacion';
 import { PanelLateral } from './PanelLateral';
 
 // Operación día a día: el mapa de la ejecución que difunde paqtracker-api (dónde) y un solo panel a la derecha,
-// con Estado, Pedidos, Flota, Almacenes y Eventos. La barra cerrada ya dice cuánto; Estado reúne los totales y lo
+// con Resumen, Pedidos, Flota, Almacenes y Eventos. La barra cerrada ya dice cuánto; Resumen reúne los totales y lo
 // que requiere atención; las otras pestañas nombran cuál. El mapa conserva la proporción 70:50 de la malla y llena
 // el alto; el ancho que sobra es del lienzo, con el mapa al centro. El panel arranca cerrado.
 
 const CLAVE_SIN_ATAJOS = 'paqtracker.atajosDesactivados';
-
-const claseBotonMapa =
-  'w-8 h-8 max-sm:size-11 flex items-center justify-center rounded-control transition cursor-pointer hover:bg-neutral-100 hover:text-neutral-900';
 
 interface ModuloOperacionProps {
   subvista: SubvistaOperacion;
@@ -62,6 +61,9 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
   // En celular todo se apila: mapa y barra de pestañas; el panel abierto ocupa toda el área.
   const celular = useConsultaMedios(CONSULTA_CELULAR);
   const mapaRef = useRef<GridMapHandle>(null);
+  // Contenedor que se amplía a pantalla completa: el mapa con su panel, sus avisos y sus diálogos.
+  const moduloRef = useRef<HTMLDivElement>(null);
+  const pantallaCompleta = usePantallaCompleta(moduloRef);
   const [enfoque, setEnfoque] = useState(false);
   const [ayudaAbierta, setAyudaAbierta] = useState(false);
   const [sinAtajos, setSinAtajos] = useState(() => leerPreferencia(CLAVE_SIN_ATAJOS));
@@ -115,6 +117,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
     {
       alternarPanel,
       alternarEnfoque: () => setEnfoque((activo) => !activo),
+      pantallaCompleta: pantallaCompleta.alternar,
       alternarLeyenda: () => mapaRef.current?.alternarLeyenda(),
       buscar: () => mapaRef.current?.enfocarBuscador(),
       ayuda: () => setAyudaAbierta(true),
@@ -157,6 +160,10 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
   }, [datos, panelAbierto]);
 
   return (
+    <div
+      ref={moduloRef}
+      className={`flex min-h-0 min-w-0 flex-1 flex-col bg-superficie ${pantallaCompleta.ampliadaPorCss ? 'fixed inset-0 z-[45]' : ''}`}
+    >
     <AreaMapaPanel
       titulo="Operación día a día"
       panelAbierto={panelAbierto}
@@ -199,6 +206,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
                 >
                   <Focus aria-hidden="true" className="size-4" />
                 </button>
+                <BotonPantallaCompleta activa={pantallaCompleta.activa} onAlternar={pantallaCompleta.alternar} atajo="P" />
                 <button
                   type="button"
                   onClick={() => setAyudaAbierta(true)}
@@ -278,5 +286,6 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
         />
       )}
     </AreaMapaPanel>
+    </div>
   );
 };

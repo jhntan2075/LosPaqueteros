@@ -48,6 +48,8 @@ export function usePanelDeTrabajo(datos: DatosOperacion, mapaRef: RefObject<Grid
       return;
     }
     setFoco(elegido);
+    // Los envíos de un almacén se resaltan desde su propia tarjeta: no hay otra lista a la que ir.
+    if (elegido.tipo === 'envios') return;
     const lista = listaDelFoco(elegido);
     setFiltros(({ version }) => ({ version: version + 1, [lista.pestana]: lista.filtro }));
     setDesdeEstado(true);

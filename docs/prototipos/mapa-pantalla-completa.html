@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaqTracker · Mapa a pantalla completa (Operación y Simulación)</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Prototipo desechable con datos de muestra. Usa la pantalla completa REAL del navegador sobre el módulo
+     (no sobre la página), como propone docs/superpowers/specs/2026-12-08-mapa-pantalla-completa-design.md.
+     Colores de tailwind.config.js (mismos tokens que simulacion-barra-superior.html). */
+  :root {
+    --tinta:#0D152E; --n50:#F8F9FA; --n100:#F1F3F5; --n200:#E2E5E9; --n300:#AEB8CB; --n500:#6B7893; --n600:#465572;
+    --azul:#1B4DD9; --azul-osc:#1640B3; --celeste:#1586D7; --crit:#C81E3A; --ok:#12805C; --ambar:#B07A00; --margen:#E9F0FF;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font:13px/20px "Fira Sans",system-ui,sans-serif; color:var(--tinta); background:#CBD2DE; }
+  button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; text-align:inherit; }
+  button:focus-visible, [tabindex]:focus-visible { outline:2px solid var(--azul); outline-offset:2px; }
+  svg.i { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+
+  /* ---------- Panel de control del prototipo ---------- */
+  .control { background:var(--tinta); color:#fff; padding:8px 16px; display:flex; flex-wrap:wrap; gap:8px 24px; align-items:center; font-size:12px; position:sticky; top:0; z-index:10; }
+  .grupo { display:flex; align-items:center; gap:8px; }
+  .grupo > span { color:var(--n300); }
+  .seg { display:flex; border:1px solid var(--n600); border-radius:6px; overflow:hidden; }
+  .seg button { padding:3px 12px; }
+  .seg button[aria-pressed="true"] { background:var(--azul); font-weight:600; }
+  .control label { display:flex; gap:6px; align-items:center; cursor:pointer; }
+  .lectura { width:100%; color:var(--n300); }
+  .lectura b { color:#fff; }
+  .lectura .mal { color:#FFB4C0; font-weight:600; }
+  .escenario { padding:16px; display:grid; justify-items:center; }
+  .nota { max-width:1100px; margin:0 auto; padding:0 16px 24px; color:var(--n600); font-size:12px; }
+  .nota h2 { font-size:13px; color:var(--tinta); margin:12px 0 4px; }
+  .nota li { margin-left:18px; }
+
+  /* ---------- Aplicación ---------- */
+  .app { width:min(100%,1240px); height:min(80vh,720px); background:#fff; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 8px 30px rgb(13 21 46 / .25); }
+  .barra-app { height:52px; flex:none; border-bottom:1px solid var(--n300); display:flex; align-items:center; gap:4px; padding:0 16px; white-space:nowrap; background:#fff; }
+  .logo { font-weight:700; font-size:14px; display:flex; align-items:center; gap:8px; margin-right:14px; }
+  .logo i { width:26px; height:26px; border-radius:7px; background:linear-gradient(135deg,#1586D7 0 40%,#1B4DD9 40% 70%,#FB8229 70%); }
+  .nav { padding:6px 10px; color:var(--n600); font-weight:600; border-radius:6px; font-size:12px; }
+  .nav.activa { background:#EEF3FF; color:var(--azul); }
+  .espacio { margin-left:auto; }
+  .conex { display:flex; align-items:center; gap:6px; background:#EEF3FF; color:var(--azul); border-radius:99px; padding:3px 10px; font-size:12px; font-weight:600; margin-left:12px; }
+  .conex i { width:8px; height:8px; border-radius:50%; background:var(--azul); }
+  #ranura-relojes { display:contents; }
+  .reloj-dia { border:1px solid var(--n200); border-radius:8px; padding:3px 12px; line-height:16px; }
+  .reloj-dia small { display:block; font-size:11px; color:var(--n500); }
+  .reloj-dia b { font-size:14px; font-variant-numeric:tabular-nums; }
+
+  /* Relojes de la corrida: en la barra superior, o en línea bajo la franja cuando no hay barra (pantalla completa) */
+  .relojes { display:flex; align-items:center; height:44px; border:1px solid var(--n200); border-radius:8px; box-shadow:0 1px 2px rgb(13 21 46 / .06); background:#fff; }
+  .par { display:flex; align-items:center; gap:14px; padding:0 14px; }
+  .par + .par { border-left:1px solid var(--n200); }
+  .bq { display:flex; flex-direction:column; justify-content:center; white-space:nowrap; }
+  .bq small { font-size:11px; line-height:14px; font-weight:500; color:var(--n600); }
+  .bq b { font-size:16px; line-height:22px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .en-linea { display:none; padding:4px 16px; border-bottom:1px solid var(--n200); background:#fff; }
+  .en-linea .relojes { height:auto; border:0; box-shadow:none; }
+  .en-linea .par { padding:0 14px 0 0; }
+
+  /* ---------- Módulo (el elemento que se amplía) ---------- */
+  .modulo { flex:1; min-height:0; display:flex; flex-direction:column; background:#fff; position:relative; }
+  .modulo[hidden] { display:none; }
+  .modulo:fullscreen { width:100%; height:100%; }
+  .modulo.ampliado { position:fixed; inset:0; z-index:40; }
+  .modulo.completa .en-linea { display:block; }
+
+  /* Franja de la corrida */
+  .franja { flex:none; background:var(--azul); color:#fff; display:flex; align-items:center; gap:10px; padding:0 16px; min-height:44px; font-size:12px; white-space:nowrap; }
+  .franja.det { background:var(--n600); }
+  .franja h1 { font-size:12px; font-weight:600; }
+  .punto { width:6px; height:6px; border-radius:50%; background:#fff; flex:none; }
+  .punto.vivo { animation:pulso 1.4s ease-in-out infinite; }
+  @keyframes pulso { 50% { opacity:.3; } }
+  @media (prefers-reduced-motion:reduce) { .punto.vivo { animation:none; } }
+  .btn { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:6px; background:#fff; color:var(--tinta); border:1px solid #fff; font-size:12px; font-weight:600; flex:none; }
+  .btn.peligro { color:var(--crit); }
+  .btn[disabled] { opacity:.5; cursor:default; }
+  .seg-vel { display:flex; background:#fff; border-radius:6px; padding:2px; gap:2px; flex:none; }
+  .seg-vel button { color:var(--n600); padding:0 8px; height:24px; border-radius:4px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .seg-vel button[aria-pressed="true"] { background:#EEF3FF; color:var(--azul); }
+  .pista { position:relative; flex:1 1 160px; min-width:90px; height:34px; }
+  .pista .base { position:absolute; left:0; right:0; top:15px; height:4px; border-radius:2px; background:rgb(255 255 255 / .35); }
+  .pista .lleno { position:absolute; left:0; top:15px; height:4px; border-radius:2px 0 0 2px; background:#fff; }
+  .pista .cursor { position:absolute; top:10px; width:3px; height:14px; margin-left:-1.5px; border-radius:2px; background:#fff; box-shadow:0 0 0 1px var(--azul); }
+  .pct { font-weight:600; font-variant-numeric:tabular-nums; min-width:44px; text-align:right; flex:none; }
+
+  /* ---------- Área del mapa ---------- */
+  .area { position:relative; flex:1; min-height:0; background:var(--margen); container-type:size; display:grid; place-items:center; overflow:hidden; }
+  .mapa { position:relative; height:min(100cqh, calc(100cqw * 5 / 7)); aspect-ratio:70/50; background:#fff;
+    background-image:linear-gradient(#D5DBE6 1px, transparent 1px), linear-gradient(90deg, #D5DBE6 1px, transparent 1px); background-size:calc(100%/14) calc(100%/10);
+    box-shadow:0 0 0 1px var(--n200); }
+  .mapa .r { position:absolute; height:3px; background:var(--celeste); border-radius:2px; opacity:.85; transform-origin:left center; }
+  .mapa .c { position:absolute; width:12px; height:12px; border-radius:50%; background:var(--tinta); border:2px solid #fff; transform:translate(-50%,-50%); }
+  .mapa .c.rojo { background:var(--crit); } .mapa .c.ambar { background:var(--ambar); }
+  .mapa .e { position:absolute; width:16px; height:16px; background:var(--azul); border:2px solid #fff; border-radius:3px; transform:translate(-50%,-50%); }
+  .mapa .bloq { position:absolute; height:5px; background:repeating-linear-gradient(45deg,var(--crit) 0 4px,#fff 4px 8px); border:1px solid var(--crit); }
+
+  /* Controles flotantes del mapa */
+  .flota { position:absolute; z-index:5; }
+  .buscador { left:12px; top:12px; display:flex; align-items:center; gap:8px; width:240px; height:36px; padding:0 10px; background:#fff; border:1px solid var(--n300); border-radius:8px; color:var(--n500); white-space:nowrap; box-shadow:0 1px 2px rgb(13 21 46 / .06); }
+  .controles { left:12px; bottom:12px; display:flex; flex-direction:column; background:#fff; border:1px solid var(--n200); border-radius:8px; box-shadow:0 8px 24px rgb(13 21 46 / .16); overflow:hidden; }
+  .controles button { width:32px; height:32px; display:flex; align-items:center; justify-content:center; color:var(--n600); }
+  .controles button:hover { background:var(--n100); color:var(--tinta); }
+  .controles button[aria-pressed="true"] { background:#EEF3FF; color:var(--azul); }
+  .controles .pctz { text-align:center; font-size:12px; font-weight:600; color:var(--n600); padding:2px 0; font-variant-numeric:tabular-nums; }
+  .controles hr { border:0; border-top:1px solid var(--n200); }
+  .avisos { top:12px; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; }
+  .pildora { pointer-events:auto; display:inline-flex; align-items:center; gap:8px; background:#fff; border:1px solid var(--n200); border-radius:99px; padding:3px 6px 3px 12px; font-weight:600; box-shadow:0 8px 24px rgb(13 21 46 / .16); }
+  .pildora button { color:var(--azul); font-weight:600; padding:0 8px; border-radius:99px; }
+  .pildora button:hover { background:#EEF3FF; }
+
+  /* Panel flotante a la derecha: cerrado es el riel; abierto es la hoja */
+  .riel { right:12px; top:50%; transform:translateY(-50%); width:84px; display:flex; flex-direction:column; background:#fff; border:1px solid var(--n200); border-radius:8px; box-shadow:0 8px 24px rgb(13 21 46 / .16); overflow:hidden; }
+  .riel button { display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 4px; font-size:11px; font-weight:600; color:var(--n600); }
+  .riel button + button { border-top:1px solid var(--n100); }
+  .riel button:hover { background:var(--n100); }
+  .hoja { right:12px; top:12px; bottom:12px; width:min(340px, calc(100% - 72px)); display:flex; flex-direction:column; background:#fff; border:1px solid var(--n200); border-radius:8px; box-shadow:0 8px 24px rgb(13 21 46 / .16); overflow:hidden; }
+  .hoja header { display:flex; align-items:center; justify-content:space-between; padding:10px 12px; border-bottom:1px solid var(--n200); font-weight:600; }
+  .hoja .cuerpo { padding:12px; overflow:auto; display:flex; flex-direction:column; gap:10px; }
+  .hoja .cuerpo .tarj { border:1px solid var(--n200); border-radius:8px; padding:8px 10px; }
+  .hoja .cuerpo .tarj small { color:var(--n600); display:block; }
+  .hoja .cuerpo .tarj b { font-size:18px; font-variant-numeric:tabular-nums; }
+  [hidden] { display:none !important; }
+
+  /* ---------- Ventanas y aviso (se montan en la raíz que corresponda) ---------- */
+  .velo { position:fixed; inset:0; z-index:50; background:rgb(13 21 46 / .4); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .dialogo { width:min(420px,100%); background:#fff; border-radius:12px; padding:20px; box-shadow:0 8px 24px rgb(13 21 46 / .3); display:flex; flex-direction:column; gap:10px; }
+  .dialogo h2 { font-size:16px; line-height:24px; }
+  .dialogo .acciones { display:flex; justify-content:flex-end; gap:8px; margin-top:6px; }
+  .dialogo .acciones .btn { border-color:var(--n300); }
+  .dialogo .acciones .btn.primario { background:var(--azul); color:#fff; border-color:var(--azul); }
+  .dialogo .acciones .btn.peligro-s { background:var(--crit); color:#fff; border-color:var(--crit); }
+  #snack { position:fixed; z-index:50; left:50%; bottom:44px; transform:translateX(-50%); display:flex; align-items:center; gap:14px; background:var(--tinta); color:#fff; border-radius:8px; padding:8px 14px; box-shadow:0 8px 24px rgb(13 21 46 / .3); max-width:calc(100vw - 32px); }
+  #snack button { color:#BFD0FF; font-weight:600; }
+  #snack button:hover { color:#fff; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-max" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></symbol>
+  <symbol id="i-foco" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/></symbol>
+  <symbol id="i-ayuda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+  <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-menos" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></symbol>
+  <symbol id="i-atras" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+  <symbol id="i-resumen" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></symbol>
+  <symbol id="i-pedidos" viewBox="0 0 24 24"><path d="m7.5 4.3 9 5.2M21 8v8l-9 5-9-5V8l9-5z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></symbol>
+  <symbol id="i-flota" viewBox="0 0 24 24"><path d="M14 18V6H2v11h2M14 9h4l4 4v4h-2"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-almacen" viewBox="0 0 24 24"><path d="M22 8.4 12 3 2 8.4V21h4v-9h12v9h4z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+</svg>
+
+<div class="control">
+  <div class="grupo"><span>Pantalla</span>
+    <div class="seg" id="seg-modulo"><button aria-pressed="true" data-m="op">Operación día a día</button><button aria-pressed="false" data-m="sim">Simulación</button></div>
+  </div>
+  <div class="grupo"><span>Navegador</span>
+    <div class="seg" id="seg-modo"><button aria-pressed="true" data-modo="real">Con pantalla completa real</button><button aria-pressed="false" data-modo="css">Sin API (iPhone): ampliado</button></div>
+  </div>
+  <div class="grupo"><span>Panel</span>
+    <div class="seg" id="seg-panel"><button aria-pressed="true" data-p="0">Cerrado</button><button aria-pressed="false" data-p="1">Abierto</button></div>
+  </div>
+  <label><input type="checkbox" id="ck-body"> Montar ventanas en <code>body</code> (el fallo que el diseño evita)</label>
+  <div class="lectura" id="lectura" role="status"></div>
+</div>
+
+<div class="escenario">
+  <div class="app" id="app">
+    <div class="barra-app">
+      <div class="logo"><i></i><b>PaqTracker</b></div>
+      <span class="nav" id="nav-op">Operación</span><span class="nav">Pedidos</span><span class="nav" id="nav-sim">Simulación</span><span class="nav">Configuración</span>
+      <span class="espacio"></span>
+      <div id="ranura-relojes"></div>
+      <div class="reloj-dia" id="reloj-dia"><small>Día a día · turno mañana</small><b>08 dic 2026 · 10:42</b></div>
+      <span class="conex"><i></i><span>Conectado</span></span>
+    </div>
+
+    <!-- ===== OPERACIÓN DÍA A DÍA ===== -->
+    <section class="modulo" id="op" aria-label="Operación día a día">
+      <div class="area">
+        <div class="mapa" id="mapa-op"></div>
+        <div class="flota buscador"><svg class="i"><use href="#i-buscar"/></svg><span>Buscar pedido o unidad</span></div>
+        <div class="flota avisos" id="avisos-op"></div>
+        <div class="flota controles" role="group" aria-label="Controles del mapa">
+          <button aria-label="Acercar" title="Acercar"><svg class="i"><use href="#i-mas"/></svg></button>
+          <div class="pctz">100%</div>
+          <button aria-label="Alejar" title="Alejar"><svg class="i"><use href="#i-menos"/></svg></button>
+          <hr>
+          <button class="b-foco" aria-pressed="false" aria-label="Solo mapa" title="Solo mapa (F)"><svg class="i"><use href="#i-foco"/></svg></button>
+          <button class="b-pc" aria-pressed="false" aria-label="Pantalla completa" title="Pantalla completa (P)"><svg class="i"><use href="#i-max"/></svg></button>
+          <button class="b-averia" aria-label="Registrar avería" title="Registrar avería (de muestra para probar el diálogo)"><svg class="i"><use href="#i-flota"/></svg></button>
+          <button aria-label="Ayuda y atajos" title="Ayuda (?)"><svg class="i"><use href="#i-ayuda"/></svg></button>
+        </div>
+        <div class="flota riel" data-riel>
+          <button data-abrir="Resumen"><svg class="i"><use href="#i-resumen"/></svg>Resumen</button>
+          <button data-abrir="Pedidos"><svg class="i"><use href="#i-pedidos"/></svg>Pedidos</button>
+          <button data-abrir="Flota"><svg class="i"><use href="#i-flota"/></svg>Flota</button>
+          <button data-abrir="Almacenes"><svg class="i"><use href="#i-almacen"/></svg>Almacenes</button>
+        </div>
+        <div class="flota hoja" data-hoja hidden>
+          <header><span data-titulo-hoja>Resumen</span><button data-cerrar aria-label="Ocultar panel"><svg class="i"><use href="#i-x"/></svg></button></header>
+          <div class="cuerpo">
+            <div class="tarj"><small>Pedidos en riesgo</small><b>3</b></div>
+            <div class="tarj"><small>Unidades en ruta</small><b>11 de 14</b></div>
+            <div class="tarj"><small>Cumplimiento (4 h)</small><b>94 %</b></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== SIMULACIÓN ===== -->
+    <section class="modulo" id="sim" aria-label="Corrida de simulación" hidden>
+      <div class="franja" id="franja">
+        <button class="btn" aria-label="Volver al listado de simulaciones"><svg class="i"><use href="#i-atras"/></svg><span>Simulaciones</span></button>
+        <h1>Simulación 7 días</h1>
+        <span style="display:flex;align-items:center;gap:6px"><span class="punto vivo" id="punto"></span><b id="estado">En ejecución</b></span>
+        <button class="btn" id="b-pausa" aria-label="Pausar la simulación"><svg class="i"><use href="#i-pausa"/></svg></button>
+        <div class="pista" role="progressbar" aria-label="Avance de la corrida" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="pista"><div class="base"></div><div class="lleno" id="lleno"></div><div class="cursor" id="cursor"></div></div>
+        <span class="pct" id="pct">0 %</span>
+        <div class="seg-vel" role="group" aria-label="Velocidad de la simulación"><button data-k="1" aria-pressed="false">1×</button><button data-k="10" aria-pressed="true">10×</button><button data-k="60" aria-pressed="false">60×</button></div>
+        <button class="btn peligro" id="b-detener" aria-label="Detener simulación"><svg class="i"><use href="#i-stop"/></svg><span>Detener</span></button>
+      </div>
+      <div class="en-linea" id="ranura-linea"></div>
+      <div class="area">
+        <div class="mapa" id="mapa-sim"></div>
+        <div class="flota buscador"><svg class="i"><use href="#i-buscar"/></svg><span>Buscar pedido o unidad</span></div>
+        <div class="flota avisos" id="avisos-sim"></div>
+        <div class="flota controles" role="group" aria-label="Controles del mapa">
+          <button aria-label="Acercar" title="Acercar"><svg class="i"><use href="#i-mas"/></svg></button>
+          <div class="pctz">100%</div>
+          <button aria-label="Alejar" title="Alejar"><svg class="i"><use href="#i-menos"/></svg></button>
+          <hr>
+          <button class="b-foco" aria-pressed="false" aria-label="Solo mapa" title="Solo mapa"><svg class="i"><use href="#i-foco"/></svg></button>
+          <button class="b-pc" aria-pressed="false" aria-label="Pantalla completa" title="Pantalla completa"><svg class="i"><use href="#i-max"/></svg></button>
+        </div>
+        <div class="flota riel" data-riel>
+          <button data-abrir="Resumen"><svg class="i"><use href="#i-resumen"/></svg>Resumen</button>
+          <button data-abrir="Pedidos"><svg class="i"><use href="#i-pedidos"/></svg>Pedidos</button>
+          <button data-abrir="Flota"><svg class="i"><use href="#i-flota"/></svg>Flota</button>
+          <button data-abrir="Almacenes"><svg class="i"><use href="#i-almacen"/></svg>Almacenes</button>
+        </div>
+        <div class="flota hoja" data-hoja hidden>
+          <header><span data-titulo-hoja>Resumen</span><button data-cerrar aria-label="Ocultar panel"><svg class="i"><use href="#i-x"/></svg></button></header>
+          <div class="cuerpo">
+            <div class="tarj"><small>Pedidos en riesgo</small><b>7</b></div>
+            <div class="tarj"><small>Unidades en ruta</small><b>13 de 14</b></div>
+            <div class="tarj"><small>Cumplimiento (4 h)</small><b>81 %</b></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Relojes de la corrida: una sola pieza que vive en la barra superior o, en pantalla completa, bajo la franja -->
+<div class="relojes" id="relojes" hidden>
+  <div class="par"><div class="bq"><small>Reloj simulado</small><b id="r-sim">01 dic 2026 · 00:00</b></div><div class="bq"><small>Transcurrido simulado</small><b id="r-trans">0 d 0 h</b></div></div>
+  <div class="par"><div class="bq"><small>Transcurrido real</small><b id="r-real">00:00</b></div><div class="bq"><small>Día</small><b id="r-dia">1 de 7</b></div></div>
+</div>
+
+<div class="nota">
+  <h2>Cómo probarlo</h2>
+  <ul>
+    <li>Pulsa el botón <b>Pantalla completa</b> (ícono de esquinas, en los controles del mapa; en Operación también la tecla <b>P</b>). El navegador amplía <i>solo el módulo</i>, no la página. Sal con el mismo botón o con <b>Esc</b>: el botón se pone al día solo.</li>
+    <li><b>Operación:</b> ampliado se ven el mapa, los avisos y el panel flotante. Abre el panel con el riel de la derecha y prueba el botón de la unidad (<i>Registrar avería</i>): el diálogo y el aviso con <i>Deshacer</i> deben verse encima del mapa.</li>
+    <li><b>Simulación:</b> la franja (pausa, progreso, velocidad, Detener) se conserva y los <b>relojes pasan de la barra superior a una línea bajo la franja</b>, porque la barra de la app no se ve. Prueba Detener: la confirmación debe verse.</li>
+    <li>Marca <i>Montar ventanas en body</i> y repite en pantalla completa: la ventana "se abre" pero no se ve. Es el fallo que el diseño evita montándolas en el elemento ampliado (<code>document.fullscreenElement ?? document.body</code>).</li>
+    <li><b>Sin API (iPhone):</b> el módulo se amplía dentro de la app (cubre la barra superior), sin tocar el navegador. Esc también sale.</li>
+  </ul>
+  <h2>Qué no cubre</h2>
+  <ul>
+    <li>Tema oscuro, "Solo mapa" real y el resto del panel: son iguales a la app y no cambian con esta función.</li>
+    <li>El aviso del navegador ("Presiona Esc para salir") lo pone cada navegador y no se puede personalizar.</li>
+  </ul>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const estado = { modulo: 'op', modo: 'real', panel: false, montarEnBody: false, k: 10, corriendo: true, detenida: false, minSim: 0, segReal: 0 };
+const TOTAL_MIN = 7 * 24 * 60;
+
+/* ---------- Mapa de muestra ---------- */
+function dibujarMapa(el, sim) {
+  const rutas = [[10,70,35,45],[35,45,60,30],[20,20,45,40],[45,40,75,75],[60,30,85,22],[15,85,50,70]];
+  const unidades = [[22,58,''],[48,38,'ambar'],[67,30,''],[30,32,''],[58,58,'rojo'],[33,77,'']];
+  const almacenes = [[10,70],[35,45],[85,22],[50,70]];
+  let h = '';
+  rutas.forEach(([x1,y1,x2,y2]) => {
+    const dx = (x2-x1)*el.clientWidth/100 || 0;
+    h += `<span class="r" style="left:${x1}%;top:${y1}%;width:${Math.hypot(x2-x1,(y2-y1)*0.714)}%;transform:rotate(${Math.atan2((y2-y1)*0.714,(x2-x1))}rad)"></span>`;
+  });
+  h += `<span class="bloq" style="left:44%;top:56%;width:9%"></span>`;
+  almacenes.forEach(([x,y]) => h += `<span class="e" style="left:${x}%;top:${y}%"></span>`);
+  unidades.forEach(([x,y,t]) => h += `<span class="c ${t}" style="left:${x}%;top:${y}%"></span>`);
+  el.innerHTML = h;
+}
+dibujarMapa($('#mapa-op')); dibujarMapa($('#mapa-sim'));
+
+/* ---------- Raíz de las ventanas: lo que el diseño propone (useRaizDeVentanas) ---------- */
+const raiz = () => (estado.montarEnBody ? document.body : (document.fullscreenElement ?? document.body));
+const moduloActivo = () => $('#' + estado.modulo);
+const enPantallaCompleta = (m = moduloActivo()) => document.fullscreenElement === m || m.classList.contains('ampliado');
+
+/* ---------- Anuncio para lector de pantalla (aquí, visible en la franja oscura) ---------- */
+let anuncio = '';
+function anunciar(t) { anuncio = t; pintarLectura(); }
+function pintarLectura() {
+  const m = moduloActivo(), activa = enPantallaCompleta(m);
+  const fuera = [...$$('.velo'), $('#snack')].filter(Boolean).filter(n => document.fullscreenElement && !document.fullscreenElement.contains(n));
+  $('#lectura').innerHTML =
+    `Módulo en pantalla completa: <b>${activa ? 'sí' : 'no'}</b> · Elemento ampliado: <b>${document.fullscreenElement ? '#' + document.fullscreenElement.id : (m.classList.contains('ampliado') ? '#' + m.id + ' (ampliado por CSS)' : 'ninguno')}</b>` +
+    (anuncio ? ` · Anuncio al lector de pantalla: <b>“${anuncio}”</b>` : '') +
+    (fuera.length ? ` · <span class="mal">⚠ Hay una ventana o aviso montado fuera del elemento ampliado: el usuario no la ve.</span>` : '');
+}
+
+/* ---------- Pantalla completa ---------- */
+async function alternar() {
+  const m = moduloActivo();
+  const usarCss = estado.modo === 'css' || !m.requestFullscreen;
+  if (usarCss) { m.classList.toggle('ampliado'); sincronizar(); return; }
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await m.requestFullscreen();
+  } catch (e) { m.classList.toggle('ampliado'); sincronizar(); }   // rechazada: se amplía por CSS
+}
+function sincronizar() {
+  $$('.modulo').forEach(m => {
+    const activa = enPantallaCompleta(m);
+    m.classList.toggle('completa', activa);
+    $$('.b-pc', m).forEach(b => {
+      b.setAttribute('aria-pressed', String(activa));
+      const t = activa ? 'Salir de pantalla completa' : 'Pantalla completa';
+      b.setAttribute('aria-label', t);
+      b.title = t + (m.id === 'op' ? ' (P)' : '');
+      b.innerHTML = `<svg class="i"><use href="#${activa ? 'i-min' : 'i-max'}"/></svg>`;
+    });
+  });
+  // Relojes de la corrida: barra superior, o en línea bajo la franja si el módulo está ampliado.
+  const sim = $('#sim'), r = $('#relojes');
+  r.hidden = false;
+  if (estado.modulo === 'sim') ($('#sim').classList.contains('completa') ? $('#ranura-linea') : $('#ranura-relojes')).appendChild(r);
+  else r.hidden = true;
+  // Ventanas y aviso se vuelven a montar en la raíz vigente (el "portal" cambia de destino).
+  [...$$('.velo'), $('#snack')].filter(Boolean).forEach(n => raiz().appendChild(n));
+  anunciar(enPantallaCompleta() ? 'Pantalla completa activada. Esc para salir.' : (anuncio ? 'Pantalla completa desactivada.' : ''));
+}
+document.addEventListener('fullscreenchange', sincronizar);
+$$('.b-pc').forEach(b => b.addEventListener('click', alternar));
+
+/* ---------- Atajos: P en Operación, Esc en el ampliado por CSS ---------- */
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test(e.target.tagName) || $('.velo')) return;
+  if (e.key === 'p' || e.key === 'P') { if (estado.modulo === 'op') alternar(); }
+  if (e.key === 'Escape' && moduloActivo().classList.contains('ampliado')) { moduloActivo().classList.remove('ampliado'); sincronizar(); }
+});
+
+/* ---------- Panel de control del prototipo ---------- */
+function elegir(seg, attr, fn) {
+  $$('#' + seg + ' button').forEach(b => b.addEventListener('click', () => {
+    $$('#' + seg + ' button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    fn(b.dataset[attr]);
+  }));
+}
+elegir('seg-modulo', 'm', async v => {
+  if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+  $$('.modulo').forEach(m => m.classList.remove('ampliado'));
+  estado.modulo = v;
+  $('#op').hidden = v !== 'op'; $('#sim').hidden = v !== 'sim';
+  $('#nav-op').classList.toggle('activa', v === 'op'); $('#nav-sim').classList.toggle('activa', v === 'sim');
+  $('#reloj-dia').hidden = v === 'sim';
+  anuncio = ''; sincronizar();
+});
+elegir('seg-modo', 'modo', v => { estado.modo = v; });
+elegir('seg-panel', 'p', v => { estado.panel = v === '1'; pintarPanel(); });
+$('#ck-body').addEventListener('change', e => { estado.montarEnBody = e.target.checked; sincronizar(); });
+
+/* ---------- Panel flotante (riel ↔ hoja) ---------- */
+function pintarPanel(titulo) {
+  $$('.modulo').forEach(m => {
+    $('[data-riel]', m).hidden = estado.panel; $('[data-hoja]', m).hidden = !estado.panel;
+    if (titulo) $('[data-titulo-hoja]', m).textContent = titulo;
+  });
+  $$('#seg-panel button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.p === '1') === estado.panel)));
+}
+$$('[data-abrir]').forEach(b => b.addEventListener('click', () => { estado.panel = true; pintarPanel(b.dataset.abrir); }));
+$$('[data-cerrar]').forEach(b => b.addEventListener('click', () => { estado.panel = false; pintarPanel(); }));
+pintarPanel();
+
+/* ---------- Solo mapa (independiente de la pantalla completa) ---------- */
+$$('.b-foco').forEach(b => b.addEventListener('click', () => {
+  const m = b.closest('.modulo'), on = b.getAttribute('aria-pressed') !== 'true';
+  b.setAttribute('aria-pressed', String(on));
+  $('[data-riel]', m).style.display = on ? 'none' : ''; $('[data-hoja]', m).style.display = on ? 'none' : '';
+  const av = $('.avisos', m);
+  av.innerHTML = on ? '<span class="pildora">Solo mapa <button>Mostrar paneles</button></span>' : '';
+  if (on) $('button', av).addEventListener('click', () => b.click());
+}));
+
+/* ---------- Ventanas (diálogo y aviso) montadas en la raíz vigente ---------- */
+function abrirDialogo(html, acciones) {
+  const velo = document.createElement('div');
+  velo.className = 'velo';
+  velo.innerHTML = `<div class="dialogo" role="dialog" aria-modal="true">${html}<div class="acciones"></div></div>`;
+  const cont = $('.acciones', velo);
+  acciones.forEach(([txt, clase, fn]) => {
+    const b = document.createElement('button'); b.className = 'btn ' + clase; b.textContent = txt;
+    b.addEventListener('click', () => { velo.remove(); pintarLectura(); fn && fn(); });
+    cont.appendChild(b);
+  });
+  raiz().appendChild(velo); $('button', velo).focus(); pintarLectura();
+}
+function aviso(texto, accion) {
+  let s = $('#snack'); if (s) s.remove();
+  s = document.createElement('div'); s.id = 'snack'; s.setAttribute('role', 'status');
+  s.innerHTML = `<span>${texto}</span>`;
+  if (accion) { const b = document.createElement('button'); b.textContent = accion; b.addEventListener('click', () => { s.remove(); pintarLectura(); }); s.appendChild(b); }
+  const x = document.createElement('button'); x.setAttribute('aria-label', 'Cerrar aviso'); x.innerHTML = '<svg class="i"><use href="#i-x"/></svg>'; x.addEventListener('click', () => { s.remove(); pintarLectura(); }); s.appendChild(x);
+  raiz().appendChild(s); pintarLectura();
+  clearTimeout(aviso.t); aviso.t = setTimeout(() => { s.remove(); pintarLectura(); }, 8000);
+}
+$('.b-averia').addEventListener('click', () => abrirDialogo(
+  '<h2>Registrar avería</h2><p>Unidad M-04 · queda fuera de servicio hasta su reincorporación.</p>',
+  [['Cancelar', ''], ['Registrar avería', 'primario', () => aviso('Avería registrada en M-04 · vuelve a operar 11:30', 'Deshacer')]]));
+
+/* ---------- Corrida de simulación de muestra ---------- */
+const f2 = n => String(n).padStart(2, '0');
+function pintarCorrida() {
+  const pct = Math.min(100, estado.minSim / TOTAL_MIN * 100);
+  $('#lleno').style.width = pct + '%'; $('#cursor').style.left = pct + '%';
+  $('#pct').textContent = Math.round(pct) + ' %'; $('#pista').setAttribute('aria-valuenow', Math.round(pct));
+  const d = Math.floor(estado.minSim / 1440), h = Math.floor(estado.minSim % 1440 / 60), mi = Math.floor(estado.minSim % 60);
+  $('#r-sim').textContent = `${f2(1 + d)} dic 2026 · ${f2(h)}:${f2(mi)}`;
+  $('#r-trans').textContent = `${d} d ${h} h`;
+  $('#r-real').textContent = `${f2(Math.floor(estado.segReal / 60))}:${f2(estado.segReal % 60)}`;
+  $('#r-dia').textContent = `${Math.min(7, d + 1)} de 7`;
+}
+setInterval(() => {
+  if (!estado.corriendo || estado.detenida) return;
+  estado.segReal += 1; estado.minSim = Math.min(TOTAL_MIN, estado.minSim + estado.k * 1);   // 1 s real = k minutos simulados
+  pintarCorrida();
+}, 1000);
+function pintarEstado() {
+  const on = estado.corriendo && !estado.detenida;
+  $('#estado').textContent = estado.detenida ? 'Detenida' : estado.corriendo ? 'En ejecución' : 'Pausada';
+  $('#punto').classList.toggle('vivo', on);
+  $('#franja').classList.toggle('det', estado.detenida);
+  const p = $('#b-pausa'); p.disabled = estado.detenida; $('#b-detener').disabled = estado.detenida;
+  p.setAttribute('aria-label', estado.corriendo ? 'Pausar la simulación' : 'Reanudar la simulación');
+  p.innerHTML = `<svg class="i"><use href="#${estado.corriendo ? 'i-pausa' : 'i-play'}"/></svg>`;
+}
+$('#b-pausa').addEventListener('click', () => { estado.corriendo = !estado.corriendo; pintarEstado(); });
+$$('.seg-vel button').forEach(b => b.addEventListener('click', () => {
+  estado.k = +b.dataset.k; $$('.seg-vel button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+}));
+$('#b-detener').addEventListener('click', () => abrirDialogo(
+  '<h2>¿Detener la simulación?</h2><p>La corrida se detendrá para todas las personas que la están viendo y no se podrá reanudar.</p>',
+  [['Cancelar', ''], ['Detener simulación', 'peligro-s', () => { estado.detenida = true; pintarEstado(); }]]));
+pintarCorrida(); pintarEstado();
+
+$('#nav-op').classList.add('activa'); sincronizar();
+
+/* Enlaces directos para revisar cada caso: ?sim, ?sim-ampliado (por CSS), ?op-ampliado, ?sim-panel */
+(() => {
+  const h = location.search;
+  if (h.includes('sim')) $('#seg-modulo [data-m="sim"]').click();
+  if (h.includes('panel')) $('[data-abrir="Resumen"]', moduloActivo()).click();
+  if (h.includes('ampliado')) { $('#seg-modo [data-modo="css"]').click(); $('.b-pc', moduloActivo()).click(); }
+})();
+</script>
+</body>
+</html>

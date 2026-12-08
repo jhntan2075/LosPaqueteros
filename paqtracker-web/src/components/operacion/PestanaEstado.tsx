@@ -6,7 +6,7 @@ import type { SeleccionPanel } from '../../types/operacion';
 import { ListaAtencion } from './ListaAtencion';
 import { TotalesEstado } from './TotalesEstado';
 
-// Pestaña "Estado" de Operación: primero qué atender (averías, stock bajo, pedidos críticos), después cuánto
+// Pestaña "Resumen" de Operación: primero qué atender (averías, stock bajo, pedidos críticos), después cuánto
 // (totales) y al final lo informativo (bloqueos y avisos).
 
 interface PestanaEstadoProps {

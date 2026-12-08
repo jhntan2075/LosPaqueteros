@@ -16,8 +16,8 @@ export const TITULO_PESTANA: Record<PestanaPanel, string> = {
   bitacora: 'Eventos',
 };
 
-/** En Operación la primera pestaña reúne totales y atención. */
-export const TITULO_OPERACION: Record<PestanaPanel, string> = { ...TITULO_PESTANA, resumen: 'Estado' };
+/** Mismos nombres en Operación y en la corrida. «Estado» ya significa el del pedido, el de la unidad y el de la avería; la primera pestaña es el resumen de la operación. */
+export const TITULO_OPERACION: Record<PestanaPanel, string> = TITULO_PESTANA;
 
 /** Pestañas de la barra de Operación, en orden. */
 export const PESTANAS_OPERACION: PestanaPanel[] = ['resumen', 'pedidos', 'flota', 'almacenes', 'bitacora'];

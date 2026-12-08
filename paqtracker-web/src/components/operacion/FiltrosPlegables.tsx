@@ -1,6 +1,7 @@
 import React, { useId, useState } from 'react';
 import { ChevronDown, ListFilter } from 'lucide-react';
 import { cn } from '../../lib/clases';
+import { ALTURA_CONTROL, CLASE_BOTON_COMPACTO } from '../ui';
 
 // Filtros bajo demanda en el panel de Operación: la lista queda arriba. Plegados siguen diciendo cuáles
 // están activos, para que una lista filtrada no parezca incompleta.
@@ -29,8 +30,9 @@ export const FiltrosPlegables: React.FC<FiltrosPlegablesProps> = ({ activos, onQ
           aria-controls={id}
           aria-label={n === 0 ? 'Filtrar lista' : `Filtrar lista, ${n} ${n === 1 ? 'activo' : 'activos'}`}
           className={cn(
-            'ml-auto flex h-7 items-center gap-1 rounded-control border px-2 text-body-sm',
-            n > 0 ? 'border-primary-600 bg-primary-50 font-medium text-primary-700' : 'border-neutral-300 bg-superficie text-neutral-900 hover:bg-neutral-50',
+            CLASE_BOTON_COMPACTO,
+            'ml-auto',
+            n > 0 && 'border-primary-600 bg-primary-50 font-semibold text-primary-700 hover:bg-primary-50',
           )}
         >
           <ListFilter className="size-3.5" aria-hidden="true" />
@@ -44,7 +46,7 @@ export const FiltrosPlegables: React.FC<FiltrosPlegablesProps> = ({ activos, onQ
           <span role="status" aria-label="Filtros activos">
             {activos.join(' · ')}
           </span>
-          <button type="button" onClick={onQuitar} className="min-h-6 text-primary-700 hover:underline">
+          <button type="button" onClick={onQuitar} className={cn('text-primary-700 hover:underline', ALTURA_CONTROL)}>
             Quitar filtros
           </button>
         </div>

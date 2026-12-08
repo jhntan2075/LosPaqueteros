@@ -53,7 +53,7 @@ describe('Rúbrica · PANEL · lista de unidades', () => {
 
   it('E07 · se buscan las unidades que salieron de su origen hace ≤ N minutos (se distingue de la llegada)', () => {
     montar();
-    fireEvent.click(screen.getByRole('radio', { name: 'Salida del origen' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Desde el origen' }));
     fireEvent.change(screen.getByLabelText('Minutos como máximo'), { target: { value: '30' } });
     expect(codigos()).toEqual(['A-01']);
     const fila = lista().getAllByRole('button').find((b) => b.getAttribute('data-unidad') === 'A-01')!;
@@ -82,7 +82,7 @@ describe('Rúbrica · PANEL · lista de unidades', () => {
   it('E09 · se buscan las unidades a ≤ N km de su origen inmediato (se distingue del destino)', () => {
     montar();
     kmBusqueda();
-    fireEvent.click(screen.getByRole('radio', { name: 'Salida del origen' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Desde el origen' }));
     limiteKm('5');
     expect(codigos()).toEqual(['A-01']);
     const fila = lista().getAllByRole('button').find((b) => b.getAttribute('data-unidad') === 'A-01')!;

@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaqTracker · revisión de la barra lateral (antes y después)</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Prototipo desechable: datos de muestra, sin conexión con la aplicación. Tokens de tailwind.config.js. */
+:root{--n50:#F8F9FA;--n100:#F1F3F5;--n200:#E2E5E9;--n300:#AEB8CB;--n400:#8190AA;--n600:#465572;--n700:#2F3C57;--n900:#0D152E;
+--p50:#EEF3FF;--p100:#DCE6FF;--p600:#1B4DD9;--p700:#153CB0;--info:#1586D7;--ok50:#E6F6F0;--ok:#0E6B4C;--warn50:#FFF3E8;--warn:#B44D08;--crit50:#FDECEF;--crit:#C81E3A;
+--sf:#FFFFFF;--fuera:#E4E8EF;--sombra:rgb(13 21 46/.16);--sobre:#FFFFFF;--sv:#15803D;--sa:#B45309;--sr:#B91C1C;--sg:#64748B;--mapa:#E4E8EF;--malla:#CBD2DE}
+.oscuro{--n50:#172033;--n100:#1E293D;--n200:#2A364D;--n300:#3C4A64;--n400:#5B6A87;--n600:#A4AFC5;--n700:#C3CBDA;--n900:#EEF1F6;
+--p50:#17264D;--p100:#1E3366;--p600:#5B85F7;--p700:#8EAEFF;--info:#3EA3EC;--ok50:#0F2D24;--ok:#5BD3A3;--warn50:#35220F;--warn:#FFAE6B;--crit50:#3D1621;--crit:#FF95A6;
+--sf:#111A2C;--fuera:#0B1120;--sombra:rgb(0 0 0/.5);--sobre:#0B1120;--sv:#4ADE80;--sa:#FBA04B;--sr:#F87171;--sg:#94A3B8;--mapa:#16213A;--malla:#26334F}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:13px/20px "Fira Sans",system-ui,sans-serif;color:#0D152E;background:#CBD2DE}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid var(--p600);outline-offset:-2px}
+svg.ic{flex:none;display:block}
+.num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Controles del prototipo */
+.control{position:sticky;top:0;z-index:100;background:#0D152E;color:#fff;padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center}
+.grupo{display:flex;align-items:center;gap:6px;font-size:12px}.grupo>b{font-weight:500;color:#AEB8CB}
+.seg{display:flex;border:1px solid #465572;border-radius:6px;overflow:hidden}
+.seg button{padding:3px 12px;color:#DCE1EA}.seg button+button{border-left:1px solid #465572}
+.seg button[aria-pressed="true"]{background:#1B4DD9;color:#fff;font-weight:600}
+.control :focus-visible{outline-color:#8EAEFF}
+.cambios{margin:10px 16px 0;background:#fff;border-radius:8px;padding:10px 14px;font-size:12px;line-height:18px;color:#0D152E}
+.cambios h2{font-size:13px;font-weight:600;margin-bottom:4px}
+.cambios ul{columns:2;column-gap:28px;padding-left:16px}.cambios li{break-inside:avoid;margin-bottom:3px}
+.cambios code{background:#F1F3F5;border-radius:4px;padding:0 4px;font-size:11px}
+@media(max-width:900px){.cambios ul{columns:1}}
+.escenario{padding:12px 16px}.marco{overflow:hidden;margin:0 auto}
+
+/* Aplicación */
+.app.antes{--barra:8px;--ctl:28px;--chipH:26px;--inp:32px;--pil:28px}
+.app.despues{--barra:4px;--ctl:24px;--chipH:24px;--inp:28px;--pil:24px}
+.app{width:1180px;height:800px;background:var(--sf);color:var(--n900);transform-origin:top left;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 30px rgb(13 21 46/.25)}
+.top{height:52px;flex:none;border-bottom:1px solid var(--n300);display:flex;align-items:center;gap:4px;padding:0 16px;white-space:nowrap}
+.logo{font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px;margin-right:18px}.logo i{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#1586D7 0 40%,#1B4DD9 40% 70%,#FB8229 70%)}
+.top .m{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:6px;color:var(--n600);font-size:12px;font-weight:500}
+.top .m.on{background:var(--p100);color:var(--p700);font-weight:600}
+.top .m.cambia{outline:2px dashed var(--p600);outline-offset:1px}
+.top .der{margin-left:auto;display:flex;align-items:center;gap:8px}
+.reloj{border:1px solid var(--n200);border-radius:6px;padding:2px 12px;font-size:12px;line-height:16px;color:var(--n600)}.reloj b{display:block;font-size:14px;color:var(--n900);font-weight:600}
+.area{flex:1;min-height:0;position:relative;background:var(--mapa);overflow:hidden}
+.area svg.malla{position:absolute;inset:0;width:100%;height:100%}
+.leyenda-proto{position:absolute;left:14px;bottom:12px;background:var(--sf);border:1px solid var(--n200);border-radius:6px;padding:4px 10px;font-size:12px;color:var(--n600)}
+
+/* Mapa */
+.pinm{transition:opacity .15s}
+.rutaS{stroke:var(--n400);stroke-width:2.5;fill:none;opacity:.7}
+.rutaS.on{stroke:var(--p600);stroke-width:5;opacity:1}
+.dst.on circle{stroke:var(--p600);stroke-width:3}
+
+/* Marcas del semáforo: forma además de color */
+.mk{width:9px;height:9px;flex:none;display:inline-block}
+.t-r{color:var(--sr)}.t-a{color:var(--sa)}.t-v{color:var(--sv)}.t-g{color:var(--n600)}.t-crit{color:var(--crit)}
+
+/* Panel */
+.panel{position:absolute;top:12px;bottom:12px;right:12px;width:360px;background:var(--sf);border:1px solid var(--n200);border-radius:10px;box-shadow:0 8px 24px var(--sombra);display:flex;flex-direction:column;overflow:hidden}
+.lengueta{position:absolute;right:373px;top:60px;width:24px;height:44px;background:var(--sf);border:1px solid var(--n200);border-right:0;border-radius:6px 0 0 6px;display:grid;place-items:center;color:var(--n600)}
+.rielwrap{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:84px;background:var(--sf);border:1px solid var(--n200);border-radius:10px;box-shadow:0 8px 24px var(--sombra);padding:4px;display:flex;flex-direction:column;gap:2px}
+
+/* Pestañas (tablero y riel): misma anatomía */
+.tablero{display:flex;gap:2px;padding:4px;border-bottom:1px solid var(--n200);flex:none}
+.tab{position:relative;display:flex;flex-direction:column;align-items:center;flex:1;min-width:0;padding:4px 0 5px;border-radius:6px;text-align:center}
+.rielwrap .tab{flex:none;padding:6px 0}
+.tab:hover{background:var(--n100)}
+.tab[aria-selected="true"]{background:var(--p50);box-shadow:inset 0 0 0 1px var(--p600)}
+.tab .anillo{width:36px;height:36px;display:grid;place-items:center;position:relative}
+.rielwrap .tab .anillo{width:44px;height:44px}
+.tab .anillo svg.arco{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.tab .val{display:flex;align-items:center;gap:3px;font-size:13px;font-weight:600;line-height:16px;white-space:nowrap;margin-top:1px}
+.tab .lin{font-size:12px;line-height:14px;color:var(--n600);white-space:nowrap}
+.tab .nom{font-size:12px;line-height:14px;color:var(--n600);white-space:nowrap}
+.tab[aria-selected="true"] .nom{color:var(--p700);font-weight:600}
+.tab.cambia::after{content:"";position:absolute;inset:1px;border:1.5px dashed var(--p600);border-radius:6px;pointer-events:none;opacity:.85}
+.sepv{width:1px;background:var(--n200);margin:6px 1px;flex:none}
+.rielwrap .sepv{width:auto;height:1px;margin:2px 10px}
+
+/* Contenido */
+.cuerpo{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
+.cab-lista{flex:none;padding:10px 12px 8px;border-bottom:1px solid var(--n200);display:flex;flex-direction:column;gap:8px}
+.tit{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:24px;font-size:13px;font-weight:600}
+.tit small{font-weight:400;font-size:12px;color:var(--n600)}
+.sub{font-size:12px;color:var(--n600);line-height:16px}
+.sec{padding:10px 12px;border-bottom:4px solid var(--n100);display:flex;flex-direction:column;gap:8px}
+.grupo-t{font-size:12px;font-weight:600;color:var(--n700);display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:20px}
+.ins{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:1px 8px;font-size:12px;line-height:16px;font-weight:500;white-space:nowrap;background:var(--n100);color:var(--n700)}
+.ins.crit{background:var(--crit50);color:var(--crit)}.ins.warn{background:var(--warn50);color:var(--warn)}.ins.ok{background:var(--ok50);color:var(--ok)}
+.tres{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tile{display:flex;flex-direction:column;gap:2px;border:1px solid var(--n200);background:var(--n50);border-radius:6px;padding:5px 8px;font-size:12px;line-height:14px;color:var(--n600);min-height:44px}
+.tile:hover{border-color:var(--p600)}
+.tile b{font-size:15px;line-height:20px;font-weight:600;color:var(--n900);display:flex;align-items:center;gap:6px}
+.tile b .ch{margin-left:auto;color:var(--n400)}
+.tile.crit{background:var(--crit50);border-color:color-mix(in srgb,var(--crit) 40%,transparent)}.tile.crit b{color:var(--crit)}
+.tile.warn{background:var(--warn50);border-color:color-mix(in srgb,var(--warn) 40%,transparent)}.tile.warn b{color:var(--warn)}
+.tile.ok{background:var(--ok50);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}.tile.ok b{color:var(--ok)}
+.tile[aria-pressed="true"]{background:var(--p50);border-color:var(--p600);box-shadow:inset 0 0 0 1px var(--p600)}.tile[aria-pressed="true"] b,.tile[aria-pressed="true"]{color:var(--p700)}
+
+/* Atención */
+.aten{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:2px 4px;border-radius:6px}.aten:hover{background:var(--n50)}
+.aten+.aten{border-top:1px solid var(--n100)}
+.aten .tx{flex:1;min-width:0}.aten b{display:block;font-size:12px;font-weight:600;line-height:16px}.aten small{display:block;font-size:12px;line-height:16px;color:var(--n600)}
+.barra{width:4px;align-self:stretch;border-radius:99px;flex:none}.b-r{background:var(--sr)}.b-a{background:var(--sa)}.b-az{background:var(--p600)}.b-g{background:var(--n400)}
+
+/* Buscador, chips, segmentado */
+.buscar{position:relative;display:flex;align-items:center}
+.buscar input{height:var(--inp);width:100%;border:1px solid var(--n300);border-radius:6px;background:var(--sf);padding:0 28px 0 28px;font-size:12px}
+.buscar input:focus{outline:2px solid var(--p600);outline-offset:-1px;border-color:var(--p600)}
+.buscar .lupa{position:absolute;left:8px;color:var(--n600);pointer-events:none}
+.buscar button{position:absolute;right:3px;width:26px;height:26px;display:grid;place-items:center;border-radius:6px;color:var(--n600)}.buscar button:hover{background:var(--n100)}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--n200);border-radius:6px;padding:0 8px;min-height:var(--chipH);font-size:12px;color:var(--n600);background:var(--sf)}
+.antes .chip.peq{min-height:22px}
+.chip:hover{border-color:var(--n300)}
+.pildora{display:inline-flex;align-items:center;gap:6px;height:var(--pil);border:1px solid var(--n200);border-radius:99px;padding:0 10px;font-size:12px;color:var(--n700);background:var(--n50)}
+.pildora[aria-pressed="true"]{border-color:var(--p600);background:var(--p50);color:var(--p700);font-weight:600}
+.segm{display:inline-flex;border:1px solid var(--n300);border-radius:6px;overflow:hidden;background:var(--sf)}
+.segm button{height:var(--ctl);padding:0 9px;font-size:12px;color:var(--n600);white-space:nowrap;display:flex;align-items:center;gap:4px}
+.segm button+button{border-left:1px solid var(--n300)}
+/* "Seleccionado" HOY: cada control lo marca distinto */
+.antes .chip[aria-pressed="true"],.antes .segm button[aria-pressed="true"]{background:var(--p100);color:var(--p700);font-weight:600;border-color:var(--p100)}
+/* "Seleccionado" PROPUESTO: un solo lenguaje, el de las pestañas y los totales (azul 50, borde y texto azul, marca) */
+.despues .chip[aria-pressed="true"]{background:var(--p50);border-color:var(--p600);box-shadow:inset 0 0 0 1px var(--p600);color:var(--p700);font-weight:600}
+.despues .segm button[aria-pressed="true"]{background:var(--p50);box-shadow:inset 0 0 0 1px var(--p600);color:var(--p700);font-weight:600}
+.row-ord{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--n600)}.row-ord label{display:flex;align-items:center;gap:6px}
+.row-ord select{height:var(--ctl);border:1px solid var(--n300);border-radius:6px;background:var(--sf);padding:0 6px;font-size:12px}
+.row-ord .ordbtn{width:var(--ctl);height:var(--ctl);border:1px solid var(--n300);border-radius:6px;display:grid;place-items:center;color:var(--n700)}
+
+/* Filas de lista */
+.lista{flex:1;min-height:0;overflow-y:auto;padding:4px 12px}
+.item{border-bottom:1px solid var(--n100)}.item:last-child{border-bottom:0}
+.itemfila{display:flex;align-items:stretch;border-radius:6px}
+.itemfila.sel{background:var(--p50);box-shadow:inset 0 0 0 1px var(--p600)}
+.itemfila>.cuerpo-f{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding:6px 4px;border-radius:6px;font-size:12px;line-height:16px}
+.itemfila>.cuerpo-f:hover{background:var(--n50)}
+.itemfila.sel>.cuerpo-f:hover{background:transparent}
+.itemfila>.abrir{width:28px;flex:none;display:grid;place-items:center;border-radius:6px;color:var(--n600)}.itemfila>.abrir:hover{background:var(--n100);color:var(--n900)}
+.l1{display:flex;align-items:center;gap:8px;width:100%}
+.l2{padding-left:17px;color:var(--n600)}
+.l2.corta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fr{list-style:none;padding:0 0 4px 17px;display:flex;flex-direction:column}
+.fr li{display:flex;gap:6px;align-items:baseline;font-size:12px;line-height:16px;color:var(--n600);padding:2px 0}
+.fr li b{color:var(--n900);font-weight:600}
+.pie{flex:none;border-top:1px solid var(--n200);padding:6px 12px;font-size:12px;color:var(--n600);display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px}
+.enlace{color:var(--p700);font-weight:500;font-size:12px;display:inline-flex;align-items:center;gap:4px}.enlace:hover{text-decoration:underline}
+.enlace[disabled]{color:var(--n400);cursor:not-allowed;text-decoration:none}
+
+/* Flota */
+.barras{display:flex;gap:2px;height:var(--barra)}
+.tipo{display:flex;flex-direction:column;gap:4px}.tipo .l{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;font-size:12px;line-height:16px}
+.leyc{display:flex;flex-wrap:wrap;gap:0 12px;font-size:12px;line-height:16px;color:var(--n600)}.leyc span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.barras i{display:block;border-radius:2px}
+.leyf{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:12px;color:var(--n600)}.leyf span{display:flex;align-items:center;gap:5px}.leyf i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.busq{border:1px solid var(--n200);background:var(--n50);border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:6px;font-size:12px}
+.busq .linea{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.busq input{width:52px;height:var(--ctl);border:1px solid var(--n300);border-radius:6px;padding:0 6px;background:var(--sf);font-size:12px}
+.medidor{height:var(--barra);border-radius:99px;background:var(--n200);overflow:hidden}.medidor i{display:block;height:100%;border-radius:99px}
+.f-r{background:var(--sr)}.f-a{background:var(--sa)}.f-v{background:var(--sv)}.f-g{background:var(--n400)}
+
+/* Almacenes */
+.alm{display:flex;align-items:stretch;border:1px solid var(--n200);border-radius:6px;background:var(--sf)}
+.alm.sel{border-color:var(--p600);background:var(--p50);box-shadow:inset 0 0 0 1px var(--p600)}
+.alm.bajo{background:var(--crit50);border-color:color-mix(in srgb,var(--crit) 40%,transparent)}
+.alm>.cuerpo-f{flex:1;min-width:0;padding:8px 10px;display:flex;flex-direction:column;gap:6px;border-radius:6px 0 0 6px}
+.alm>.cuerpo-f:hover{background:color-mix(in srgb,var(--n50) 70%,transparent)}
+.alm>.abrir{width:28px;display:grid;place-items:center;flex:none;color:var(--n600);border-radius:0 6px 6px 0}.alm>.abrir:hover{background:var(--n100)}
+.cont{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.cont span{border:1px solid var(--n200);background:var(--n50);border-radius:6px;padding:3px 8px;font-size:12px;line-height:14px;color:var(--n600);display:flex;flex-direction:column}
+.cont b{font-size:15px;line-height:20px;color:var(--n900)}
+
+/* Eventos */
+.ev{display:flex;align-items:stretch;gap:10px;width:100%;padding:8px 12px}.ev:hover{background:var(--n50)}
+.ev .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ev .tx>span:first-child{display:flex;gap:6px;align-items:center;font-size:12px;font-weight:600;line-height:16px;flex-wrap:wrap}
+.ev .tx small{font-size:12px;color:var(--n600);line-height:16px}
+.ev time{margin-left:auto;font-weight:400;color:var(--n600)}
+.etq{border:1px solid var(--n200);background:var(--n50);border-radius:4px;padding:0 6px;font-size:12px;font-weight:400;color:var(--n700)}
+.btn{display:inline-flex;align-items:center;gap:5px;height:var(--ctl);border:1px solid var(--n300);border-radius:6px;padding:0 10px;font-size:12px;background:var(--sf);color:var(--n900)}.btn:hover{background:var(--n50)}
+.btn.act{background:var(--p50);border-color:var(--p600);color:var(--p700);font-weight:600}
+.btn.pausa{background:var(--warn50);border-color:color-mix(in srgb,var(--warn) 45%,transparent);color:var(--warn);font-weight:600}
+.btn.pri{background:var(--p600);border-color:var(--p600);color:var(--sobre);font-weight:600}
+.vacio{padding:22px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-size:12px;color:var(--n600)}
+
+/* Detalle (sin cambios: solo se muestra cómo se llega) */
+.detcab{padding:8px 12px 10px;border-bottom:1px solid var(--n200);display:flex;flex-direction:column;gap:6px;flex:none}
+.volver{display:inline-flex;align-items:center;gap:2px;color:var(--p700);font-weight:500;font-size:12px;min-height:28px;margin-left:-4px;padding:0 4px;border-radius:6px}.volver:hover{background:var(--p50);text-decoration:underline}
+.detcab h3{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.dl{padding:8px 12px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12px}.dl dt{color:var(--n600)}.dl dd{text-align:right}
+
+/* Tabla de la rúbrica */
+.rubrica{margin:0 16px 24px;background:#fff;border-radius:8px;padding:12px 14px;font-size:12px;line-height:18px;color:#0D152E}
+.rubrica h2{font-size:13px;font-weight:600;margin-bottom:6px}
+.rubrica table{width:100%;border-collapse:collapse}.rubrica th,.rubrica td{text-align:left;padding:4px 8px;border-bottom:1px solid #E2E5E9;vertical-align:top}
+.rubrica th{color:#465572;font-weight:500}
+.rubrica td:first-child{white-space:nowrap;font-weight:600}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="control" role="toolbar" aria-label="Controles del prototipo">
+  <div class="grupo"><b>Versión</b>
+    <div class="seg" id="c-ver"><button type="button" data-v="antes" aria-pressed="false">Antes (hoy)</button><button type="button" data-v="despues" aria-pressed="true">Después (propuesta)</button></div></div>
+  <div class="grupo"><b>Panel</b>
+    <div class="seg" id="c-panel"><button type="button" data-p="1" aria-pressed="true">Abierto</button><button type="button" data-p="0" aria-pressed="false">Cerrado (riel)</button></div></div>
+  <div class="grupo"><b>Tema</b>
+    <div class="seg" id="c-tema"><button type="button" data-t="claro" aria-pressed="true">Claro</button><button type="button" data-t="oscuro" aria-pressed="false">Oscuro</button></div></div>
+  <div class="grupo" style="color:#AEB8CB">Recuadro punteado = lo que cambia entre «Antes» y «Después»</div>
+</div>
+
+<section class="cambios" id="cambios" aria-live="polite"></section>
+
+<div class="escenario"><div class="marco" id="marco"><div class="app" id="app"></div></div></div>
+
+<section class="rubrica" aria-label="Rúbrica 91.EvaSw">
+  <h2>Rúbrica 91.EvaSw: qué se conserva en la propuesta (se puede comprobar en el prototipo)</h2>
+  <table>
+    <tr><th>Ítems</th><th>Cómo se cumple en «Después»</th></tr>
+    <tr><td>E01, C11</td><td>Con «Panel: Cerrado» solo se ve el riel a la derecha; no hay panel abierto al iniciar la aplicación.</td></tr>
+    <tr><td>G01–G04</td><td>Flota y Almacenes muestran % con marca de semáforo (forma + color) en el riel y en la barra de pestañas, sin abrir nada.</td></tr>
+    <tr><td>E02–E06, E11</td><td>Flota: carga en número y %, marca de semáforo, detalle de la unidad (›, sin cambios) con sus pedidos y paquetes, búsqueda por minutos y chips de km <b>siempre visibles</b> (0–10, 10–20, 20–40, 40–200).</td></tr>
+    <tr><td>E18–E22</td><td>Almacenes: stock en número y %, semáforo + vacío; en el detalle siguen «En camino», «Por salir · 4 h» y «Entregados · 4 h» (cada tarjeta ya los cuenta).</td></tr>
+    <tr><td>E31–E33, F02, F03</td><td>Pedidos: cada fila conserva destino, cantidad, unidad, origen, salida y llegada; si va fraccionado, una fila por fracción. Siguen los filtros «Por entregar · 4 h» y «Entregados · 4 h». Un clic en el pedido resalta todas sus rutas; un clic en una fracción, solo la suya.</td></tr>
+    <tr><td>F01, F05</td><td>El primer clic en una fila la marca y la resalta en el mapa; tocar un pin o un almacén del mapa lo marca también en la lista.</td></tr>
+    <tr><td>G13</td><td>Un término por concepto: pedido, fracción, paquete, unidad, evento.</td></tr>
+  </table>
+</section>
+
+<script>
+const I = {"layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/>","triangle-alert":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","package":"<path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\"/><path d=\"M12 22V12\"/><polyline points=\"3.29 7 12 12 20.71 7\"/><path d=\"m7.5 4.27 9 5.15\"/>","package-plus":"<path d=\"M12 22V12\"/><path d=\"M16 17h6\"/><path d=\"M19 14v6\"/><path d=\"M21 10.535V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.729l7 4a2 2 0 0 0 2 .001l1.675-.955\"/><path d=\"M3.29 7 12 12l8.71-5\"/><path d=\"m7.5 4.27 8.997 5.148\"/>","truck":"<path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\"/><path d=\"M15 18H9\"/><path d=\"M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14\"/><circle cx=\"17\" cy=\"18\" r=\"2\"/><circle cx=\"7\" cy=\"18\" r=\"2\"/>","warehouse":"<path d=\"M18 21V10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v11\"/><path d=\"M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 1.132-1.803l7.95-3.974a2 2 0 0 1 1.837 0l7.948 3.974A2 2 0 0 1 22 8z\"/><path d=\"M6 13h12\"/><path d=\"M6 17h12\"/>","activity":"<path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\"/>","scroll-text":"<path d=\"M15 12h-5\"/><path d=\"M15 8h-5\"/><path d=\"M19 17V5a2 2 0 0 0-2-2H4\"/><path d=\"M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3\"/>","chevron-right":"<path d=\"m9 18 6-6-6-6\"/>","chevron-left":"<path d=\"m15 18-6-6 6-6\"/>","search":"<path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/>","x":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>","pause":"<rect x=\"14\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\"/><rect x=\"5\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\"/>","play":"<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\"/>","download":"<path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/>","arrow-up-narrow-wide":"<path d=\"m3 8 4-4 4 4\"/><path d=\"M7 4v16\"/><path d=\"M11 12h4\"/><path d=\"M11 16h7\"/><path d=\"M11 20h10\"/>","list-checks":"<path d=\"M13 5h8\"/><path d=\"M13 12h8\"/><path d=\"M13 19h8\"/><path d=\"m3 17 2 2 4-4\"/><path d=\"m3 7 2 2 4-4\"/>","map":"<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/><path d=\"M15 5.764v15\"/><path d=\"M9 3.236v15\"/>","layout-grid":"<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/>","circle-play":"<path d=\"M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>","settings":"<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","clock":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/>","arrow-right":"<path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/>","info":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/>","list-filter":"<path d=\"M2 5h20\"/><path d=\"M6 12h12\"/><path d=\"M9 19h6\"/>","chevron-down":"<path d=\"m6 9 6 6 6-6\"/>","route":"<circle cx=\"6\" cy=\"19\" r=\"3\"/><path d=\"M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15\"/><circle cx=\"18\" cy=\"5\" r=\"3\"/>","clipboard-list":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/><path d=\"M12 11h4\"/><path d=\"M12 16h4\"/><path d=\"M8 11h.01\"/><path d=\"M8 16h.01\"/>"};
+const ic=(n,s=16,extra='')=>{const cl=(extra.match(/class="([^"]*)"/)||[])[1]||'';const rest=extra.replace(/class="[^"]*"/,'');return `<svg class="ic ${cl}" ${rest} width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`};
+/* Marcas del semáforo: anillo = vacío, cuadrado = verde, triángulo = ámbar, círculo = rojo */
+const mk=(n)=>{const c={R:'var(--sr)',A:'var(--sa)',V:'var(--sv)',Z:'var(--n400)'}[n];
+  const f={R:`<circle cx="4.5" cy="4.5" r="4" fill="${c}"/>`,A:`<path d="M4.5 .5L8.6 8H.4L4.5 .5Z" fill="${c}"/>`,V:`<rect x=".5" y=".5" width="8" height="8" rx="1" fill="${c}"/>`,Z:`<circle cx="4.5" cy="4.5" r="3.5" fill="var(--sf)" stroke="${c}" stroke-width="1.5"/>`}[n];
+  return `<svg class="mk" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true">${f}</svg>`};
+const tx={R:'t-r',A:'t-a',V:'t-v',Z:'t-g'};
+const NOM_H={R:'Crítico',A:'Ajustado',V:'Holgado'};
+
+/* ---------- Datos de muestra ---------- */
+const PED=[
+ {c:'1001',x:34,y:12,q:12,n:'R',hol:'12 min',est:'En camino',lim:'14:52',cli:'Bodega Norte',fr:[{id:'1001·1',u:'M-01',o:'Central',s:'13:50',l:'14:40'},{id:'1001·2',u:'A-02',o:'Intermedio 1',s:'14:05',l:'14:55'}]},
+ {c:'1002',x:8,y:40,q:6,n:'R',hol:'18 min',est:'En camino',lim:'15:05',cli:'Farmacia Sol',fr:[{id:'1002',u:'M-02',o:'Central',s:'14:10',l:'14:48'}]},
+ {c:'1003',x:52,y:30,q:20,n:'A',hol:'1 h 05 min',est:'En espera',lim:'16:20',cli:'Ferretería Lima',fr:[]},
+ {c:'1004',x:21,y:55,q:9,n:'V',hol:'2 h 40 min',est:'En camino',lim:'17:30',cli:'Panadería Inti',fr:[{id:'1004',u:'B-01',o:'Intermedio 2',s:'14:20',l:'15:30'}]},
+ {c:'1005',x:46,y:48,q:15,n:'V',hol:'3 h 10 min',est:'En espera',lim:'18:00',cli:'Librería Norte',fr:[]},
+ {c:'0998',x:40,y:8,q:4,n:'Z',hol:'',est:'Entregado',lim:'14:20',cli:'Taller Ríos',ent:'14:10',fr:[{id:'0998',u:'M-04',o:'Central',s:'13:40',l:'14:10'}]},
+];
+const cap={M:10,A:60,B:5};
+const UNI=[
+ {c:'M-01',t:'Moto',tp:'M',carga:8,est:'En ruta',ped:'1001'},{c:'M-02',t:'Moto',tp:'M',carga:6,est:'En ruta',ped:'1002'},
+ {c:'M-03',t:'Moto',tp:'M',carga:0,est:'Averiada'},{c:'M-04',t:'Moto',tp:'M',carga:0,est:'Disponible'},
+ {c:'A-01',t:'Auto',tp:'A',carga:0,est:'Disponible'},{c:'A-02',t:'Auto',tp:'A',carga:24,est:'En ruta',ped:'1001'},
+ {c:'B-01',t:'Bicicleta',tp:'B',carga:3,est:'En ruta',ped:'1004'},{c:'B-02',t:'Bicicleta',tp:'B',carga:0,est:'En refrigerio'},
+];
+const nivelCarga=(c,k)=>{const f=k?c/k:0;return f===0?'Z':f<.7?'V':f<.9?'A':'R'};
+UNI.forEach(u=>{u.cap=cap[u.tp];u.n=nivelCarga(u.carga,u.cap);u.pct=Math.round(u.carga/u.cap*100);u.km=({'M-01':6,'M-02':12,'A-02':25,'B-01':8})[u.c];u.min=({'M-01':9,'M-02':14,'A-02':20,'B-01':35})[u.c]});
+const ALM=[
+ {id:'C',n:'Central',central:true,cam:2,sal:1,ent:3,ub:'(0,0)'},
+ {id:'I1',n:'Intermedio 1',st:180,cap:300,cam:1,sal:2,ent:1,ub:'(30,20)'},
+ {id:'I2',n:'Intermedio 2',st:36,cap:300,cam:0,sal:1,ent:2,ub:'(15,50)',bajo:true},
+];
+ALM.forEach(a=>{if(!a.central){a.pct=Math.round(a.st/a.cap*100);a.n2=a.pct<20?'R':a.pct<50?'A':'V';a.nom={R:'Stock bajo',A:'Stock medio',V:'Abastecido'}[a.n2]}});
+const EV=[
+ {h:'14:32',t:'Pedido 1002 en camino',d:'M-02 salió de Central con 6 paquetes',cat:'PEDIDO',col:'b-az',ref:'ped:1002'},
+ {h:'14:28',t:'Avería registrada',d:'M-03 · tipo 2 · vuelve a operar a las 15:10',cat:'INCIDENCIA',col:'b-r',ref:'uni:M-03'},
+ {h:'14:20',t:'Unidad asignada',d:'B-01 llevará el pedido 1004 desde Intermedio 2',cat:'PLANIFICADOR',col:'b-g',ref:'uni:B-01'},
+ {h:'14:10',t:'Pedido 0998 entregado',d:'Taller Ríos · 4 paquetes · a tiempo',cat:'ENTREGA',col:'b-g',ref:'ped:0998'},
+ {h:'14:05',t:'Stock bajo en Intermedio 2',d:'36 de 300 paquetes · recarga a las 23:59',cat:'INCIDENCIA',col:'b-a',ref:'alm:I2'},
+ {h:'13:50',t:'Replanificación',d:'Plan actualizado: 5 pedidos activos',cat:'PLANIFICADOR',col:'b-g',ref:null},
+];
+const CAT={TODOS:'Todos',INCIDENCIA:'Incidencias',PLANIFICADOR:'Planificador',PEDIDO:'Pedidos',ENTREGA:'Entregas'};
+const ETQ={INCIDENCIA:'Incidencia',PLANIFICADOR:'Planificador',PEDIDO:'Pedido',ENTREGA:'Entrega'};
+const ICO_CAT={INCIDENCIA:'triangle-alert',PLANIFICADOR:'route',PEDIDO:'clipboard-list',ENTREGA:'package'};
+
+/* ---------- Estado ---------- */
+const S={v:'despues',tema:'claro',abierto:true,tab:'resumen',sel:null,det:null,fPed:'TODOS',ord:'lim',asc:true,qPed:'',
+ plega:{ped:false,flota:false},estF:'TODAS',llenas:false,km:new Set(),mag:'min',ref:'LLEGADA',lim:'',fEv:'TODOS',qEv:'',vent:'30',pausa:false,nuevos:0,foco:null};
+const D=()=>S.v==='despues';
+
+/* ---------- Pestañas ---------- */
+const activos=PED.filter(p=>p.est!=='Entregado');
+const crit=activos.filter(p=>p.n==='R').length, aju=activos.filter(p=>p.n==='A').length, hol=activos.filter(p=>p.n==='V').length;
+const enEsp=activos.filter(p=>p.est==='En espera').length, enCam=activos.filter(p=>p.est==='En camino').length, entr=PED.filter(p=>p.est==='Entregado').length;
+const enRuta=UNI.filter(u=>u.est==='En ruta'), disp=UNI.filter(u=>u.est==='Disponible').length, aver=UNI.filter(u=>u.est==='Averiada').length, refr=UNI.filter(u=>u.est==='En refrigerio').length;
+const ocF=Math.round(enRuta.reduce((s,u)=>s+u.carga,0)/enRuta.reduce((s,u)=>s+u.cap,0)*100);
+const nF=ocF<70?'V':ocF<90?'A':'R';
+const inter=ALM.filter(a=>!a.central);
+const ocA=Math.round(inter.reduce((s,a)=>s+a.st,0)/inter.reduce((s,a)=>s+a.cap,0)*100); const nA=ocA<20?'R':ocA<50?'A':'V';
+const urgentes=aver+inter.filter(a=>a.bajo).length+crit;
+const arco=(f,c)=>{const r=16,L=2*Math.PI*r;return `<circle cx="18" cy="18" r="${r}" fill="none" stroke="var(--n200)" stroke-width="3"/><circle cx="18" cy="18" r="${r}" fill="none" stroke="${c}" stroke-width="3" stroke-dasharray="${(L*f).toFixed(1)} ${L.toFixed(1)}" stroke-linecap="butt"/>`};
+function tabs(){
+  const antes=!D();
+  const resumenIcono=antes?(urgentes?'triangle-alert':'check'):'layout-dashboard';
+  return [
+   {k:'resumen',nom:antes?'Estado':'Resumen',icono:resumenIcono,arc:arco(1,urgentes?'var(--sr)':'var(--sv)'),
+    val:urgentes?`${mk('R')}<span class="t-crit">${urgentes}</span>`:`${mk('V')}<span class="t-v">al día</span>`,lin:urgentes?'urgentes':'sin urgentes',cambia:true,
+    lectura:`${antes?'Estado':'Resumen'}, ${urgentes} asuntos urgentes`},
+   {k:'pedidos',nom:'Pedidos',icono:'package',arc:arco(crit/activos.length,'var(--sr)')+'',val:`${mk('R')}<span class="t-crit">${crit}</span>`,lin:'críticos',lectura:`Pedidos, ${crit} críticos de ${activos.length} activos`},
+   {k:'flota',nom:'Flota',icono:'truck',arc:arco(ocF/100,`var(--s${nF==='V'?'v':nF==='A'?'a':'r'})`),val:`${mk(nF)}<span class="${tx[nF]}">${ocF} %</span>`,lin:'de carga',lectura:`Flota: ${ocF} % de carga`},
+   {k:'almacenes',nom:'Almacenes',icono:'warehouse',arc:arco(ocA/100,`var(--s${nA==='V'?'v':nA==='A'?'a':'r'})`),val:`${mk(nA)}<span class="${tx[nA]}">${ocA} %</span>`,lin:'de stock',lectura:`Almacenes: ${ocA} % de stock`},
+   {k:'eventos',nom:'Eventos',icono:antes?'scroll-text':'activity',arc:'<circle cx="18" cy="18" r="16" fill="none" stroke="var(--n200)" stroke-width="3"/>',val:`<span class="t-g">${EV[0].h}</span>`,lin:'último',cambia:true,sep:true,lectura:`Eventos, el último a las ${EV[0].h}`},
+  ];
+}
+function tabHtml(t,forma){
+  const sel=S.abierto&&S.tab===t.k;
+  const lin=forma==='riel'?`<span class="lin">${t.lin}</span>`:'';
+  return `${t.sep?'<span class="sepv" aria-hidden="true"></span>':''}<button type="button" role="tab" class="tab${t.cambia?' cambia':''}" aria-selected="${sel}" aria-label="${t.lectura}" data-act="tab" data-k="${t.k}"><span class="anillo"><svg class="arco" viewBox="0 0 36 36" aria-hidden="true">${t.arc}</svg>${ic(t.icono,forma==='riel'?20:18)}</span><span class="val">${t.val}</span>${lin}<span class="nom">${t.nom}</span></button>`;
+}
+
+/* ---------- Piezas compartidas ---------- */
+const chip=(act,k,txt,pressed,n,peq)=>`<button type="button" class="chip${peq?' peq':''}" aria-pressed="${pressed}" data-act="${act}" data-k="${k}">${D()&&pressed?ic('check',12):''}${txt}${n!==undefined&&!(D()&&n===0)?` <span class="num">(${n})</span>`:''}</button>`;
+const buscador=(id,ph,aria,val)=>`<div class="buscar">${ic('search',14,'class="ic lupa"')}<input id="${id}" type="search" value="${val.replace(/"/g,'&quot;')}" placeholder="${ph}" aria-label="${aria}" data-in="${id}">${val?`<button type="button" aria-label="Limpiar búsqueda" title="Limpiar búsqueda" data-act="limpiar" data-k="${id}">${ic('x',14)}</button>`:''}</div>`;
+const pie=(antesTxt)=>`<div class="pie"><span>${D()?'Clic: ver en el mapa · <b aria-hidden="true">›</b> abre el detalle':antesTxt}</span></div>`;
+const titulo=(t,der)=>`<div class="tit"><span>${t}</span>${der?`<small class="num">${der}</small>`:''}</div>`;
+
+/* ---------- Resumen ---------- */
+function vResumen(){
+  const t=(foco,tono,n,r,punto)=>`<button type="button" class="tile ${tono}" aria-pressed="${S.foco===foco}" data-act="foco" data-k="${foco}" aria-label="${r}: ${n}"><b>${punto||''}<span class="num">${n}</span>${ic('chevron-right',12,'class="ic ch"')}</b>${r}</button>`;
+  const aten=(col,ti,de,k)=>`<button type="button" class="aten" data-act="ir" data-k="${k}"><span class="barra ${col}"></span><span class="tx"><b>${ti}</b><small>${de}</small></span>${ic('chevron-right',14)}</button>`;
+  return `<div class="cuerpo">
+   <section class="sec"><div class="grupo-t"><span>Requiere atención</span><span class="ins crit">${mk('R')}${urgentes} urgentes</span></div>
+     ${aten('b-r','Unidad M-03 averiada','Avería tipo 2 · vuelve a operar a las 15:10','uni:M-03')}
+     ${aten('b-r','Stock bajo en Intermedio 2','36 de 300 paquetes · 12 %','alm:I2')}
+     ${aten('b-r',`${crit} pedidos críticos`,'Holgura menor al 15 % del plazo','ped:1001')}</section>
+   <section class="sec"><div class="grupo-t"><span>${D()?'Pedidos activos · '+activos.length:activos.length+' pedidos activos'}</span><span class="ins crit" title="Peor nivel entre los pedidos activos">${mk('R')}Crítico</span></div>
+     <div class="tres">${t('crit','crit',crit,'críticos',mk('R'))}${t('aju','warn',aju,'ajustados',mk('A'))}${t('hol','ok',hol,'holgados',mk('V'))}</div>
+     <div class="tres">${t('esp','',enEsp,'en espera')}${t('cam','',enCam,'en tránsito')}${t('ent','',entr,'entregados')}</div></section>
+   <section class="sec"><div class="grupo-t"><span>${D()?'Unidades · '+UNI.length:UNI.length+' unidades'}</span></div>
+     <div class="tres">${t('ruta','',enRuta.length,'en ruta')}${t('disp','',disp,'disponibles')}${t('aver','crit',aver,'averiadas')}</div></section>
+   <section class="sec"><div class="grupo-t"><span>Cumplimiento y cierre</span><button type="button" class="enlace" data-act="nada">${ic('download',12)}Reporte de cierre</button></div>
+     <p class="sub num">${D()?'Cumplimiento: aún sin entregas cerradas':'Cumplimiento — · sin entregas cerradas aún'}</p></section>
+  </div>`;
+}
+
+/* ---------- Pedidos ---------- */
+const FILT_E=[['TODOS','Todos'],['EN_CAMINO','En camino'],['EN_ESPERA','En espera'],['POR4','Por entregar · 4 h'],['ENT4','Entregados · 4 h']];
+const FILT_H=[['CRIT','Críticos'],['AJU','Ajustados'],['HOL','Holgados']];
+function filtraPed(){
+  let l=PED.filter(p=>({TODOS:1,EN_CAMINO:p.est==='En camino',EN_ESPERA:p.est==='En espera',POR4:p.est!=='Entregado',ENT4:p.est==='Entregado',CRIT:p.est!=='Entregado'&&p.n==='R',AJU:p.est!=='Entregado'&&p.n==='A',HOL:p.est!=='Entregado'&&p.n==='V'})[S.fPed]);
+  const q=S.qPed.trim().toLowerCase();if(q)l=l.filter(p=>(p.c+p.cli+p.fr.map(f=>f.u).join(' ')).toLowerCase().includes(q));
+  const key=p=>S.ord==='lim'?p.lim:S.ord==='ll'?(p.fr[0]?p.fr[0].l:'99'):(p.fr[0]?p.fr[0].s:'99');
+  l=[...l].sort((a,b)=>key(a).localeCompare(key(b)));if(!S.asc)l.reverse();return l;
+}
+const cntPed=k=>PED.filter(p=>({EN_CAMINO:p.est==='En camino',EN_ESPERA:p.est==='En espera',POR4:p.est!=='Entregado',ENT4:p.est==='Entregado',CRIT:p.est!=='Entregado'&&p.n==='R',AJU:p.est!=='Entregado'&&p.n==='A',HOL:p.est!=='Entregado'&&p.n==='V',TODOS:1})[k]).length;
+function filaPed(p){
+  const sel=S.sel==='ped:'+p.c, v=p.fr.length;
+  const ords=S.ord, dest=`→ (${p.x},${p.y}) · ${p.q} paq.`;
+  const rem=t=>`<span style="font-weight:500;color:var(--n900)">${t}</span>`;
+  let l2;
+  if(p.est==='Entregado') l2=`Entregado ${p.ent}`;
+  else if(!v) l2=`${p.est} · Sin unidad · ${ords==='lim'?rem('límite '+p.lim):'límite '+p.lim}`;
+  else if(D()){ // propuesta: sin el límite (la holgura ya lo dice y ordena); salida y llegada se conservan (E31)
+    const r=v===1?`${p.fr[0].o} → ${p.fr[0].u}`:`${v} unidades`;
+    const s=p.fr[0].s, l=v===1?p.fr[0].l:`${p.fr[0].l}–${p.fr[v-1].l}`;
+    l2=`${p.est} · ${r} · ${ords==='sale'?rem('sale '+s):'sale '+s} · ${ords==='ll'?rem('llega '+l):'llega '+l}`;
+  } else {
+    const r=v===1?`${p.fr[0].o} → ${p.fr[0].u}`:`Va en ${v} unidades`;
+    const s=p.fr[0].s, l=v===1?p.fr[0].l:`${p.fr[0].l}–${p.fr[v-1].l}`;
+    l2=`${p.est} · ${r} · ${ords==='sale'?rem('sale '+s):'sale '+s} · ${ords==='ll'?rem('llega '+l):'llega '+l} · ${ords==='lim'?rem('lím. '+p.lim):'lím. '+p.lim}`;
+  }
+  const hol=p.est==='Entregado'?'<span style="font-weight:500;color:var(--n600)">Entregado</span>':`<span class="${tx[p.n]}" style="font-weight:600">${p.hol}</span>`;
+  return `<li class="item" data-ped="${p.c}"><div class="itemfila${sel?' sel':''}" ${sel?'aria-current="true"':''}>
+    <button type="button" class="cuerpo-f" data-act="selped" data-k="${p.c}">
+      <span class="l1">${mk(p.n==='Z'?'Z':p.n)}<span class="sr">${NOM_H[p.n]||''}</span><b class="num">${p.c}</b><span class="num" style="color:var(--n600)">${dest}</span><span class="num" style="margin-left:auto;white-space:nowrap">${hol}</span></span>
+      <span class="l2 num">${l2}</span></button>
+    <button type="button" class="abrir" aria-label="Ver detalle del pedido ${p.c}" title="Ver detalle del pedido" data-act="detalle" data-k="ped:${p.c}">${ic('chevron-right',16)}</button></div>
+    ${v>1?`<ul class="fr" aria-label="Fracciones del pedido ${p.c}">${p.fr.map(f=>`<li><b>${f.id}</b><span>${f.u} · ${f.o}</span><span class="num" style="margin-left:auto">sale ${f.s} · llega ${f.l}</span></li>`).join('')}</ul>`:''}</li>`;
+}
+/* Filtros plegables (en la aplicación, el panel angosto los pliega: lista arriba, filtros bajo demanda) */
+function plegable(clave,activos,quitar,junto,contenido){
+  const ab=S.plega[clave], n=activos.length;
+  return `<div style="display:flex;flex-direction:column;gap:6px">
+   <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px">${junto}
+    <button type="button" class="btn${n?' act':''}" style="margin-left:auto" aria-expanded="${ab}" aria-label="${n?`Filtrar lista, ${n} ${n===1?'activo':'activos'}`:'Filtrar lista'}" data-act="plega" data-k="${clave}">${ic('list-filter',14)}Filtrar lista${n?` <span class="num">· ${n}</span>`:''}${ic('chevron-down',14,ab?'style="transform:rotate(180deg)"':'')}</button></div>
+   ${n?`<div class="sub" style="display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center"><span role="status" aria-label="Filtros activos">${activos.join(' · ')}</span><button type="button" class="enlace" data-act="${quitar}">Quitar filtros</button></div>`:''}
+   ${ab?`<div style="display:flex;flex-direction:column;gap:8px">${contenido}</div>`:''}</div>`;
+}
+function vPedidos(){
+  const l=filtraPed(), hayF=S.fPed!=='TODOS'||S.qPed.trim();
+  const rap=(k,txt,n,mkk)=>n>0?`<button type="button" class="pildora" aria-pressed="${S.fPed===k}" data-act="rap" data-k="${k}">${mkk||'<span aria-hidden="true" style="width:6px;height:6px;border-radius:99px;background:var(--n400);display:inline-block"></span>'}${n} ${txt}</button>`:'';
+  const antesRap=!D()?`<div class="chips" role="group" aria-label="Accesos rápidos de pedidos" style="gap:6px">${rap('CRIT',crit===1?'crítico':'críticos',crit,mk('R'))}${rap('AJU',aju===1?'ajustado':'ajustados',aju,mk('A'))}${rap('EN_ESPERA','en espera',enEsp)}</div>`:'';
+  const g=(t,arr)=>`<div style="display:flex;flex-direction:column;gap:4px"><div class="grupo-t" style="font-weight:500;color:var(--n600)">${t}</div><div class="chips">${arr.map(([k,tx2])=>chip('fped',k,tx2,S.fPed===k,D()?cntPed(k):undefined)).join('')}</div></div>`;
+  const ord=`<div class="row-ord"><label>Ordenar<select aria-label="Ordenar por" data-sel="ord"><option value="lim"${S.ord==='lim'?' selected':''}>Hora límite</option><option value="ll"${S.ord==='ll'?' selected':''}>Llegada</option><option value="sale"${S.ord==='sale'?' selected':''}>Salida</option></select></label><button type="button" class="ordbtn" data-act="sentido" aria-label="${S.asc?'Orden ascendente, cambiar a descendente':'Orden descendente, cambiar a ascendente'}" title="${S.asc?'Menor a mayor (cambiar)':'Mayor a menor (cambiar)'}">${ic('arrow-up-narrow-wide',14)}</button></div>`;
+  const nombre=([...FILT_E,...FILT_H].find(f=>f[0]===S.fPed)||[])[1];
+  const cont=D()?g('Estado',FILT_E)+g('Holgura',FILT_H)
+    :`<div style="display:flex;flex-direction:column;gap:4px"><div class="grupo-t" style="font-weight:500;color:var(--n600)">Por estado y ventana</div><div class="chips">${FILT_E.map(([k,t])=>chip('fped',k,t,S.fPed===k)).join('')}</div></div><div style="display:flex;flex-direction:column;gap:4px"><div class="grupo-t" style="font-weight:500;color:var(--n600)">Por holgura</div><div class="chips">${FILT_H.map(([k,t])=>chip('fped',k,t,S.fPed===k)).join('')}</div></div>`;
+  return `<div class="cuerpo" style="overflow:hidden">
+   <div class="cab-lista">${titulo(D()?(hayF?`${l.length} de ${PED.length}`:`${PED.length} en vista`):'Pedidos',D()?'':(hayF?`${l.length} de ${PED.length}`:`${PED.length} en vista`))}
+     ${antesRap}${buscador('qPed','Buscar por pedido, cliente o unidad','Buscar en la lista de pedidos',S.qPed)}
+     ${plegable('ped',S.fPed==='TODOS'?[]:[nombre],'quitaped',ord,cont)}</div>
+   <section class="lista" aria-label="Lista de pedidos">${l.length?`<ul style="list-style:none">${l.map(filaPed).join('')}</ul>`:`<p class="sub" style="padding:10px 0">${S.qPed.trim()?'Ningún pedido coincide con la búsqueda.':'No hay pedidos con este filtro.'}</p>`}</section>
+   ${pie('Clic: resalta ruta en el mapa · 2.º clic o flecha: detalle')}</div>`;
+}
+
+/* ---------- Flota ---------- */
+const RK=[['0','0–10 km',0,10],['1','10–20 km',10,20],['2','20–40 km',20,40],['3','40–200 km',40,200]];
+const FU=[['TODAS','Todas'],['En ruta','En ruta'],['Disponible','Disponibles'],['Averiada','Averiadas'],['En refrigerio','Refrigerio']];
+function filtraUni(){
+  let l=UNI.filter(u=>S.estF==='TODAS'||u.est===S.estF);
+  if(S.llenas)l=l.filter(u=>u.n==='R'||u.n==='A');
+  if(S.km.size)l=l.filter(u=>u.km!==undefined&&[...S.km].some(i=>u.km>=RK[i][2]&&u.km<RK[i][3]));
+  const lim=parseFloat(S.lim);if(!isNaN(lim))l=l.filter(u=>(S.mag==='km'?u.km:u.min)!==undefined&&(S.mag==='km'?u.km:u.min)<=lim);
+  return l;
+}
+function filaUni(u){
+  const sel=S.sel==='uni:'+u.c;
+  const fin=u.est==='Averiada'?'<span style="color:var(--crit);font-weight:600">Averiada</span>':u.est==='Disponible'||u.est==='En refrigerio'?`<span style="color:var(--n600)">${u.est==='Disponible'?'Disponible':'En refrigerio'}</span>`:`<span class="num" style="color:var(--n600)">${u.min} min · ${u.km} km</span>`;
+  return `<li class="item"><div class="itemfila${sel?' sel':''}" ${sel?'aria-current="true"':''}>
+   <button type="button" class="cuerpo-f" data-act="seluni" data-k="${u.c}"><span class="l1">${mk(u.n)}<b>${u.c}</b><span style="color:var(--n600)">${u.t}</span><span class="num" style="margin-left:auto"><span class="${tx[u.n]}" style="font-weight:600">${u.carga}/${u.cap}</span> <span style="color:var(--n600)">· ${u.pct} %</span></span></span>
+   <span class="l2 num" style="display:flex;gap:8px"><span class="medidor" style="flex:1;align-self:center"><i class="${{R:'f-r',A:'f-a',V:'f-v',Z:'f-g'}[u.n]}" style="width:${u.pct}%"></i></span>${fin}</span></button>
+   <button type="button" class="abrir" aria-label="Ver detalle de la unidad ${u.c}" title="Ver detalle de la unidad" data-act="detalle" data-k="uni:${u.c}">${ic('chevron-right',16)}</button></div></li>`;
+}
+function vFlota(){
+  const l=filtraUni();
+  const busq=D()?`<div class="busq" role="group" aria-label="Buscar por tiempo o distancia"><div class="linea"><label for="lim">Llegan en menos de</label><input id="lim" data-in="lim" type="number" min="0" inputmode="numeric" value="${S.lim}" placeholder="${S.mag==='km'?'km':'min'}"><span class="segm" role="group" aria-label="Unidad de medida"><button type="button" data-act="mag" data-k="min" aria-pressed="${S.mag==='min'}">min</button><button type="button" data-act="mag" data-k="km" aria-pressed="${S.mag==='km'}">km</button></span>${S.lim?'<button type="button" class="enlace" data-act="limlim" style="margin-left:auto">Quitar</button>':''}</div>
+     <div class="linea"><span class="segm" role="group" aria-label="Referencia" style="width:100%"><button type="button" data-act="ref" data-k="LLEGADA" aria-pressed="${S.ref==='LLEGADA'}" style="flex:1;justify-content:center">a su destino</button><button type="button" data-act="ref" data-k="SALIDA" aria-pressed="${S.ref==='SALIDA'}" style="flex:1;justify-content:center">desde su origen</button></span></div></div>`
+   :`<fieldset class="busq"><legend class="sr">Buscar por tiempo o distancia del tramo en curso</legend><div class="linea"><label for="lim">Tramo ≤</label><input id="lim" data-in="lim" type="number" min="0" value="${S.lim}" placeholder="${S.mag==='km'?'km':'min'}"><span class="segm"><button type="button" data-act="mag" data-k="min" aria-pressed="${S.mag==='min'}">min</button><button type="button" data-act="mag" data-k="km" aria-pressed="${S.mag==='km'}">km</button></span>${S.lim?'<button type="button" class="enlace" data-act="limlim" style="margin-left:auto">Quitar</button>':''}</div><div class="linea"><span class="segm" style="width:100%"><button type="button" data-act="ref" data-k="LLEGADA" aria-pressed="${S.ref==='LLEGADA'}" style="flex:1;justify-content:center">Llegada al destino</button><button type="button" data-act="ref" data-k="SALIDA" aria-pressed="${S.ref==='SALIDA'}" style="flex:1;justify-content:center">Salida del origen</button></span></div></fieldset>`;
+  const estados=`<div class="chips" role="group" aria-label="Filtrar unidades">${FU.map(([k,t])=>chip('festf',k,t,!S.llenas&&S.estF===k)).join('')}${chip('llenas','x','Casi llenas',S.llenas)}</div>`;
+  const rap=(txt,n,pr,k)=>n>0?`<button type="button" class="pildora" aria-pressed="${pr}" data-act="${k[0]}" data-k="${k[1]}">${n} ${txt}</button>`:'';
+  const antesRap=!D()?`<div class="chips" role="group" aria-label="Accesos rápidos de flota" style="gap:6px">${rap('en ruta',enRuta.length,!S.llenas&&S.estF==='En ruta',['festf','En ruta'])}${rap('disponibles',disp,!S.llenas&&S.estF==='Disponible',['festf','Disponible'])}${rap('casi llenas',UNI.filter(u=>u.n==='R'||u.n==='A').length,S.llenas,['llenas','x'])}</div>`:'';
+  const act=[];if(!S.llenas&&S.estF!=='TODAS')act.push(S.estF);if(S.llenas)act.push('Casi llenas');if(S.lim)act.push(`≤ ${S.lim} ${S.mag}`);
+  const ord=`<div class="row-ord"><label>Ordenar<select aria-label="Ordenar por"><option>Llegada</option><option>Ocupación</option><option>Código</option></select></label><button type="button" class="ordbtn" aria-label="Orden ascendente" data-act="nada">${ic('arrow-up-narrow-wide',14)}</button></div>`;
+  const tipos=[['A','Auto'],['M','Moto'],['B','Bici']].map(([tp,nom])=>{const us=UNI.filter(u=>u.tp===tp),r=us.filter(u=>u.est==='En ruta'),car=r.reduce((a,u)=>a+u.carga,0),cp=r.reduce((a,u)=>a+u.cap,0),f=cp?car/cp:null,n=f===null?'Z':nivelCarga(car,cp);
+    return `<div class="tipo"><div class="l"><b>${nom}</b><span class="num" style="color:var(--n600)">${r.length} / ${us.length} en ruta</span><span class="num ${tx[n]}" style="margin-left:auto">${f===null?'sin unidades fuera':`carga ${car}/${cp} · ${Math.round(f*100)} %`}</span></div><div class="medidor" role="meter" aria-label="Carga a bordo de ${nom.toLowerCase()}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${f===null?0:Math.round(f*100)}"><i class="${{R:'f-r',A:'f-a',V:'f-v',Z:'f-g'}[n]}" style="width:${f===null?0:Math.min(100,f*100)}%"></i></div></div>`}).join('');
+  const totC=enRuta.reduce((a,u)=>a+u.carga,0), totK=enRuta.reduce((a,u)=>a+u.cap,0);
+  const leyenda=D()?`<div class="leyc" aria-label="Rangos de carga">${[['Z','vacío 0'],['V','con espacio < 70 %'],['A','ocupación alta 70–90 %'],['R','casi lleno ≥ 90 %']].map(([n,t])=>`<span>${mk(n)}${t}</span>`).join('')}</div>`:`<p class="sub">Carga: vacío 0 · con espacio < 70 % · ocupación alta 70–90 % · casi lleno ≥ 90 %</p>`;
+  const bloqueTipo=`<div style="display:flex;flex-direction:column;gap:8px"><p class="sub num">Carga a bordo total: <b style="color:var(--n900)">${Math.round(totC/totK*100)} %</b> (${totC}/${totK} paq.)</p>${tipos}${leyenda}</div>`;
+  return `<div class="cuerpo" style="overflow:hidden">
+   <div class="cab-lista">
+     ${D()?titulo(`${l.length}${(act.length||S.km.size)?' de '+UNI.length:''} unidades`,`${enRuta.length} de ${UNI.length} en ruta`):titulo('Por tipo de unidad',`${enRuta.length} de ${UNI.length} en ruta (${Math.round(enRuta.length/UNI.length*100)} %)`)}
+     ${bloqueTipo}
+     ${antesRap}
+     <div class="chips" role="group" aria-label="Distancia al destino"><span class="sub" style="align-self:center">Al destino:</span>${RK.map(([k,t])=>chip('km',k,t,S.km.has(k),undefined,true)).join('')}${S.km.size?`<button type="button" class="enlace" data-act="km" data-k="todas">Todas las distancias</button>`:''}</div>
+     ${plegable('flota',act,'quitarf',ord,estados+busq)}
+   </div>
+   <section class="lista" aria-label="Lista de unidades">${l.length?`<ul style="list-style:none">${l.map(filaUni).join('')}</ul>`:`<div class="vacio"><span>${D()?'Ninguna unidad cumple estos filtros.':'Ninguna unidad coincide.'}</span><button type="button" class="enlace" data-act="quitarf">Quitar filtros</button></div>`}</section>
+   ${pie('Clic: marca en el mapa · 2.º clic o flecha: detalle')}</div>`;
+}
+
+/* ---------- Almacenes ---------- */
+function vAlmacenes(){
+  const tot=inter.reduce((s,a)=>s+a.st,0), cp=inter.reduce((s,a)=>s+a.cap,0);
+  const card=a=>{const sel=S.sel==='alm:'+a.id;
+   return `<li class="alm${sel?' sel':''}${a.bajo&&!sel?' bajo':''}" ${sel?'aria-current="true"':''}><button type="button" class="cuerpo-f" data-act="selalm" data-k="${a.id}">
+    <span class="l1" style="font-size:12px">${a.central?'':mk(a.n2)}<b>${a.n}</b><span class="num" style="color:var(--n600)">${a.ub}</span></span>
+    ${a.central?`<span style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:15px;font-weight:600">Sin tope</span><span class="sub">Abastece a toda la red</span></span>`
+    :`<span style="display:flex;justify-content:space-between;align-items:baseline"><span class="num ${tx[a.n2]}" style="font-size:15px;font-weight:600">${a.st}/${a.cap}<span class="sub" style="font-weight:500"> · ${a.pct} %</span></span><span class="sub">${a.nom}</span></span><span class="medidor"><i class="${{R:'f-r',A:'f-a',V:'f-v'}[a.n2]}" style="width:${a.pct}%"></i></span>`}
+    ${a.bajo?`<span class="t-crit" style="font-weight:600;font-size:12px">${D()?'Stock bajo · recarga a las 23:59':'! Stock bajo · recarga a las 23:59'}</span>`:''}
+    <span class="cont num"><span><b>${a.cam}</b>en camino</span><span><b>${a.sal}</b>por salir · 4 h</span><span><b>${a.ent}</b>entregados · 4 h</span></span></button>
+    <button type="button" class="abrir" aria-label="Ver detalle del almacén ${a.n}" title="Ver detalle del almacén" data-act="detalle" data-k="alm:${a.id}">${ic('chevron-right',16)}</button></li>`};
+  return `<div class="cuerpo" style="overflow:hidden">
+   <div class="cab-lista" style="gap:2px">${D()?titulo('Stock de los almacenes',`${tot}/${cp} paq.`):titulo('Stock y envíos',`${tot}/${cp} paq. · envíos 4 h`)}<p class="sub num">Recarga automática de intermedios: 23:59</p></div>
+   <section class="lista" aria-label="Lista de almacenes" style="padding:10px 12px"><ul style="list-style:none;display:flex;flex-direction:column;gap:10px">${ALM.map(card).join('')}</ul></section>
+   ${pie('Clic: ubica en el mapa · 2.º clic o flecha: detalle')}</div>`;
+}
+
+/* ---------- Eventos ---------- */
+function vEventos(){
+  const q=S.qEv.trim().toLowerCase();
+  let base=EV.filter(e=>!q||(e.t+e.d).toLowerCase().includes(q));
+  if(S.vent==='30')base=base.filter(e=>e.h>='14:02');
+  const lista=base.filter(e=>S.fEv==='TODOS'||e.cat===S.fEv);
+  const cnt=c=>c==='TODOS'?base.length:base.filter(e=>e.cat===c).length;
+  const desc=S.vent==='30'?'en los últimos 30 min':'registrados';
+  return `<div class="cuerpo" style="overflow:hidden">
+   <div class="cab-lista">${titulo(D()?`${lista.length} ${lista.length===1?'evento':'eventos'}`:'Eventos',D()?'':`${lista.length} ${lista.length===1?'evento':'eventos'}`)}
+     ${buscador('qEv','Buscar evento, pedido o unidad','Buscar en eventos',S.qEv)}
+     <div class="chips" role="group" aria-label="Filtrar eventos">${Object.keys(CAT).map(c=>chip('fev',c,CAT[c],S.fEv===c,cnt(c),true)).join('')}</div>
+     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+       <span class="segm" role="group" aria-label="Ventana de eventos"><button type="button" data-act="vent" data-k="30" aria-pressed="${S.vent==='30'}">Últimos 30 min</button><button type="button" data-act="vent" data-k="all" aria-pressed="${S.vent==='all'}">Todos</button></span>
+       <button type="button" class="btn${S.pausa?' pausa':''}" aria-pressed="${S.pausa}" data-act="pausa">${S.pausa?ic('play',14):ic('pause',14)}${S.pausa?(D()?`Reanudar · ${S.nuevos} ${S.nuevos===1?'nuevo':'nuevos'}`:'Reanudar lista'):(D()?'Pausar':'Pausar lista')}</button></div>
+     <p class="sub num">${D()?'':`${lista.length} ${lista.length===1?'evento':'eventos'} `}${D()?desc.charAt(0).toUpperCase()+desc.slice(1):desc}${S.pausa?' · en pausa':''}</p></div>
+   <ol class="lista" style="padding:0;list-style:none" aria-label="Eventos">${lista.map(e=>{const c=`<span class="barra ${e.col}"></span><span class="tx"><span>${ic(ICO_CAT[e.cat],14)}${e.t}<span class="etq">${ETQ[e.cat]}</span><time class="num">${e.h}</time></span><small>${e.d}</small></span>${e.ref?ic('chevron-right',16,'style="align-self:center;color:var(--n500,var(--n400))"'):''}`;
+     return `<li class="item">${e.ref?`<button type="button" class="ev" data-act="detalle" data-k="${e.ref}" title="Abrir detalle">${c}</button>`:`<div class="ev">${c}</div>`}</li>`}).join('')}
+     ${lista.length?'':`<li class="vacio"><span>${S.qEv.trim()?'Ningún evento coincide con la búsqueda.':(D()?'No hay eventos con este filtro.':'Sin eventos para este filtro.')}</span>${D()?`<button type="button" class="enlace" data-act="quitaev">Quitar filtro y búsqueda</button>`:(S.vent==='30'?`<button type="button" class="enlace" data-act="vent" data-k="all">Ver todos los eventos (${EV.length})</button>`:'')}</li>`}</ol>
+   <div class="pie"><span>${D()?'Clic: abrir el detalle (›)':'Clic en evento con flecha: detalle'}</span><button type="button" class="enlace" ${lista.length?'':'disabled'} data-act="nada">${ic('download',14)}Exportar CSV</button></div></div>`;
+}
+
+/* ---------- Detalle (sin cambios: solo se muestra cómo se llega y cómo se vuelve) ---------- */
+function vDetalle(){
+  const [t,id]=S.det.split(':');
+  const vol={ped:'Pedidos',uni:'Flota',alm:'Almacenes'}[t]||'Eventos';
+  const volTab=S.det.__tab||S.tab;
+  let ti='',estado='',datos=[];
+  if(t==='ped'){const p=PED.find(x=>x.c===id);ti=`Pedido ${id}`;estado=p.est;datos=[['Cliente',p.cli],['Cantidad',p.q+' paq.'],['Destino',`(${p.x},${p.y})`],['Hora límite',p.lim],['Holgura',p.hol||'—']];}
+  if(t==='uni'){const u=UNI.find(x=>x.c===id);ti=`${u.t} ${id}`;estado=u.est;datos=[['Ocupación',`${u.carga}/${u.cap} · ${u.pct} %`],['Pedido en curso',u.ped||'—']];}
+  if(t==='alm'){const a=ALM.find(x=>x.id===id);ti=`Almacén ${a.n}`;estado=a.central?'Central':'Intermedio';datos=[['Ubicación',a.ub],['Stock',a.central?'Sin tope':`${a.st}/${a.cap}`],['En camino · por salir · entregados',`${a.cam} · ${a.sal} · ${a.ent}`]];}
+  const origen=S.detDe||'resumen';const etiq={resumen:D()?'Resumen':'Estado',pedidos:'Pedidos',flota:'Flota',almacenes:'Almacenes',eventos:'Eventos'}[origen];
+  return `<div class="detcab"><button type="button" class="volver" data-act="volver" aria-label="Volver a ${etiq}">${ic('chevron-left',14)}${etiq}</button><h3 class="num">${ti}<span class="ins" style="margin-left:auto">${estado}</span></h3></div>
+   ${(t==='uni'||(t==='alm'&&id!=='C'))?`<div style="padding:8px 12px 0"><div class="medidor"><i class="${t==='uni'?{R:'f-r',A:'f-a',V:'f-v',Z:'f-g'}[UNI.find(x=>x.c===id).n]:{R:'f-r',A:'f-a',V:'f-v'}[ALM.find(x=>x.id===id).n2]}" style="width:${t==='uni'?UNI.find(x=>x.c===id).pct:ALM.find(x=>x.id===id).pct}%"></i></div></div>`:''}<dl class="dl">${datos.map(([a,b])=>`<dt>${a}</dt><dd class="num">${b}</dd>`).join('')}</dl><p class="sub" style="padding:8px 12px">Detalle sin cambios en esta revisión: se muestra solo para ver cómo se llega y cómo se vuelve.</p>`;
+}
+
+/* ---------- Mapa ---------- */
+function mapa(){
+  const sx=x=>60+x*11, sy=y=>60+y*8;
+  const selPed=S.sel&&S.sel.startsWith('ped:')?S.sel.slice(4):null;
+  const selUni=S.sel&&S.sel.startsWith('uni:')?S.sel.slice(4):null;
+  const rutas=PED.filter(p=>p.fr.length).flatMap(p=>p.fr.map(f=>({f,p})));
+  const org={Central:[0,0],'Intermedio 1':[30,20],'Intermedio 2':[15,50]};
+  const lineas=rutas.map(({f,p})=>{const o=org[f.o];const on=selPed===p.c||selUni===f.u;
+    return `<path class="rutaS${on?' on':''}" d="M${sx(o[0])} ${sy(o[1])} L${sx(p.x)} ${sy(o[1])} L${sx(p.x)} ${sy(p.y)}" ${p.est==='Entregado'?'stroke-dasharray="4 4"':''}/>`}).join('');
+  const dst=PED.map(p=>`<g class="dst pinm${selPed===p.c?' on':''}" transform="translate(${sx(p.x)} ${sy(p.y)})" data-act="selped" data-k="${p.c}" style="cursor:pointer"><circle r="9" fill="var(--sf)" stroke="${selPed===p.c?'var(--p600)':'var(--n400)'}" stroke-width="2"/><text y="3.5" text-anchor="middle" font-size="9" font-weight="600" fill="var(--n900)">${p.c.slice(-2)}</text></g>`).join('');
+  const alms=ALM.map(a=>{const o=org[a.n];const s=S.sel==='alm:'+a.id;return `<g transform="translate(${sx(o[0])} ${sy(o[1])})" data-act="selalm" data-k="${a.id}" style="cursor:pointer"><rect x="-11" y="-11" width="22" height="22" rx="4" fill="${a.central?'var(--n900)':'var(--sf)'}" stroke="${s?'var(--p600)':'var(--n900)'}" stroke-width="${s?4:2}"/><text y="4" text-anchor="middle" font-size="11" font-weight="600" fill="${a.central?'var(--sf)':'var(--n900)'}">${a.central?'C':a.id.slice(1)}</text></g>`}).join('');
+  return `<svg class="malla" viewBox="0 0 1180 736" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><pattern id="g" width="44" height="32" patternUnits="userSpaceOnUse"><path d="M44 0H0V32" fill="none" stroke="var(--malla)" stroke-width="1"/></pattern></defs><rect width="1180" height="736" fill="url(#g)"/>${lineas}${dst}${alms}</svg>`;
+}
+
+/* ---------- Render ---------- */
+const VISTAS={resumen:vResumen,pedidos:vPedidos,flota:vFlota,almacenes:vAlmacenes,eventos:vEventos};
+function lista(){return (D()?[
+ ['Un solo nombre por concepto: la primera pestaña pasa de <code>Estado</code> a <code>Resumen</code> con ícono fijo (<code>LayoutDashboard</code>); «Bitácora» desaparece de los textos.'],
+ ['Eventos cambia <code>ScrollText</code> por <code>Activity</code>; Pedidos de la barra superior pasa a <code>PackagePlus</code> (registrar) y deja <code>Package</code> para seguir pedidos.'],
+ ['Un solo «seleccionado» (azul 50, borde y texto azul, marca ✓ en chips) para pestañas, totales, filas, chips y segmentados.'],
+ ['Pedidos: se quitan las píldoras que repetían los chips; filtros con grupos «Estado» y «Holgura» y su conteo; la línea 2 deja el «lím.» (la holgura ya lo dice) y mantiene salida y llegada (E31).'],
+ ['Primer clic selecciona y resalta en el mapa; solo la flecha <code>›</code> abre el detalle. Un solo pie de página en las tres listas.'],
+ ['Flota: la búsqueda se lee como una frase («Llegan en menos de [ ] min · a su destino / desde su origen»); los chips de km siguen a la vista (E11).'],
+ ['Títulos que no repiten la pestaña («18 en vista», «Stock de los almacenes») y vacíos con salida («Quitar filtro y búsqueda»).'],
+ ['Eventos: «Pausar» / «Reanudar · N nuevos» (se acumulan solos cada pocos segundos al pausar); un chip sin eventos no muestra «(0)».'],
+ ['<b>Barras de avance de 4 px</b> en toda la barra (hoy 8 px y 12 px) y <b>una sola altura de control, 24 px</b>, para chips, segmentados, selectores, «Filtrar lista» y «Pausar»; el campo de búsqueda baja de 32 a 28 px.'],
+ ['La leyenda de rangos de carga deja de ser una frase que se parte en «%»: cada rango es un bloque con su marca.']
+]:[
+ ['Primera pestaña «Estado» con ícono que cambia (<code>TriangleAlert</code> / <code>Check</code>); Eventos con <code>ScrollText</code>; «Bitácora» en el tooltip y el CSV.'],
+ ['Tres lenguajes de «seleccionado»: chips azul 100 sin borde, filas y pestañas azul 50 con anillo.'],
+ ['Pedidos: píldoras de acceso rápido + chips que se repiten; línea 2 con cinco datos.'],
+ ['Primer clic marca y centra, segundo clic abre el detalle; pies con tres redacciones distintas.'],
+ ['Flota: «Tramo ≤ [ ] min/km · Llegada al destino | Salida del origen».'],
+ ['Pausa de Eventos sin conteo de nuevos; vacío sin acción.'],
+ ['Barras de avance de 8 px (12 px la de estados de la flota); chips de 22 y 26 px, botones, segmentados y selectores de 28 px, búsqueda de 32 px: cuatro alturas para el mismo tipo de control.'],
+ ['La leyenda de rangos de carga es una sola frase que se parte con «%» huérfano en pantallas angostas.']
+]).map(x=>`<li>${x[0]}</li>`).join('')}
+function render(){
+  const act=document.activeElement, id=act&&act.id, pos=act&&act.selectionStart;
+  const app=document.getElementById('app');
+  app.className='app '+(S.tema==='oscuro'?'oscuro ':'')+(D()?'despues':'antes');
+  document.body.style.background=S.tema==='oscuro'?'#0B1120':'#CBD2DE';
+  const T=tabs();
+  const top=`<div class="top"><span class="logo"><i></i>PaqTracker</span>
+    <span class="m on">${ic('layout-grid',16)}Operación</span>
+    <span class="m${D()?' cambia':''}" title="Registrar pedidos">${ic(D()?'package-plus':'package',16)}Pedidos</span>
+    <span class="m">${ic('circle-play',16)}Simulación</span><span class="m">${ic('settings',16)}Configuración</span>
+    <span class="der"><span class="reloj num"><b>14:34</b>operación</span></span></div>`;
+  let panel='';
+  if(S.abierto){
+    panel=`<button type="button" class="lengueta" data-act="cerrar" aria-label="Ocultar panel" title="Ocultar panel ( ] )">${ic('chevron-right',16)}</button>
+    <aside class="panel" aria-label="Panel de la operación"><div class="tablero" role="tablist" aria-label="Paneles del mapa">${T.map(t=>tabHtml(t,'tablero')).join('')}</div>${S.det?vDetalle():VISTAS[S.tab]()}</aside>`;
+  } else {
+    panel=`<div class="rielwrap" role="tablist" aria-label="Paneles del mapa" aria-orientation="vertical">${T.map(t=>tabHtml(t,'riel')).join('')}</div>`;
+  }
+  app.innerHTML=top+`<div class="area ${S.sel?'sel':''}">${mapa()}${panel}<div class="leyenda-proto">Datos de muestra · mapa ilustrativo (los pines del mapa se pueden tocar)</div></div>`;
+  document.getElementById('cambios').innerHTML=`<h2>${D()?'Después · lo que propone la revisión':'Antes · cómo está hoy'}</h2><ul>${lista()}</ul>`;
+  document.querySelectorAll('#c-ver button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===S.v)));
+  document.querySelectorAll('#c-panel button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.p==='1')===S.abierto)));
+  document.querySelectorAll('#c-tema button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===S.tema)));
+  if(id){const n=document.getElementById(id);if(n){n.focus();if(pos!=null&&n.setSelectionRange&&n.type!=='number'){try{n.setSelectionRange(pos,pos)}catch(e){}}}}
+  escala();
+}
+function escala(){const m=document.getElementById('marco'),a=document.getElementById('app');const k=Math.min(1,(m.parentElement.clientWidth)/1180);a.style.transform=`scale(${k})`;m.style.width=1180*k+'px';m.style.height=800*k+'px'}
+addEventListener('resize',escala);
+
+/* ---------- Eventos de la interfaz ---------- */
+const sinFiltroPed=()=>{S.fPed='TODOS'};
+const A={
+ tab(k){if(S.abierto&&S.tab===k&&!S.det){S.abierto=false}else{S.abierto=true;S.tab=k;S.det=null}},
+ cerrar(){S.abierto=false},
+ foco(k){S.foco=S.foco===k?null:k;const m={crit:['pedidos','CRIT'],aju:['pedidos','AJU'],hol:['pedidos','HOL'],esp:['pedidos','EN_ESPERA'],cam:['pedidos','EN_CAMINO'],ent:['pedidos','ENT4'],ruta:['flota','En ruta'],disp:['flota','Disponible'],aver:['flota','Averiada']}[k];
+   if(m){S.tab=m[0];S.det=null;if(m[0]==='pedidos')S.fPed=m[1];else{S.estF=m[1];S.llenas=false}}},
+ ir(k){const [t,id]=k.split(':');S.detDe=S.tab;S.det=k;S.sel=k},
+ selped(k){const id='ped:'+k;if(!D()&&S.sel===id&&S.tab==='pedidos'&&S.abierto){S.detDe=S.tab;S.det=id}else{S.sel=id;if(!S.abierto||S.det){S.abierto=true;S.det=null;S.tab='pedidos'}}},
+ seluni(k){const id='uni:'+k;if(!D()&&S.sel===id){S.detDe=S.tab;S.det=id}else S.sel=id},
+ selalm(k){const id='alm:'+k;if(!D()&&S.sel===id&&S.tab==='almacenes'&&S.abierto){S.detDe=S.tab;S.det=id}else{S.sel=id;if(S.abierto&&S.det){S.det=null}}},
+ detalle(k){S.detDe=S.tab;S.det=k;S.sel=k},
+ volver(){S.det=null},
+ fped(k){S.fPed=k},rap(k){S.fPed=S.fPed===k?'TODOS':k},
+ sentido(){S.asc=!S.asc},
+ festf(k){S.estF=k;S.llenas=false},llenas(){S.llenas=!S.llenas},
+ km(k){if(k==='todas')S.km=new Set();else{const n=new Set(S.km);n.has(k)?n.delete(k):n.add(k);S.km=n}},
+ mag(k){S.mag=k},ref(k){S.ref=k},limlim(){S.lim=''},
+ quitarf(){S.estF='TODAS';S.llenas=false;S.km=new Set();S.lim=''},
+ fev(k){S.fEv=k},vent(k){S.vent=k},
+ pausa(){S.pausa=!S.pausa;S.nuevos=0},
+ quitaev(){S.fEv='TODOS';S.qEv='';S.vent='all'},
+ limpiar(k){if(k==='qPed')S.qPed='';if(k==='qEv')S.qEv=''},
+ plega(k){S.plega[k]=!S.plega[k]},quitaped(){S.fPed='TODOS'},
+ nada(){}
+};
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-act]');
+  if(c){const f=A[c.dataset.act];if(f){f(c.dataset.k);render();}return}
+  const v=e.target.closest('#c-ver button');if(v){S.v=v.dataset.v;render();return}
+  const p=e.target.closest('#c-panel button');if(p){S.abierto=p.dataset.p==='1';render();return}
+  const t=e.target.closest('#c-tema button');if(t){S.tema=t.dataset.t;render();return}
+});
+document.addEventListener('input',e=>{const i=e.target.dataset.in;if(!i)return;S[i]=e.target.value;render()});
+document.addEventListener('change',e=>{if(e.target.dataset.sel==='ord'){S.ord=e.target.value;render()}});
+setInterval(()=>{if(S.pausa){S.nuevos++;if(S.abierto&&S.tab==='eventos'&&!S.det)render()}},4000);
+render();
+</script>
+</body>
+</html>

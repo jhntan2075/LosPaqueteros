@@ -196,14 +196,17 @@ barra de paneles, panel lateral). Las demás pantallas se alinean a ellos. Si Op
 
 | Concepto | Ícono | Dónde está en Operación |
 |---|---|---|
-| Operación · Pedidos · Simulación · Métricas · Configuración | `LayoutGrid` · `Package` · `PlayCircle` · `BarChart3` · `Settings` | Barra superior |
+| Operación · Pedidos · Simulación · Métricas · Configuración | `LayoutGrid` · `PackagePlus` · `PlayCircle` · `BarChart3` · `Settings` | Barra superior |
 | Reloj / hora / plazo · Conexión · Salir | `Clock` · `Radio` · `LogOut` | Barra superior |
-| Resumen · Incidencias · Pedidos · Flota · Almacenes · Bitácora | `BarChart3` · `AlertTriangle` · `Package` · `Truck` · `Warehouse` · `ScrollText` | Barra de paneles |
+| Resumen · Pedidos · Flota · Almacenes · Eventos | `LayoutDashboard` · `Package` · `Truck` · `Warehouse` · `Activity` | Barra de paneles (Pedidos de la barra superior usa `PackagePlus`: registra, no lista) |
 | Unidad (UT) | `Truck` | Flota |
+| Línea de avance (carga, stock, plazo) | `BarraAvance`: 4 px, sin borde, pista `neutral-200` | Todo el panel lateral |
+| Chip, segmentado, selector y botón de filtro | `ui/Filtros.tsx`: 24 px (36 px en celular), seleccionado = azul 50 + borde y texto azul + ✓ | Pedidos, Flota, Eventos |
 | Buscar | `Search` | Buscador del mapa, selector de unidad |
 | Filtros | `ListFilter` | Mapa |
 | Capas y leyenda / ver en el mapa | `MapIcon` | Mapa |
-| Acercar · alejar · encuadrar | `ZoomIn` · `ZoomOut` · `Maximize2` | Mapa |
+| Acercar · alejar · ver la malla completa | `ZoomIn` · `ZoomOut` · `Grid3x3` | Mapa |
+| Solo mapa · pantalla completa | `Focus` · `Maximize2` / `Minimize2` | Mapa (junto al zoom; no repetir flechas o esquinas en otro control) |
 | Cerrar | `X` | Paneles, leyenda, diálogos |
 | Opción marcada | `Check` | Chips de filtros |
 | Desplegar | `ChevronDown` | Selector de unidad |

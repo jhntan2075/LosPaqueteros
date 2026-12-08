@@ -22,11 +22,11 @@ const alDia = (): DatosOperacion => ({ ...datosRubrica(), flota: [], pedidos: {}
 
 describe('Barra · íconos del sistema', () => {
   it.each<[PestanaPanel, string]>([
-    ['resumen', 'lucide-triangle-alert'],
+    ['resumen', 'lucide-layout-dashboard'],
     ['pedidos', 'lucide-package'],
     ['flota', 'lucide-truck'],
     ['almacenes', 'lucide-warehouse'],
-    ['bitacora', 'lucide-scroll-text'],
+    ['bitacora', 'lucide-activity'],
   ])('%s usa %s', (tipo, clase) => {
     montar();
     expect(pestana(tipo).querySelector(`.${clase}`)).toBeTruthy();
@@ -53,11 +53,11 @@ describe('Barra · Estado es un anillo como sus vecinas', () => {
     expect(lineas('resumen')).toEqual([urgentes === 1 ? 'urgente' : 'urgentes']);
   });
 
-  it('sin urgentes: anillo verde completo, check y "al día"', () => {
+  it('sin urgentes: anillo verde completo, el mismo ícono y "al día"', () => {
     montar('riel', null, alDia());
     expect(arcos('resumen')).toHaveLength(1);
     expect(arcos('resumen')[0].getAttribute('class')).toContain('stroke-ok-600');
-    expect(pestana('resumen').querySelector('.lucide-check')).toBeTruthy();
+    expect(pestana('resumen').querySelector('.lucide-layout-dashboard')).toBeTruthy();
     expect(pestana('resumen').textContent).toContain('al día');
     expect(lineas('resumen')).toEqual(['sin urgentes']);
   });
@@ -129,7 +129,7 @@ describe('Estado · primero lo que hay que atender', () => {
     const texto = container.textContent!;
     const donde = (fragmento: string | RegExp) => (typeof fragmento === 'string' ? texto.indexOf(fragmento) : texto.search(fragmento));
     expect(donde('Averías activas')).toBeGreaterThanOrEqual(0);
-    expect(donde('Averías activas')).toBeLessThan(donde(/\d+ pedidos activos/));
+    expect(donde('Averías activas')).toBeLessThan(donde(/Pedidos activos · \d+/));
     expect(donde('Bloqueos activos')).toBeGreaterThan(donde(/\d+ unidades/));
     expect(screen.queryByRole('note', { name: 'Detalle de urgentes' })).toBeNull();
     expect(screen.getAllByRole('region', { name: 'Averías activas' })).toHaveLength(1);

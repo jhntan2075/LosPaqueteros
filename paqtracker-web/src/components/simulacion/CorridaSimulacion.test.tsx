@@ -81,34 +81,34 @@ describe('Simulación · mapa', () => {
 describe('Simulación · barra y panel', () => {
   it('la barra es la de Operación: mismas pestañas, con la ocupación de flota y almacenes (G01–G04)', () => {
     corrida();
-    expect(pestanas().map((t) => t.querySelector('[data-rotulo]')!.textContent)).toEqual(['Estado', 'Pedidos', 'Flota', 'Almacenes', 'Eventos']);
+    expect(pestanas().map((t) => t.querySelector('[data-rotulo]')!.textContent)).toEqual(['Resumen', 'Pedidos', 'Flota', 'Almacenes', 'Eventos']);
     expect(screen.getByRole('tab', { name: /^Flota: \d+ %/ })).toBeTruthy();
     expect(screen.getByRole('tab', { name: /^Almacenes: \d+ %/ })).toBeTruthy();
     // Habla de la corrida y no anuncia atajos numéricos que aquí no existen.
-    expect(screen.getByRole('tab', { name: /^Eventos/ }).getAttribute('title')).toBe('Bitácora de la corrida');
+    expect(screen.getByRole('tab', { name: /^Eventos/ }).getAttribute('title')).toBe('Qué ha pasado en la corrida');
     for (const pestana of pestanas()) expect(pestana.getAttribute('title')).not.toMatch(/\(\d\)/);
   });
 
-  it('arranca con el panel cerrado (C11); Estado lo abre con los totales y la solapa lo oculta', () => {
+  it('arranca con el panel cerrado (C11); Resumen lo abre con los totales y la solapa lo oculta', () => {
     corrida();
     expect(screen.queryByRole('complementary')).toBeNull();
-    abrir(/^Estado/);
+    abrir(/^Resumen/);
     const panel = screen.getByRole('complementary', { name: 'Panel de la simulación' });
-    expect(within(panel).getByText(/pedidos activos/)).toBeTruthy();
+    expect(within(panel).getByText(/Pedidos activos/)).toBeTruthy();
     const solapa = screen.getByRole('button', { name: 'Ocultar panel' });
     expect(solapa.getAttribute('title')).toBe('Ocultar panel');
     fireEvent.click(solapa);
     expect(screen.queryByRole('complementary')).toBeNull();
   });
 
-  it('un total abre su lista, resalta en el mapa y permite volver a Estado', () => {
+  it('un total abre su lista, resalta en el mapa y permite volver a Resumen', () => {
     corrida();
-    abrir(/^Estado/);
+    abrir(/^Resumen/);
     fireEvent.click(screen.getByRole('button', { name: /^Críticos:/ }));
     expect(screen.getByText(/^Resaltado:/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Quitar resaltado' }).getAttribute('title')).toBe('Quitar');
-    fireEvent.click(screen.getByRole('button', { name: 'Volver a Estado' }));
-    expect(screen.getByText(/pedidos activos/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a Resumen' }));
+    expect(screen.getByText(/Pedidos activos/)).toBeTruthy();
   });
 
   it('Flota conserva el resumen en número y porcentaje de la corrida', () => {
@@ -149,7 +149,7 @@ describe('Simulación · colapso', () => {
 
   it('al pasar del diagnóstico a una pestaña y ocultarla, el diagnóstico no vuelve solo', () => {
     corrida({ estado: 'COLAPSADA' });
-    abrir(/^Estado/);
+    abrir(/^Resumen/);
     fireEvent.click(screen.getByRole('button', { name: 'Ocultar panel' }));
     expect(screen.queryByRole('complementary')).toBeNull();
     expect(screen.getByRole('button', { name: 'Ver diagnóstico del colapso' })).toBeTruthy();
@@ -170,11 +170,11 @@ describe('Simulación · con lo agregado en main', () => {
     expect(screen.queryByRole('group', { name: /Velocidad de la simulación/ })).toBeNull();
   });
 
-  it('una unidad en mantenimiento preventivo cuenta en los totales de Estado y en Flota', () => {
+  it('una unidad en mantenimiento preventivo cuenta en los totales de Resumen y en Flota', () => {
     const base = datosRubrica().flota;
     expect(base.length).toBe(4);
     corrida({ unidades: mensajeRubrica().unidades!.map((u) => (u.codigo === 'A-02' ? { ...u, estado: 'EN_MANTENIMIENTO' } : u)) });
-    abrir(/^Estado/);
+    abrir(/^Resumen/);
     fireEvent.click(screen.getByRole('button', { name: 'En mantenimiento: 1' }));
     expect(screen.getByText(/^Resaltado: 1 unidad en mantenimiento/)).toBeTruthy();
     expect(screen.getByText('1 unidad en mantenimiento preventivo')).toBeTruthy();

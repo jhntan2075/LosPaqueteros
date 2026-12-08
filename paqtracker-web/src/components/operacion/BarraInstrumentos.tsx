@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Package, ScrollText, TriangleAlert, Truck, Warehouse, X, type LucideIcon } from 'lucide-react';
+import { Activity, LayoutDashboard, Package, Truck, Warehouse, X, type LucideIcon } from 'lucide-react';
 import { ALMACENES } from '../../config/dominio';
 import { NOMBRE_CARGA, NOMBRE_STOCK } from '../../config/glosario';
 import { CONSULTA_PANTALLA_BAJA, useConsultaMedios } from '../../hooks/useConsultaMedios';
@@ -57,7 +57,7 @@ const anillo = (tam: number, Icono: LucideIcon, arcos?: Arco[]) => (
   </Anillo>
 );
 
-/** El anillo de Estado reparte los asuntos urgentes por tipo: avería, stock bajo y pedidos críticos. */
+/** El anillo de Resumen reparte los asuntos urgentes por tipo: avería, stock bajo y pedidos críticos. */
 const arcosDeUrgentes = (urgentes: AlertaOperacion[]): Arco[] =>
   urgentes.length === 0
     ? [{ fraccion: 1, clase: 'stroke-ok-600' }]
@@ -102,9 +102,10 @@ function useInstrumentos(): Record<string, Instrumento> {
 
   return {
     resumen: {
-      lectura: urgentes === 0 ? 'Estado, nada urgente' : `Estado, ${urgentes} ${plural(urgentes, 'asunto urgente', 'asuntos urgentes')}`,
+      lectura: urgentes === 0 ? 'Resumen, nada urgente' : `Resumen, ${urgentes} ${plural(urgentes, 'asunto urgente', 'asuntos urgentes')}`,
       descripcion: urgentes === 0 ? 'Totales y lo que requiere atención' : desgloseUrgentes(alertas),
-      dibujo: (tam) => anillo(tam, urgentes === 0 ? Check : TriangleAlert, arcosDeUrgentes(criticas)),
+      // Ícono fijo: el estado lo dicen el anillo y la cifra; un ícono que cambia de forma no se aprende como el de la pestaña.
+      dibujo: (tam) => anillo(tam, LayoutDashboard, arcosDeUrgentes(criticas)),
       valor:
         urgentes > 0 ? (
           <>
@@ -163,8 +164,8 @@ function useInstrumentos(): Record<string, Instrumento> {
     },
     bitacora: {
       lectura: ultimo ? `Eventos, el último a las ${ultimo}` : 'Eventos',
-      descripcion: datos.tipoEscenario === 'DIA_A_DIA' ? 'Bitácora de la operación' : 'Bitácora de la corrida',
-      dibujo: (tam) => anillo(tam, ScrollText),
+      descripcion: datos.tipoEscenario === 'DIA_A_DIA' ? 'Qué ha pasado en la operación' : 'Qué ha pasado en la corrida',
+      dibujo: (tam) => anillo(tam, Activity),
       // Hasta el minuto: los segundos no ayudan a leer cuándo fue.
       valor: <span className="text-neutral-600">{ultimo?.slice(0, 5) ?? '—'}</span>,
       linea: ultimo ? 'último' : 'sin eventos',

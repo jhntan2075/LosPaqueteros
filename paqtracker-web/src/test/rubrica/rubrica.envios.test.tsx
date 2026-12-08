@@ -113,7 +113,9 @@ describe('Rúbrica 91.EvaSw · lista de almacenes', () => {
     const lista = within(screen.getByRole('region', { name: 'Lista de almacenes' }));
     expect(lista.getAllByRole('listitem')).toHaveLength(3);
     const intermedio1 = fila('[data-almacen="INTERMEDIO_1"]');
-    expect(intermedio1.textContent).toContain('40/100 · 40 %');
+    // Stock sobre capacidad y porcentaje; el estado se dice con el semáforo (marca + texto) y la barra.
+    expect(intermedio1.textContent).toContain('40/100 paq.');
+    expect(intermedio1.textContent).toContain('40 %');
     expect(within(intermedio1).getByRole('img', { name: 'Stock medio' })).toBeTruthy();
     expect(fila('[data-almacen="CENTRAL"]').textContent).toContain('Sin tope');
     // Cada fila adelanta sus envíos: el central tiene 2 en camino, 1 por salir y 1 entregado en la ventana.
@@ -132,13 +134,70 @@ describe('Rúbrica 91.EvaSw · lista de almacenes', () => {
     expect(objetoMapa(container, 'almacen:INTERMEDIO_2')!.querySelector('circle[r="21"]')).toBeTruthy();
   });
 
-  it('F05 · lista → mapa: un clic en la fila lo resalta en el mapa; otro clic abre su detalle', () => {
+  it('F05 · lista → mapa: un clic en la fila lo resalta en el mapa; la flecha › abre su detalle', () => {
     const { container } = montarOperacion({ datos: datosEnvios(), subvista: 'almacenes' });
     const boton = within(fila('[data-almacen="INTERMEDIO_1"]')).getAllByRole('button')[0];
     fireEvent.click(boton);
     expect(objetoMapa(container, 'almacen:INTERMEDIO_1')!.querySelector('circle[r="21"]')).toBeTruthy();
+    // Repetir el clic en la fila no abre nada: el detalle se pide con la flecha.
     fireEvent.click(boton);
+    expect(panel().queryByRole('heading', { name: 'Almacén Intermedio 1' })).toBeNull();
+    fireEvent.click(within(fila('[data-almacen="INTERMEDIO_1"]')).getByRole('button', { name: /^Ver detalle del almacén/ }));
     expect(panel().getByRole('heading', { name: 'Almacén Intermedio 1' })).toBeTruthy();
+  });
+});
+
+describe('Rúbrica 91.EvaSw · lista de almacenes: los contadores despliegan sus unidades', () => {
+  const de = (almacen: string) => within(fila(`[data-almacen="${almacen}"]`));
+
+  it('E20 · pulsar «en camino» despliega las unidades con sus paquetes y destinos, y el mapa las resalta; otro clic la cierra', () => {
+    montarOperacion({ datos: datosEnvios(), subvista: 'almacenes' });
+    const contador = de('CENTRAL').getByRole('button', { name: /^2 en camino/ });
+    expect(contador.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(contador);
+    expect(contador.getAttribute('aria-expanded')).toBe('true');
+    const lista = within(de('CENTRAL').getByRole('region', { name: 'En camino · Central' }));
+    expect(lista.getByText('1 unidad · 5 paq.')).toBeTruthy();
+    expect(lista.getByRole('listitem').textContent).toMatch(/A-01.*5 paq\. · 2 envíos · → 2 destinos\d{2}:\d{2}en 30 min/);
+    // El mismo foco que los totales de Resumen: la píldora del mapa dice qué se resalta.
+    expect(screen.getByText('Resaltado: 2 envíos en camino desde Central')).toBeTruthy();
+    fireEvent.click(contador);
+    expect(contador.getAttribute('aria-expanded')).toBe('false');
+    expect(de('CENTRAL').queryByRole('region')).toBeNull();
+  });
+
+  it('un contador en 0 no se puede pulsar', () => {
+    montarOperacion({ datos: datosEnvios(), subvista: 'almacenes' });
+    for (const nombre of [/^0 en camino/, /^0 por salir/, /^0 entregados/]) {
+      expect(de('INTERMEDIO_1').getByRole('button', { name: nombre }).hasAttribute('disabled')).toBe(true);
+    }
+  });
+
+  it('solo hay una lista desplegada en todo el panel: abrir otra cierra la anterior', () => {
+    montarOperacion({ datos: datosEnvios(), subvista: 'almacenes' });
+    fireEvent.click(de('CENTRAL').getByRole('button', { name: /^2 en camino/ }));
+    fireEvent.click(de('INTERMEDIO_2').getByRole('button', { name: /^1 en camino/ }));
+    expect(de('CENTRAL').queryByRole('region')).toBeNull();
+    expect(de('INTERMEDIO_2').getByRole('region', { name: 'En camino · Intermedio 2' })).toBeTruthy();
+  });
+
+  it('E21 · «Próxima salida» abre la lista de lo que sale en 4 h y deja de mostrarse mientras está abierta', () => {
+    montarOperacion({ datos: datosEnvios(), subvista: 'almacenes' });
+    const proxima = de('CENTRAL').getByRole('button', { name: /^Próxima salida \d{2}:\d{2} · A-02 · en 1 h 30 min/ });
+    fireEvent.click(proxima);
+    expect(de('CENTRAL').getByRole('region', { name: 'Por salir en 4 h · Central' }).textContent).toContain('A-02');
+    expect(de('CENTRAL').queryByRole('button', { name: /^Próxima salida/ })).toBeNull();
+  });
+
+  it('elegir una unidad de la lista la marca; «Ver … en el detalle» abre el almacén ya en esa lista', () => {
+    montarOperacion({ datos: datosEnvios(), subvista: 'almacenes' });
+    fireEvent.click(de('CENTRAL').getByRole('button', { name: /^1 por salir/ }));
+    const unidad = de('CENTRAL').getByRole('button', { name: /A-02/ });
+    fireEvent.click(unidad);
+    expect(unidad.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(de('CENTRAL').getByRole('button', { name: 'Ver el envío en el detalle' }));
+    expect(panel().getByRole('heading', { name: 'Almacén Central' })).toBeTruthy();
+    expect(panel().getByRole('tab', { name: 'Por salir · 4 h (1)' }).getAttribute('aria-selected')).toBe('true');
   });
 });
 
@@ -221,10 +280,10 @@ describe('Rúbrica 91.EvaSw · lista de pedidos y fracciones', () => {
     montarOperacion({ datos: datosEnvios(), subvista: 'pedidos' });
     // En Operación los filtros se piden con su botón.
     fireEvent.click(screen.getByRole('button', { name: 'Filtrar lista' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Entregados · 4 h' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Entregados · 4 h/ }));
     expect(document.querySelectorAll('[data-pedido]')).toHaveLength(1);
     expect(fila('[data-pedido="#0999"]')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Por entregar · 4 h' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Por entregar · 4 h/ }));
     const codigos = [...document.querySelectorAll('[data-pedido]')].map((e) => e.getAttribute('data-pedido'));
     expect(codigos.sort()).toEqual(['#1001', '#1002', '#1005']);
   });
@@ -238,12 +297,15 @@ describe('Rúbrica 91.EvaSw · F01 · selección bidireccional de unidades', () 
     expect(fila('[data-fila-unidad="M-01"]').getAttribute('aria-current')).toBe('true');
   });
 
-  it('lista → mapa: un clic en la fila la resalta en el mapa; otro clic abre su detalle', () => {
+  it('lista → mapa: un clic en la fila la resalta en el mapa; la flecha › abre su detalle', () => {
     const { container } = montarOperacion({ datos: datosEnvios(), subvista: 'flota' });
     const boton = fila('[data-unidad="A-01"]');
     fireEvent.click(boton);
     expect(objetoMapa(container, 'vehiculo:A-01')!.querySelectorAll('image')).toHaveLength(2);
+    // Repetir el clic en la fila no abre nada: el detalle se pide con la flecha.
     fireEvent.click(boton);
+    expect(panel().queryByRole('heading', { name: /Auto A-01/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle de A-01' }));
     expect(panel().getByRole('heading', { name: /Auto A-01/ })).toBeTruthy();
   });
 });

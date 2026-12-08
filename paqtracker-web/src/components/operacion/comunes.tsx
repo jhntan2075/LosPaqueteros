@@ -82,3 +82,12 @@ export const Subpestanas = <T extends string>({
     {derecha && <span className="shrink-0 tabular-nums text-body-sm text-neutral-600 whitespace-nowrap">{derecha}</span>}
   </div>
 );
+
+/** Pie común de las listas con mapa (Pedidos, Flota, Almacenes): el mismo texto para el mismo gesto. */
+export const TEXTO_PIE_LISTA = 'Clic: ver en el mapa · › abre el detalle';
+
+export const PieLista: React.FC<{ children?: React.ReactNode }> = ({ children }) => (
+  <div className="shrink-0 border-t border-neutral-200 bg-superficie px-3 py-1.5 flex items-center justify-between gap-2">
+    <p className="text-body-sm text-neutral-600">{children ?? TEXTO_PIE_LISTA}</p>
+  </div>
+);

@@ -11,7 +11,7 @@ import { MarcaSemaforo } from '../map/simbolos';
 import { BotonReporteCierre } from '../reporte/BotonReporteCierre';
 import { Insignia, TituloGrupo, type Tono } from '../ui';
 
-// Totales de la pestaña "Estado": solo cuentan. Cada uno es una mini-tarjeta interactiva uniforme que abre su
+// Totales de la pestaña "Resumen": solo cuentan. Cada uno es una mini-tarjeta interactiva uniforme que abre su
 // lista filtrada y resalta en el mapa lo que cuenta; la saturación suave solo aparece donde hace falta atención.
 
 const TONO_GLOBAL: Record<'ROJO' | 'AMBAR' | 'VERDE', Tono> = { ROJO: 'critical', AMBAR: 'warn', VERDE: 'ok' };
@@ -154,20 +154,20 @@ export const TotalesEstado: React.FC<TotalesEstadoProps> = ({ foco, onElegir }) 
             </Insignia>
           }
         >
-          {holgura.activos} pedidos activos
+          Pedidos activos · {holgura.activos}
         </TituloGrupo>
         {celdas(porHolgura)}
         {celdas(porEstado)}
       </section>
       <section className="flex flex-col gap-2 border-b-4 border-neutral-100 px-3 py-2.5">
-        <TituloGrupo>{flota.total} unidades</TituloGrupo>
+        <TituloGrupo>Unidades · {flota.total}</TituloGrupo>
         {celdas(unidades)}
       </section>
       <section className="flex flex-col gap-1.5 border-b-4 border-neutral-100 px-3 py-2.5">
         <TituloGrupo derecha={<BotonReporteCierre enlace />}>Cumplimiento y cierre</TituloGrupo>
         <p className="text-body-sm tabular-nums text-neutral-600">
           {entregas.porcentaje === null
-            ? 'Cumplimiento — · sin entregas cerradas aún'
+            ? 'Cumplimiento: aún sin entregas cerradas'
             : `Cumplimiento ${formatearPorcentaje(entregas.porcentaje)}: ${entregas.aTiempo} a tiempo, ${entregas.conRetraso} con retraso`}
         </p>
       </section>

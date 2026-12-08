@@ -24,7 +24,11 @@ export type SeleccionPanel =
   /** Una fracción del pedido: la parte que lleva una sola unidad (el "producto" de la rúbrica). */
   | { tipo: 'fraccion'; codigo: string; pedido: string; unidad: string }
   | { tipo: 'vehiculo'; codigo: string }
-  | { tipo: 'almacen'; codigo: string };
+  /** `vista`: la lista de envíos con la que se abre el detalle (desde "Ver los N envíos" de la tarjeta). */
+  | { tipo: 'almacen'; codigo: string; vista?: ListaEnvios };
+
+/** Las tres listas de envíos de un almacén: en camino (E20), por salir en 4 h (E21) y entregados en 4 h (E22). */
+export type ListaEnvios = 'enCamino' | 'porSalir' | 'entregadas';
 
 /** Pestañas que son listas: al elegir en el mapa un objeto de su tipo, se resalta su fila en vez de abrir el detalle. */
 export type PestanaLista = Extract<PestanaPanel, 'pedidos' | 'flota' | 'almacenes'>;

@@ -104,7 +104,7 @@ describe('Panel derecho compacto', () => {
 
   it('Flota permite buscar por código o tipo, filtrar en un clic y distinguir unidades detenidas', () => {
     panel({});
-    expect(document.body.textContent).toContain('Clic: ubica en el mapa · 2.º clic o flecha: detalle');
+    expect(document.body.textContent).toContain('Clic: ver en el mapa · › abre el detalle');
 
     const filaBici = document.querySelector('[data-fila-unidad="B-01"]')!;
     const filaAutoDisp = document.querySelector('[data-fila-unidad="A-02"]')!;
@@ -119,9 +119,8 @@ describe('Panel derecho compacto', () => {
     expect(buscador.value).toBe('');
     expect(document.querySelectorAll('[data-unidad]')).toHaveLength(4);
 
-    // Accesos rápidos en un clic.
-    const rapidos = within(screen.getByRole('group', { name: 'Accesos rápidos de flota' }));
-    const botonLlenas = rapidos.getByRole('button', { name: '1 al 100 %' });
+    // «Carga completa» sigue a un clic: la fila de atención filtra las unidades llenas.
+    const botonLlenas = screen.getByRole('button', { name: /al 100 % de carga/ });
     fireEvent.click(botonLlenas);
     expect([...document.querySelectorAll('[data-unidad]')].map((b) => b.getAttribute('data-unidad'))).toEqual(['M-01']);
     expect(screen.getByRole('status', { name: 'Filtros activos' }).textContent).toContain('Al 100 % de carga');
@@ -136,11 +135,11 @@ describe('Panel derecho compacto', () => {
     expect(screen.getByLabelText('Ordenar por')).toBeTruthy();
     expect(screen.getByRole('status', { name: 'Filtros activos' }).textContent).toContain('Críticos');
     fireEvent.click(botonFiltros());
-    const criticos = within(grupo('Filtrar pedidos')!).getByRole('button', { name: 'Críticos' });
+    const criticos = within(grupo('Filtrar pedidos')!).getByRole('button', { name: /^Críticos/ });
     expect(criticos.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('Pedidos muestra holgura y límite, accesos rápidos en un clic, sentido de orden y cliente al buscar', () => {
+  it('Pedidos muestra holgura y límite, filtros con conteo, sentido de orden y cliente al buscar', () => {
     const base = datosRubrica();
     const conFraccion = {
       ...base,
@@ -177,25 +176,25 @@ describe('Panel derecho compacto', () => {
     );
     const fila1001 = document.querySelector('[data-pedido="#1001"]')!;
     const fila1002 = document.querySelector('[data-pedido="#1002"]')!;
-    expect(fila1001.textContent).toContain('lím.');
     expect(fila1001.textContent).toContain('03:00');
     expect(fila1002.textContent).toContain('límite');
     expect(fila1002.textContent).toContain('02:30');
 
-    // Acceso rápido en 1 clic sin desplegar Filtrar lista (y segundo clic lo quita).
-    const rapidos = within(screen.getByRole('group', { name: 'Accesos rápidos de pedidos' }));
-    const botonCritico = rapidos.getByRole('button', { name: '1 crítico' });
-    expect(rapidos.queryByRole('button', { name: '1 en espera' })).toBeTruthy();
+    // Los chips con conteo viven en Filtrar lista; el segundo clic en el mismo chip no los quita (se vuelve a Todos).
+    fireEvent.click(screen.getByRole('button', { name: /^Filtrar lista/ }));
+    const filtros = within(screen.getByRole('group', { name: 'Filtrar pedidos' }));
+    const botonCritico = filtros.getByRole('button', { name: 'Críticos (1)' });
+    expect(filtros.getByRole('button', { name: 'En espera (1)' })).toBeTruthy();
     fireEvent.click(botonCritico);
     expect(document.querySelectorAll('[data-pedido]')).toHaveLength(1);
     expect(document.querySelector('[data-pedido="#1002"]')).toBeTruthy();
-    fireEvent.click(botonCritico);
+    fireEvent.click(filtros.getByRole('button', { name: /^Todos/ }));
     expect(document.querySelectorAll('[data-pedido]').length).toBeGreaterThan(1);
 
     // Sentido de orden ascendente/descendente.
     const ordenAntes = [...document.querySelectorAll('[data-pedido]')].map((e) => e.getAttribute('data-pedido'));
     expect(ordenAntes[0]).toBe('#1002');
-    fireEvent.click(screen.getByRole('button', { name: 'Orden ascendente, cambiar a descendente' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Orden ascendente; cambiar a descendente' }));
     const ordenDespues = [...document.querySelectorAll('[data-pedido]')].map((e) => e.getAttribute('data-pedido'));
     expect(ordenDespues[0]).toBe('#1003');
     expect(ordenDespues.at(-1)).toBe('#1002');

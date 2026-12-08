@@ -4,6 +4,7 @@ import { useConexionStomp } from '../../hooks/useConexionStomp';
 import { useControlEjecucion } from '../../hooks/useEjecuciones';
 import { TITULO_OPERACION, useNavegacionPanel } from '../../hooks/useNavegacionPanel';
 import { usePanelDeTrabajo } from '../../hooks/usePanelDeTrabajo';
+import { usePantallaCompleta } from '../../hooks/usePantallaCompleta';
 import { useSegundosDesde } from '../../hooks/useSegundosDesde';
 import { ProveedorAnuncios } from '../layout/Anuncios';
 import { AvisoDatoAtrasado } from '../operacion/AvisoDatoAtrasado';
@@ -17,6 +18,7 @@ import { GridMap, type DestinoMapa, type GridMapHandle } from '../map/GridMap';
 import { AreaMapaPanel } from '../operacion/AreaMapaPanel';
 import { Focus } from 'lucide-react';
 import { AvisosAveria, ColumnaAvisos, Pildora, PildoraResaltado, PildoraSiguiendo } from '../operacion/AvisosMapa';
+import { BotonPantallaCompleta, claseBotonMapa } from '../operacion/BotonPantallaCompleta';
 import { PanelLateral } from '../operacion/PanelLateral';
 import { Boton } from '../ui';
 import { DiagnosticoColapso } from './DiagnosticoColapso';
@@ -58,6 +60,10 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
   const conectado = useConexionStomp();
   const segundosActualizado = useSegundosDesde(recibidoEnMs);
   const mapaRef = useRef<GridMapHandle>(null);
+  // Contenedor que se amplía a pantalla completa: la franja de la corrida, el mapa y su panel. Pausa, velocidad y
+  // Detener siguen a mano mientras se mira el mapa.
+  const moduloRef = useRef<HTMLDivElement>(null);
+  const pantallaCompleta = usePantallaCompleta(moduloRef);
   // Pestaña abierta del panel (null: cerrado). El detalle, lo resaltado y la pila de "Volver" los lleva la
   // navegación del panel, la misma que en Operación.
   const [pestana, setPestana] = useState<PestanaPanel | null>(null);
@@ -141,7 +147,10 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
 
   return (
     // En pantallas bajas las franjas no dejan sitio al mapa: este conserva un mínimo y la pantalla se desplaza.
-    <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
+    <div
+      ref={moduloRef}
+      className={`flex-1 flex flex-col min-h-0 overflow-y-auto bg-superficie ${pantallaCompleta.ampliadaPorCss ? 'fixed inset-0 z-[45]' : ''}`}
+    >
       <EncabezadoCorrida
         escenario={ejecucion.tipoEscenario as EscenarioSimulacion}
         estado={estado}
@@ -159,6 +168,7 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
         conectado={conectado}
         onCambiarVelocidad={cambiarVelocidad}
         onAlternarPausa={estado === 'PAUSADA' ? reanudar : pausar}
+        relojesEnLinea={pantallaCompleta.activa}
       />
       <div className="flex min-h-[320px] flex-1 flex-col max-sm:min-h-[480px]">
       <AreaMapaPanel
@@ -192,16 +202,19 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
               onAbrirIncidencias={() => abrirPestana('resumen')}
               onVistaMovida={() => trabajo.setSiguiendo(null)}
               controlesExtra={
-                <button
-                  type="button"
-                  onClick={() => setEnfoque((activo) => !activo)}
-                  aria-pressed={enfoque}
-                  aria-label="Solo mapa"
-                  title="Solo mapa"
-                  className={`w-8 h-8 max-sm:size-11 flex items-center justify-center rounded-control transition cursor-pointer hover:bg-neutral-100 hover:text-neutral-900 ${enfoque ? 'bg-primary-50 text-primary-600' : 'text-neutral-600'}`}
-                >
-                  <Focus aria-hidden="true" className="size-4" />
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setEnfoque((activo) => !activo)}
+                    aria-pressed={enfoque}
+                    aria-label="Solo mapa"
+                    title="Solo mapa"
+                    className={`${claseBotonMapa} ${enfoque ? 'bg-primary-50 text-primary-600' : 'text-neutral-600'}`}
+                  >
+                    <Focus aria-hidden="true" className="size-4" />
+                  </button>
+                  <BotonPantallaCompleta activa={pantallaCompleta.activa} onAlternar={pantallaCompleta.alternar} />
+                </>
               }
             />
             <ColumnaAvisos solape={solape}>

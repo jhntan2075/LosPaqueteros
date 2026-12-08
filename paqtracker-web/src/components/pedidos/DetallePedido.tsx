@@ -10,7 +10,7 @@ import { capitalizar, formatearHora } from '../../lib/formato';
 import { vehiculoDeCodigo } from '../../services/servicioPedidos';
 import type { EstadoFraccion, Fraccion, HitoTrazabilidad } from '../../types/operacion';
 import type { PedidoEnCola } from '../../types/pedidos';
-import { COLOR_SIN_DATO, iconoVehiculo } from '../map/iconosVehiculo';
+import { SiluetaUnidad } from '../map/SiluetaUnidad';
 import { Boton, FilaDato, Insignia, Tarjeta, TituloGrupo, type Tono } from '../ui';
 import { RecuadroHolgura } from './RecuadroHolgura';
 
@@ -37,14 +37,6 @@ const TONO_FRACCION: Record<EstadoFraccion, Tono> = {
   EN_CAMINO: 'primary',
   ENTREGADA: 'ok',
   LIBERADA: 'warn',
-};
-
-/** Silueta del tipo de unidad (auto, moto o bicicleta), igual a la de Flota, el mapa y su leyenda. */
-const SiluetaUnidad: React.FC<{ codigo: string }> = ({ codigo }) => {
-  const vehiculo = vehiculoDeCodigo(codigo);
-  if (!vehiculo) return null;
-  const icono = iconoVehiculo(vehiculo.tipo, COLOR_SIN_DATO);
-  return <img src={icono.href} alt="" width={icono.ancho} height={icono.alto} className="-my-1 block max-w-none shrink-0" />;
 };
 
 /** Un vehículo que lleva parte del pedido: cuánto lleva, desde dónde y sus horarios. */

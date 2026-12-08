@@ -1,6 +1,6 @@
 import React from 'react';
 import logo from '../../assets/marca/logo.svg';
-import { LayoutGrid, Package, PlayCircle, Radio, Settings, LogOut } from 'lucide-react';
+import { LayoutGrid, PackagePlus, PlayCircle, Radio, Settings, LogOut } from 'lucide-react';
 import { CONSULTA_CELULAR, useConsultaMedios } from '../../hooks/useConsultaMedios';
 import { MenuModulos } from './MenuModulos';
 import { RelojesBarra } from './RelojesBarra';
@@ -39,7 +39,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({
   const conRelojesDeCorrida = tabActiva === 'simulacion' && !celular && ranuraRelojes !== undefined;
   const menuItems = [
     { id: 'operacion' as TabModulo, label: 'Operación', icon: LayoutGrid },
-    { id: 'pedidos' as TabModulo, label: 'Pedidos', icon: Package },
+    { id: 'pedidos' as TabModulo, label: 'Pedidos', icon: PackagePlus },
     { id: 'simulacion' as TabModulo, label: 'Simulación', icon: PlayCircle },
     { id: 'configuracion' as TabModulo, label: 'Configuración', icon: Settings },
   ];

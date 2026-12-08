@@ -62,11 +62,11 @@ describe('Textos de Operación', () => {
 
   it('la operación día a día no habla de minutos simulados; la simulación sí', () => {
     panel({ tipo: 'bitacora' }, { ...datosRubrica(), tipoEscenario: 'DIA_A_DIA' });
-    expect(texto()).toContain('en los últimos 30 min');
+    expect(texto()).toContain('En los últimos 30 min');
     expect(texto()).not.toContain('simulados');
     cleanup();
     panel({ tipo: 'bitacora' }, { ...datosRubrica(), tipoEscenario: 'SIMULACION_PERIODO' });
-    expect(texto()).toContain('en los últimos 30 min simulados');
+    expect(texto()).toContain('En los últimos 30 min simulados');
   });
 
   it('los filtros del mapa aclaran que cuentan lo que está en el mapa', () => {
@@ -82,9 +82,9 @@ describe('Textos de Operación', () => {
     expect(texto()).toContain('2 de 3 unidades en el mapa');
   });
 
-  it('Estado desglosa los urgentes en su descripción emergente', () => {
+  it('Resumen desglosa los urgentes en su descripción emergente', () => {
     renderConDatos(<ModuloOperacion subvista="resumen" onCambiarSubvista={nada} />);
-    const pestana = screen.getByRole('tab', { name: /^Estado,/ });
+    const pestana = screen.getByRole('tab', { name: /^Resumen,/ });
     expect(pestana.getAttribute('title')).toMatch(/^\d+ urgentes?: .*avería.*pedidos? críticos? \(1\)$/);
   });
 

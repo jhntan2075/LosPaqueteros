@@ -62,10 +62,10 @@ function montar(opciones: Opciones = {}) {
 const panel = () => screen.queryByRole('complementary', { name: 'Panel de la operación' });
 const tecla = (key: string) => fireEvent.keyDown(window, { key });
 const pestana = (nombre: string) => screen.getByRole('tab', { name: new RegExp(`^${nombre}`) });
-const abrirEstado = () => fireEvent.click(pestana('Estado'));
+const abrirEstado = () => fireEvent.click(pestana('Resumen'));
 const total = (etiqueta: string) => within(panel()!).getByRole('button', { name: new RegExp(`^${etiqueta}:`) });
 const resaltado = () => screen.queryByRole('button', { name: 'Quitar resaltado' });
-const volverAEstado = () => screen.getByRole('button', { name: 'Volver a Estado' });
+const volverAEstado = () => screen.getByRole('button', { name: 'Volver a Resumen' });
 const ocultar = () => screen.getByRole('button', { name: 'Ocultar panel' });
 const mapaZona = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-zona="mapa"]')!;
 const pantallaAngosta = () =>
@@ -189,14 +189,14 @@ describe('Operación · distribución: mapa y un solo panel', () => {
 });
 
 describe('Operación · enlaces y navegación', () => {
-  it('?panel=resumen abre Estado', () => {
+  it('?panel=resumen abre Resumen', () => {
     montar({ subvista: 'resumen' });
-    expect(pestana('Estado').getAttribute('aria-selected')).toBe('true');
+    expect(pestana('Resumen').getAttribute('aria-selected')).toBe('true');
     expect(within(panel()!).getByRole('region', { name: 'Averías activas' })).toBeTruthy();
   });
-  it('?panel=incidencias (enlaces viejos) abre Estado y corrige la URL', () => {
+  it('?panel=incidencias (enlaces viejos) abre Resumen y corrige la URL', () => {
     const { cambios } = montar({ subvista: 'incidencias' });
-    expect(pestana('Estado').getAttribute('aria-selected')).toBe('true');
+    expect(pestana('Resumen').getAttribute('aria-selected')).toBe('true');
     expect(cambios).toContain('resumen');
   });
   it('?panel=bitacora abre Eventos', () => {
@@ -226,7 +226,7 @@ describe('Operación · enlaces y navegación', () => {
 describe('Operación · resaltar un total', () => {
   const conCriticosFiltrados = () => screen.getByRole('status', { name: 'Filtros activos' }).textContent;
 
-  it('pulsar Críticos abre Pedidos filtrado y resalta; se vuelve a Estado y pulsarlo otra vez quita el resaltado', () => {
+  it('pulsar Críticos abre Pedidos filtrado y resalta; se vuelve a Resumen y pulsarlo otra vez quita el resaltado', () => {
     const { container } = montar();
     abrirEstado();
     fireEvent.click(total('Críticos'));
@@ -244,7 +244,7 @@ describe('Operación · resaltar un total', () => {
   it('elegir una pestaña a mano no ofrece volver a Estado', () => {
     montar();
     fireEvent.click(pestana('Pedidos'));
-    expect(screen.queryByRole('button', { name: 'Volver a Estado' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Volver a Resumen' })).toBeNull();
   });
   it('un total resaltado se recalcula con otra instantánea y Esc lo quita', () => {
     const datos = datosRubrica();
@@ -295,7 +295,7 @@ describe('Operación · avisos sobre el mapa', () => {
     montar({ props: { segundosDesdeActualizacion: 3 } });
     expect(screen.queryByText(/Sin conexión|Sin actualizaciones/)).toBeNull();
   });
-  it('un crítico nuevo se avisa y "Ver" abre Estado', () => {
+  it('un crítico nuevo se avisa y "Ver" abre Resumen', () => {
     const datos = datosRubrica();
     const sinAveria = { ...datos, flota: datos.flota.map((u) => (u.codigo === 'B-01' ? { ...u, estado: 'DISPONIBLE' as const } : u)) };
     const { actualizar, cambios } = montar({ datos: sinAveria });

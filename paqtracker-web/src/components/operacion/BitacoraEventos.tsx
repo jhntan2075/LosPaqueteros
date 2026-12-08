@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { AlertTriangle, ChevronRight, ClipboardList, Download, Package, Pause, Play, Route, SlidersHorizontal, X, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ChevronRight, ClipboardList, Download, Package, Pause, Play, Route, Search, SlidersHorizontal, X, type LucideIcon } from 'lucide-react';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useVistaBitacora, type FiltroBitacora as Filtro } from '../../hooks/useVistaBitacora';
 import { cn } from '../../lib/clases';
 import type { CategoriaEvento, DatosOperacion, EventoBitacora, SeleccionPanel } from '../../types/operacion';
+import { CLASE_BOTON_COMPACTO, CLASE_BUSCADOR, ChipFiltro, GrupoSegmentado, OpcionSegmentada } from '../ui';
 import { TituloSeccion } from './comunes';
 
-// OP-09 · Bitácora de eventos (Figma 1:4555). Rediseñada con barra de severidad + ícono y etiqueta de categoría (A+B).
+// OP-09 · Eventos (Figma 1:4555). Rediseñada con barra de severidad + ícono y etiqueta de categoría (A+B).
 
 const FILTROS: { valor: Filtro; etiqueta: string }[] = [
   { valor: 'TODOS', etiqueta: 'Todos' },
@@ -47,7 +48,7 @@ function exportarCsv(eventos: EventoBitacora[]) {
   const csv = filas.map((fila) => fila.map((celda) => `"${celda.replace(/"/g, '""')}"`).join(',')).join('\n');
   const enlace = document.createElement('a');
   enlace.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
-  enlace.download = 'bitacora-eventos.csv';
+  enlace.download = 'eventos.csv';
   enlace.click();
   setTimeout(() => URL.revokeObjectURL(enlace.href), 0);
 }
@@ -87,12 +88,14 @@ export const BitacoraEventos: React.FC<{
   const setFiltro = (valor: Filtro) => setVista((v) => ({ ...v, filtro: valor }));
   const setVerTodos = (valor: boolean) => setVista((v) => ({ ...v, verTodos: valor }));
   const setTermino = (valor: string) => setVista((v) => ({ ...v, termino: valor }));
-  // "Pausar lista" fija los eventos visibles para leerlos sin que se desplacen con los nuevos.
+  // "Pausar" fija los eventos visibles para leerlos sin que se desplacen con los nuevos.
   const [congelados, setCongelados] = useState<EventoBitacora[] | null>(null);
 
   const datos = useDatosOperacion();
   const { eventos, reloj } = datos;
   const fuente = congelados ?? eventos;
+  // Con la lista en pausa, los eventos que llegaron después de congelarla.
+  const nuevos = congelados ? eventos.filter((e) => !congelados.some((c) => c.id === e.id)).length : 0;
   const recientes = fuente.filter((e) => reloj.getTime() - e.instanteMs <= VENTANA_RECIENTES_MS);
   const base = verTodos ? fuente : recientes;
   const porTexto = termino.trim() === '' ? base : base.filter((e) => coincideEvento(e, termino));
@@ -102,22 +105,23 @@ export const BitacoraEventos: React.FC<{
   const filtrosVisibles = FILTROS.filter((f) => f.valor !== 'OPERACION' || hayOperacion);
 
   const descripcionVentana = verTodos
-    ? 'registrados'
-    : `en los últimos 30 min${datos.tipoEscenario === 'DIA_A_DIA' ? '' : ' simulados'}`;
+    ? 'Todos los eventos registrados'
+    : `En los últimos 30 min${datos.tipoEscenario === 'DIA_A_DIA' ? '' : ' simulados'}`;
 
   return (
     <div className="flex flex-1 min-h-0 flex-col">
       <div className="shrink-0 border-b border-neutral-200 bg-superficie px-3 pt-2.5 pb-2 flex flex-col gap-2">
-        <TituloSeccion derecha={`${visibles.length} ${visibles.length === 1 ? 'evento' : 'eventos'}`}>Eventos</TituloSeccion>
+        <TituloSeccion>{`${visibles.length} ${visibles.length === 1 ? 'evento' : 'eventos'}`}</TituloSeccion>
 
         <div className="relative flex items-center">
+          <Search className="pointer-events-none absolute left-2 size-3.5 text-neutral-600" aria-hidden="true" />
           <input
             type="search"
             value={termino}
             onChange={(e) => setTermino(e.target.value)}
             placeholder="Buscar evento, pedido o unidad"
             aria-label="Buscar en eventos"
-            className="h-8 w-full rounded-control border border-neutral-300 bg-superficie px-2.5 pr-7 text-body-sm text-neutral-900 placeholder-neutral-400 focus:border-primary-600 focus:outline-none focus:ring-1 focus:ring-primary-600"
+            className={`${CLASE_BUSCADOR} pl-7`}
           />
           {termino !== '' && (
             <button
@@ -136,67 +140,38 @@ export const BitacoraEventos: React.FC<{
           {filtrosVisibles.map(({ valor, etiqueta }) => {
             const cantidad = valor === 'TODOS' ? porTexto.length : porTexto.filter((e) => e.categoria === valor).length;
             return (
-              <button
-                key={valor}
-                type="button"
-                aria-pressed={filtro === valor}
-                onClick={() => setFiltro(valor)}
-                className={cn(
-                  'px-2 py-0.5 rounded-control text-body-sm font-sans tabular-nums',
-                  filtro === valor
-                    ? 'bg-primary-100 text-primary-700 font-medium'
-                    : 'bg-superficie border border-neutral-200 text-neutral-600 hover:border-neutral-300',
-                )}
-              >
-                {etiqueta} ({cantidad})
-              </button>
+              <ChipFiltro key={valor} seleccionado={filtro === valor} conteo={cantidad} onClick={() => setFiltro(valor)}>
+                {etiqueta}
+              </ChipFiltro>
             );
           })}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-body-sm">
-          <div role="group" aria-label="Ventana de eventos" className="inline-flex rounded-control border border-neutral-300 bg-superficie overflow-hidden">
-            <button
-              type="button"
-              aria-pressed={!verTodos}
-              onClick={() => setVerTodos(false)}
-              className={cn(
-                'h-7 px-2 font-sans text-body-sm',
-                !verTodos ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie text-neutral-600 hover:bg-neutral-50',
-              )}
-            >
+          <GrupoSegmentado aria-label="Ventana de eventos">
+            <OpcionSegmentada seleccionado={!verTodos} onClick={() => setVerTodos(false)}>
               Últimos 30 min
-            </button>
-            <button
-              type="button"
-              aria-pressed={verTodos}
-              onClick={() => setVerTodos(true)}
-              className={cn(
-                'h-7 px-2 font-sans text-body-sm',
-                verTodos ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie text-neutral-600 hover:bg-neutral-50',
-              )}
-            >
+            </OpcionSegmentada>
+            <OpcionSegmentada seleccionado={verTodos} onClick={() => setVerTodos(true)}>
               Todos
-            </button>
-          </div>
+            </OpcionSegmentada>
+          </GrupoSegmentado>
           <button
             type="button"
             aria-pressed={congelados !== null}
             onClick={() => setCongelados(congelados ? null : [...eventos])}
             className={cn(
-              'inline-flex h-7 items-center gap-1 rounded-control px-2 font-sans text-body-sm',
-              congelados
-                ? 'border border-warn-500/40 bg-warn-50 font-medium text-warn-700'
-                : 'border border-neutral-300 bg-superficie text-neutral-900 hover:bg-neutral-50',
+              CLASE_BOTON_COMPACTO,
+              congelados && 'border-warn-500/40 bg-warn-50 font-semibold text-warn-700 hover:bg-warn-50',
             )}
           >
             {congelados ? <Play className="size-3.5" aria-hidden="true" /> : <Pause className="size-3.5" aria-hidden="true" />}
-            {congelados ? 'Reanudar lista' : 'Pausar lista'}
+            {congelados ? `Reanudar · ${nuevos} ${nuevos === 1 ? 'nuevo' : 'nuevos'}` : 'Pausar'}
           </button>
         </div>
 
         <p className="font-sans text-body-sm text-neutral-600 tabular-nums">
-          {visibles.length} {visibles.length === 1 ? 'evento' : 'eventos'} {descripcionVentana}
+          {descripcionVentana}
           {congelados && ' · en pausa'}
         </p>
       </div>
@@ -241,9 +216,16 @@ export const BitacoraEventos: React.FC<{
         })}
         {visibles.length === 0 && (
           <li className="px-3 py-4 flex flex-col items-start gap-1.5 font-sans text-body-sm text-neutral-600">
-            <span>
-              {termino.trim() !== '' ? 'Ningún evento coincide con la búsqueda.' : 'Sin eventos para este filtro.'}
-            </span>
+            <span>{termino.trim() !== '' ? 'Ningún evento coincide con la búsqueda.' : 'No hay eventos con este filtro.'}</span>
+            {(filtro !== 'TODOS' || termino.trim() !== '') && (
+              <button
+                type="button"
+                onClick={() => setVista((v) => ({ ...v, filtro: 'TODOS', termino: '' }))}
+                className="font-medium text-primary-600 hover:underline"
+              >
+                Quitar filtro y búsqueda
+              </button>
+            )}
             {!verTodos && fuente.length > 0 && termino.trim() === '' && (
               <button type="button" onClick={() => setVerTodos(true)} className="font-medium text-primary-600 hover:underline">
                 Ver todos los eventos ({fuente.length})
@@ -254,7 +236,7 @@ export const BitacoraEventos: React.FC<{
       </ol>
 
       <div className="shrink-0 border-t border-neutral-200 bg-superficie px-3 py-1.5 flex items-center justify-between gap-2 text-body-sm">
-        <span className="text-neutral-600">Clic en evento con flecha: detalle</span>
+        <span className="text-neutral-600">Un evento con › abre su detalle</span>
         <button
           type="button"
           disabled={visibles.length === 0}

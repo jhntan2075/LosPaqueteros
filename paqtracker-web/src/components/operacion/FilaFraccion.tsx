@@ -3,8 +3,7 @@ import { ChevronRight } from 'lucide-react';
 import { ALMACENES } from '../../config/dominio';
 import { NOMBRE_ESTADO_FRACCION } from '../../config/glosario';
 import { cn } from '../../lib/clases';
-import { minutosEntre } from '../../lib/envios';
-import { formatearDuracion, formatearHora } from '../../lib/formato';
+import { formatearHora, formatearRelativo } from '../../lib/formato';
 import type { Coordenada } from '../../types/domain';
 import type { EstadoFraccion, Fraccion } from '../../types/operacion';
 
@@ -30,17 +29,11 @@ const PUNTO_ESTADO: Record<EstadoFraccion, string> = {
 
 const nombreAlmacen = (id: Fraccion['origen']) => ALMACENES.find((a) => a.id === id)?.nombre ?? id;
 
-/** "en 35 min" / "hace 2 h 10 min" respecto del reloj simulado. */
-const relativo = (fecha: Date, ahora: Date) => {
-  const minutos = minutosEntre(ahora, fecha);
-  return minutos >= 0 ? `en ${formatearDuracion(minutos)}` : `hace ${formatearDuracion(-minutos)}`;
-};
-
 function segundaLinea(f: Fraccion, contexto: ContextoFraccion, ahora: Date, destino?: Coordenada): string {
   const hacia = destino ? ` → (${destino.x},${destino.y})` : '';
-  if (contexto === 'salida') return `sale ${formatearHora(f.salida)} · ${relativo(f.salida, ahora)}${hacia}`;
-  if (contexto === 'llegada') return `llega ${formatearHora(f.llegada)} · ${relativo(f.llegada, ahora)}${hacia}`;
-  if (contexto === 'entrega') return `entregada ${formatearHora(f.llegada)} · ${relativo(f.llegada, ahora)}${hacia}`;
+  if (contexto === 'salida') return `sale ${formatearHora(f.salida)} · ${formatearRelativo(f.salida, ahora)}${hacia}`;
+  if (contexto === 'llegada') return `llega ${formatearHora(f.llegada)} · ${formatearRelativo(f.llegada, ahora)}${hacia}`;
+  if (contexto === 'entrega') return `entregada ${formatearHora(f.llegada)} · ${formatearRelativo(f.llegada, ahora)}${hacia}`;
   const llegada = f.estado === 'ENTREGADA' ? `entregada ${formatearHora(f.llegada)}` : `llega ${formatearHora(f.llegada)}`;
   return `${nombreAlmacen(f.origen)} → ${f.unidad} · sale ${formatearHora(f.salida)} · ${llegada}`;
 }

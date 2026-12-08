@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronRight, X } from 'lucide-react';
+import { ChevronRight, Search, X } from 'lucide-react';
 import { ALMACENES } from '../../config/dominio';
 import { NOMBRE_HOLGURA, vaEnUnidades } from '../../config/glosario';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
@@ -23,8 +23,8 @@ import type { Coordenada } from '../../types/domain';
 import type { Fraccion, PedidoOperacion, SeleccionPanel } from '../../types/operacion';
 import { COLOR_HOLGURA } from '../pedidos/estilos';
 import { PuntoHolgura } from '../pedidos/iconos';
-import { TituloGrupo } from '../ui';
-import { TituloSeccion } from './comunes';
+import { CLASE_BUSCADOR, ChipFiltro, OrdenarPor, TituloGrupo } from '../ui';
+import { PieLista, TituloSeccion } from './comunes';
 import { FilaFraccion } from './FilaFraccion';
 import { FiltrosPlegables } from './FiltrosPlegables';
 
@@ -67,7 +67,7 @@ const VACIO: Record<FiltroPedidos, string> = {
 
 const nombreAlmacen = (id: Fraccion['origen']) => ALMACENES.find((a) => a.id === id)?.nombre ?? id;
 
-/** Segunda línea del pedido: estado, ruta (origen → unidad), horarios y límite, destacando el criterio activo. */
+/** Segunda línea del pedido: estado, ruta (origen → unidad) y horarios, destacando el criterio activo. El límite lo dice la holgura y el detalle. */
 const ResumenRuta: React.FC<{ pedido: PedidoOperacion; reloj: Date; orden: OrdenPedidos }> = ({ pedido: p, reloj, orden }) => {
   const vigentes = fraccionesVigentes(p);
   const claseOrden = (criterio: OrdenPedidos) => (orden === criterio ? 'font-medium text-neutral-900' : undefined);
@@ -105,12 +105,6 @@ const ResumenRuta: React.FC<{ pedido: PedidoOperacion; reloj: Date; orden: Orden
       <span className={claseOrden('LLEGADA')}>
         {verbo} {textoLlegada}
       </span>
-      {p.estado !== 'Entregado' && (
-        <>
-          {' · '}
-          <span className={claseOrden('HORA_LIMITE')}>lím. {formatearMomento(p.horaLimiteFecha, reloj)}</span>
-        </>
-      )}
     </>
   );
 };
@@ -135,18 +129,11 @@ export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResalta
   const listaRef = useRef<HTMLUListElement>(null);
 
   const conocidos = useMemo(() => pedidosConocidos(datos), [datos]);
-  const conteos = useMemo(() => {
-    let criticos = 0;
-    let ajustados = 0;
-    let enEspera = 0;
-    for (const p of conocidos) {
-      if (p.estado === 'Entregado') continue;
-      if (p.nivel === 'ROJO') criticos += 1;
-      else if (p.nivel === 'AMBAR') ajustados += 1;
-      if (p.estado === 'En espera') enEspera += 1;
-    }
-    return { criticos, ajustados, enEspera };
-  }, [conocidos]);
+  // Cuántos pedidos tiene cada filtro: con ello los chips dicen lo que había en las píldoras de acceso rápido.
+  const conteosPorFiltro = useMemo(
+    () => Object.fromEntries(FILTROS.map(({ valor }) => [valor, listarPedidos(conocidos, valor, '', 'HORA_LIMITE', datos.reloj, 'ASC').length])) as Record<FiltroPedidos, number>,
+    [conocidos, datos.reloj],
+  );
 
   const pedidosOrdenados = useMemo(
     () => listarPedidos(conocidos, filtro, termino, orden, datos.reloj, sentido),
@@ -161,132 +148,54 @@ export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResalta
     onCentrar(destino);
   };
 
-  const alternarFiltroRapido = (objetivo: FiltroPedidos) => setFiltro((actual) => (actual === objetivo ? 'TODOS' : objetivo));
+  const conteoDe = (valor: FiltroPedidos) => conteosPorFiltro[valor];
 
   const botonFiltro = ({ valor, etiqueta }: { valor: FiltroPedidos; etiqueta: string }) => (
-    <button
-      key={valor}
-      type="button"
-      aria-pressed={filtro === valor}
-      onClick={() => setFiltro(valor)}
-      className={`px-2 py-1 rounded text-body-sm font-sans ${
-        filtro === valor ? 'bg-primary-100 text-primary-700 font-medium' : 'bg-superficie border border-neutral-200 text-neutral-600 hover:border-neutral-300'
-      }`}
-    >
+    <ChipFiltro key={valor} seleccionado={filtro === valor} conteo={conteoDe(valor)} onClick={() => setFiltro(valor)}>
       {etiqueta}
-    </button>
+    </ChipFiltro>
   );
 
   const chips = (
     <div className="flex flex-col gap-2" role="group" aria-label="Filtrar pedidos">
       <div className="flex flex-col gap-1">
-        <TituloGrupo nivel={4}>Por estado y ventana</TituloGrupo>
+        <TituloGrupo nivel={4}>Estado</TituloGrupo>
         <div className="flex flex-wrap gap-1">{FILTROS_ESTADO.map(botonFiltro)}</div>
       </div>
       <div className="flex flex-col gap-1">
-        <TituloGrupo nivel={4}>Por holgura</TituloGrupo>
+        <TituloGrupo nivel={4}>Holgura</TituloGrupo>
         <div className="flex flex-wrap gap-1">{FILTROS_HOLGURA.map(botonFiltro)}</div>
       </div>
     </div>
   );
 
   const ordenar = (
-    <div className="flex items-center gap-1">
-      <label className="flex items-center gap-1.5 text-body-sm text-neutral-600">
-        Ordenar
-        <select
-          value={orden}
-          onChange={(e) => setOrden(e.target.value as OrdenPedidos)}
-          aria-label="Ordenar por"
-          className="h-7 px-1.5 rounded-control border border-neutral-300 text-body-sm text-neutral-900 bg-superficie focus:border-primary-600 focus:outline-none"
-        >
-          {ORDENES.map(({ valor, etiqueta }) => (
-            <option key={valor} value={valor}>
-              {etiqueta}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button
-        type="button"
-        onClick={() => setSentido((s) => (s === 'ASC' ? 'DESC' : 'ASC'))}
-        aria-label={sentido === 'ASC' ? 'Orden ascendente, cambiar a descendente' : 'Orden descendente, cambiar a ascendente'}
-        title={sentido === 'ASC' ? 'Menor a mayor (cambiar)' : 'Mayor a menor (cambiar)'}
-        className="flex h-7 w-7 items-center justify-center rounded-control border border-neutral-300 bg-superficie text-neutral-700 hover:bg-neutral-50 hover:text-neutral-900"
-      >
-        {sentido === 'ASC' ? <ArrowUpNarrowWide className="size-3.5" aria-hidden="true" /> : <ArrowDownWideNarrow className="size-3.5" aria-hidden="true" />}
-      </button>
-    </div>
+    <OrdenarPor
+      id="orden-pedidos"
+      valor={orden}
+      opciones={ORDENES}
+      onCambiar={setOrden}
+      descendente={sentido === 'DESC'}
+      onAlternarSentido={() => setSentido((s) => (s === 'ASC' ? 'DESC' : 'ASC'))}
+    />
   );
 
-  const hayResumenRapido = conteos.criticos > 0 || conteos.ajustados > 0 || conteos.enEspera > 0;
   const hayFiltroOBusqueda = filtro !== 'TODOS' || termino.trim() !== '';
   const resumenConteo = hayFiltroOBusqueda ? `${pedidos.length} de ${conocidos.length}` : `${conocidos.length} en vista`;
 
   return (
     <div className="flex flex-1 min-h-0 flex-col">
       <div className="shrink-0 border-b border-neutral-200 bg-superficie px-3 pt-2.5 pb-2 flex flex-col gap-2">
-        <TituloSeccion derecha={resumenConteo}>Pedidos</TituloSeccion>
-        {hayResumenRapido && (
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Accesos rápidos de pedidos">
-            {conteos.criticos > 0 && (
-              <button
-                type="button"
-                aria-pressed={filtro === 'CRITICOS'}
-                onClick={() => alternarFiltroRapido('CRITICOS')}
-                className={cn(
-                  'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-body-sm tabular-nums transition',
-                  filtro === 'CRITICOS'
-                    ? 'border-critical-600 bg-critical-50 font-medium text-critical-700'
-                    : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-critical-600/50',
-                )}
-              >
-                <PuntoHolgura nivel="ROJO" />
-                {conteos.criticos} {conteos.criticos === 1 ? 'crítico' : 'críticos'}
-              </button>
-            )}
-            {conteos.ajustados > 0 && (
-              <button
-                type="button"
-                aria-pressed={filtro === 'AJUSTADOS'}
-                onClick={() => alternarFiltroRapido('AJUSTADOS')}
-                className={cn(
-                  'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-body-sm tabular-nums transition',
-                  filtro === 'AJUSTADOS'
-                    ? 'border-warn-500 bg-warn-50 font-medium text-warn-700'
-                    : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-warn-500/50',
-                )}
-              >
-                <PuntoHolgura nivel="AMBAR" />
-                {conteos.ajustados} {conteos.ajustados === 1 ? 'ajustado' : 'ajustados'}
-              </button>
-            )}
-            {conteos.enEspera > 0 && (
-              <button
-                type="button"
-                aria-pressed={filtro === 'EN_ESPERA'}
-                onClick={() => alternarFiltroRapido('EN_ESPERA')}
-                className={cn(
-                  'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-body-sm tabular-nums transition',
-                  filtro === 'EN_ESPERA'
-                    ? 'border-primary-600 bg-primary-50 font-medium text-primary-700'
-                    : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-neutral-300',
-                )}
-              >
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-neutral-400" />
-                {conteos.enEspera} en espera
-              </button>
-            )}
-          </div>
-        )}
+        <TituloSeccion>{resumenConteo}</TituloSeccion>
         <div className="relative flex items-center">
+          <Search className="pointer-events-none absolute left-2 size-3.5 text-neutral-600" aria-hidden="true" />
           <input
             type="search"
             value={termino}
             onChange={(e) => setTermino(e.target.value)}
             placeholder="Buscar por pedido, cliente o unidad"
             aria-label="Buscar en la lista de pedidos"
-            className="h-8 w-full rounded-control border border-neutral-300 bg-superficie px-2.5 pr-7 text-body-sm text-neutral-900 placeholder-neutral-400 focus:border-primary-600 focus:outline-none focus:ring-1 focus:ring-primary-600"
+            className={`${CLASE_BUSCADOR} pl-7`}
           />
           {termino !== '' && (
             <button
@@ -331,13 +240,10 @@ export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResalta
                 <div className={`flex items-stretch rounded-control ${seleccionado ? 'bg-primary-50 ring-1 ring-primary-600' : ''}`}>
                   <button
                     type="button"
-                    // Primer clic: resalta todas sus rutas (F03) y centra el destino; con el pedido ya marcado, abre su detalle.
+                    // Clic: resalta todas sus rutas (F03) y centra el destino. El detalle se abre con la flecha de la fila.
                     onClick={() => {
-                      if (seleccionado) onSeleccionar(objeto);
-                      else {
-                        onResaltar(objeto);
-                        onCentrar(p.destino);
-                      }
+                      onResaltar(objeto);
+                      onCentrar(p.destino);
                     }}
                     className="flex-1 min-w-0 py-1.5 px-1 flex flex-col gap-px text-left text-body-sm hover:bg-neutral-50 rounded-control"
                   >
@@ -398,9 +304,7 @@ export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResalta
         </ul>
       </section>
 
-      <div className="shrink-0 border-t border-neutral-200 bg-superficie px-3 py-1.5">
-        <p className="text-body-sm text-neutral-600">Clic: resalta ruta en el mapa · 2.º clic o flecha: detalle</p>
-      </div>
+      <PieLista />
     </div>
   );
 };

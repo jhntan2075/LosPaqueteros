@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { ContextoAvisos, type Aviso } from '../../hooks/useAvisos';
+import { createPortal } from 'react-dom';
 import { useCierreAutomatico } from '../../hooks/useCierreAutomatico';
+import { useRaizDeVentanas } from '../../hooks/useRaizDeVentanas';
 import { BotonCerrar } from '../ui/BotonCerrar';
 
 // Aviso no bloqueante (snackbar) para confirmar una acción que tuvo efecto: aparece abajo al centro y se anuncia
@@ -111,17 +113,22 @@ export const ProveedorAvisos: React.FC<{ children: React.ReactNode }> = ({ child
   }, []);
   const cerrar = useCallback(() => setEstado((previo) => ({ actual: previo.cola[0] ?? null, cola: previo.cola.slice(1) })), []);
   const error = actual?.tipo === 'error';
+  // En pantalla completa el aviso se monta dentro del módulo ampliado: fuera de él no se vería.
+  const raiz = useRaizDeVentanas();
 
   return (
     <ContextoAvisos.Provider value={mostrar}>
       {children}
-      <div className="pointer-events-none fixed bottom-11 left-1/2 z-50 w-max max-w-[calc(100vw-32px)] -translate-x-1/2">
-        {/* Dos regiones fijas: una confirmación se anuncia con calma; un error, de inmediato. */}
-        <div role="status" aria-live="polite">
-          {actual && !error && <Snackbar key={actual.id} aviso={actual} onCerrar={cerrar} />}
-        </div>
-        <div role="alert">{actual && error && <Snackbar key={actual.id} aviso={actual} onCerrar={cerrar} />}</div>
-      </div>
+      {createPortal(
+        <div className="pointer-events-none fixed bottom-11 left-1/2 z-50 w-max max-w-[calc(100vw-32px)] -translate-x-1/2">
+          {/* Dos regiones fijas: una confirmación se anuncia con calma; un error, de inmediato. */}
+          <div role="status" aria-live="polite">
+            {actual && !error && <Snackbar key={actual.id} aviso={actual} onCerrar={cerrar} />}
+          </div>
+          <div role="alert">{actual && error && <Snackbar key={actual.id} aviso={actual} onCerrar={cerrar} />}</div>
+        </div>,
+        raiz,
+      )}
     </ContextoAvisos.Provider>
   );
 };
