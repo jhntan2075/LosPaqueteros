@@ -1,5 +1,4 @@
 import React, { useContext } from 'react';
-import { Clock } from 'lucide-react';
 import { Insignia } from '../ui/Insignia';
 import { ContextoTiempos } from './contextoTiempos';
 import { IndicadorConexion } from './IndicadorConexion';
@@ -29,9 +28,9 @@ export const TiemposOperacion: React.FC<TiemposOperacionProps> = ({ apilado = fa
     return (
       <div role="group" aria-label="Tiempo y conexión">
         <TarjetaTiempos
+          conectado={tiempos.conectado}
           resumen={
             <>
-              <Clock aria-hidden="true" className="size-3.5 shrink-0 text-primary-600" />
               {hora}
               <IndicadorConexion conectado={tiempos.conectado} compacto />
             </>

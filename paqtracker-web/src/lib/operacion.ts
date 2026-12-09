@@ -1,6 +1,6 @@
 import { ALMACENES, UNIDADES, type TipoUnidad } from '../config/dominio';
 import { distanciaManhattan } from './factibilidad';
-import { capitalizar, formatearMomento } from './formato';
+import { capitalizar, formatearMomento, fraseTiempoRestante, textoMargen } from './formato';
 import { nivelDeOcupacion, nivelDeStock, type NivelCarga } from './semaforo';
 import type { AlmacenOperacion, DatosOperacion, PedidoOperacion, RescateUnidad, UnidadOperacion } from '../types/operacion';
 
@@ -83,6 +83,15 @@ export const pedidosEnRiesgo = (datos: DatosOperacion): PedidoOperacion[] =>
   Object.values(datos.pedidos)
     .filter((p) => p.nivel === 'ROJO' || p.nivel === 'AMBAR')
     .sort((a, b) => a.holguraMinutos - b.holguraMinutos);
+
+/**
+ * Detalle corto de la holgura en las listas: "llega 04/03 09:55 · 16 min antes" si tiene llegada estimada
+ * (la holgura es el margen al llegar) o "quedan 40 min" / "venció hace 5 min" si aún no la tiene.
+ */
+export const detalleHolgura = (p: PedidoOperacion): string =>
+  p.margenAlLlegar
+    ? `llega ${p.eta} · ${textoMargen(p.holguraMinutos)}`
+    : fraseTiempoRestante(p.holguraMinutos).replace(' para la hora límite', '').replace(/^./, (c) => c.toLowerCase());
 
 /** Distancia de Manhattan desde el almacén de la unidad asignada; null si el pedido aún no tiene unidad. */
 export function distanciaDesdeOrigen(datos: DatosOperacion, pedido: PedidoOperacion): number | null {

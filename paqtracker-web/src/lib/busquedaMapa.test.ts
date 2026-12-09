@@ -4,8 +4,8 @@ import { datosRubrica } from '../test/rubrica/escenario';
 import { coincidenciaExacta, filtrarOpciones, opcionesBusqueda } from './busquedaMapa';
 
 const destinos: DestinoMapa[] = [
-  { pedido: '#1001', destino: { x: 27, y: 24 }, nivel: 'VERDE', holgura: '2 h', unidad: 'A-01' },
-  { pedido: '#1002', destino: { x: 50, y: 27 }, nivel: 'ROJO', holgura: '10 min', unidad: 'M-01' },
+  { pedido: '#1001', destino: { x: 27, y: 24 }, nivel: 'VERDE', holgura: '02:00', unidad: 'A-01' },
+  { pedido: '#1002', destino: { x: 50, y: 27 }, nivel: 'ROJO', holgura: '-00:10', unidad: 'M-01' },
   // Un pedido fraccionado aparece una vez por unidad: la opción es única.
   { pedido: '#1002', destino: { x: 50, y: 27 }, nivel: 'ROJO', holgura: '10 min', unidad: 'A-01' },
 ];
@@ -18,7 +18,9 @@ describe('opcionesBusqueda', () => {
     expect(opciones.filter((o) => o.tipo === 'almacen').map((o) => o.codigo)).toEqual(['CENTRAL', 'INTERMEDIO_1', 'INTERMEDIO_2']);
   });
   it('describe cada tipo en el detalle', () => {
-    expect(opciones.find((o) => o.codigo === '#1001')?.detalle).toBe('Pedido · quedan 2 h · A-01');
+    // La holgura de una parada es el margen con el que llega la unidad, no lo que falta para la hora límite.
+    expect(opciones.find((o) => o.codigo === '#1001')?.detalle).toBe('Pedido · llega 2 h antes · A-01');
+    expect(opciones.find((o) => o.codigo === '#1002')?.detalle).toBe('Pedido · llega 10 min tarde · M-01');
     expect(opciones.find((o) => o.codigo === 'A-01')?.detalle).toMatch(/^Auto · .+ · 20\/24$/);
     expect(opciones.find((o) => o.codigo === 'CENTRAL')).toMatchObject({ etiqueta: 'Central', detalle: 'Almacén' });
   });

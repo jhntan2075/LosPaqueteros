@@ -177,6 +177,8 @@ export interface PedidoOperacion {
   eta: string;
   holgura: string;
   holguraMinutos: number;
+  /** true si la holgura se midió contra la llegada estimada (margen al llegar); false si contra el reloj (lo que falta). */
+  margenAlLlegar: boolean;
   nivel: NivelHolgura;
   estado: 'En espera' | 'En tránsito' | 'Entregado';
   destino: Coordenada;

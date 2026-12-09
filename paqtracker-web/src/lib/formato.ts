@@ -81,6 +81,33 @@ export const formatearTiempoRestante = (minutos: number) => {
 export const fraseTiempoRestante = (minutos: number) =>
   minutos < 0 ? `Venció hace ${formatearTiempoRestante(minutos)}` : `Quedan ${formatearTiempoRestante(minutos)} para la hora límite`;
 
+/**
+ * La holgura de un pedido con unidad asignada se mide contra su llegada estimada, no contra el reloj: es el
+ * margen con el que llega ("16 min antes"), no lo que falta para la hora límite. Confundirlos hacía decir
+ * "quedan 16 min" a un pedido al que le quedaban 40.
+ */
+export const textoMargen = (minutos: number) => {
+  const redondeado = Math.round(minutos);
+  if (redondeado === 0) return 'justo a la hora límite';
+  return `${formatearTiempoRestante(redondeado)} ${redondeado > 0 ? 'antes' : 'tarde'}`;
+};
+
+/** Frase de la holgura: con llegada estimada, "Llega 16 min antes de la hora límite"; sin ella, la de fraseTiempoRestante. */
+export const fraseHolgura = (minutos: number, alLlegar: boolean) => {
+  if (!alLlegar) return fraseTiempoRestante(minutos);
+  const redondeado = Math.round(minutos);
+  if (redondeado === 0) return 'Llega justo a la hora límite';
+  return redondeado > 0
+    ? `Llega ${formatearTiempoRestante(redondeado)} antes de la hora límite`
+    : `Llegaría ${formatearTiempoRestante(redondeado)} tarde`;
+};
+
+/** Lo que de verdad falta para la hora límite desde ahora: "en 40 min" o "venció hace 5 min". */
+export const faltaParaLimite = (horaLimite: Date, ahora: Date) => {
+  const minutos = (horaLimite.getTime() - ahora.getTime()) / 60_000;
+  return minutos < 0 ? `venció hace ${formatearTiempoRestante(minutos)}` : `en ${formatearTiempoRestante(minutos)}`;
+};
+
 export const sumarMinutos =(fecha: Date, minutos: number) => new Date(fecha.getTime() + minutos * 60_000);
 
 /** "moto o auto" → "Moto o auto". */

@@ -39,6 +39,7 @@ const pedido = (codigo: string, fracciones: Fraccion[], extra: Partial<PedidoOpe
   eta: '',
   holgura: '',
   holguraMinutos: 0,
+  margenAlLlegar: false,
   nivel: 'VERDE',
   estado: 'En tránsito',
   destino: { x: 1, y: 1 },

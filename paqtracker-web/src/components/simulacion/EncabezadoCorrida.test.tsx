@@ -27,7 +27,10 @@ const renderizar = (props: Partial<React.ComponentProps<typeof EncabezadoCorrida
     />,
   );
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 describe('EncabezadoCorrida', () => {
   it('hasta el colapso: no se limita a los 30 días cargados al inicio ni muestra fecha de fin', () => {

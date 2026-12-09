@@ -4,6 +4,21 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Logo en el PDF, «llega 16 min antes» en vez de «quedan 16 min», buscador y relojes que se abren al pasar el mouse
+
+- **PDF:** el encabezado lleva el isotipo de PaqTracker (cubo con reloj) dibujado en vectores, sobre una placa
+  blanca; las páginas siguientes lo llevan pequeño junto al nombre.
+- **Tiempo del pedido:** con unidad asignada, la holgura es el margen con el que llega la unidad (hora límite −
+  llegada estimada), no lo que falta desde ahora; el tooltip decía «Quedan 16 min para la hora límite» a un pedido
+  al que le quedaban 40. Ahora el tooltip dice «Hora límite … · en 40 min» y «Llega … · 16 min antes · urgente»; las
+  listas de riesgo y Atención, «llega … · 16 min antes»; el buscador, «llega 16 min antes»; el detalle, «Margen con el
+  que llega» con «Hora límite en 40 min» debajo. La leyenda lo explica. Sin unidad sigue siendo «Quedan …».
+- **Buscador del mapa:** con los controles al margen es una lupa que crece al pasar el mouse o al enfocarla (como el
+  del cliente de Lliclla) y queda abierta mientras tenga texto: ya no tapa la esquina del mapa.
+- **Relojes:** plegados son solo un ícono de reloj (punto rojo si falla la conexión); al pasar el mouse muestran la
+  hora y la conexión, y con clic se despliega la tarjeta. Al entrar se ven desplegados.
+- **Mapa:** el «50 km» vuelve afuera, a la izquierda del borde, como los demás rótulos.
+
 ### La barra de la simulación vuelve arriba del mapa
 
 - **Web · Corrida de simulación:** los controles (volver, título, estado, pausa, avance con días, velocidad y detener)

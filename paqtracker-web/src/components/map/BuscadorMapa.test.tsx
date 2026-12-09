@@ -14,6 +14,21 @@ const opciones = opcionesBusqueda(destinos, datosRubrica().flota);
 afterEach(cleanup);
 
 describe('BuscadorMapa', () => {
+  it('compacto es una lupa que se abre al pasar el mouse o al enfocarla, y con texto no vuelve a plegarse', () => {
+    render(<BuscadorMapa opciones={opciones} onElegir={() => {}} tamano="compacto" />);
+    const pildora = screen.getByRole('search');
+    const entrada = screen.getByRole('combobox', { name: 'Buscar pedido o unidad en el mapa' });
+    expect(pildora.hasAttribute('data-plegable')).toBe(true);
+    // Como el buscador del cliente de Lliclla: crece al pasar el mouse, con transición, sin empujar nada.
+    expect(pildora.className).toMatch(/(^| )w-11( |$)/);
+    expect(pildora.className).toContain('hover:w-44');
+    expect(pildora.className).toContain('focus-within:w-44');
+    expect(entrada.className).toContain('group-hover:opacity-100');
+    expect(entrada.className).toContain('group-focus-within:opacity-100');
+    fireEvent.change(entrada, { target: { value: 'A-0' } });
+    expect(pildora.hasAttribute('data-plegable')).toBe(false);
+    expect(pildora.className).toMatch(/(^| )w-44( |$)/);
+  });
   it('sigue el patrón combobox: escribir abre las sugerencias y las flechas las recorren', () => {
     const onElegir = vi.fn();
     render(<BuscadorMapa opciones={opciones} onElegir={onElegir} />);
