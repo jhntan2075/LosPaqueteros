@@ -216,47 +216,35 @@ describe('Simulación · franjas', () => {
     expect(franja(container).getByRole('button', { name: 'Volver al listado de simulaciones' })).toBeTruthy();
     expect(franja(container).getByRole('button', { name: 'Detener simulación' })).toBeTruthy();
     expect(screen.getAllByText('En ejecución')).toHaveLength(1);
-    // La duración estimada y la leyenda de marcas están en el detalle: con alto de sobra (768 px) arranca abierto
-    // en la columna, se pliega con su botón y se recuerda.
-    expect(franja(container).getByText('Duración estimada 40:00')).toBeTruthy();
-    fireEvent.click(franja(container).getByRole('button', { name: 'Detalle de la corrida' }));
+    // La duración estimada y la leyenda de marcas están en el detalle, que se abre desde la franja.
     expect(franja(container).queryByText('Duración estimada 40:00')).toBeNull();
-    expect(localStorage.getItem('paqtracker.detalleCorridaAbierto')).toBe('0');
+    fireEvent.click(franja(container).getByRole('button', { name: 'Detalle de la corrida' }));
+    expect(franja(container).getByText('Duración estimada 40:00')).toBeTruthy();
   });
 
-  it('el avance y los tiempos van en la columna de la izquierda: el mapa queda despejado', () => {
+  it('el avance va en la franja de arriba y los tiempos flotan en la fila de arriba del mapa, sin quitarle alto', () => {
     const { container } = corrida();
     expect(franja(container).getByRole('progressbar', { name: 'Avance de la corrida' })).toBeTruthy();
     expect(container.querySelector('[data-tiempos="en-linea"]')).toBeNull();
-    expect(container.querySelector('[data-hueco-relojes]')!.textContent).toBe('');
-    const tiempos = franja(container);
+    const tiempos = within(container.querySelector<HTMLElement>('[data-zona="mapa"] [data-hueco-relojes]')!);
     expect(tiempos.getByRole('region', { name: 'Simulado' })).toBeTruthy();
     expect(tiempos.getByRole('region', { name: 'Real' })).toBeTruthy();
     // El estado de la conexión se escribe al pie de la tarjeta.
     expect(tiempos.getByText('Conectado')).toBeTruthy();
   });
 
-  it('plegada, la columna queda en un riel y los tiempos flotan sobre el mapa', () => {
+  it('plegada, la franja queda en una línea con el estado y el avance; los tiempos siguen sobre el mapa', () => {
     const { container } = corrida();
     fireEvent.click(screen.getByRole('button', { name: 'Ocultar la barra de la simulación' }));
-    expect(container.querySelector('[data-franja="modo"]')!.hasAttribute('data-plegada')).toBe(true);
-    // El riel conserva lo esencial: el avance, detener y cómo volver a desplegarla.
-    expect(franja(container).getByRole('progressbar', { name: 'Avance de la corrida' })).toBeTruthy();
-    expect(franja(container).getByRole('button', { name: 'Detener simulación' })).toBeTruthy();
-    const tiempos = within(container.querySelector<HTMLElement>('[data-zona="mapa"] [data-hueco-relojes]')!);
-    expect(tiempos.getByRole('region', { name: 'Simulado' })).toBeTruthy();
+    const barra = container.querySelector<HTMLElement>('[data-franja="modo"]')!;
+    expect(barra.hasAttribute('data-plegada')).toBe(true);
+    expect(within(barra).getByText('En ejecución')).toBeTruthy();
+    expect(within(container.querySelector<HTMLElement>('[data-zona="mapa"] [data-hueco-relojes]')!).getByRole('region', { name: 'Simulado' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Mostrar la barra de la simulación' }));
-    expect(container.querySelector('[data-hueco-relojes]')!.textContent).toBe('');
+    expect(franja(container).getByRole('progressbar', { name: 'Avance de la corrida' })).toBeTruthy();
   });
 
-  it('en celular los controles vuelven a ser una franja arriba del mapa', () => {
-    vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta === CONSULTA_CELULAR, addEventListener() {}, removeEventListener() {} }));
-    const { container } = corrida();
-    expect(container.querySelector('[data-franja="modo"]')!.hasAttribute('data-disposicion')).toBe(false);
-    vi.unstubAllGlobals();
-  });
-
-  it('la barra de modo es una tarjeta a la izquierda del mapa, fuera de él', () => {
+  it('la barra de modo es un header encima del mapa: ocupa el ancho y no lo tapa', () => {
     const { container } = corrida();
     const barra = container.querySelector<HTMLElement>('[data-franja="modo"]')!;
     expect(barra.className).toContain('rounded-card');
@@ -266,11 +254,14 @@ describe('Simulación · franjas', () => {
     expect(barra.compareDocumentPosition(container.querySelector('[data-zona="mapa"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('avisa si la duración estimada se sale de la ventana de 30 a 60 min', () => {
+  it('el detalle solo dice la duración estimada: sin avisos de ventana ni globo al pasar el mouse', () => {
     const { container } = corrida({ factorAceleracion: 3600 });
-    // El aviso se ve en el botón de detalle, y el detalle (abierto en la columna) dice cuánto se sale.
-    expect(franja(container).getByRole('button', { name: /^Detalle de la corrida: la duración estimada se sale de/ })).toBeTruthy();
-    expect(franja(container).getByText('Duración estimada 02:00, fuera de 30–60 min')).toBeTruthy();
+    const boton = franja(container).getByRole('button', { name: 'Detalle de la corrida' });
+    expect(boton.getAttribute('title')).toBe('Detalle de la corrida');
+    expect(container.querySelector('[aria-hidden="true"].pointer-events-none')).toBeNull();
+    fireEvent.click(boton);
+    expect(franja(container).getByText('Duración estimada 02:00')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/fuera de|30–60|se sale/);
   });
 
   it('no lleva barra inferior ni muestra la versión', () => {
@@ -287,7 +278,7 @@ describe('Simulación · franjas', () => {
     const mapa = container.querySelector<HTMLElement>('[data-zona="mapa"]')!;
     // El aviso dice qué pasa y desde cuándo; el estado de la tarjeta de relojes lo confirma con una palabra.
     expect(within(mapa.querySelector<HTMLElement>('[data-aviso="dato"]')!).getByText('Sin conexión')).toBeTruthy();
-    expect(franja(container).getByText('Sin conexión')).toBeTruthy();
+    expect(within(mapa.querySelector<HTMLElement>('[data-hueco-relojes]')!).getByText('Sin conexión')).toBeTruthy();
   });
 
   it('terminada la corrida no avisa del dato: el servidor ya no difunde', () => {

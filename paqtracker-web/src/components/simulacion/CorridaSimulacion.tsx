@@ -1,7 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ContextoDatosOperacion, useDatosOperacion, useEjecucionEnVivo } from '../../hooks/useDatosOperacion';
 import { useConexionStomp } from '../../hooks/useConexionStomp';
-import { CONSULTA_CELULAR, CONSULTA_TABLETA, useConsultaMedios } from '../../hooks/useConsultaMedios';
 import { useControlEjecucion } from '../../hooks/useEjecuciones';
 import { TITULO_OPERACION, useNavegacionPanel } from '../../hooks/useNavegacionPanel';
 import { usePanelDeTrabajo } from '../../hooks/usePanelDeTrabajo';
@@ -30,8 +29,7 @@ import { InformeCorrida } from './InformeCorrida';
 // Corrida de simulación (Figma "Corrida de Simulación" y variantes con panel de incidencias, flota,
 // bitácora, detalle de pedido o vehículo, y "· Hasta el colapso"). Muestra en vivo la ejecución que
 // corre en paqtracker-api: cualquier dispositivo que la abra ve lo mismo. El mapa y el panel son los de
-// Operación; la columna de la izquierda (la franja de arriba en celular), con los dos pares de tiempos, deja claro
-// que es una simulación y le deja al mapa todo el alto.
+// Operación; la franja de arriba, con los dos pares de tiempos, deja claro que es una simulación.
 
 const DIA_MS = 24 * 3600 * 1000;
 /** Margen para no confundir una corrida que llegó a su horizonte con una detenida a mano. */
@@ -67,9 +65,6 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
   // Detener siguen a mano mientras se mira el mapa.
   const moduloRef = useRef<HTMLDivElement>(null);
   const pantallaCompleta = usePantallaCompleta(moduloRef);
-  // Desde 640 px los controles van en una columna a la izquierda (en tableta arranca plegada); en celular, arriba.
-  const celular = useConsultaMedios(CONSULTA_CELULAR);
-  const tableta = useConsultaMedios(CONSULTA_TABLETA);
   // Pestaña abierta del panel (null: cerrado). El detalle, lo resaltado y la pila de "Volver" los lleva la
   // navegación del panel, la misma que en Operación.
   const [pestana, setPestana] = useState<PestanaPanel | null>(null);
@@ -158,7 +153,7 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
     {/* En pantallas bajas las franjas no dejan sitio al mapa: este conserva un mínimo y la pantalla se desplaza. */}
     <div
       ref={moduloRef}
-      className={`flex-1 flex min-h-0 bg-superficie overflow-y-auto ${celular ? 'flex-col' : 'flex-row'} ${pantallaCompleta.ampliadaPorCss ? 'fixed inset-0 z-[45]' : ''}`}
+      className={`flex-1 flex flex-col min-h-0 overflow-y-auto bg-superficie ${pantallaCompleta.ampliadaPorCss ? 'fixed inset-0 z-[45]' : ''}`}
     >
       <EncabezadoCorrida
         escenario={ejecucion.tipoEscenario as EscenarioSimulacion}
@@ -177,11 +172,8 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
         conectado={conectado}
         onCambiarVelocidad={cambiarVelocidad}
         onAlternarPausa={estado === 'PAUSADA' ? reanudar : pausar}
-        relojesEnLinea={pantallaCompleta.activa}
-        disposicion={celular ? 'franja' : 'columna'}
-        plegadaPorDefecto={tableta}
       />
-      <div className="flex min-h-[320px] min-w-0 flex-1 flex-col max-sm:min-h-[480px]">
+      <div className="flex min-h-[320px] flex-1 flex-col max-sm:min-h-[480px]">
       <AreaMapaPanel
         panelAbierto={nav.panelAbierto || verDiagnostico}
         enfoque={enfoque}
@@ -212,8 +204,8 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
               onQuitarSeleccion={trabajo.quitarSeleccion}
               onAbrirIncidencias={() => abrirPestana('resumen')}
               onVistaMovida={() => trabajo.setSiguiendo(null)}
-              // Hueco donde los controles pintan los tiempos cuando su columna está plegada: una tarjeta que flota sobre
-              // el borde izquierdo del mapa. En celular no hay sitio: van en línea bajo la franja.
+              // Hueco donde la franja de arriba pinta los tiempos de la corrida: una tarjeta que flota sobre el borde
+              // izquierdo del mapa. En celular no hay sitio: van en línea bajo la franja.
               tiempos={celular ? undefined : () => <div ref={setHuecoRelojes} data-hueco-relojes className="contents" />}
               controlesExtra={
                 <>

@@ -40,16 +40,11 @@ describe('EncabezadoCorrida', () => {
     expect(screen.getByText(/sin fecha de fin/)).toBeTruthy();
   });
 
-  it('columna: bloques con título, pausa con texto y, hasta el colapso, el día en grande sin barra de avance falsa', () => {
-    renderizar({ disposicion: 'columna', onAlternarPausa: vi.fn(async () => {}), onCambiarVelocidad: vi.fn(async () => {}) });
-    const columna = within(screen.getByRole('region', { name: 'Controles de la simulación' }));
-    for (const bloque of ['Avance', 'Velocidad', 'Tiempo']) expect(columna.getByRole('region', { name: bloque })).toBeTruthy();
-    expect(columna.getByRole('button', { name: 'Pausar la simulación' }).textContent).toContain('Pausar');
-    expect(columna.getByText('Día 298')).toBeTruthy();
-    expect(columna.getByText('Sin horizonte fijo · corre hasta el colapso')).toBeTruthy();
-    expect(columna.queryByRole('progressbar')).toBeNull();
-    expect(columna.getByRole('status', { name: /sin horizonte fijo/ })).toBeTruthy();
-    expect(columna.getByText(/aplica a todos los que la ven/)).toBeTruthy();
+  it('hasta el colapso: la pista no es un avance (sin porcentaje) y lo dice con el día simulado', () => {
+    renderizar();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.getByRole('status', { name: /sin horizonte fijo/ })).toBeTruthy();
+    expect(screen.queryByText(/ %/)).toBeNull();
   });
 
   it('simulación de periodo: sigue mostrando el día sobre el total', () => {
