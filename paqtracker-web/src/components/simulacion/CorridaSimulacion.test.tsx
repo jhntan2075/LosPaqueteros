@@ -104,7 +104,7 @@ describe('Simulación · barra y panel', () => {
   it('un total abre su lista, resalta en el mapa y permite volver a Resumen', () => {
     corrida();
     abrir(/^Resumen/);
-    fireEvent.click(screen.getByRole('button', { name: /^Críticos:/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Urgentes:/ }));
     expect(screen.getByText(/^Resaltado:/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Quitar resaltado' }).getAttribute('title')).toBe('Quitar');
     fireEvent.click(screen.getByRole('button', { name: 'Volver a Resumen' }));
@@ -131,6 +131,15 @@ describe('Simulación · solo mapa', () => {
     expect(screen.queryByRole('tablist', { name: 'Paneles del mapa' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Mostrar paneles' }));
     expect(pestanas().length).toBeGreaterThan(0);
+  });
+
+  it('el aviso de "Solo mapa" se cierra con su ✕ sin salir del modo, para no tapar el mapa', () => {
+    corrida();
+    fireEvent.click(screen.getByRole('button', { name: 'Solo mapa' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar aviso de solo mapa' }));
+    expect(screen.queryByRole('button', { name: 'Mostrar paneles' })).toBeNull();
+    expect(screen.queryByRole('tablist', { name: 'Paneles del mapa' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Solo mapa' }).getAttribute('aria-pressed')).toBe('true');
   });
 });
 
@@ -213,18 +222,39 @@ describe('Simulación · franjas', () => {
     expect(franja(container).getByText('Duración estimada 40:00')).toBeTruthy();
   });
 
-  it('el avance va en la franja y los tiempos flotan en la fila de arriba del mapa, sin quitarle alto', () => {
+  it('el avance y los tiempos van en la columna de la izquierda: el mapa queda despejado', () => {
     const { container } = corrida();
     expect(franja(container).getByRole('progressbar', { name: 'Avance de la corrida' })).toBeTruthy();
     expect(container.querySelector('[data-tiempos="en-linea"]')).toBeNull();
-    const tiempos = within(container.querySelector<HTMLElement>('[data-zona="mapa"] [data-hueco-relojes]')!);
+    expect(container.querySelector('[data-hueco-relojes]')!.textContent).toBe('');
+    const tiempos = franja(container);
     expect(tiempos.getByRole('region', { name: 'Simulado' })).toBeTruthy();
     expect(tiempos.getByRole('region', { name: 'Real' })).toBeTruthy();
     // El estado de la conexión se escribe al pie de la tarjeta.
     expect(tiempos.getByText('Conectado')).toBeTruthy();
   });
 
-  it('la barra de modo es un header flotante encima del mapa: ocupa el ancho y no lo tapa', () => {
+  it('plegada, la columna queda en un riel y los tiempos flotan sobre el mapa', () => {
+    const { container } = corrida();
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar la barra de la simulación' }));
+    expect(container.querySelector('[data-franja="modo"]')!.hasAttribute('data-plegada')).toBe(true);
+    // El riel conserva lo esencial: el avance, detener y cómo volver a desplegarla.
+    expect(franja(container).getByRole('progressbar', { name: 'Avance de la corrida' })).toBeTruthy();
+    expect(franja(container).getByRole('button', { name: 'Detener simulación' })).toBeTruthy();
+    const tiempos = within(container.querySelector<HTMLElement>('[data-zona="mapa"] [data-hueco-relojes]')!);
+    expect(tiempos.getByRole('region', { name: 'Simulado' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar la barra de la simulación' }));
+    expect(container.querySelector('[data-hueco-relojes]')!.textContent).toBe('');
+  });
+
+  it('en celular los controles vuelven a ser una franja arriba del mapa', () => {
+    vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta === CONSULTA_CELULAR, addEventListener() {}, removeEventListener() {} }));
+    const { container } = corrida();
+    expect(container.querySelector('[data-franja="modo"]')!.hasAttribute('data-disposicion')).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  it('la barra de modo es una tarjeta a la izquierda del mapa, fuera de él', () => {
     const { container } = corrida();
     const barra = container.querySelector<HTMLElement>('[data-franja="modo"]')!;
     expect(barra.className).toContain('rounded-card');
@@ -255,7 +285,7 @@ describe('Simulación · franjas', () => {
     const mapa = container.querySelector<HTMLElement>('[data-zona="mapa"]')!;
     // El aviso dice qué pasa y desde cuándo; el estado de la tarjeta de relojes lo confirma con una palabra.
     expect(within(mapa.querySelector<HTMLElement>('[data-aviso="dato"]')!).getByText('Sin conexión')).toBeTruthy();
-    expect(within(mapa.querySelector<HTMLElement>('[data-hueco-relojes]')!).getByText('Sin conexión')).toBeTruthy();
+    expect(franja(container).getByText('Sin conexión')).toBeTruthy();
   });
 
   it('terminada la corrida no avisa del dato: el servidor ya no difunde', () => {

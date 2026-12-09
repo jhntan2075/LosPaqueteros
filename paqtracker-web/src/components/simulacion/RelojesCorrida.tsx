@@ -44,6 +44,8 @@ interface RelojesCorridaProps {
    * así que acompaña al reloj y no al real). Se muestra también con la corrida terminada.
    */
   conexion?: React.ReactNode;
+  /** Clases del contenedor apilado (en la columna de la corrida ocupa todo el ancho y no lleva sombra). */
+  className?: string;
 }
 
 export const RelojesCorrida: React.FC<RelojesCorridaProps> = ({
@@ -59,6 +61,7 @@ export const RelojesCorrida: React.FC<RelojesCorridaProps> = ({
   enLinea = false,
   apilado = false,
   conexion,
+  className,
 }) => {
   const etiquetaDia = colapso || sinHorizonteFijo ? `Día simulado ${dia}` : `Día ${dia} de ${diasTotales}`;
   const etiquetaReal = colapso || terminada ? 'Tiempo real / Estado' : sinHorizonteFijo ? 'Tiempo real transcurrido' : 'Tiempo real transcurrido / Restante';
@@ -76,7 +79,7 @@ export const RelojesCorrida: React.FC<RelojesCorridaProps> = ({
     // Bloques en columna; el texto puede pasar a otra línea en vez de ensanchar la tarjeta sobre el mapa.
     const bloque = 'whitespace-normal';
     return (
-      <div role="group" aria-label="Tiempos de la corrida" className="flex w-52 flex-col rounded-card border border-neutral-200 bg-superficie shadow-xs">
+      <div role="group" aria-label="Tiempos de la corrida" className={cn('flex w-52 flex-col rounded-card border border-neutral-200 bg-superficie shadow-xs', className)}>
         <section aria-label="Simulado" className="flex flex-col gap-2 px-3 py-2">
           <Bloque etiqueta={colapso ? 'Instante del colapso' : 'Fecha y hora simulada'} className={bloque}>
             <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">

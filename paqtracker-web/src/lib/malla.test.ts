@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acercarEn, ESCALA_MAXIMA, escalaMinimaPermitida, limitarVista, nodoEn, pasoCuadricula, proyectar, puntoEnRecorrido, tramoOrtogonal, type Lienzo, type Vista } from './malla';
+import { acercarEn, ESCALA_MARCADOR_MAXIMA, ESCALA_MAXIMA, escalaMarcador, escalaMinimaPermitida, limitarVista, nodoEn, pasoCuadricula, proyectar, puntoEnRecorrido, tramoOrtogonal, type Lienzo, type Vista } from './malla';
 
 describe('malla', () => {
   it('proyectar deja el origen (0,0) abajo a la izquierda y la y crece hacia arriba', () => {
@@ -88,5 +88,14 @@ describe('zoom con la rueda (acercarEn)', () => {
   it('en el tope, seguir acercando no mueve la vista', () => {
     const enElTope: Vista = { escala: ESCALA_MAXIMA, x: -2000, y: -1500 };
     expect(acercarEn(enElTope, 1.15, 300, 200, lienzo)).toEqual(enElTope);
+  });
+
+  it('escalaMarcador: 1 en la vista completa, crece al acercar y se detiene en su tope', () => {
+    expect(escalaMarcador(10, 10)).toBe(1);
+    expect(escalaMarcador(6, 10)).toBe(1);
+    expect(escalaMarcador(20, 10)).toBeGreaterThan(1);
+    expect(escalaMarcador(20, 10)).toBeLessThan(escalaMarcador(40, 10));
+    expect(escalaMarcador(40, 10)).toBeCloseTo(ESCALA_MARCADOR_MAXIMA);
+    expect(escalaMarcador(80, 10)).toBeCloseTo(ESCALA_MARCADOR_MAXIMA);
   });
 });

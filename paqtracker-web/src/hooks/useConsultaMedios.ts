@@ -3,6 +3,9 @@ import { useCallback, useSyncExternalStore } from 'react';
 /** Consulta de medios del celular: por debajo del breakpoint `sm` de Tailwind (640 px). */
 export const CONSULTA_CELULAR = '(max-width: 639px)';
 
+/** Tableta: por debajo del breakpoint `lg` de Tailwind (1024 px). */
+export const CONSULTA_TABLETA = '(max-width: 1023px)';
+
 /** Consulta de medios de los paneles flotantes de Operación: por debajo de `xl` (1280 px) se superponen al mapa. */
 export const CONSULTA_PANELES_FLOTANTES = '(max-width: 1279px)';
 

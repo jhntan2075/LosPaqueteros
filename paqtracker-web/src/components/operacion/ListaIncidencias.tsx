@@ -33,13 +33,13 @@ export const ListaIncidencias: React.FC<{
   return (
     <div className="flex-1 min-h-0 overflow-y-auto">
       <section className="px-3 pt-2.5 pb-2 flex flex-col gap-1 border-b border-neutral-200">
-        <TituloSeccion derecha={riesgo.length}>Pedidos en riesgo · menor holgura</TituloSeccion>
+        <TituloSeccion derecha={riesgo.length}>Pedidos en riesgo · menos tiempo restante</TituloSeccion>
         {riesgoVisible.map((p) => (
           <FilaConBarra
             key={p.codigo}
             color={p.nivel === 'ROJO' ? 'rojo' : 'ambar'}
             titulo={`${p.codigo} · ${p.unidad}`}
-            detalle={`holgura ${p.holgura} · llega ${p.eta}`}
+            detalle={`quedan ${p.holgura} · llega ${p.eta}`}
             detalleMono
             onClick={() => onSeleccionar({ tipo: 'pedido', codigo: p.codigo })}
             className="py-1.5 rounded"

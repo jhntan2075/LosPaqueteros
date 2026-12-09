@@ -49,7 +49,7 @@ const caja = (contenedor: HTMLElement, selector: string) => {
 };
 const buscador = () => screen.getByRole('search');
 const zoom = () => screen.getByRole('button', { name: 'Acercar' }).parentElement!;
-const leyenda = () => screen.getByRole('button', { name: 'Capas y leyenda' });
+const leyenda = () => screen.getByRole('button', { name: 'Leyenda' });
 
 describe('Mapa en un solo recuadro', () => {
   it('la zona del mapa contiene directamente el mapa, sin un recuadro intermedio', () => {
@@ -158,7 +158,7 @@ describe('Controles en los márgenes', () => {
     expect(buscador().className).toContain('w-11');
     expect(buscador().className).toContain('focus-within:w-52');
     expect(leyenda().querySelector('span')!.className).toContain('sr-only');
-    expect(leyenda().getAttribute('title')).toBe('Capas y leyenda');
+    expect(leyenda().getAttribute('title')).toBe('Leyenda');
     expect(screen.getByLabelText('Buscar pedido o unidad en el mapa')).toBeTruthy();
     // Sin esto el mapa toma el clic sobre la lupa como un arrastre y el campo no se abre.
     expect(buscador().hasAttribute('data-sin-zoom')).toBe(true);

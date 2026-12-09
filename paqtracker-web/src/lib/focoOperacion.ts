@@ -35,9 +35,9 @@ const FILTRO_ESTADO: Record<PedidoOperacion['estado'], FiltroPedidos> = {
 
 /** [singular, plural] de lo que se cuenta. */
 const NOMBRE_HOLGURA_FOCO: Record<NivelApi, [string, string]> = {
-  ROJO: ['pedido crítico', 'pedidos críticos'],
-  AMBAR: ['pedido ajustado', 'pedidos ajustados'],
-  VERDE: ['pedido holgado', 'pedidos holgados'],
+  ROJO: ['pedido urgente', 'pedidos urgentes'],
+  AMBAR: ['pedido justo de tiempo', 'pedidos justos de tiempo'],
+  VERDE: ['pedido a tiempo', 'pedidos a tiempo'],
 };
 const VENTANA = `en las últimas ${VENTANA_PANEL_HORAS} h`;
 const NOMBRE_ESTADO_FOCO: Record<PedidoOperacion['estado'], [string, string]> = {

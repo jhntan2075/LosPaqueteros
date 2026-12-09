@@ -147,7 +147,7 @@ describe('Cámara estable', () => {
 describe('Leyenda completa', () => {
   it('ninguna explicación se recorta', () => {
     render(<LeyendaMapa onCerrar={nada} />);
-    const filas = [...screen.getByRole('region', { name: 'Capas y leyenda' }).querySelectorAll('li > span:last-child')];
+    const filas = [...screen.getByRole('region', { name: 'Leyenda' }).querySelectorAll('li > span:last-child')];
     expect(filas.length).toBeGreaterThan(5);
     filas.forEach((fila) => expect(fila.className).not.toContain('truncate'));
   });

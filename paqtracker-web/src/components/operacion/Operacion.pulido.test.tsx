@@ -62,7 +62,7 @@ describe('Celular', () => {
     for (const nombre of ['Acercar', 'Alejar', 'Ver la malla completa', 'Solo mapa', 'Ayuda y atajos']) {
       expect(screen.getByRole('button', { name: nombre }).className, nombre).toContain('max-sm:size-11');
     }
-    expect(screen.getByRole('button', { name: 'Capas y leyenda' }).parentElement!.parentElement!.innerHTML).toContain('max-sm:h-11');
+    expect(screen.getByRole('button', { name: 'Leyenda' }).parentElement!.parentElement!.innerHTML).toContain('max-sm:h-11');
   });
 
   it.each([

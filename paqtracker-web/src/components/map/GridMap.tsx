@@ -1,11 +1,11 @@
 import React, { useState, useRef, useEffect, useImperativeHandle, forwardRef, useMemo, useContext } from 'react';
-import { ZoomIn, ZoomOut, Grid3x3, MapIcon, ListFilter, X } from 'lucide-react';
+import { ZoomIn, ZoomOut, Grid3x3, Layers, MapIcon, ListFilter, X } from 'lucide-react';
 import { ALMACENES, MALLA_ALTO_KM, MALLA_ANCHO_KM, TIPOS_UNIDAD, UNIDADES, type IdAlmacen } from '../../config/dominio';
 import { alertaStockBajo, NOMBRE_CARGA, NOMBRE_STOCK, NOMBRE_HOLGURA, SITUACION_UNIDAD, nombreAveria } from '../../config/glosario';
 import { useCerrarConEscape } from '../../hooks/useCerrarConEscape';
 import { cn } from '../../lib/clases';
 import { useTamanoElemento } from '../../hooks/useTamanoElemento';
-import { capitalizar, formatearMomento } from '../../lib/formato';
+import { capitalizar, formatearMomento, fraseTiempoRestante, minutosDeHolgura } from '../../lib/formato';
 import { ContextoDatosOperacion, useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useDeslizamientoUnidades } from '../../hooks/useDeslizamientoUnidades';
 import {
@@ -17,6 +17,7 @@ import {
   limitarVista,
   nodoEn,
   pasoCuadricula,
+  escalaMarcador,
   proyectar,
   trazado,
   vistaCompleta,
@@ -32,7 +33,8 @@ import { COLOR_STOCK, NIVELES_CARGA, nivelDeOcupacion, type NivelCarga } from '.
 import { destinoResaltado, unidadesResaltadas, type SeleccionResaltable } from '../../lib/envios';
 import { colocarRotulos, type Estorbo } from '../../lib/rotulosMapa';
 import { colorDeUnidad, iconoDeUnidad } from './iconosVehiculo';
-import type { Capa } from './capas';
+import { CAPAS, TODAS_LAS_CAPAS, type Capa } from './capas';
+import { PanelCapas } from './PanelCapas';
 import { FiltrosMapa, type ConteosFiltros } from './FiltrosMapa';
 import { BuscadorMapa } from './BuscadorMapa';
 import { IndicadoresGlobales } from './IndicadoresGlobales';
@@ -169,6 +171,11 @@ const MARGEN_CONTROLES_AMPLIOS_PX = 220;
 const CARRIL_CONTROLES_PX = 56;
 /** Margen perimetral (px) de los controles flotantes sobre el mapa (left-3, top-3, bottom-3, right-3). */
 const MARGEN_FLOTANTE_PX = 12;
+/** Ancho (px) de los paneles de la esquina izquierda, igual que sus clases w-[...]. */
+const ANCHO_PANEL_IZQUIERDO = { filtros: 300, leyenda: 280, capas: 220 } as const;
+/** Alto (px) que dejan libre los paneles izquierdos para las píldoras y la escala debajo de ellos. */
+const ALTO_PILDORAS_AL_MARGEN_PX = 200;
+const ALTO_PILDORAS_EN_FILA_PX = 80;
 
 /**
  * Márgenes laterales de la ciudad con los controles al margen. Con la ciudad a todo el alto: si sobra para el
@@ -195,6 +202,7 @@ const lienzoDe = (
   anchoPanelDerecho: number,
   reservaControles: boolean,
   controlesAlMargen: boolean,
+  reservaIzquierda = 0,
 ): Lienzo => {
   const base = acotada ? LIENZO_ACOTADO : LIENZO_BASE;
   const franjas =
@@ -204,6 +212,11 @@ const lienzoDe = (
   // En celular (franjas arriba y abajo) no hay carriles laterales.
   if (controlesAlMargen && !reservaControles) {
     const { izquierdo, derecho } = margenesDeControles(ancho, alto, anchoPanelDerecho);
+    // Con Leyenda, Filtros o Capas abiertos la ciudad se corre al espacio libre en vez de quedar debajo del panel;
+    // a la derecha queda el carril del zoom.
+    if (reservaIzquierda > izquierdo) {
+      return { ancho, alto, ...base, margenIzquierdo: reservaIzquierda, margenDerecho: anchoPanelDerecho + CARRIL_CONTROLES_PX };
+    }
     return { ancho, alto, ...base, margenIzquierdo: izquierdo, margenDerecho: anchoPanelDerecho + derecho };
   }
   return { ancho, alto, ...base, ...franjas, margenDerecho: anchoPanelDerecho > 0 ? anchoPanelDerecho + 24 : base.margen };
@@ -306,15 +319,40 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { ancho, alto } = useTamanoElemento(containerRef);
-  const lienzo = lienzoDe(ancho, alto, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen);
   // Controles en los márgenes (escritorio y tableta); en celular conservan sus filas.
   const alMargen = controlesAlMargen && !reservaControles;
+  const [leyendaAbierta, setLeyendaAbierta] = useState(leerLeyendaAbierta);
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
+  const [capasAbiertas, setCapasAbiertas] = useState(false);
+  // El panel abierto de la esquina izquierda reserva su ancho (más los 12 px del borde y 12 de aire); en celular
+  // los paneles quedan encima del mapa, como siempre.
+  const anchoPanelIzquierdo = filtrosAbiertos
+    ? ANCHO_PANEL_IZQUIERDO.filtros
+    : leyendaAbierta
+      ? ANCHO_PANEL_IZQUIERDO.leyenda
+      : capasAbiertas
+        ? ANCHO_PANEL_IZQUIERDO.capas
+        : 0;
+  const reservaIzquierda = alMargen && anchoPanelIzquierdo > 0 ? anchoPanelIzquierdo + 2 * MARGEN_FLOTANTE_PX : 0;
+  const lienzo = lienzoDe(ancho, alto, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen, reservaIzquierda);
   const compactos = alMargen && margenesDeControles(ancho, alto, anchoPanelDerecho).compactos;
 
   // Vista elegida por el usuario (zoom / desplazamiento). null = vista inicial centrada, que se recalcula
   // sola con el tamaño del contenedor; una vista elegida se reajusta con limitarVista si el contenedor cambia.
   const [vistaUsuario, setVistaUsuario] = useState<Vista | null>(null);
   const vista = ancho > 0 && alto > 0 ? (vistaUsuario ? limitarVista(vistaUsuario, lienzo) : vistaCompleta(lienzo)) : null;
+  // Al abrir o cerrar un panel izquierdo, la vista completa se corre animada al nuevo espacio libre: parte de la
+  // vista que había y el efecto de más abajo la lleva a la nueva. Una vista movida por el usuario solo se limita.
+  const [reservaVista, setReservaVista] = useState(reservaIzquierda);
+  const [vistaDeTransicion, setVistaDeTransicion] = useState<Vista | null>(null);
+  if (reservaIzquierda !== reservaVista) {
+    setReservaVista(reservaIzquierda);
+    if ((vistaUsuario === null || vistaUsuario === vistaDeTransicion) && ancho > 0 && alto > 0) {
+      const previa = vistaCompleta(lienzoDe(ancho, alto, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen, reservaVista));
+      setVistaUsuario(previa);
+      setVistaDeTransicion(previa);
+    }
+  }
   // Un clic en un objeto que abre el panel no reencuadra el mapa: el objeto sigue bajo el cursor y un segundo
   // clic lo suelta. El clic deja anotada la vista que había; si el panel se abre, esa vista se congela y al
   // cerrarlo, si nadie la movió, vuelve la vista completa. Abrir el panel de otro modo encuadra como siempre.
@@ -351,21 +389,33 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   // tabulación (Intro o Espacio lo selecciona, Esc sale). Apagado, el mapa es un solo punto de foco.
   const [modoObjetos, setModoObjetos] = useState(false);
   const datosOperacion = useContext(ContextoDatosOperacion);
-  const [leyendaAbierta, setLeyendaAbierta] = useState(leerLeyendaAbierta);
-  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
-  // Capas y leyenda y Filtros comparten la esquina: abrir uno cierra el otro.
+  // Capas, Leyenda y Filtros comparten la esquina: abrir uno cierra los otros.
   const alternarLeyenda = (abierta: boolean) => {
     setLeyendaAbierta(abierta);
     guardarLeyendaAbierta(abierta);
-    if (abierta) setFiltrosAbiertos(false);
+    if (abierta) {
+      setFiltrosAbiertos(false);
+      setCapasAbiertas(false);
+    }
   };
   const alternarFiltros = (abiertos: boolean) => {
     setFiltrosAbiertos(abiertos);
-    if (abiertos) alternarLeyenda(false);
+    if (abiertos) {
+      alternarLeyenda(false);
+      setCapasAbiertas(false);
+    }
+  };
+  const alternarCapas = (abiertas: boolean) => {
+    setCapasAbiertas(abiertas);
+    if (abiertas) {
+      alternarLeyenda(false);
+      setFiltrosAbiertos(false);
+    }
   };
   // Esc cierra el panel abierto, como los demás paneles flotantes.
   useCerrarConEscape(leyendaAbierta, () => alternarLeyenda(false), containerRef);
   useCerrarConEscape(filtrosAbiertos, () => setFiltrosAbiertos(false), containerRef);
+  useCerrarConEscape(capasAbiertas, () => setCapasAbiertas(false), containerRef);
   // Marcador de unidades juntas que el usuario abrió (código de la primera del grupo).
   const [grupoAbierto, setGrupoAbierto] = useState<string | null>(null);
   useCerrarConEscape(grupoAbierto !== null, () => setGrupoAbierto(null), containerRef);
@@ -376,7 +426,8 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     guardarFiltros(nuevos);
   };
   const filtrosActivos = cantidadFiltros(filtros);
-  const [capas, setCapas] = useState<Record<Capa, boolean>>({ rutas: true, unidades: true, destinos: true, bloqueos: true, almacenes: true });
+  const [capas, setCapas] = useState<Record<Capa, boolean>>(TODAS_LAS_CAPAS);
+  const capasOcultas = CAPAS.filter(({ clave }) => !capas[clave]).length;
 
   // Zoom continuo (C08): botones, "ver todo" y centrar animan la vista; rueda y arrastre la cancelan.
   const animacionRef = useRef<number | null>(null);
@@ -413,6 +464,20 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     };
     animacionRef.current = requestAnimationFrame(paso);
   };
+  // Lleva la vista de transición a la vista completa del nuevo espacio libre; si el usuario movió el mapa en el
+  // medio, su vista manda. Se lee de una ref: el efecto corre solo al cambiar la reserva.
+  const recentrar = () => {
+    if (vistaDeTransicion === null || vistaUsuario !== vistaDeTransicion) return;
+    setVistaDeTransicion(null);
+    animarA(vistaCompleta(lienzo), () => setVistaUsuario(null));
+  };
+  const recentrarRef = useRef(recentrar);
+  useEffect(() => {
+    recentrarRef.current = recentrar;
+  });
+  useEffect(() => {
+    recentrarRef.current();
+  }, [reservaIzquierda]);
 
   // Centro vertical del área libre: el del lienzo, salvo que haya franjas de controles distintas arriba y abajo.
   const centroLibreY =
@@ -746,7 +811,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
         <button
           type="button"
           onClick={onAbrirIncidencias}
-          aria-label={`${riesgo.rojo} pedidos críticos y ${riesgo.ambar} ajustados. Ver incidencias`}
+          aria-label={`${riesgo.rojo} pedidos urgentes y ${riesgo.ambar} justos de tiempo. Ver incidencias`}
           className={`${ESTILO_PILDORA} px-3 gap-1.5 hover:bg-neutral-50`}
         >
           <span className="size-2 bg-critical-600 rounded-full"></span>
@@ -838,29 +903,56 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
         {controlesExtra}
       </div>
 
-      {/* 3. Capas y leyenda (panel flotante, no modal) y barra de escala */}
+      {/* 3. Capas, leyenda y filtros (paneles flotantes, no modales) y barra de escala */}
       <div className={`absolute ${alMargen ? 'left-3 bottom-3' : 'left-4 bottom-4'} z-20 flex flex-col items-start gap-2 max-sm:left-2`}>
-        {filtrosAbiertos && (
-          <FiltrosMapa filtros={filtros} conteos={conteosFiltros} onCambiar={cambiarFiltros} onCerrar={() => setFiltrosAbiertos(false)} />
+        {/* El panel abierto se achica al alto libre del mapa (con su propio desplazamiento) para no tapar las píldoras. */}
+        {anchoPanelIzquierdo > 0 && (
+          <div
+            data-paneles-izquierdos
+            className="flex min-h-0 flex-col"
+            style={{ maxHeight: Math.max(120, alto - (alMargen ? ALTO_PILDORAS_AL_MARGEN_PX : ALTO_PILDORAS_EN_FILA_PX)) }}
+          >
+            {filtrosAbiertos && (
+              <FiltrosMapa filtros={filtros} conteos={conteosFiltros} onCambiar={cambiarFiltros} onCerrar={() => setFiltrosAbiertos(false)} />
+            )}
+            {leyendaAbierta && <LeyendaMapa onCerrar={() => alternarLeyenda(false)} />}
+            {capasAbiertas && (
+              <PanelCapas
+                capas={capas}
+                onCambiarCapa={(clave) => setCapas({ ...capas, [clave]: !capas[clave] })}
+                onMostrarTodas={() => setCapas(TODAS_LAS_CAPAS)}
+                onCerrar={() => setCapasAbiertas(false)}
+              />
+            )}
+          </div>
         )}
-        {leyendaAbierta && (
-          <LeyendaMapa
-            onCerrar={() => alternarLeyenda(false)}
-            capas={capas}
-            onCambiarCapa={(clave) => setCapas({ ...capas, [clave]: !capas[clave] })}
-          />
-        )}
-        {/* En 320 px caben las dos píldoras y la escala con menos aire. */}
-        <div className={alMargen ? 'flex flex-col items-start gap-1.5' : 'flex items-end gap-2 max-sm:gap-1'}>
+        {/* En 320 px caben las píldoras y la escala con menos aire. */}
+        <div className={alMargen ? 'flex flex-col items-start gap-1.5' : 'flex flex-wrap items-end gap-2 max-sm:gap-1'}>
+          <button
+            type="button"
+            onClick={() => alternarCapas(!capasAbiertas)}
+            aria-expanded={capasAbiertas}
+            aria-label={capasOcultas > 0 ? `Capas, ${capasOcultas} ${capasOcultas === 1 ? 'oculta' : 'ocultas'}` : 'Capas'}
+            title={compactos ? 'Capas' : undefined}
+            className={`${ESTILO_PILDORA} gap-1.5 hover:bg-neutral-50 ${compactos ? 'w-11 justify-center' : `pl-3 max-sm:pl-2 ${capasOcultas > 0 ? 'pr-2' : 'pr-3 max-sm:pr-2'}`} ${capasAbiertas || capasOcultas > 0 ? 'border-primary-600' : ''}`}
+          >
+            <Layers aria-hidden="true" className={`size-3.5 ${capasOcultas > 0 ? 'text-primary-600' : 'text-neutral-600'}`} />
+            <span className={compactos ? 'sr-only' : 'text-neutral-900 font-sans text-body-sm'}>Capas</span>
+            {capasOcultas > 0 && !compactos && (
+              <span aria-hidden="true" className="min-w-5 h-5 px-1 rounded-full bg-primary-600 text-sobre-color text-body-sm font-semibold tabular-nums flex items-center justify-center">
+                {capasOcultas}
+              </span>
+            )}
+          </button>
           <button
             type="button"
             onClick={() => alternarLeyenda(!leyendaAbierta)}
             aria-expanded={leyendaAbierta}
-            title={compactos ? 'Capas y leyenda' : undefined}
+            title={compactos ? 'Leyenda' : undefined}
             className={`${ESTILO_PILDORA} gap-1.5 hover:bg-neutral-50 ${compactos ? 'w-11 justify-center' : 'px-3 max-sm:px-2'} ${leyendaAbierta ? 'border-primary-600' : ''}`}
           >
             <MapIcon aria-hidden="true" className="size-3.5 text-neutral-600" />
-            <span className={compactos ? 'sr-only' : 'text-neutral-900 font-sans text-body-sm'}>Capas y leyenda</span>
+            <span className={compactos ? 'sr-only' : 'text-neutral-900 font-sans text-body-sm'}>Leyenda</span>
           </button>
           <div className={`${ESTILO_PILDORA} ${filtrosActivos > 0 || filtrosAbiertos ? 'border-primary-600' : ''}`}>
             <button
@@ -895,7 +987,13 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
             )}
           </div>
           {vista && (
-            <div className={`bg-superficie/95 backdrop-blur-xs ${compactos ? 'px-1.5' : 'px-2.5'} py-1 rounded-control border border-neutral-200 shadow-xs pointer-events-none flex flex-col gap-0.5`}>
+            // Misma píldora que Capas, Leyenda y Filtros: el número y la barra en una sola línea.
+            <div
+              data-escala
+              aria-label={`Escala: la barra mide ${barraEscala(vista.escala, compactos ? LARGO_ESCALA_COMPACTA_PX : undefined).km} km`}
+              role="img"
+              className={`${ESTILO_PILDORA} ${compactos ? 'px-2 gap-1' : 'px-3 gap-2'} pointer-events-none`}
+            >
               <span className="tabular-nums whitespace-nowrap text-body-sm text-neutral-600">{barraEscala(vista.escala, compactos ? LARGO_ESCALA_COMPACTA_PX : undefined).km} km</span>
               <span className="block h-1.5 border-x-2 border-b-2 border-neutral-600" style={{ width: barraEscala(vista.escala, compactos ? LARGO_ESCALA_COMPACTA_PX : undefined).px }} />
             </div>
@@ -1126,7 +1224,8 @@ function contenidoTooltip(
     const porEntregar = conParada.reduce((total, u) => total + u.paradas.filter((p) => p.pedido === d.pedido).reduce((s, p) => s + p.cantidad, 0), 0);
     const entregando = datos.unidades.filter((u) => u.pedidoEnEntrega === d.pedido).map((u) => u.codigo);
     const llegan = conParada.map((u) => u.codigo).filter((c) => !entregando.includes(c));
-    const holgura = `Holgura ${d.holgura} · ${NOMBRE_HOLGURA[d.nivel].toLowerCase()}`;
+    const minutos = minutosDeHolgura(d.holgura);
+    const holgura = `${minutos === null ? `Quedan ${d.holgura}` : fraseTiempoRestante(minutos)} · ${NOMBRE_HOLGURA[d.nivel].toLowerCase()}`;
     // Un destino sobre una calle bloqueada se alcanza entrando al tramo: se avisa para que no parezca un error.
     const enBloqueo = datos.bloqueos.some((b) => sobreTramo(d.destino, b.desde, b.hasta));
     return {
@@ -1155,7 +1254,7 @@ function contenidoTooltip(
         ? u.averia
           ? `Averiada · ${nombreAveria(u.averia.tipo).toLowerCase()} · vuelve ${formatearMomento(u.averia.vuelve, reloj)}`
           : 'Averiada'
-        : `Carga ${u.carga}/${capacidad} · ${capacidad === 0 ? 0 : Math.round((u.carga / capacidad) * 100)} % · ${NOMBRE_CARGA[nivelDeOcupacion(u.carga, capacidad)].toLowerCase()}`,
+        : `Carga ${u.carga}/${capacidad} · ${capacidad === 0 ? 0 : Math.round((u.carga / capacidad) * 100)} %`,
       // Un rescate (trasbordo) se explica con palabras: quién, por qué y para qué pedidos.
       extra: averiada
         ? (destinoCargaAveriada(u, reloj) ?? undefined)
@@ -1312,6 +1411,13 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   const origen = esquinaSuperiorIzquierda(vista);
   const paso = pasoCuadricula(vista.escala);
   const pasoPx = paso * vista.escala;
+  // Al acercar, las unidades crecen (hasta 1,6×) y los demás símbolos y los rótulos, la mitad de eso: se siguen
+  // viendo sobre calles más anchas sin tapar lo que las rodea. En la vista completa todo queda como siempre.
+  const crecimiento = escalaMarcador(vista.escala, escalaDeEncuadre(lienzo));
+  const crecimientoSimbolo = 1 + (crecimiento - 1) / 2;
+  const transformSimbolo = crecimiento === 1 ? ICONO : `scale(${ESCALA_ICONO * crecimientoSimbolo})`;
+  const tamanoRotulo = Math.round(11 * crecimientoSimbolo * 10) / 10;
+  const anchoLetra = ANCHO_LETRA_ROTULO_PX * (tamanoRotulo / 11);
 
   // Operación (acotada) dibuja solo la ciudad: la cuadrícula termina en su borde y fuera queda un marco liso.
   // Sin acotar, la cuadrícula sigue por todo el lienzo.
@@ -1324,6 +1430,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   const iMax = territorio ? Math.ceil(MALLA_ANCHO_KM / paso) - 1 : Math.ceil((lienzo.ancho - origen.x) / pasoPx) + 1;
   const jMin = territorio ? 1 : Math.floor((0 - origen.y) / pasoPx) - 1;
   const jMax = territorio ? Math.ceil(MALLA_ALTO_KM / paso) - 1 : Math.ceil((lienzo.alto - origen.y) / pasoPx) + 1;
+  const decena = (linea: number) => territorio !== null && paso < 10 && (linea * paso) % 10 === 0;
   const arriba = territorio ? territorio.y : 0;
   const abajo = territorio ? territorio.y + territorio.height : lienzo.alto;
   const izquierda = territorio ? territorio.x : 0;
@@ -1378,10 +1485,11 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           const { x, y } = proyectar(vista, unidad.posicion);
           const centro = y + desplazamientoY;
           // El rótulo de la unidad tiene sitio fijo a su derecha: el del almacén lo esquiva a él.
-          const rotuloX = x + iconoDeUnidad(unidad).medioAnchoVisible + 4;
-          const ancho = Math.max(24, (unidad.codigo.length + 3) * ANCHO_LETRA_ROTULO_PX);
+          const rotuloX = x + iconoDeUnidad(unidad).medioAnchoVisible * crecimiento + 4;
+          const ancho = Math.max(24, (unidad.codigo.length + 3) * anchoLetra);
+          const medio = 11 * crecimiento;
           return [
-            { x0: x - 11, y0: centro - 11, x1: x + 11, y1: centro + 11, de: unidad.codigo },
+            { x0: x - medio, y0: centro - medio, x1: x + medio, y1: centro + medio, de: unidad.codigo },
             { x0: rotuloX, y0: centro - 10, x1: rotuloX + ancho, y1: centro + 8, de: unidad.codigo },
           ];
         });
@@ -1436,15 +1544,15 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
     const seleccionada = unidadSeleccionada(u.codigo);
     const icono = iconoDeUnidad(u);
     // El rótulo va siempre en el mismo sitio, a la derecha del ícono: no salta cuando otra unidad se cruza.
-    const rotuloX = icono.medioAnchoVisible + (seleccionada ? 6 : 4);
+    const rotuloX = icono.medioAnchoVisible * crecimiento + (seleccionada ? 6 : 4);
     const lugar = lugaresEnGrupo.get(u.codigo) ?? { dx: 0, dy: 0, rotuloDx: 0, rotuloDy: 0 };
     // Solo si no cabe antes del borde derecho del lienzo va a la izquierda: depende de la posición de la unidad,
     // nunca de las demás, así que no salta cuando otra se cruza. La hora de regreso (avería o refrigerio) va
     // solo en el tooltip: en el mapa tapaba a las unidades vecinas.
     const anchoRotulo =
       (averiada && u.averia) || refrigerio
-        ? 23 + u.codigo.length * ANCHO_LETRA_ROTULO_PX
-        : (u.codigo.length + (averiada ? 11 : 0) + (u.rescate ? rotuloRescate(u.rescate).length + 3 : 0)) * ANCHO_LETRA_ROTULO_PX;
+        ? 23 * crecimientoSimbolo + u.codigo.length * anchoLetra
+        : (u.codigo.length + (averiada ? 11 : 0) + (u.rescate ? rotuloRescate(u.rescate).length + 3 : 0)) * anchoLetra;
     // En el abanico de un marcador el rótulo va hacia afuera, del lado donde quedó su ícono.
     const lado = lugar.lado ?? (x + lugar.dx + lugar.rotuloDx + rotuloX + anchoRotulo > lienzo.ancho - 4 ? -1 : 1);
     const anclaje = lado === -1 ? 'end' : undefined;
@@ -1468,16 +1576,18 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           data-grupo-unidades={lugar.dx !== 0 || lugar.dy !== 0 ? true : undefined}
           style={{ transform: `translate(${lugar.dx}px, ${lugar.dy}px)`, transition: 'transform 250ms ease-out' }}
         >
-          <AreaClic />
-          {seleccionada && <image href={haloSeleccion} x={-15} y={-15} width={30} height={30} />}
-          <image
-            href={icono.href}
-            x={-icono.centroX}
-            y={-icono.centroY}
-            width={icono.ancho}
-            height={icono.alto}
-            transform={averiada ? undefined : orientacionIcono(u)}
-          />
+          <g data-crecimiento={crecimiento === 1 ? undefined : crecimiento.toFixed(2)} transform={crecimiento === 1 ? undefined : `scale(${crecimiento})`}>
+            <AreaClic />
+            {seleccionada && <image href={haloSeleccion} x={-15} y={-15} width={30} height={30} />}
+            <image
+              href={icono.href}
+              x={-icono.centroX}
+              y={-icono.centroY}
+              width={icono.ancho}
+              height={icono.alto}
+              transform={averiada ? undefined : orientacionIcono(u)}
+            />
+          </g>
           {/* En un grupo vertical los códigos van en columna junto al borde del grupo (derecho o izquierdo). */}
           <g
             data-rotulo-unidad
@@ -1487,36 +1597,36 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
             u.averia ? (
               // Ícono · insignia del tipo con el anillo de lo que falta · código (la hora de regreso, en el tooltip).
               <>
-                <g transform={`translate(${lado * (rotuloX + 9)}, 0)`} data-averia={u.averia.tipo}>
-                  <g transform={ICONO}>
+                <g transform={`translate(${lado * (rotuloX + 9 * crecimientoSimbolo)}, 0)`} data-averia={u.averia.tipo}>
+                  <g transform={transformSimbolo}>
                     <InsigniaAveria tipo={u.averia.tipo} restante={fraccionRestante(u.averia.desde, u.averia.vuelve, reloj)} />
                   </g>
                 </g>
-                <text x={lado * (rotuloX + 23)} textAnchor={anclaje} y="4" fill={color} fontSize="11" fontWeight="600" {...halo}>
+                <text x={lado * (rotuloX + 23 * crecimientoSimbolo)} textAnchor={anclaje} y="4" fill={color} fontSize={tamanoRotulo} fontWeight="600" {...halo}>
                   {u.codigo}
                 </text>
               </>
             ) : (
-              <text x={lado * rotuloX} textAnchor={anclaje} y="4" fill={color} fontSize="11" fontWeight="600" {...halo}>
+              <text x={lado * rotuloX} textAnchor={anclaje} y="4" fill={color} fontSize={tamanoRotulo} fontWeight="600" {...halo}>
                 {u.codigo} · averiada
               </text>
             )
           ) : refrigerio ? (
             // Ícono · tazón con el anillo de lo que falta de la pausa · código (la hora en que vuelve, en el tooltip).
             <>
-              <g transform={`translate(${lado * (rotuloX + 9)}, 0)`} data-refrigerio>
-                <g transform={ICONO}>
+              <g transform={`translate(${lado * (rotuloX + 9 * crecimientoSimbolo)}, 0)`} data-refrigerio>
+                <g transform={transformSimbolo}>
                   <InsigniaRefrigerio restante={u.refrigerio ? fraccionRestante(u.refrigerio.desde, u.refrigerio.vuelve, reloj) : undefined} />
                 </g>
               </g>
-              <text x={lado * (rotuloX + 23)} textAnchor={anclaje} y="4" fill="#334155" fontSize="11" fontWeight="600" {...halo}>
+              <text x={lado * (rotuloX + 23 * crecimientoSimbolo)} textAnchor={anclaje} y="4" fill="#334155" fontSize={tamanoRotulo} fontWeight="600" {...halo}>
                 {u.codigo}
               </text>
             </>
           ) : (
             // Solo el código identifica la unidad (la carga está en el color del ícono y en el tooltip). Si
             // rescata a una averiada, dice a quién, para que el desvío no parezca un error.
-            <text x={lado * rotuloX} textAnchor={anclaje} y="4" fill="#334155" fontSize="11" fontWeight="600" {...halo}>
+            <text x={lado * rotuloX} textAnchor={anclaje} y="4" fill="#334155" fontSize={tamanoRotulo} fontWeight="600" {...halo}>
               {u.codigo}
               {u.rescate && <tspan fill={COLOR_RESCATE}>{` · ${rotuloRescate(u.rescate)}`}</tspan>}
             </text>
@@ -1548,7 +1658,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
         </>
       )}
 
-      {/* Cuadrícula */}
+      {/* Cuadrícula: en la ciudad, las calles de cada 10 km (las rotuladas) un poco más marcadas. */}
       {Array.from({ length: Math.max(0, iMax - iMin + 1) }, (_, idx) => {
         const i = iMin + idx;
         const x = origen.x + i * pasoPx;
@@ -1561,7 +1671,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
             y2={abajo}
             stroke="#E2E8F0"
             className={claseCalle}
-            strokeWidth="1"
+            strokeWidth={decena(i) ? 1.75 : 1}
           />
         );
       })}
@@ -1577,7 +1687,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
             y2={y}
             stroke="#E2E8F0"
             className={claseCalle}
-            strokeWidth="1"
+            strokeWidth={decena(j) ? 1.75 : 1}
           />
         );
       })}
@@ -1602,6 +1712,36 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           </text>
         );
       })}
+
+      {/* Malla acotada: coordenadas cada 10 km en el marco, x abajo e y a la izquierda, para ubicar un punto sin
+          pasar el cursor. Si el borde de la ciudad sale de la vista (zoom), se pegan al borde visible. La unidad
+          (km) va una sola vez, en el último rótulo de cada eje. */}
+      {territorio && (
+        <g data-coordenadas fontSize="11" fontWeight="500">
+          {Array.from({ length: totalRotulosX }, (_, i) => {
+            const x = origen.x + i * 10 * vista.escala;
+            if (x < 10 || x > lienzo.ancho - 10) return null;
+            const y = Math.min(territorio.y + territorio.height + 18, lienzo.alto - 8);
+            return (
+              <text key={`cx${i}`} data-coordenada-x={i * 10} x={x} y={y} fill="#64748B" textAnchor="middle" {...halo}>
+                {i === totalRotulosX - 1 ? `${i * 10} km` : i * 10}
+              </text>
+            );
+          })}
+          {Array.from({ length: totalRotulosY }, (_, i) => {
+            const y = origen.y + i * 10 * vista.escala + 4;
+            // Arriba quedan el buscador y los indicadores: ahí no se rotula.
+            if (y < FRANJA_CONTROLES_PX + 4 || y > lienzo.alto - 24) return null;
+            const fuera = territorio.x - 7 >= 20;
+            const valor = filaEnPantalla(i * 10);
+            return (
+              <text key={`cy${i}`} data-coordenada-y={valor} x={fuera ? territorio.x - 7 : 6} y={y} fill="#64748B" textAnchor={fuera ? 'end' : 'start'} {...halo}>
+                {i === 0 ? `${valor} km` : valor}
+              </text>
+            );
+          })}
+        </g>
+      )}
 
       {/* --- RUTAS: tramo recorrido (gris sólido) y pendiente (punteado; azul si está destacada).
           Con algo seleccionado, las demás rutas se atenúan para que la destacada resalte más. --- */}
@@ -1663,7 +1803,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
               opacity={atenuar(foco?.pedidos.has(d.pedido) ?? false, seleccionado)}
             >
               <AreaClic />
-              <g data-icono transform={ICONO}>
+              <g data-icono transform={transformSimbolo}>
                 {/* El marcador está centrado en el punto de llegada: el anillo de selección es concéntrico. */}
                 {seleccionado && <circle data-seleccion-destino r="14" fill="none" stroke="#1E40AF" strokeWidth="2" />}
                 <MarcadorDestino color={entregando ? COLOR_EN_ENTREGA : COLOR_NIVEL[d.nivel]} critico={!entregando && d.nivel === 'ROJO'} />
@@ -1689,7 +1829,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
                 {/* El marcador va sobre la unidad, no encima de su ícono. */}
                 <g transform={`translate(0, ${-DESPLAZAMIENTO_ENTREGA_PX})`}>
                   <AreaClic />
-                  <g data-icono transform={ICONO}>
+                  <g data-icono transform={transformSimbolo}>
                     <MarcadorDestino color={COLOR_EN_ENTREGA} />
                   </g>
                 </g>
@@ -1756,7 +1896,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
               opacity={atenuar(false, seleccion?.tipo === 'almacen' && seleccion.codigo === almacen.id)}
             >
               <AreaClic />
-              <g data-icono transform={ICONO}>
+              <g data-icono transform={transformSimbolo}>
                 {seleccion?.tipo === 'almacen' && seleccion.codigo === almacen.id && (
                   <circle r="21" fill="none" stroke="#1E40AF" strokeWidth="2" />
                 )}

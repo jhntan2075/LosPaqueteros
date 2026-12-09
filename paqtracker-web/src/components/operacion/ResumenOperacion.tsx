@@ -108,8 +108,8 @@ export const ResumenOperacion: React.FC<{ onSeleccionar: (seleccion: SeleccionPa
               <span className="text-warn-700">{riesgo.ambar}</span>
             </>
           }
-          linea1={`${riesgo.rojo} críticos · ${riesgo.ambar} ajustados`}
-          linea2={`Holgura mínima: ${riesgo.holguraMinima}`}
+          linea1={`${riesgo.rojo} urgentes · ${riesgo.ambar} justos de tiempo`}
+          linea2={`Menor tiempo restante: ${riesgo.holguraMinima}`}
           onClick={() => onSeleccionar({ tipo: 'incidencias' })}
           esAlerta={riesgo.rojo > 0}
         />

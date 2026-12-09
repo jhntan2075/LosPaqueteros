@@ -455,7 +455,7 @@ const DetalleVehiculo: React.FC<
                   }
                 />
               )}
-              <Dato etiqueta="Pedidos a bordo" valor={`${unidad.paradas.length}${enRojo > 0 ? ` · ${enRojo} ${enRojo === 1 ? 'crítico' : 'críticos'}` : ''}`} />
+              <Dato etiqueta="Pedidos a bordo" valor={`${unidad.paradas.length}${enRojo > 0 ? ` · ${enRojo} ${enRojo === 1 ? 'urgente' : 'urgentes'}` : ''}`} />
               <Dato etiqueta="Origen de carga" valor={ALMACENES.find((a) => a.id === unidad.origen)!.nombre} />
             </div>
           </>

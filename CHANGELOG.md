@@ -4,6 +4,45 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### «Tiempo restante» en vez de «holgura», tooltips más limpios y el mapa se corre al abrir un panel (web)
+
+- **Glosario:** «holgura» deja de verse en toda la app. El semáforo del pedido es el **tiempo restante**, con los
+  niveles «A tiempo · Justo · Urgente» (antes «Holgado · Ajustado · Crítico»): filtros, totales, Estado, avisos
+  («Pedido urgente nuevo», «Ver urgentes»), leyenda, buscador («quedan 2 h»), detalle del pedido («Tiempo restante
+  para entregar»), cola de pedidos y su CSV, rangos del semáforo y la configuración. El tooltip del destino lo dice en
+  palabras: «Quedan 2 h 25 min para la hora límite · a tiempo» / «Venció hace 36 min · urgente». En la planificación
+  (pantalla, CSV y PDF) la columna pasa a «Margen al llegar», con «N min antes» / «N min tarde».
+- **Tooltip de la unidad:** «Carga 24/24 · 100 %», sin «con espacio / casi lleno / ocupación alta», que ya dice el
+  color.
+- **Resultado guardado de una corrida:** sin semilla ni algoritmo; los semáforos largos bajan de línea.
+- **Mapa (también en pantalla completa):** con Leyenda, Filtros o Capas abiertos la ciudad se corre animada al
+  espacio libre en vez de quedar tapada, y vuelve a centrarse al cerrarlos; los paneles se limitan al alto del mapa
+  con su propio desplazamiento. En celular siguen encima del mapa.
+
+### Informe en PDF, controles de la corrida en una columna y un mapa más legible (web)
+
+- **Informe de la corrida:** ya no muestra el algoritmo (tampoco el reporte de la última planificación). El factor de
+  aceleración se explica: «×180 · 1 s real = 3 min simulados (3 h por minuto)» (`describirFactor`). Los semáforos
+  largos bajan de línea en vez de cortarse con «…». Las filas salen de un solo lugar (`seccionesInforme.ts`) para la
+  pantalla y la exportación.
+- **«Exportar informe (PDF)»** reemplaza al CSV: un A4 armado en el navegador con jsPDF + jspdf-autotable (cargados
+  solo al exportar), con la estructura de los reportes de Lliclla: banda de encabezado con la marca, tarjetas KPI,
+  Resultado e Indicadores lado a lado, Parámetros, la última planificación estable (rutas y paradas, las tardías en
+  rojo, pedidos sin asignar) y pie con fecha y «Página n de N»; las tablas repiten su encabezado al cambiar de página.
+  Mientras se genera el botón queda ocupado; si falla, un aviso ofrece «Reintentar».
+- **Corrida de Simulación:** desde 640 px la barra de modo pasa a una columna a la izquierda del mapa, a todo el alto
+  (240 px): estado, pausa, % y pista de días, velocidad en grilla 2 × 2 con su ritmo, los relojes y, al pie,
+  «Detener» o «Ver informe». El mapa gana el alto de la franja y ya no lleva la tarjeta de relojes encima. Se pliega a
+  un riel de 56 px (con avance vertical, pausa y detener) y entonces los relojes vuelven a flotar sobre el mapa; en
+  tableta arranca plegada. En celular sigue la franja de arriba.
+- **«Solo mapa»:** el aviso «Solo mapa · Mostrar paneles» tiene una ✕ para ocultarlo sin salir del modo y se aparta
+  solo a los 6 s (Operación y corrida).
+- **Mapa:** coordenadas cada 10 km en el marco de la ciudad (x 0–70 abajo, y 0–50 a la izquierda) y esas calles algo
+  más marcadas. Las unidades crecen al acercar (hasta 1,6× a 4× de zoom; símbolos y rótulos, la mitad), con el área de
+  clic a la par. «Capas y leyenda» se separa en dos píldoras, «Capas» (con contador de capas ocultas y «Mostrar
+  todas») y «Leyenda»; la escala usa la misma píldora que «Filtros». Nuevos `PanelCapas`, `PildoraSoloMapa`,
+  `escalaMarcador` e `informePdf`.
+
 ### Navegación en un riel lateral flotante: el mapa gana todo el alto de la barra superior (web)
 
 - La barra superior desaparece. Los cuatro módulos van en un riel flotante a la izquierda de 48 px, solo íconos; si el

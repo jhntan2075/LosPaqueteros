@@ -18,7 +18,7 @@ describe('opcionesBusqueda', () => {
     expect(opciones.filter((o) => o.tipo === 'almacen').map((o) => o.codigo)).toEqual(['CENTRAL', 'INTERMEDIO_1', 'INTERMEDIO_2']);
   });
   it('describe cada tipo en el detalle', () => {
-    expect(opciones.find((o) => o.codigo === '#1001')?.detalle).toBe('Pedido · holgura 2 h · A-01');
+    expect(opciones.find((o) => o.codigo === '#1001')?.detalle).toBe('Pedido · quedan 2 h · A-01');
     expect(opciones.find((o) => o.codigo === 'A-01')?.detalle).toMatch(/^Auto · .+ · 20\/24$/);
     expect(opciones.find((o) => o.codigo === 'CENTRAL')).toMatchObject({ etiqueta: 'Central', detalle: 'Almacén' });
   });

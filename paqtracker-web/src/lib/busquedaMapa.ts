@@ -3,7 +3,7 @@ import { ALMACENES, UNIDADES } from '../config/dominio';
 import { SITUACION_UNIDAD } from '../config/glosario';
 import type { Coordenada } from '../types/domain';
 import type { UnidadOperacion } from '../types/operacion';
-import { capitalizar } from './formato';
+import { capitalizar, fraseTiempoRestante, minutosDeHolgura } from './formato';
 
 /** Algo que el buscador del mapa puede encontrar y centrar: un pedido, una unidad o un almacén. */
 export interface OpcionBusqueda {
@@ -26,7 +26,7 @@ export function opcionesBusqueda(destinos: DestinoMapa[], unidades: UnidadOperac
       tipo: 'pedido',
       codigo: d.pedido,
       etiqueta: d.pedido,
-      detalle: `Pedido · holgura ${d.holgura} · ${d.unidad}`,
+      detalle: `Pedido · ${tiempoRestanteCorto(d.holgura)} · ${d.unidad}`,
       punto: d.destino,
     });
   }
@@ -98,4 +98,11 @@ export function coincidenciaExacta(opciones: OpcionBusqueda[], termino: string):
       return !!almacen && [almacen.id, almacen.nombre, almacen.nombreCorto].some((n) => n.toLowerCase() === nombre);
     })
   );
+}
+
+/** "quedan 2 h 25 min" / "venció hace 36 min", para el detalle corto del buscador. */
+function tiempoRestanteCorto(holgura: string) {
+  const minutos = minutosDeHolgura(holgura);
+  if (minutos === null) return `quedan ${holgura}`;
+  return fraseTiempoRestante(minutos).replace(' para la hora límite', '').replace(/^./, (c) => c.toLowerCase());
 }

@@ -30,7 +30,7 @@ describe('DialogoRangosSemaforo', () => {
   it('muestra los rangos vigentes en porcentaje, incluido el vacío', () => {
     const dialogo = abrir();
 
-    expect(campo(dialogo, /Holgura del pedido: rojo por debajo de/).value).toBe('15');
+    expect(campo(dialogo, /Tiempo restante del pedido: rojo por debajo de/).value).toBe('15');
     expect(campo(dialogo, /Carga de unidades: vacío hasta/).value).toBe('0');
     expect(campo(dialogo, /Carga de unidades: ámbar desde/).value).toBe('70');
     expect(campo(dialogo, /Stock de almacenes: vacío hasta/).value).toBe('0');
@@ -66,10 +66,10 @@ describe('DialogoRangosSemaforo', () => {
     const guardar = vi.spyOn(clienteApi, 'guardarRangosSemaforo');
     const dialogo = abrir();
 
-    fireEvent.change(campo(dialogo, /Holgura del pedido: rojo por debajo de/), { target: { value: '50' } });
+    fireEvent.change(campo(dialogo, /Tiempo restante del pedido: rojo por debajo de/), { target: { value: '50' } });
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar rangos' }));
 
-    expect(within(dialogo).getByRole('alert').textContent).toMatch(/Holgura del pedido: el rojo .* menor que el ámbar/);
+    expect(within(dialogo).getByRole('alert').textContent).toMatch(/Tiempo restante del pedido: el rojo .* menor que el ámbar/);
     expect(guardar).not.toHaveBeenCalled();
   });
 
@@ -87,12 +87,12 @@ describe('DialogoRangosSemaforo', () => {
   it('"Valores por defecto" vuelve a llenar el formulario con los valores de siempre', () => {
     fijarRangos({ ...RANGOS_POR_DEFECTO, holgura: { rojo: 0.1, ambar: 0.3 } });
     const dialogo = abrir();
-    expect(campo(dialogo, /Holgura del pedido: rojo por debajo de/).value).toBe('10');
+    expect(campo(dialogo, /Tiempo restante del pedido: rojo por debajo de/).value).toBe('10');
 
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Valores por defecto' }));
 
-    expect(campo(dialogo, /Holgura del pedido: rojo por debajo de/).value).toBe('15');
-    expect(campo(dialogo, /Holgura del pedido: ámbar por debajo de/).value).toBe('40');
+    expect(campo(dialogo, /Tiempo restante del pedido: rojo por debajo de/).value).toBe('15');
+    expect(campo(dialogo, /Tiempo restante del pedido: ámbar por debajo de/).value).toBe('40');
   });
 
   it('dentro de una simulación la leyenda muestra sus rangos propios y no ofrece editar los globales', () => {
@@ -110,6 +110,6 @@ describe('DialogoRangosSemaforo', () => {
 
     act(() => fijarRangosPropios({ ...RANGOS_POR_DEFECTO, holgura: { rojo: 0.1, ambar: 0.3 } }));
 
-    expect(campo(dialogo, /Holgura del pedido: rojo por debajo de/).value).toBe('20');
+    expect(campo(dialogo, /Tiempo restante del pedido: rojo por debajo de/).value).toBe('20');
   });
 });

@@ -63,11 +63,11 @@ describe('Rúbrica · MAPA · pantalla principal', () => {
     expect(der.x - izq.x).toBeGreaterThan(ANCHO_MAPA / 2);
   });
 
-  it('C4 · al inicio el mapa está libre: panel lateral y capas y leyenda cerrados', () => {
+  it('C4 · al inicio el mapa está libre: panel lateral, capas y leyenda cerrados', () => {
     localStorage.clear();
     montarOperacion();
     expect(screen.queryByRole('complementary', { name: 'Panel de la operación' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Capas y leyenda' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Leyenda' })).toBeNull();
     expect(screen.queryByRole('group', { name: 'Capas visibles' })).toBeNull();
     // Se abre a demanda desde la barra vertical de paneles, siempre visible junto al mapa.
     fireEvent.click(screen.getByRole('tab', { name: /Flota/ }));
@@ -328,7 +328,7 @@ describe('Rúbrica · MAPA · línea de la ruta', () => {
 
   it('C32 · los colores de la ruta tienen leyenda (tramo recorrido y pendiente con el mismo trazo que el mapa)', () => {
     render(<LeyendaMapa onCerrar={() => {}} />);
-    const leyenda = screen.getByRole('region', { name: 'Capas y leyenda' });
+    const leyenda = screen.getByRole('region', { name: 'Leyenda' });
     expect(leyenda.textContent).toContain('Tramo recorrido');
     expect(leyenda.textContent).toContain('Tramo pendiente');
     const pendiente = leyenda.querySelector('line[stroke-dasharray]')!;

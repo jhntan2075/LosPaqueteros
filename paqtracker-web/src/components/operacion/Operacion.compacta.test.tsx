@@ -133,9 +133,9 @@ describe('Panel derecho compacto', () => {
     expect(grupo('Filtrar pedidos')).toBeNull();
     expect(screen.getByLabelText('Buscar en la lista de pedidos')).toBeTruthy();
     expect(screen.getByLabelText('Ordenar por')).toBeTruthy();
-    expect(screen.getByRole('status', { name: 'Filtros activos' }).textContent).toContain('Críticos');
+    expect(screen.getByRole('status', { name: 'Filtros activos' }).textContent).toContain('Urgentes');
     fireEvent.click(botonFiltros());
-    const criticos = within(grupo('Filtrar pedidos')!).getByRole('button', { name: /^Críticos/ });
+    const criticos = within(grupo('Filtrar pedidos')!).getByRole('button', { name: /^Urgentes/ });
     expect(criticos.getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -183,7 +183,7 @@ describe('Panel derecho compacto', () => {
     // Los chips con conteo viven en Filtrar lista; el segundo clic en el mismo chip no los quita (se vuelve a Todos).
     fireEvent.click(screen.getByRole('button', { name: /^Filtrar lista/ }));
     const filtros = within(screen.getByRole('group', { name: 'Filtrar pedidos' }));
-    const botonCritico = filtros.getByRole('button', { name: 'Críticos (1)' });
+    const botonCritico = filtros.getByRole('button', { name: 'Urgentes (1)' });
     expect(filtros.getByRole('button', { name: 'En espera (1)' })).toBeTruthy();
     fireEvent.click(botonCritico);
     expect(document.querySelectorAll('[data-pedido]')).toHaveLength(1);

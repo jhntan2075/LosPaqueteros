@@ -32,7 +32,7 @@ describe('BarraInstrumentos', () => {
     montar();
     const urgentes = alertasOperacion(datosRubrica()).filter((a) => a.gravedad === 'critica').length;
     expect(pestana(new RegExp(`^Resumen, ${urgentes} asuntos urgentes$`))).toBeTruthy();
-    expect(pestana(/^Pedidos, 1 crítico de \d+ activos$/)).toBeTruthy();
+    expect(pestana(/^Pedidos, 1 urgente de \d+ activos$/)).toBeTruthy();
     expect(pestana(/^Flota: 78 %, ocupación alta \(28 de 36\), 1 disponible$/).textContent).toContain('78 %');
     expect(pestana(/^Almacenes: 25 %, stock medio \(50 de 200\); el más bajo, Intermedio 2 con 10 %$/).textContent).toContain('25 %');
   });

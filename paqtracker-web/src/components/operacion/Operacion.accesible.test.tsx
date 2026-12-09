@@ -46,7 +46,7 @@ describe('Holgura sin depender del color (WCAG 1.4.1)', () => {
   });
 });
 
-describe('Estado · pedidos críticos', () => {
+describe('Estado · pedidos urgentes', () => {
   it('su fila lleva el mismo pin con "!" que en el mapa', () => {
     const datos = datosRubrica();
     const pedidos = Object.fromEntries(Object.values(datos.pedidos).map((p) => [p.codigo, { ...p, nivel: 'ROJO' as const }]));
@@ -54,7 +54,7 @@ describe('Estado · pedidos críticos', () => {
       <PestanaEstado foco={null} onElegir={nada} onSeleccionar={nada} onCentrar={nada} onRegistrarAveria={nada} />,
       { ...datos, pedidos },
     );
-    expect(container.querySelector('section[aria-label="Pedidos críticos"] [data-marca="exclamacion"]')).toBeTruthy();
+    expect(container.querySelector('section[aria-label="Pedidos urgentes"] [data-marca="exclamacion"]')).toBeTruthy();
   });
 });
 
@@ -66,12 +66,12 @@ describe('Estado · bloques de holgura', () => {
     const datos = datosRubrica();
     const pedidos = Object.fromEntries(Object.values(datos.pedidos).map((p) => [p.codigo, { ...p, nivel: 'VERDE' as const }]));
     renderConDatos(<PestanaEstado foco={null} {...manejadores} />, { ...datos, pedidos });
-    expect(total('Críticos').getAttribute('aria-label')).toBe('Críticos: 0');
-    expect(total('Críticos').className).not.toContain('bg-critical-50');
-    expect(total('Ajustados').className).not.toContain('bg-warn-50');
-    expect(total('Holgados').className).toContain('bg-ok-50');
-    expect(total('Holgados').className).not.toContain('bg-ok-700');
-    expect(total('Críticos').parentElement!.className).toContain('grid-cols-3');
+    expect(total('Urgentes').getAttribute('aria-label')).toBe('Urgentes: 0');
+    expect(total('Urgentes').className).not.toContain('bg-critical-50');
+    expect(total('Justos').className).not.toContain('bg-warn-50');
+    expect(total('A tiempo').className).toContain('bg-ok-50');
+    expect(total('A tiempo').className).not.toContain('bg-ok-700');
+    expect(total('Urgentes').parentElement!.className).toContain('grid-cols-3');
   });
 });
 

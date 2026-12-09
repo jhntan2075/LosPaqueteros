@@ -83,14 +83,14 @@ describe('Navegación y corrida en Simulación', () => {
     expect(screen.getByRole('navigation', { name: 'Navegación principal' }).getAttribute('data-desplegado')).toBe('false');
   });
 
-  it('con una corrida abierta sus tiempos y la conexión flotan sobre el mapa, no en una barra', async () => {
+  it('con una corrida abierta sus tiempos y la conexión van en la columna de la corrida, junto al mapa', async () => {
     vi.spyOn(clienteApi, 'consultarEjecucion').mockResolvedValue(ejecucionEnCurso);
     window.history.replaceState(null, '', '/?tab=simulacion&ejecucion=sim-1');
     const { container } = render(<App />);
     await waitFor(() => {
-      expect(container.querySelector('[data-hueco-relojes]')?.textContent).toMatch(/Fecha y hora simulada/);
+      expect(container.querySelector('[data-franja="modo"]')?.textContent).toMatch(/Fecha y hora simulada/);
     });
-    expect(container.querySelector('[data-hueco-relojes]')?.textContent).toContain('Conectado');
+    expect(container.querySelector('[data-franja="modo"]')?.textContent).toContain('Conectado');
     expect(container.querySelector('[data-tiempos="en-linea"]')).toBeNull();
   });
 });

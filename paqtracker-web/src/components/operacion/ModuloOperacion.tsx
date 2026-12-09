@@ -19,7 +19,7 @@ import { TiemposOperacion } from '../layout/TiemposOperacion';
 import { AvisoCriticos } from './AvisoCriticos';
 import { AvisoDatoAtrasado } from './AvisoDatoAtrasado';
 import { AvisoSinPedidos } from './AvisoSinPedidos';
-import { AvisosAveria, ColumnaAvisos, Pildora, PildoraResaltado, PildoraSiguiendo } from './AvisosMapa';
+import { AvisosAveria, ColumnaAvisos, PildoraResaltado, PildoraSiguiendo, PildoraSoloMapa } from './AvisosMapa';
 import { BotonPantallaCompleta, claseBotonMapa } from './BotonPantallaCompleta';
 import { DialogoAyudaOperacion } from './DialogoAyudaOperacion';
 import { PanelLateral } from './PanelLateral';
@@ -244,14 +244,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
             />
             {objetos && <PildoraResaltado etiqueta={objetos.etiqueta} onQuitar={() => setFoco(null)} />}
             {siguiendo && <PildoraSiguiendo codigo={siguiendo} onDejar={() => setSiguiendo(null)} />}
-            {enfoque && (
-              <Pildora>
-                <span>Solo mapa</span>
-                <button type="button" onClick={() => setEnfoque(false)} className="min-h-6 rounded-full px-2 font-medium text-primary-700 hover:bg-primary-50">
-                  Mostrar paneles
-                </button>
-              </Pildora>
-            )}
+            {enfoque && <PildoraSoloMapa onMostrarPaneles={() => setEnfoque(false)} />}
           </ColumnaAvisos>
         </ProveedorAnuncios>
       )}

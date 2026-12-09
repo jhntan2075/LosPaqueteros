@@ -34,8 +34,8 @@ describe('Estado · totales', () => {
   });
 
   it.each<[string, FocoOperacion]>([
-    ['Críticos', { tipo: 'holgura', nivel: 'ROJO' }],
-    ['Ajustados', { tipo: 'holgura', nivel: 'AMBAR' }],
+    ['Urgentes', { tipo: 'holgura', nivel: 'ROJO' }],
+    ['Justos', { tipo: 'holgura', nivel: 'AMBAR' }],
     ['En espera', { tipo: 'pedidos', estado: 'En espera' }],
     ['Entregados', { tipo: 'pedidos', estado: 'Entregado' }],
     ['Disponibles', { tipo: 'unidades', estado: 'DISPONIBLE' }],
@@ -47,7 +47,7 @@ describe('Estado · totales', () => {
 
   it('el total elegido queda marcado y cada total mide al menos 24 px', () => {
     montar({ tipo: 'holgura', nivel: 'ROJO' });
-    expect(total('Críticos').getAttribute('aria-pressed')).toBe('true');
+    expect(total('Urgentes').getAttribute('aria-pressed')).toBe('true');
     const totales = document.querySelectorAll('button[aria-pressed]');
     expect(document.querySelectorAll('button[aria-pressed="true"]')).toHaveLength(1);
     totales.forEach((t) => expect(t.className).toContain('min-h-6'));

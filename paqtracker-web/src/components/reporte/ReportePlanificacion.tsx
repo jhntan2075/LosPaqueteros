@@ -21,7 +21,7 @@ const fecha = (ms: number) => formatearDiaMesHora(new Date(ms));
 const holguraMinutos = (llegadaMs: number, horaLimiteMs: number) => Math.round((horaLimiteMs - llegadaMs) / MS_POR_MINUTO);
 
 function exportarCsv(plan: PlanEstableApi) {
-  const encabezado = ['Unidad', 'Tipo', 'Origen', 'Salida', 'Regreso', 'Km de la ruta', 'Orden', 'Pedido', 'Destino', 'Paquetes', 'Llegada estimada', 'Hora límite', 'Holgura (min)'];
+  const encabezado = ['Unidad', 'Tipo', 'Origen', 'Salida', 'Regreso', 'Km de la ruta', 'Orden', 'Pedido', 'Destino', 'Paquetes', 'Llegada estimada', 'Hora límite', 'Margen al llegar (min)'];
   const filas = plan.rutas.flatMap((ruta) =>
     ruta.paradas.map((p, i) => [
       ruta.unidad,
@@ -98,7 +98,7 @@ const FilaRuta: React.FC<{ ruta: RutaPlanificadaApi }> = ({ ruta }) => {
                     <span>{p.cantidad} paq.</span>
                     <span>llega {fecha(p.llegadaMs)}</span>
                     <span className={holgura < 0 ? 'text-critical-600' : 'text-neutral-600'}>
-                      límite {fecha(p.horaLimiteMs)} · {holgura < 0 ? `${-holgura} min tarde` : `${holgura} min de holgura`}
+                      límite {fecha(p.horaLimiteMs)} · {holgura < 0 ? `${-holgura} min tarde` : `llega ${holgura} min antes`}
                     </span>
                   </li>
                 );
@@ -154,7 +154,7 @@ export const ReportePlanificacion: React.FC<ReportePlanificacionProps> = ({ ejec
         <div className="flex flex-col gap-1">
           <h2 className="text-title-sm text-neutral-900">Última planificación estable</h2>
           <p className="text-body-sm tabular-nums text-neutral-600">
-            Planificada el {fecha(plan.instanteMs)} (reloj simulado) · {plan.algoritmo} · Ta {formatearMiles(plan.tiempoComputoMs)} ms ·{' '}
+            Planificada el {fecha(plan.instanteMs)} (reloj simulado) · Ta {formatearMiles(plan.tiempoComputoMs)} ms ·{' '}
             {plan.unidadesDespachadas} {plan.unidadesDespachadas === 1 ? 'unidad salió' : 'unidades salieron'} con este plan
           </p>
         </div>

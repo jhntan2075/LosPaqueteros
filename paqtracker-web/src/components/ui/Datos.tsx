@@ -39,19 +39,22 @@ interface FilaDatoProps {
   separador?: boolean;
   /** El valor es texto corriente (no cifra): sin dígitos tabulares. */
   texto?: boolean;
+  /** El valor largo pasa a la línea siguiente en vez de cortarse con "…" (informes, donde todo debe leerse). */
+  ajustar?: boolean;
   className?: string;
 }
 
-export const FilaDato: React.FC<FilaDatoProps> = ({ etiqueta, valor, tono = 'neutral', separador = false, texto = false, className }) => (
+export const FilaDato: React.FC<FilaDatoProps> = ({ etiqueta, valor, tono = 'neutral', separador = false, texto = false, ajustar = false, className }) => (
   <div
     className={cn(
       'flex min-h-8 items-center justify-between gap-3 text-body-sm',
+      ajustar && 'py-1.5',
       separador && 'border-b border-dashed border-neutral-200 last:border-0',
       className,
     )}
   >
-    <span className="text-neutral-600">{etiqueta}</span>
-    <span className={cn('min-w-0 truncate text-right font-medium', !texto && 'tabular-nums', TEXTO_TONO[tono])}>{valor}</span>
+    <span className={cn('text-neutral-600', ajustar && 'shrink-0 max-w-[45%]')}>{etiqueta}</span>
+    <span className={cn('min-w-0 text-right font-medium', ajustar ? 'text-pretty' : 'truncate', !texto && 'tabular-nums', TEXTO_TONO[tono])}>{valor}</span>
   </div>
 );
 

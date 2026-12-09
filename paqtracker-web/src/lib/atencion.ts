@@ -29,7 +29,7 @@ const alertaDePedido = (p: PedidoOperacion, gravedad: AlertaOperacion['gravedad'
   grupo: 'pedidos',
   gravedad,
   titulo: `${p.codigo} · ${p.unidad}`,
-  detalle: `holgura ${p.holgura} · llega ${p.eta}`,
+  detalle: `quedan ${p.holgura} · llega ${p.eta}`,
   momento: p.holgura,
   accion: { tipo: 'seleccionar', seleccion: { tipo: 'pedido', codigo: p.codigo } },
 });
@@ -133,7 +133,7 @@ export function desgloseUrgentes(alertas: AlertaOperacion[]): string {
   const partes = [
     parte('flota', 'avería', 'averías'),
     parte('almacenes', 'almacén con stock bajo', 'almacenes con stock bajo'),
-    parte('pedidos', 'pedido crítico', 'pedidos críticos'),
+    parte('pedidos', 'pedido urgente', 'pedidos urgentes'),
   ].filter(Boolean);
   return `${urgentes.length} ${urgentes.length === 1 ? 'urgente' : 'urgentes'}: ${partes.join(' · ')}`;
 }

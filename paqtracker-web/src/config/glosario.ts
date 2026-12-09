@@ -10,11 +10,11 @@ const porcentaje = (fraccion: number) => Math.round(fraccion * 1000) / 10;
 
 // Los rangos son getters: se arman al leerlos con los cortes vigentes, que el operador puede cambiar.
 
-/** Nivel del semáforo de holgura. */
+/** Nivel del semáforo de tiempo restante de un pedido (en el código, holgura). */
 export const NOMBRE_HOLGURA: Record<NivelHolgura, string> = {
-  ROJO: 'Crítico',
-  AMBAR: 'Ajustado',
-  VERDE: 'Holgado',
+  ROJO: 'Urgente',
+  AMBAR: 'Justo',
+  VERDE: 'A tiempo',
   CERRADO: 'Cerrado',
 };
 

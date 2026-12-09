@@ -37,7 +37,7 @@ const Seccion: React.FC<{ titulo: string; children: React.ReactNode }> = ({ titu
 );
 
 const Fila: React.FC<{ etiqueta: string; valor: string }> = ({ etiqueta, valor }) => (
-  <FilaDato separador etiqueta={etiqueta} valor={valor} />
+  <FilaDato separador ajustar etiqueta={etiqueta} valor={valor} />
 );
 
 interface ResultadoHistoricoProps {
@@ -94,10 +94,8 @@ export const ResultadoHistorico: React.FC<ResultadoHistoricoProps> = ({ ejecucio
             </Seccion>
 
             <Seccion titulo="Parámetros de la corrida">
-              <Fila etiqueta="Algoritmo" valor={ejecucion.algoritmo} />
               <Fila etiqueta="Flota" valor={`${ejecucion.flota.autos} A · ${ejecucion.flota.motos} M · ${ejecucion.flota.bicicletas} B`} />
               <Fila etiqueta="Pedidos" valor={ORIGEN_DATOS[resultado.origenDatos]} />
-              <Fila etiqueta="Semilla" valor={resultado.semilla === null ? '—' : String(resultado.semilla)} />
               <Fila etiqueta="Creada" valor={fecha(resultado.creadaEn)} />
               <Fila etiqueta="Terminó" valor={fecha(resultado.finalizadaEn)} />
             </Seccion>

@@ -250,7 +250,7 @@ describe('ModuloSimulacion · rangos del semáforo de cada simulación', () => {
 
     expect(await screen.findByText('Semáforos de la corrida')).toBeTruthy();
     expect(obtenerRangos()).toEqual(propios);
-    expect(screen.getByText('Holgura')).toBeTruthy();
+    expect(screen.getByText('Tiempo restante')).toBeTruthy();
   });
 
   it('al salir de la simulación vuelven los rangos globales', async () => {

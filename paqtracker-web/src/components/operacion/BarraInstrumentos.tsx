@@ -121,8 +121,8 @@ function useInstrumentos(): Record<string, Instrumento> {
       linea: urgentes === 0 ? 'sin urgentes' : plural(urgentes, 'urgente', 'urgentes'),
     },
     pedidos: {
-      lectura: `Pedidos, ${holgura.rojo} ${plural(holgura.rojo, 'crítico', 'críticos')} de ${holgura.activos} activos`,
-      descripcion: 'Pedidos activos repartidos por holgura',
+      lectura: `Pedidos, ${holgura.rojo} ${plural(holgura.rojo, 'urgente', 'urgentes')} de ${holgura.activos} activos`,
+      descripcion: 'Pedidos activos repartidos por tiempo restante',
       dibujo: (tam) =>
         anillo(tam, Package, [
           { fraccion: parte(holgura.rojo), clase: 'stroke-critical-600' },
@@ -139,7 +139,7 @@ function useInstrumentos(): Record<string, Instrumento> {
         ) : (
           <span className="text-neutral-600">0</span>
         ),
-      linea: plural(holgura.rojo, 'crítico', 'críticos'),
+      linea: plural(holgura.rojo, 'urgente', 'urgentes'),
     },
     flota: {
       lectura: `${flota.lectura}, ${libres}`,
