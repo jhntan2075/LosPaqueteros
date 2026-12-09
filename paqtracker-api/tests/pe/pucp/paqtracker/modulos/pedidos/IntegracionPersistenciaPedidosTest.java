@@ -153,6 +153,8 @@ class IntegracionPersistenciaPedidosTest {
         repositorio.borrarLotesSinEjecucion();
 
         assertFalse(repositorio.mesesDelLote(lote).isEmpty(), "el lote atado a la corrida no es huerfano");
+        assertTrue(repositorio.tieneEjecucion(lote), "el lote queda tomado por la corrida");
+        assertEquals(0, repositorio.vincularLote(lote, "otra"), "el primero que toma el lote se queda con el");
         RegistroEjecucion guardada = repositorioEjecucion.buscar(creada.id()).orElseThrow();
         assertEquals(DatosEscenario.ORIGEN_ARCHIVO, guardada.origenDatos());
         assertEquals(creada.nombre(), guardada.nombre());

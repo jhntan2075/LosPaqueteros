@@ -216,10 +216,12 @@ describe('Simulación · franjas', () => {
     expect(franja(container).getByRole('button', { name: 'Volver al listado de simulaciones' })).toBeTruthy();
     expect(franja(container).getByRole('button', { name: 'Detener simulación' })).toBeTruthy();
     expect(screen.getAllByText('En ejecución')).toHaveLength(1);
-    // La duración estimada y la leyenda de marcas están en el detalle, que se abre desde la franja.
-    expect(franja(container).queryByText('Duración estimada 40:00')).toBeNull();
-    fireEvent.click(franja(container).getByRole('button', { name: 'Detalle de la corrida' }));
+    // La duración estimada y la leyenda de marcas están en el detalle: con alto de sobra (768 px) arranca abierto
+    // en la columna, se pliega con su botón y se recuerda.
     expect(franja(container).getByText('Duración estimada 40:00')).toBeTruthy();
+    fireEvent.click(franja(container).getByRole('button', { name: 'Detalle de la corrida' }));
+    expect(franja(container).queryByText('Duración estimada 40:00')).toBeNull();
+    expect(localStorage.getItem('paqtracker.detalleCorridaAbierto')).toBe('0');
   });
 
   it('el avance y los tiempos van en la columna de la izquierda: el mapa queda despejado', () => {
@@ -266,8 +268,8 @@ describe('Simulación · franjas', () => {
 
   it('avisa si la duración estimada se sale de la ventana de 30 a 60 min', () => {
     const { container } = corrida({ factorAceleracion: 3600 });
-    // El aviso se ve en el botón de detalle sin abrirlo, y el detalle dice cuánto se sale.
-    fireEvent.click(franja(container).getByRole('button', { name: /^Detalle de la corrida: la duración estimada se sale de/ }));
+    // El aviso se ve en el botón de detalle, y el detalle (abierto en la columna) dice cuánto se sale.
+    expect(franja(container).getByRole('button', { name: /^Detalle de la corrida: la duración estimada se sale de/ })).toBeTruthy();
     expect(franja(container).getByText('Duración estimada 02:00, fuera de 30–60 min')).toBeTruthy();
   });
 

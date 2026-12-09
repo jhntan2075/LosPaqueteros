@@ -43,25 +43,6 @@ public interface RepositorioPedidoSpringData extends JpaRepository<EntidadPedido
     List<String> buscarMesesDelLote(@Param("lote") String lote);
 
     /**
-     * @param lote        lote de una corrida sin ejecucion
-     * @param ejecucionId ejecucion que lo usa
-     * @return filas actualizadas
-     */
-    @Transactional
-    @Modifying
-    @Query("update EntidadPedido p set p.ejecucionId = :ejecucionId where p.lote = :lote "
-            + "and p.ejecucionId is null and p.origen = 'ARCHIVO_CORRIDA'")
-    int vincularLote(@Param("lote") String lote, @Param("ejecucionId") String ejecucionId);
-
-    /**
-     * @return filas borradas de lotes de corrida sin ejecucion
-     */
-    @Transactional
-    @Modifying
-    @Query("delete from EntidadPedido p where p.origen = 'ARCHIVO_CORRIDA' and p.ejecucionId is null")
-    int borrarLotesSinEjecucion();
-
-    /**
      * @param id           pedido
      * @param registradoEn registro, UTC
      * @param horaLimite   hora limite, UTC

@@ -27,6 +27,8 @@ export interface DatosInformePdf {
   plan: PlanEstableApi | null;
   /** Mensaje si no se pudo pedir el plan; el informe se genera igual. */
   errorPlan?: string;
+  /** Qué decir si no hay plan (por defecto, que la corrida todavía no planificó). */
+  sinPlan?: string;
   colapso: boolean;
 }
 
@@ -199,7 +201,7 @@ function seccionPlan(doc: jsPDF, autoTable: AutoTable, datos: DatosInformePdf, y
   doc.setFontSize(9);
   if (!plan) {
     doc.setTextColor(...C.secundario);
-    doc.text(latin1(datos.errorPlan ?? 'Sin planificación todavía: el primer plan se genera en el primer salto del planificador.'), MARGEN, y + 4, {
+    doc.text(latin1(datos.errorPlan ?? datos.sinPlan ?? 'Sin planificación todavía: el primer plan se genera en el primer salto del planificador.'), MARGEN, y + 4, {
       maxWidth: ANCHO_UTIL,
     });
     return;

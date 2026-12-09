@@ -67,15 +67,28 @@ interface EncabezadoCorridaProps {
 /** Preferencia del navegador: la franja (o columna) de la corrida plegada. */
 const CLAVE_FRANJA_PLEGADA = 'paqtracker.franjaCorridaPlegada';
 
-const leerPlegada = (porDefecto: boolean) => {
+/** Preferencia del navegador: el detalle de la corrida abierto en la columna. */
+const CLAVE_DETALLE_ABIERTO = 'paqtracker.detalleCorridaAbierto';
+/** Alto de ventana (px) desde el que la columna tiene lugar para el detalle abierto sin desplazarse. */
+const ALTO_DETALLE_ABIERTO_PX = 760;
+
+const leerBooleano = (clave: string, porDefecto: boolean) => {
   try {
-    const guardada = localStorage.getItem(CLAVE_FRANJA_PLEGADA);
+    const guardada = localStorage.getItem(clave);
     if (guardada !== null) return guardada === '1';
   } catch {
     // Sin almacenamiento: vale la disposición por defecto.
   }
   return porDefecto;
 };
+
+/** Bloque de la columna: título en versalitas y una línea suave arriba que lo separa del anterior. */
+const BloqueColumna: React.FC<{ titulo: string; children: React.ReactNode }> = ({ titulo, children }) => (
+  <section aria-label={titulo} className="flex flex-col gap-1.5 border-t border-sobre-color/20 py-3">
+    <span className="text-overline uppercase text-sobre-color/90">{titulo}</span>
+    {children}
+  </section>
+);
 
 /** Texto de un botón: siempre visible, oculto (solo ícono, con nombre accesible) o oculto en pantallas angostas. */
 type TextoBoton = 'visible' | 'oculto' | 'adaptable';
@@ -114,9 +127,12 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
   const [deteniendo, setDeteniendo] = useState(false);
   const [cambiandoVelocidad, setCambiandoVelocidad] = useState(false);
   const [alternandoPausa, setAlternandoPausa] = useState(false);
-  const [detalleAbierto, setDetalleAbierto] = useState(false);
+  // En la columna sobra alto: el detalle arranca abierto si cabe, y se recuerda si la persona lo pliega.
+  const [detalleAbierto, setDetalleAbierto] = useState(
+    () => columna && leerBooleano(CLAVE_DETALLE_ABIERTO, typeof window !== 'undefined' && window.innerHeight >= ALTO_DETALLE_ABIERTO_PX),
+  );
   // Se puede plegar para dar más espacio al mapa; se recuerda por navegador.
-  const [plegada, setPlegada] = useState(() => leerPlegada(columna && plegadaPorDefecto));
+  const [plegada, setPlegada] = useState(() => leerBooleano(CLAVE_FRANJA_PLEGADA, columna && plegadaPorDefecto));
   const alternarPlegada = (valor: boolean) => {
     setPlegada(valor);
     guardarPreferencia(CLAVE_FRANJA_PLEGADA, valor);
@@ -198,7 +214,7 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
 
   const puntoEstado = <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full bg-sobre-color', estado === 'EJECUCION' && 'motion-safe:animate-pulse')} />;
 
-  const botonPausa = activa && onAlternarPausa && (
+  const botonPausa = (conTexto = false) => activa && onAlternarPausa && (
     <Boton
       variante="secundario"
       tamano="sm"
@@ -212,7 +228,9 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
         setAlternandoPausa(false);
       }}
       className={BOTON_FRANJA}
-    />
+    >
+      {conTexto ? (pausada ? 'Reanudar' : 'Pausar') : undefined}
+    </Boton>
   );
 
   // Avance de la corrida: la pista lleva los días, las marcas de incidencias y del planificador, y el cursor.
@@ -426,7 +444,7 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
                 {titulo}: {estadoCorrida.texto}
               </span>
             </span>
-            {botonPausa}
+            {botonPausa()}
             {!sinHorizonteFijo && (
               <>
                 {/* Avance vertical: se llena de arriba hacia abajo, como el tiempo en la columna. */}
@@ -444,9 +462,9 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
             data-franja="modo"
             data-disposicion="columna"
             aria-label="Controles de la simulación"
-            className={cn('flex w-60 flex-col gap-3 overflow-y-auto rounded-card p-3 text-body-sm text-sobre-color shadow-xs', fondo)}
+            className={cn('flex w-60 flex-col overflow-y-auto rounded-card p-3 text-body-sm text-sobre-color shadow-xs', fondo)}
           >
-            <div className="flex items-center gap-2">
+            <div className="mb-3 flex items-center gap-2">
               {botonVolver('visible')}
               <button
                 type="button"
@@ -459,7 +477,7 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
               </button>
             </div>
 
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1 pb-3">
               <h1 className="text-title-sm font-semibold">{titulo}</h1>
               <span className="flex items-center gap-1.5">
                 {puntoEstado}
@@ -468,49 +486,70 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
               {!activa && <span className="text-sobre-color/90">{detalleEstado}</span>}
             </div>
 
-            <section aria-label="Avance" className="flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                {botonPausa}
-                {sinHorizonteFijo ? (
-                  <span className="font-semibold tabular-nums">{textoSinHorizonte}</span>
-                ) : (
-                  <span className="text-kpi font-semibold tabular-nums">
-                    {porcentaje} %<span className="sr-only"> completado</span>
+            {/* Bloques con título y separados por una línea: avance, velocidad, tiempo y detalle. */}
+            <BloqueColumna titulo="Avance">
+              {sinHorizonteFijo ? (
+                <>
+                  <div className="flex items-center gap-2">
+                    {botonPausa(true)}
+                    <span className="text-kpi font-semibold tabular-nums">Día {dia}</span>
+                  </div>
+                  <span className="text-sobre-color/90">
+                    {colapso ? 'Colapsó en este día simulado' : estado === 'DETENIDA' ? 'Detenida en este día simulado' : 'Sin horizonte fijo · corre hasta el colapso'}
                   </span>
-                )}
-              </div>
-              {pista('w-full')}
-            </section>
+                  {/* No es un avance: una franja recorre la pista mientras corre (quieta con movimiento reducido). */}
+                  {!colapso && !terminada && (
+                    <div role="status" aria-label="Avance de la corrida: sin horizonte fijo, corre hasta el colapso" className="relative mt-1 h-1 overflow-hidden rounded-full bg-sobre-color/35">
+                      <div className={cn('absolute inset-y-0 left-0 w-1/3 rounded-full bg-sobre-color/85', !pausada && 'motion-safe:animate-deslizar')} />
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2">
+                    {botonPausa(true)}
+                    <span className="ml-auto text-kpi font-semibold tabular-nums">
+                      {porcentaje} %<span className="sr-only"> completado</span>
+                    </span>
+                  </div>
+                  {pista('w-full')}
+                </>
+              )}
+            </BloqueColumna>
 
             {conVelocidad && (
-              <section aria-label="Velocidad" className="flex flex-col gap-1.5">
-                <span className="text-overline uppercase text-sobre-color/90">Velocidad</span>
+              <BloqueColumna titulo="Velocidad">
                 {velocidad('grid w-full grid-cols-2 [&>button]:w-full', false)}
-                {ritmo && <span className="text-sobre-color/90">{ritmo} · vale para todos</span>}
-              </section>
+                {ritmo && <span className="text-sobre-color/90">{ritmo} · aplica a todos los que la ven</span>}
+              </BloqueColumna>
             )}
 
             {/* Los tiempos (C12–C16) dentro de la columna: el mapa queda despejado. */}
-            <div className="text-neutral-900">{relojes(false, 'w-full shadow-none')}</div>
+            <BloqueColumna titulo="Tiempo">
+              <div className="text-neutral-900">{relojes(false, 'w-full shadow-none')}</div>
+            </BloqueColumna>
 
-            <div>
+            <div className="border-t border-sobre-color/20 py-3">
               <button
                 type="button"
                 aria-expanded={detalleAbierto}
                 aria-label={duracionFueraDeVentana ? `Detalle de la corrida: la duración estimada se sale de ${ventana}` : 'Detalle de la corrida'}
-                onClick={() => setDetalleAbierto((abierto) => !abierto)}
-                className={cn('flex w-full items-center gap-1.5 rounded-control py-1 text-left font-medium hover:underline', BOTON_FRANJA)}
+                onClick={() => {
+                  setDetalleAbierto(!detalleAbierto);
+                  guardarPreferencia(CLAVE_DETALLE_ABIERTO, !detalleAbierto);
+                }}
+                className={cn('flex w-full items-center gap-1.5 rounded-control py-1 text-left text-overline uppercase hover:underline', BOTON_FRANJA)}
               >
                 {duracionFueraDeVentana ? <TriangleAlert className="size-3.5" aria-hidden="true" /> : <Info className="size-3.5" aria-hidden="true" />}
                 Detalle de la corrida
                 {detalleAbierto ? <ChevronUp className="ml-auto size-3.5" aria-hidden="true" /> : <ChevronDown className="ml-auto size-3.5" aria-hidden="true" />}
               </button>
               {detalleAbierto && (
-                <div className="mt-1 flex flex-col gap-1.5 rounded-card bg-superficie p-3 text-body-sm text-neutral-900 [&_p]:flex-wrap">{filasDetalle}</div>
+                <div className="mt-1.5 flex flex-col gap-1.5 rounded-card bg-superficie p-3 text-body-sm text-neutral-900 [&_p]:flex-wrap">{filasDetalle}</div>
               )}
             </div>
 
-            <div className="mt-auto flex flex-col gap-2">
+            <div className="mt-auto flex flex-col gap-2 border-t border-sobre-color/20 pt-3">
               {errorAccion('')}
               {accionFinal('visible', 'w-full')}
             </div>
@@ -553,7 +592,7 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
         {!activa && <span className="max-xl:hidden">· {detalleEstado}</span>}
       </span>
 
-      {botonPausa}
+      {botonPausa()}
 
       {pista('min-w-24 flex-1 basis-40')}
       {sinHorizonteFijo ? (

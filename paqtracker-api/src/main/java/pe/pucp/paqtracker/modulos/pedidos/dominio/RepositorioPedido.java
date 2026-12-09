@@ -94,7 +94,7 @@ public interface RepositorioPedido {
     /**
      * @param lote        lote de una corrida
      * @param ejecucionId ejecucion que lo usa
-     * @return pedidos vinculados; 0 si el lote no existe o ya tenia ejecucion
+     * @return 1 si el lote quedo vinculado; 0 si no existe o ya tenia ejecucion
      */
     int vincularLote(String lote, String ejecucionId);
 

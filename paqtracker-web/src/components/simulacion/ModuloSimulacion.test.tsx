@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RANGOS_POR_DEFECTO, fijarRangos, obtenerRangos } from '../../config/rangosSemaforo';
 import { ErrorDeApi, clienteApi } from '../../services/clienteApi';
 import * as clienteStomp from '../../services/clienteStomp';
 import type { EjecucionApi, RangosSemaforoApi } from '../../types/api';
+import { descargarInformePdf } from '../../lib/informePdf';
 import { ModuloSimulacion } from './ModuloSimulacion';
+
+// El PDF se arma con jsPDF (pesado y sin lienzo en jsdom): aquí basta con ver qué datos recibe.
+vi.mock('../../lib/informePdf', () => ({ descargarInformePdf: vi.fn(async () => {}) }));
 
 // La corrida abierta se refleja en ?ejecucion=<id>: con ese parámetro en la URL (enlace compartido o
 // recarga), se busca por id y se abre directamente, sin pasar por la lista; con ?nueva=1 se abre el formulario
@@ -167,6 +171,35 @@ describe('ModuloSimulacion · corridas guardadas', () => {
     expect(clienteApi.estado).not.toHaveBeenCalled();
     expect(clienteStomp.suscribir).not.toHaveBeenCalled();
   });
+
+  it('se lee como tablero: estado, periodo, cifras, el colapso antes que todo y su PDF', async () => {
+    window.history.replaceState(null, '', '/?tab=simulacion&ejecucion=colapso-viejo');
+    vi.spyOn(clienteApi, 'consultarEjecucion').mockResolvedValue(historica);
+    vi.spyOn(clienteApi, 'planEstable').mockRejectedValue(new ErrorDeApi(404, 'No existe'));
+    render(<ModuloSimulacion />);
+    await screen.findByText('Corrida guardada: se conserva su resultado, no el mapa.');
+
+    expect(screen.getByText('Colapsada')).toBeTruthy();
+    expect(screen.getByText('Duró 40 min')).toBeTruthy();
+    expect(screen.getByText(/^3 mar 2026 → 5 mar 2026$/)).toBeTruthy();
+    const region = screen.getByRole('region', { name: 'Cifras de la corrida' });
+    const cifras = within(region);
+    expect(cifras.getByText('99,9 %')).toBeTruthy();
+    expect(cifras.getByText('1 520')).toBeTruthy();
+    expect(cifras.getByText('4 800 paquetes')).toBeTruthy();
+    // El colapso va antes que las cifras: es lo primero que hay que saber.
+    expect(screen.getByText('Colapso logístico').compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Sin algoritmo ni semilla.
+    expect(screen.queryByText('Semilla')).toBeNull();
+    expect(screen.queryByText('Algoritmo')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar informe (PDF)' }));
+    await waitFor(() => expect(descargarInformePdf).toHaveBeenCalledTimes(1));
+    const datos = vi.mocked(descargarInformePdf).mock.calls[0][0];
+    expect(datos.plan).toBeNull();
+    expect(datos.estado).toBe('Colapsada');
+    expect(datos.kpis.map((k) => k.etiqueta)).toEqual(['Cumplimiento en plazo', 'Entregas', 'Distancia recorrida', 'Tiempo de cómputo']);
+  });
 });
 
 describe('ModuloSimulacion · lista y formulario', () => {
@@ -251,6 +284,9 @@ describe('ModuloSimulacion · rangos del semáforo de cada simulación', () => {
     expect(await screen.findByText('Semáforos de la corrida')).toBeTruthy();
     expect(obtenerRangos()).toEqual(propios);
     expect(screen.getByText('Tiempo restante')).toBeTruthy();
+    // Cada semáforo es una barra de color con su texto completo debajo (la barra sola no basta).
+    expect(document.querySelectorAll('[data-barra-rangos]')).toHaveLength(3);
+    expect(screen.getByText(/^vacío ≤ .* · rojo < .* · ámbar < .*%$/)).toBeTruthy();
   });
 
   it('al salir de la simulación vuelven los rangos globales', async () => {

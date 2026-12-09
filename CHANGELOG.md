@@ -4,6 +4,24 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Crear la corrida en segundos, «50 km» en el mapa, columna por bloques y corrida guardada en tablero con PDF
+
+- **API · crear una simulación con todos los archivos ya no da 504.** Vincular el lote de pedidos a la corrida era un
+  `UPDATE` de todo el lote (~500 000 filas con 2026–2030) en una sola transacción, que pasaba los 120 s del proxy; el
+  reintento "funcionaba" porque la primera petición terminaba igual y dejaba una simulación fantasma (contaba para el
+  máximo de 3). Ahora el vínculo es una fila en `lote_pedidos_ejecucion` (migración V13, que copia los vínculos
+  existentes); `tieneEjecucion`, el reemplazo de un mes y el borrado de lotes sin usar leen esa tabla.
+- **Web · servidor lento:** un 502/503/504 del proxy dice «El servidor tardó demasiado en responder» en vez de «Error
+  504»; al crear una simulación, avisa que pudo crearse igual y ofrece «Ver simulaciones» antes de reintentar.
+- **Mapa:** el «50 km» del eje y (el que lleva la unidad) ya no desaparece arriba a la izquierda: se dibuja dentro del
+  borde de la ciudad, a la derecha del buscador.
+- **Columna de la corrida:** bloques con título (Avance, Velocidad, Tiempo, Detalle) separados por líneas; la pausa
+  dice «Pausar» / «Reanudar»; el detalle arranca abierto si hay alto; «Hasta el colapso» muestra «Día N» y una franja
+  indeterminada en vez de una barra que parecía un avance.
+- **Corrida guardada:** tablero con insignia de estado, periodo y duración, el colapso arriba, cuatro cifras grandes,
+  rutas por tipo en barras y los semáforos como barras de color con su texto (ya no se parte el «50 %»).
+  **«Exportar informe (PDF)»** también aquí, con el mismo formato que el informe en vivo.
+
 ### «Tiempo restante» en vez de «holgura», tooltips más limpios y el mapa se corre al abrir un panel (web)
 
 - **Glosario:** «holgura» deja de verse en toda la app. El semáforo del pedido es el **tiempo restante**, con los

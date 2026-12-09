@@ -271,6 +271,18 @@ describe('GridMap · encuadre acotado', () => {
     expect(izquierda()).toBeCloseTo(antes, 3);
     vi.unstubAllGlobals();
   });
+  it('con los controles al margen, el "50 km" de arriba se dibuja junto al borde, a la derecha del buscador', () => {
+    const { container } = renderConDatos(<GridMap {...base} acotada controlesAlMargen indicadoresEnMapa={false} />);
+    const rotulo = container.querySelector('[data-coordenada-y="50"]');
+    expect(rotulo?.textContent).toBe('50 km');
+    // Controles compactos en 1200 × 800: el buscador es una lupa de 56 px.
+    expect(Number(rotulo!.getAttribute('x'))).toBeGreaterThanOrEqual(60);
+    expect(rotulo!.getAttribute('text-anchor')).toBe('start');
+  });
+  it('con los indicadores en la franja de arriba, el rótulo que cae en ella no se dibuja', () => {
+    const { container } = renderConDatos(<GridMap {...base} acotada />);
+    expect(container.querySelector('[data-coordenada-y="50"]')).toBeNull();
+  });
   it('en celular los paneles quedan encima del mapa y la ciudad no se mueve', () => {
     const { container } = renderConDatos(<GridMap {...base} acotada controlesAlMargen reservaControles />);
     const izquierda = () => Number(container.querySelector('rect[data-territorio]')!.getAttribute('x'));

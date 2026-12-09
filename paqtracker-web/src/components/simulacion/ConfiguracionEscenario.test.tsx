@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RANGOS_POR_DEFECTO, fijarRangos } from '../../config/rangosSemaforo';
-import { clienteApi } from '../../services/clienteApi';
+import { ErrorDeApi, clienteApi } from '../../services/clienteApi';
 import type { EjecucionApi, RangosSemaforoApi } from '../../types/api';
 import { ConfiguracionEscenario } from './ConfiguracionEscenario';
 
@@ -44,6 +44,21 @@ const campo = (nombre: RegExp) => screen.getByLabelText(nombre) as HTMLInputElem
 const personalizar = () => fireEvent.click(screen.getByRole('button', { name: 'Personalizar rangos' }));
 const conFecha = () => fireEvent.change(screen.getByLabelText(/Fecha de inicio/), { target: { value: '2026-03-03' } });
 const enviado = () => vi.mocked(clienteApi.crearEjecucion).mock.calls[0][0];
+
+describe('Nueva simulación · servidor lento', () => {
+  it('un 504 al crearla avisa que pudo crearse igual y ofrece ir a la lista antes de reintentar', async () => {
+    vi.mocked(clienteApi.crearEjecucion).mockRejectedValue(new ErrorDeApi(504, 'El servidor tardó demasiado en responder.'));
+    const onVolver = vi.fn();
+    render(<ConfiguracionEscenario onAbrir={() => {}} onVolver={onVolver} />);
+    conFecha();
+    fireEvent.click(botonEjecutar());
+
+    const alerta = await screen.findByRole('alert');
+    expect(alerta.textContent).toMatch(/Puede que la simulación sí se haya creado/);
+    fireEvent.click(within(alerta).getByRole('button', { name: 'Ver simulaciones' }));
+    expect(onVolver).toHaveBeenCalled();
+  });
+});
 
 describe('Nueva simulación · semáforos', () => {
   it('por defecto muestra los rangos globales y no envía rangos propios', async () => {

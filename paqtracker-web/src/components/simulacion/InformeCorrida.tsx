@@ -3,23 +3,13 @@ import { FileDown, RefreshCw } from 'lucide-react';
 import { ReportePlanificacion } from '../reporte/ReportePlanificacion';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { descargarInformePdf } from '../../lib/informePdf';
-import { clienteApi, ErrorDeApi } from '../../services/clienteApi';
 import type { DatosOperacion } from '../../types/operacion';
-import type { EjecucionApi, PlanEstableApi } from '../../types/api';
+import type { EjecucionApi } from '../../types/api';
 import type { EstadoCorrida } from '../../types/simulacion';
 import { Aviso, Boton, EncabezadoPagina, FilaDato, Insignia, Pestanas, Tarjeta, type Tono } from '../ui';
 import { ESTADO_CORRIDA } from './estadoCorrida';
+import { planParaPdf } from './planParaPdf';
 import { construirSeccionesInforme, textoEscenario, type FilaInforme } from './seccionesInforme';
-
-/** Pide el plan estable para el PDF; un 404 es "todavía no planificó", no un error. */
-async function planParaPdf(id: string): Promise<{ plan: PlanEstableApi | null; errorPlan?: string }> {
-  try {
-    return { plan: await clienteApi.planEstable(id) };
-  } catch (e) {
-    if (e instanceof ErrorDeApi && e.estado === 404) return { plan: null };
-    return { plan: null, errorPlan: 'No se pudo obtener la última planificación estable al generar el informe.' };
-  }
-}
 
 /** Mismas filas que las tres tarjetas del informe, para que el PDF audite exactamente lo que se ve en pantalla. */
 async function exportarPdf(ejecucion: EjecucionApi, estado: EstadoCorrida, datos: DatosOperacion) {

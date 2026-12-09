@@ -51,6 +51,10 @@ function conSesion(opciones: RequestInit): { opciones: RequestInit; conToken: bo
   return { opciones: { ...opciones, headers: cabeceras }, conToken: true };
 }
 
+/** 502, 503 o 504: el proxy no obtuvo respuesta de la API a tiempo (la solicitud pudo completarse igual). */
+export const esErrorDePasarela = (estado: number) => estado === 502 || estado === 503 || estado === 504;
+const MENSAJE_PASARELA = 'El servidor tardó demasiado en responder.';
+
 /** Hace la solicitud con la sesión; un 401 a una solicitud con token significa que la sesión ya no vale. */
 async function pedir(ruta: string, opciones: RequestInit): Promise<Response> {
   const { opciones: conToken, conToken: llevaToken } = conSesion(opciones);
@@ -63,7 +67,9 @@ async function pedir(ruta: string, opciones: RequestInit): Promise<Response> {
   if (respuesta.status === 401 && llevaToken) terminarSesion('vencida');
   if (!respuesta.ok) {
     const cuerpo = (await respuesta.json().catch(() => null)) as ErrorApi | null;
-    throw new ErrorDeApi(respuesta.status, cuerpo?.mensaje ?? `Error ${respuesta.status}`, cuerpo?.detalles ?? []);
+    // 502/503/504 los responde el proxy, no la API: su cuerpo es HTML y "Error 504" no le dice nada a nadie.
+    const mensaje = cuerpo?.mensaje ?? (esErrorDePasarela(respuesta.status) ? MENSAJE_PASARELA : `Error ${respuesta.status}`);
+    throw new ErrorDeApi(respuesta.status, mensaje, cuerpo?.detalles ?? []);
   }
   return respuesta;
 }

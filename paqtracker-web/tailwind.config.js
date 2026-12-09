@@ -180,6 +180,11 @@ export default {
           from: { opacity: '0', transform: 'translateY(8px)' },
           to: { opacity: '1', transform: 'translateY(0)' },
         },
+        // Avance sin horizonte fijo ("hasta el colapso"): una franja que recorre la pista sin decir cuánto falta.
+        deslizar: {
+          from: { transform: 'translateX(-100%)' },
+          to: { transform: 'translateX(300%)' },
+        },
         // Salida del snackbar: baja y se desvanece antes de quitarse.
         bajar: {
           from: { opacity: '1', transform: 'translateY(0)' },
@@ -190,6 +195,7 @@ export default {
         'entrar-derecha': 'entrar-derecha 200ms ease-out',
         subir: 'subir 180ms ease-out',
         bajar: 'bajar 150ms ease-in forwards',
+        deslizar: 'deslizar 1.8s ease-in-out infinite',
       },
       colors: colores,
     },
