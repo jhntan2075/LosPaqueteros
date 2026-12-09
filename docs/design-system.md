@@ -176,9 +176,14 @@ con anillos, panel y botón de ocultar. Un cambio en ese componente vale para la
 
 - **Barra de modo** (`EncabezadoCorrida`; azul, roja en el colapso). Desde 640 px es una **columna a la izquierda del
   mapa**, a todo el alto (240 px, margen de 12 px, `rounded-card`, `shadow-xs`): el mapa gana el alto que ocupaba la
-  franja de arriba. De arriba abajo: «‹ Simulaciones» y el botón de plegar, título y estado, pausar y el % grande con
-  la pista de días, la velocidad en una grilla 2 × 2 con su ritmo debajo («3 h por minuto · vale para todos»), los
-  tiempos (abajo), el detalle desplegable y, al pie, «Detener» o «Ver informe» a todo el ancho. Plegada es un riel de
+  franja de arriba. De arriba abajo: «‹ Simulaciones» y el botón de plegar, título y estado, y luego **bloques con
+  título en versalitas separados por una línea suave** (`BloqueColumna`): *Avance* (pausa con texto, «Pausar» /
+  «Reanudar», y el % grande con la pista de días), *Velocidad* (grilla 2 × 2 con su ritmo: «3 h por minuto · aplica a
+  todos los que la ven»), *Tiempo* (los relojes) y *Detalle de la corrida* (abierto por defecto si la ventana mide
+  760 px o más; se recuerda si se pliega); al pie, tras otra línea, «Detener» o «Ver informe» a todo el ancho. En
+  «Hasta el colapso» no hay % ni barra de avance: el bloque dice «Día N» en grande, «Sin horizonte fijo · corre hasta
+  el colapso» y una franja que recorre la pista mientras corre (`animate-deslizar`, quieta con movimiento reducido o
+  en pausa), para no sugerir un avance que no existe. Plegada es un riel de
   56 px (desplegar, volver, estado, pausa, avance vertical con %, detener) y los tiempos vuelven a flotar sobre el
   mapa; se recuerda, y en tableta (640–1023 px) arranca plegada. En celular sigue siendo la franja de arriba:
   conserva el relleno de color porque es la señal de que no es la operación real. Una línea de 40 px; plegada es una tarjeta de 32 px con título, estado y %. Contenido: enlace de regreso "‹ Simulaciones" (es
@@ -208,6 +213,20 @@ con anillos, panel y botón de ocultar. Un cambio en ese componente vale para la
   el navegador (jsPDF + autotable, cargados al exportar) un A4 con banda de encabezado, tarjetas KPI, las tres
   secciones, la última planificación estable (rutas y paradas, con las tardías en rojo) y pie paginado.
 - En pantallas bajas el mapa conserva un alto mínimo y la pantalla se desplaza.
+- **Corrida guardada** (`ResultadoHistorico`, una corrida que ya no está en memoria): se lee como tablero. Encabezado
+  con la insignia de estado (Finalizada verde, Colapsada roja con contorno, Interrumpida ámbar), «Exportar informe
+  (PDF)» y «Nueva corrida»; debajo, escenario, periodo simulado («17 nov 2026 → 22 nov 2026») y «Duró 2 min». Si
+  colapsó, el aviso crítico del colapso va antes que todo. Luego cuatro cifras (`Indicador`): cumplimiento en plazo,
+  entregas (con paquetes), distancia (con el pico de unidades) y tiempo de cómputo (promedio y máximo); y en dos
+  columnas: Entregas y costo, Planificador y flota (con las **rutas por tipo como barras**), Semáforos y Parámetros.
+  Sin semilla ni algoritmo. Las filas salen de `seccionesResultadoGuardado.ts`, que comparten la pantalla y el PDF
+  (sin plan: la base no guarda los planes, y el PDF lo dice).
+- **`BarraRangos`** (`components/semaforo`): un semáforo como barra de 0 a 100 % con un tramo por nivel en sus
+  colores (nombres del glosario en el `title`) y, debajo, el texto completo de los rangos; la barra es decorativa.
+
+**Mapa · coordenadas del marco.** El rótulo de arriba del eje y («50 km», el único con la unidad) cae en la franja de
+los controles: con los controles al margen y solo el buscador arriba a la izquierda, se dibuja dentro del borde de la
+ciudad, a la derecha del buscador (56 px compacto, 220 px completo); con indicadores en la franja no se dibuja.
 
 ## Navegación (riel lateral)
 

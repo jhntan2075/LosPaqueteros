@@ -1,4 +1,6 @@
 import type { RangosSemaforoApi } from '../../types/api';
+import type { Tono } from '../ui';
+import { NOMBRE_CARGA, NOMBRE_HOLGURA, NOMBRE_STOCK } from '../../config/glosario';
 
 // Los rangos de una simulación escritos para el informe y el resultado guardado.
 
@@ -21,4 +23,57 @@ export function filasRangos(rangos: RangosSemaforoApi, conHolgura = true): [stri
     ],
   ];
   return conHolgura ? [['Semáforo de tiempo restante', textoHolgura(rangos.holgura.rojo, rangos.holgura.ambar)], ...filas] : filas;
+}
+
+/** Tramo de una barra de rangos: fracción de 0 a 1 donde empieza y termina, y su color. */
+export interface TramoRango {
+  desde: number;
+  hasta: number;
+  tono: Tono;
+  nombre: string;
+}
+
+export interface BarraDeRangos {
+  etiqueta: string;
+  /** El mismo texto del informe: la barra no es la única señal. */
+  texto: string;
+  tramos: TramoRango[];
+}
+
+/** Los tres semáforos de una simulación como barras de 0 a 100 %, para el resultado guardado. */
+export function barrasRangos(rangos: RangosSemaforoApi): BarraDeRangos[] {
+  const { holgura, ocupacionUnidad: unidad, inventario, ocupacionAlmacen } = rangos;
+  const [, carga, stock] = filasRangos(rangos);
+  const tramos = (lista: TramoRango[]) => lista.filter((t) => t.hasta > t.desde);
+  return [
+    {
+      etiqueta: 'Tiempo restante',
+      texto: textoHolgura(holgura.rojo, holgura.ambar),
+      tramos: tramos([
+        { desde: 0, hasta: holgura.rojo, tono: 'critical', nombre: NOMBRE_HOLGURA.ROJO },
+        { desde: holgura.rojo, hasta: holgura.ambar, tono: 'warn', nombre: NOMBRE_HOLGURA.AMBAR },
+        { desde: holgura.ambar, hasta: 1, tono: 'ok', nombre: NOMBRE_HOLGURA.VERDE },
+      ]),
+    },
+    {
+      etiqueta: 'Carga (unidades)',
+      texto: carga[1],
+      tramos: tramos([
+        { desde: 0, hasta: unidad.vacio, tono: 'neutral', nombre: NOMBRE_CARGA.VACIO },
+        { desde: unidad.vacio, hasta: unidad.ambar, tono: 'ok', nombre: NOMBRE_CARGA.VERDE },
+        { desde: unidad.ambar, hasta: unidad.rojo, tono: 'warn', nombre: NOMBRE_CARGA.AMBAR },
+        { desde: unidad.rojo, hasta: 1, tono: 'critical', nombre: NOMBRE_CARGA.ROJO },
+      ]),
+    },
+    {
+      etiqueta: 'Stock (almacenes)',
+      texto: stock[1],
+      tramos: tramos([
+        { desde: 0, hasta: ocupacionAlmacen.vacio, tono: 'neutral', nombre: NOMBRE_STOCK.VACIO },
+        { desde: ocupacionAlmacen.vacio, hasta: inventario.rojo, tono: 'critical', nombre: NOMBRE_STOCK.ROJO },
+        { desde: inventario.rojo, hasta: inventario.ambar, tono: 'warn', nombre: NOMBRE_STOCK.AMBAR },
+        { desde: inventario.ambar, hasta: 1, tono: 'ok', nombre: NOMBRE_STOCK.VERDE },
+      ]),
+    },
+  ];
 }

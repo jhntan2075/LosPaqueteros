@@ -221,6 +221,8 @@ const lienzoDe = (
   }
   return { ancho, alto, ...base, ...franjas, margenDerecho: anchoPanelDerecho > 0 ? anchoPanelDerecho + 24 : base.margen };
 };
+/** Ancho medio estimado (px) de una letra de las coordenadas del marco (11 px). */
+const ANCHO_LETRA_COORDENADA_PX = 6.5;
 /** Ancho medio estimado (px) de una letra de un rótulo del mapa; conservador para letra de 11 a 13 px. */
 const ANCHO_LETRA_ROTULO_PX = 7;
 /** Franja superior ocupada por los controles flotantes: los rótulos del eje x se dibujan debajo. */
@@ -1019,6 +1021,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           nodoActivo={nodoActivo}
           mostrarReticula={cursorEnMapa}
           accesoTeclado={accesoTeclado}
+          zonaControlesSuperior={alMargen && !indicadoresEnMapa ? (compactos ? CARRIL_CONTROLES_PX : MARGEN_CONTROLES_AMPLIOS_PX) : null}
         />
       )}
 
@@ -1067,6 +1070,11 @@ interface CapasMapaProps {
   mostrarReticula: boolean;
   /** Atributos de teclado de un objeto ([data-objeto]); vacíos fuera del modo de objetos. */
   accesoTeclado: AccesoTeclado;
+  /**
+   * Ancho (px) de los controles de arriba a la izquierda cuando son lo único en la franja superior (controles al
+   * margen): a su derecha un rótulo de la franja se puede dibujar. null: la franja entera está ocupada.
+   */
+  zonaControlesSuperior?: number | null;
 }
 
 /** Unidad (código) que la selección señala, si señala alguna. */
@@ -1400,6 +1408,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   nodoActivo,
   mostrarReticula,
   accesoTeclado,
+  zonaControlesSuperior = null,
 }) => {
   useTemaOscuro(); // los íconos de unidad se dibujan según el tema
   // Reloj simulado de la ejecución: mide cuánto le falta a cada avería.
@@ -1730,13 +1739,24 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           })}
           {Array.from({ length: totalRotulosY }, (_, i) => {
             const y = origen.y + i * 10 * vista.escala + 4;
-            // Arriba quedan el buscador y los indicadores: ahí no se rotula.
-            if (y < FRANJA_CONTROLES_PX + 4 || y > lienzo.alto - 24) return null;
-            const fuera = territorio.x - 7 >= 20;
+            if (y > lienzo.alto - 24) return null;
             const valor = filaEnPantalla(i * 10);
+            const texto = i === 0 ? `${valor} km` : String(valor);
+            let fuera = territorio.x - 7 >= 20;
+            let x = fuera ? territorio.x - 7 : 6;
+            // Arriba quedan el buscador y, si los hay, los indicadores. Con solo el buscador a la izquierda, el
+            // rótulo (el de arriba es "50 km", el único con la unidad) se corre al lado de adentro del borde.
+            if (y < FRANJA_CONTROLES_PX + 4) {
+              if (zonaControlesSuperior === null) return null;
+              const izquierdaTexto = fuera ? x - texto.length * ANCHO_LETRA_COORDENADA_PX : x;
+              if (izquierdaTexto < zonaControlesSuperior + 4) {
+                fuera = false;
+                x = Math.max(territorio.x + 6, zonaControlesSuperior + 4);
+              }
+            }
             return (
-              <text key={`cy${i}`} data-coordenada-y={valor} x={fuera ? territorio.x - 7 : 6} y={y} fill="#64748B" textAnchor={fuera ? 'end' : 'start'} {...halo}>
-                {i === 0 ? `${valor} km` : valor}
+              <text key={`cy${i}`} data-coordenada-y={valor} x={x} y={y} fill="#64748B" textAnchor={fuera ? 'end' : 'start'} {...halo}>
+                {texto}
               </text>
             );
           })}

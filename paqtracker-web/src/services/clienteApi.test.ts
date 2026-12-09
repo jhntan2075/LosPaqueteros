@@ -48,9 +48,15 @@ describe('clienteApi', () => {
   });
 
   it('si el cuerpo del error no es JSON usa un mensaje genérico', async () => {
-    simularFetch(async () => new Response('<html>', { status: 502 }));
+    simularFetch(async () => new Response('<html>', { status: 500 }));
     const error = await clienteApi.estado('ej-1').catch((e: unknown) => e);
-    expect(error).toMatchObject({ estado: 502, message: 'Error 502', detalles: [] });
+    expect(error).toMatchObject({ estado: 500, message: 'Error 500', detalles: [] });
+  });
+
+  it('un 502/503/504 del proxy (cuerpo HTML) dice que el servidor tardó, no "Error 504"', async () => {
+    simularFetch(async () => new Response('<html>', { status: 504 }));
+    const error = await clienteApi.estado('ej-1').catch((e: unknown) => e);
+    expect(error).toMatchObject({ estado: 504, message: 'El servidor tardó demasiado en responder.' });
   });
 
   it('un fallo de red se traduce a ErrorDeApi con estado 0', async () => {

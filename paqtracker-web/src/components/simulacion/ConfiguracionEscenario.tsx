@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Info, Minus, Play } from 'lucide-react';
 import { UNIDADES } from '../../config/dominio';
 import { VELOCIDAD_POR_DEFECTO, VELOCIDADES, minutosReales } from '../../config/velocidad';
 import { crearEIniciarSimulacion, mensajeDeError } from '../../hooks/useEjecuciones';
+import { ErrorDeApi, esErrorDePasarela } from '../../services/clienteApi';
 import { cn } from '../../lib/clases';
 import { formatearFechaLarga, formatearMiles } from '../../lib/formato';
 import { useColaArchivos, type ColaArchivos } from '../../hooks/useColaArchivos';
@@ -120,6 +121,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
   const alCambiarSemaforos = useCallback((estado: EstadoSemaforos) => setSemaforos(estado), []);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorPasarela, setErrorPasarela] = useState(false);
 
   const inicio = fecha && hora ? new Date(`${fecha}T${hora}`) : null;
   const inicioValido = inicio !== null && !Number.isNaN(inicio.getTime());
@@ -162,7 +164,14 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
       });
       onAbrir(ejecucion);
     } catch (e) {
-      setError(mensajeDeError(e, 'No se pudo crear la simulación'));
+      // Con un 504 la API pudo terminar de crearla después: se avisa antes de que un reintento cree otra.
+      const pasarela = e instanceof ErrorDeApi && esErrorDePasarela(e.estado);
+      setErrorPasarela(pasarela);
+      setError(
+        pasarela
+          ? 'El servidor tardó demasiado en responder. Puede que la simulación sí se haya creado: revisa la lista antes de volver a intentarlo.'
+          : mensajeDeError(e, 'No se pudo crear la simulación'),
+      );
       setEnviando(false);
     }
   };
@@ -377,6 +386,11 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
                 {error && (
                   <Aviso tono="critical" role="alert">
                     {error}
+                    {errorPasarela && onVolver && (
+                      <Boton variante="secundario" tamano="sm" onClick={onVolver} className="mt-2">
+                        Ver simulaciones
+                      </Boton>
+                    )}
                   </Aviso>
                 )}
                 {subiendo && (

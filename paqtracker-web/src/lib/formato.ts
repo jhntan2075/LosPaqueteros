@@ -97,6 +97,9 @@ export const formatearFechaLarga = (fecha: Date, conSegundos = true) =>
   `${fecha.getDate()} ${MESES_CORTOS[fecha.getMonth()]} ${fecha.getFullYear()} · ${formatearHora(fecha)}` +
   (conSegundos ? `:${dosDigitos(fecha.getSeconds())}` : '');
 
+/** "28 ago 2026". */
+export const formatearFechaCorta = (fecha: Date) => `${fecha.getDate()} ${MESES_CORTOS[fecha.getMonth()]} ${fecha.getFullYear()}`;
+
 /** "03/09/2026 · 00:00" (con segundos: "03/09/2026 · 00:00:00"). */
 export const formatearFechaNumerica = (fecha: Date, conSegundos = false) =>
   `${dosDigitos(fecha.getDate())}/${dosDigitos(fecha.getMonth() + 1)}/${fecha.getFullYear()} · ${formatearHora(fecha)}` +

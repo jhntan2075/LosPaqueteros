@@ -37,10 +37,16 @@ public class RepositorioPedidoJpa implements RepositorioPedido {
             + "cliente, destino_x, destino_y, cantidad, plazo_horas, registrado_en, hora_limite, cantidad_entregada) "
             + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)";
     private static final String BORRAR_MES = "DELETE FROM pedido WHERE lote = ? AND mes_archivo = ? "
-            + "AND ejecucion_id IS NULL";
+            + "AND ejecucion_id IS NULL AND lote NOT IN (SELECT lote FROM lote_pedidos_ejecucion)";
     private static final String ALGUNA_FILA_DEL_LOTE = "SELECT 1 FROM pedido WHERE lote = ? LIMIT 1";
     private static final String ALGUNA_FILA_DEL_MES = "SELECT 1 FROM pedido WHERE lote = ? AND mes_archivo = ? LIMIT 1";
-    private static final String PRIMERA_EJECUCION_DEL_LOTE = "SELECT ejecucion_id FROM pedido WHERE lote = ? LIMIT 1";
+    private static final String EJECUCION_DEL_LOTE = "SELECT ejecucion_id FROM lote_pedidos_ejecucion WHERE lote = ?";
+    /** Una sola fila por lote: el primero que lo toma se queda con el (antes era un UPDATE de todo el lote). */
+    private static final String VINCULAR = "INSERT INTO lote_pedidos_ejecucion (lote, ejecucion_id) "
+            + "SELECT ?, ? FROM DUAL WHERE EXISTS (SELECT 1 FROM pedido WHERE lote = ? AND origen = 'ARCHIVO_CORRIDA') "
+            + "AND NOT EXISTS (SELECT 1 FROM lote_pedidos_ejecucion WHERE lote = ?)";
+    private static final String BORRAR_SIN_EJECUCION = "DELETE FROM pedido WHERE origen = 'ARCHIVO_CORRIDA' "
+            + "AND ejecucion_id IS NULL AND (lote IS NULL OR lote NOT IN (SELECT lote FROM lote_pedidos_ejecucion))";
     private static final String ACTUALIZAR_AVANCE = "UPDATE pedido SET estado = ?, cantidad_entregada = ?, "
             + "entregado_en = ?, retraso_minutos = ? WHERE id = ?";
 
@@ -117,10 +123,8 @@ public class RepositorioPedidoJpa implements RepositorioPedido {
 
     @Override
     public boolean tieneEjecucion(String lote) {
-        // Una simulacion toma el lote entero de una vez (vincularLote), asi que basta mirar una fila cualquiera.
-        // Contar los vinculados recorria todo el lote en cada archivo subido.
-        List<String> primera = jdbc.queryForList(PRIMERA_EJECUCION_DEL_LOTE, String.class, lote);
-        return !primera.isEmpty() && primera.get(0) != null;
+        // El vinculo vive en lote_pedidos_ejecucion; los lotes de antes de V13 quedaron copiados alli.
+        return !jdbc.queryForList(EJECUCION_DEL_LOTE, String.class, lote).isEmpty();
     }
 
     @Override
@@ -136,13 +140,15 @@ public class RepositorioPedidoJpa implements RepositorioPedido {
     }
 
     @Override
+    @Transactional
     public int vincularLote(String lote, String ejecucionId) {
-        return springData.vincularLote(lote, ejecucionId);
+        return jdbc.update(VINCULAR, lote, ejecucionId, lote, lote);
     }
 
     @Override
+    @Transactional
     public int borrarLotesSinEjecucion() {
-        return springData.borrarLotesSinEjecucion();
+        return jdbc.update(BORRAR_SIN_EJECUCION);
     }
 
     @Override
