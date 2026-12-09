@@ -99,20 +99,21 @@ describe('Operación · distribución: mapa y un solo panel', () => {
     const { container } = montar();
     expect(mapaZona(container).className).toContain('w-full');
     const rielFlotante = screen.getByRole('tablist').parentElement!;
-    for (const clase of ['right-3', 'top-1/2', '-translate-y-1/2', 'w-[84px]', 'rounded-card', 'shadow-overlay']) {
+    for (const clase of ['right-3', 'top-1/2', '-translate-y-1/2', 'w-[84px]', 'rounded-card', 'shadow-xs', 'border-primary-600/30']) {
       expect(rielFlotante.className, clase).toContain(clase);
     }
     expect(container.querySelector('[aria-roledescription="mapa"]')!.className).toContain('bg-margen-mapa');
-    // En claro continúa el marco del mapa; en oscuro es el fondo, para no encender media pantalla.
+    // El margen continúa el marco del mapa y es el color de página de las demás pantallas (`superficie`) en los dos temas.
     expect(semanticos.claro['margen-mapa']).toBe(semanticos.claro['fuera-mapa']);
-    expect(semanticos.oscuro['margen-mapa']).toBe(semanticos.oscuro.fondo);
+    expect(semanticos.claro['margen-mapa']).toBe(semanticos.claro.superficie);
+    expect(semanticos.oscuro['margen-mapa']).toBe(semanticos.oscuro.superficie);
   });
   it('abierto, el panel flota con márgenes uniformes y lleva las cinco pestañas arriba', () => {
     montar();
     abrirEstado();
     const card = panel()!.parentElement!;
     const marco = card.parentElement!;
-    for (const clase of ['rounded-card', 'shadow-overlay', 'overflow-hidden']) {
+    for (const clase of ['rounded-card', 'shadow-xs', 'border-primary-600/30', 'overflow-hidden']) {
       expect(card.className, clase).toContain(clase);
     }
     for (const clase of ['absolute', 'inset-y-3', 'right-3']) {
@@ -132,7 +133,7 @@ describe('Operación · distribución: mapa y un solo panel', () => {
     expect(ocultar().getAttribute('data-lengueta')).toBe('derecho');
     expect(ocultar().className).toContain('right-full');
     expect(ocultar().className).toContain('top-12');
-    for (const clase of ['h-11', 'w-6', 'rounded-l-control', 'border-neutral-200', 'bg-superficie', 'shadow-xs']) {
+    for (const clase of ['h-11', 'w-6', 'rounded-l-control', 'border-primary-600/30', 'bg-superficie', 'shadow-xs']) {
       expect(ocultar().className.split(' '), clase).toContain(clase);
     }
     expect(ocultar().closest('[role="tablist"]')).toBeNull();

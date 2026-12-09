@@ -13,6 +13,7 @@ import { DialogoConfirmacion } from '../modals/DialogoConfirmacion';
 import { AlmacenCentral, AlmacenIntermedio } from '../map/simbolos';
 import { Aviso, Boton, Campo, EncabezadoPagina, Entrada, Tarjeta } from '../ui';
 import type { EntradaProps } from '../ui/Campo';
+import { SeccionApariencia } from './SeccionApariencia';
 
 // Configuración del dominio (rúbrica B02, B04, B06, B07-B09): ubicación y capacidad de los almacenes,
 // capacidad, velocidad y costo de cada tipo de unidad, duraciones de las averías y rangos del semáforo.
@@ -105,7 +106,7 @@ const CAMPOS_AVERIA: { campo: keyof ParametrosAveriaApi; etiqueta: string; ayuda
 type Confirmacion = 'restablecer' | 'aplicar' | null;
 
 const DESCRIPCION =
-  'Los cambios rigen para las simulaciones que se creen después de guardar; las que están en curso conservan sus valores. La operación día a día los toma al aplicarlos.';
+  'Rigen para las simulaciones nuevas. La operación día a día los toma al aplicarlos.';
 
 export const ModuloConfiguracion: React.FC = () => {
   const avisar = useAvisos();
@@ -383,6 +384,8 @@ export const ModuloConfiguracion: React.FC = () => {
               Configurar rangos
             </Boton>
           </Tarjeta>
+
+          <SeccionApariencia />
 
           <footer className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-2 border-t border-neutral-200 bg-superficie/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
             {errorApi && (

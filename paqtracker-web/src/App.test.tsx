@@ -9,7 +9,7 @@ import type { EjecucionApi } from './types/api';
 import type { DatosOperacion } from './types/operacion';
 
 // Ninguna pantalla lleva barra inferior: sus totales están en cada módulo y la versión, en el login. Si se pierde
-// la conexión lo sigue diciendo la barra superior.
+// la conexión lo sigue diciendo el indicador junto a los relojes.
 
 const vivo = vi.hoisted(() => ({ datos: null as unknown, conectado: true }));
 vi.mock('./hooks/useDatosOperacion', async (original) => ({
@@ -45,7 +45,7 @@ describe('Sin barra inferior', () => {
     expect(container.textContent).not.toMatch(/v\d+\.\d+\.\d+|actualizado hace|bloqueos activos\s*\d/);
   });
 
-  it('en pedidos la barra superior dice si no hay conexión', () => {
+  it('en pedidos el encabezado dice si no hay conexión', () => {
     const tab = 'pedidos';
     vivo.conectado = false;
     abrir(tab);
@@ -54,7 +54,7 @@ describe('Sin barra inferior', () => {
   });
 });
 
-describe('Barra superior en Simulación', () => {
+describe('Navegación y corrida en Simulación', () => {
   const ejecucionEnCurso: EjecucionApi = {
     id: 'sim-1',
     nombre: 'Simulación 5 días',
@@ -73,29 +73,54 @@ describe('Barra superior en Simulación', () => {
     resultado: null,
   };
 
-  it('al configurar una simulación mantiene visibles los títulos de todas las secciones', () => {
+  it('la navegación es un riel plegado, sin barra superior ni botón para abrirlo', () => {
     abrir('simulacion');
     const nav = within(screen.getByRole('navigation', { name: 'Navegación principal' }));
-    for (const nombre of ['Operación', 'Pedidos', 'Configuración']) {
-      expect(within(nav.getByRole('button', { name: nombre })).getByText(nombre).className).toContain('xl:not-sr-only');
+    expect(screen.getAllByRole('navigation', { name: 'Navegación principal' })).toHaveLength(1);
+    for (const nombre of ['Operación', 'Pedidos', 'Simulación', 'Configuración']) {
+      expect(within(nav.getByRole('button', { name: nombre })).getByText(nombre).className).toContain('sr-only');
     }
-    expect(within(nav.getByRole('button', { name: 'Simulación' })).getByText('Simulación').className).toContain('lg:not-sr-only');
+    expect(screen.getByRole('navigation', { name: 'Navegación principal' }).getAttribute('data-desplegado')).toBe('false');
   });
 
-  it('solo reduce las demás pestañas a íconos cuando hay una corrida de simulación abierta', async () => {
+  it('con una corrida abierta sus tiempos y la conexión flotan sobre el mapa, no en una barra', async () => {
     vi.spyOn(clienteApi, 'consultarEjecucion').mockResolvedValue(ejecucionEnCurso);
     window.history.replaceState(null, '', '/?tab=simulacion&ejecucion=sim-1');
-    render(<App />);
-    const nav = within(screen.getByRole('navigation', { name: 'Navegación principal' }));
+    const { container } = render(<App />);
     await waitFor(() => {
-      expect(within(nav.getByRole('button', { name: 'Operación' })).getByText('Operación').className).toBe('sr-only');
+      expect(container.querySelector('[data-hueco-relojes]')?.textContent).toMatch(/Fecha y hora simulada/);
     });
-    expect(within(nav.getByRole('button', { name: 'Simulación' })).getByText('Simulación').className).toContain('lg:not-sr-only');
+    expect(container.querySelector('[data-hueco-relojes]')?.textContent).toContain('Conectado');
+    expect(container.querySelector('[data-tiempos="en-linea"]')).toBeNull();
+  });
+});
+
+describe('Tiempos de la operación', () => {
+  it('Operación los lleva en una tarjeta flotante sobre el mapa, con la conexión escrita bajo el turno', () => {
+    const { container } = abrir('operacion');
+    const mapa = within(container.querySelector<HTMLElement>('[data-zona="mapa"]')!);
+    const tiempos = mapa.getByRole('group', { name: 'Tiempo y conexión' });
+    expect(within(tiempos).getByRole('group', { name: 'Reloj de la operación día a día' })).toBeTruthy();
+    expect(within(tiempos).getByText('Conectado')).toBeTruthy();
+  });
+
+  it('las páginas los llevan a la derecha de su encabezado', () => {
+    abrir('configuracion');
+    const encabezado = screen.getByRole('heading', { level: 1, name: 'Configuración' }).closest('header')!;
+    expect(within(encabezado).getByRole('group', { name: 'Reloj de la operación día a día' })).toBeTruthy();
+    expect(within(encabezado).getByText('Conectado')).toBeTruthy();
+  });
+
+  it('Simulación no repite el reloj del día a día: solo queda la conexión', () => {
+    abrir('simulacion');
+    const encabezado = screen.getByRole('heading', { level: 1, name: 'Simulaciones' }).closest('header')!;
+    expect(within(encabezado).queryByRole('group', { name: 'Reloj de la operación día a día' })).toBeNull();
+    expect(within(encabezado).getByText('Conectado')).toBeTruthy();
   });
 });
 
 describe('Pestaña Métricas eliminada', () => {
-  it('ya no está en la barra y un enlace viejo abre Operación', () => {
+  it('ya no está en la navegación y un enlace viejo abre Operación', () => {
     abrir('metricas');
 
     const nav = within(screen.getByRole('navigation', { name: 'Navegación principal' }));

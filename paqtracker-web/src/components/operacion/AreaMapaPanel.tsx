@@ -113,7 +113,7 @@ export const AreaMapaPanel: React.FC<AreaMapaPanelProps> = ({
               className="pointer-events-auto absolute inset-y-3 right-3 w-[min(360px,calc(100%-72px))]"
             >
               <LenguetaPanel etiqueta="Ocultar panel" titulo={conAtajos ? 'Ocultar panel ( ] )' : 'Ocultar panel'} onClick={onCerrarPanel} />
-              <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-card border border-neutral-200 bg-superficie shadow-overlay">
+              <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-card border border-primary-600/30 bg-superficie shadow-xs">
                 <BarraInstrumentos forma="tablero" activa={marcada} conAtajos={conAtajos} onSeleccionar={elegirPestana} />
                 {panel}
               </div>
@@ -125,7 +125,7 @@ export const AreaMapaPanel: React.FC<AreaMapaPanelProps> = ({
           <div
             data-sin-zoom
             onPointerDown={(e) => e.stopPropagation()}
-            className="pointer-events-auto absolute right-3 top-1/2 flex max-h-[calc(100%-24px)] w-[84px] -translate-y-1/2 flex-col overflow-hidden rounded-card border border-neutral-200 bg-superficie shadow-overlay"
+            className="pointer-events-auto absolute right-3 top-1/2 flex max-h-[calc(100%-24px)] w-[84px] -translate-y-1/2 flex-col overflow-hidden rounded-card border border-primary-600/30 bg-superficie shadow-xs"
           >
             <BarraInstrumentos forma="riel" activa={null} conAtajos={conAtajos} onSeleccionar={onAbrirPestana} />
           </div>

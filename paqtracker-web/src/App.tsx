@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react';
-import { TopNavbar, type TabModulo } from './components/layout/TopNavbar';
+import { useCallback, useMemo, useState } from 'react';
+import { BarraNavegacion, type TabModulo } from './components/layout/BarraNavegacion';
 import { ProveedorAvisos } from './components/layout/Avisos';
-import { ContextoRanuraRelojes } from './components/layout/ranuraRelojes';
+import { ContextoTiempos } from './components/layout/contextoTiempos';
 import { EstadoConexion } from './components/layout/EstadoConexion';
 import { ModuloOperacion } from './components/operacion/ModuloOperacion';
 import { ModuloPedidos } from './components/pedidos/ModuloPedidos';
@@ -66,29 +66,32 @@ export default function App() {
   const segundosActualizado = useSegundosDesde(diaADia.recibidoEnMs);
 
   const conectado = useConexionStomp();
-  // Hueco de la barra superior donde la corrida de Simulación pinta sus relojes, solo cuando hay corrida abierta.
-  const [ranuraRelojes, setRanuraRelojes] = useState<HTMLElement | null>(null);
-  const [corridaActiva, setCorridaActiva] = useState(false);
   const sinDatos = <EstadoConexion titulo="Operación día a día" error={diaADia.error} />;
   // En Simulación manda el reloj de la corrida: el del día a día se oculta para no mostrar dos relojes.
   const relojDiaADia = datos && tabActiva !== 'simulacion' ? datos.reloj : null;
+  const tiempos = useMemo(
+    () => ({
+      reloj: relojDiaADia ? formatearFechaLarga(relojDiaADia) : undefined,
+      turno: relojDiaADia ? turnoVigente(relojDiaADia).actual : undefined,
+      conectado,
+    }),
+    [relojDiaADia, conectado],
+  );
 
   return (
     <ProveedorAvisos>
       <ProveedorAverias>
         <div className="flex flex-col h-screen w-screen overflow-hidden bg-superficie">
-          <TopNavbar
+          {/* Riel flotante a la izquierda (barra inferior en celular): el mapa conserva todo el alto. */}
+          <BarraNavegacion
             tabActiva={tabActiva}
             onCambiarTab={(tab) => (tab === 'pedidos' ? abrirPedidos('cola') : setTabActiva(tab))}
-            relojSimulado={relojDiaADia ? formatearFechaLarga(relojDiaADia) : undefined}
-            turno={relojDiaADia ? turnoVigente(relojDiaADia).actual : undefined}
-            conectado={conectado}
-            ranuraRelojes={corridaActiva ? setRanuraRelojes : undefined}
           />
 
-          <ContextoRanuraRelojes.Provider value={ranuraRelojes}>
+          <ContextoTiempos.Provider value={tiempos}>
           <ContextoDatosOperacion.Provider value={datos}>
-            <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
+            {/* Franja de 64 px a la izquierda para el riel y el interruptor de tema; abajo, la altura de la barra inferior del celular. */}
+            <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden sm:pl-16 max-sm:pb-14">
               <main className="flex-1 relative flex overflow-hidden bg-superficie">
                 {/* Operación queda montada aunque se cambie de pestaña, como la corrida de Simulación:
                     el zoom, el objeto abierto en el panel y las capas visibles del mapa no se pierden
@@ -118,14 +121,14 @@ export default function App() {
 
                 {/* Simulación queda montada aunque se cambie de pestaña: la corrida elegida no se pierde */}
                 <div className={tabActiva === 'simulacion' ? 'flex-1 flex flex-col min-h-0 min-w-0' : 'hidden'}>
-                  <ModuloSimulacion onCorridaActiva={setCorridaActiva} visible={tabActiva === 'simulacion'} />
+                  <ModuloSimulacion visible={tabActiva === 'simulacion'} />
                 </div>
 
                 {tabActiva === 'configuracion' && <ModuloConfiguracion />}
               </main>
             </div>
           </ContextoDatosOperacion.Provider>
-          </ContextoRanuraRelojes.Provider>
+          </ContextoTiempos.Provider>
         </div>
       </ProveedorAverias>
     </ProveedorAvisos>

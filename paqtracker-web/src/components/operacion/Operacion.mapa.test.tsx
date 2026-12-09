@@ -103,9 +103,10 @@ describe('Hoja blanca sobre azul', () => {
     expect(calles.every((c) => c.getAttribute('class') === 'stroke-calle-mapa')).toBe(true);
   });
 
-  it('el fondo es azul muy claro y no gris; en tema oscuro la ciudad es azul noche y su marco se funde con el fondo', () => {
-    expect(semanticos.claro['margen-mapa']).toBe('#E9F0FF');
-    expect(semanticos.claro['fuera-mapa']).toBe('#E9F0FF');
+  it('el margen del mapa es el mismo color de página que las demás pantallas en los dos temas (la pantalla no tiene otro color); la ciudad se marca con su filete azul', () => {
+    expect(semanticos.claro['margen-mapa']).toBe(semanticos.claro.superficie);
+    expect(semanticos.claro['fuera-mapa']).toBe(semanticos.claro.superficie);
+    expect(semanticos.oscuro['margen-mapa']).toBe(semanticos.oscuro.superficie);
     expect(semanticos.claro['lienzo-mapa']).toBe('#FFFFFF');
     expect(semanticos.claro['borde-mapa']).toBe('#BFD0F2');
     expect(semanticos.claro['calle-mapa']).toBe('#E4EBF7');

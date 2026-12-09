@@ -58,7 +58,9 @@ export const paletaOscura = {
 //  lienzo-mapa    fondo del mapa: blanco en claro, azul noche en oscuro. Los símbolos conservan su color y
 //                 llevan contorno blanco, así que se distinguen igual sobre el fondo oscuro.
 //  fuera-mapa     marco que rodea la ciudad en Operación: no es territorio. En los dos temas se funde con el margen.
-//  margen-mapa    ancho que sobra junto al mapa de Operación: azul muy claro; en oscuro es el fondo.
+//  margen-mapa    ancho que sobra junto al mapa de Operación: el mismo color de página que las demás pantallas en los dos
+//                 temas (`superficie`: blanco en claro, azul noche en oscuro), para que la pantalla del mapa no sea la
+//                 única con otro color; la ciudad se marca con su filete.
 //  borde-mapa     filete que marca dónde termina la ciudad, sin contorno oscuro.
 //  calle-mapa     cuadrícula de Operación.
 //  inverso        avisos y descripciones emergentes: contrastan con la superficie en los dos temas.
@@ -71,8 +73,8 @@ export const semanticos = {
     fondo: '#FFFFFF',
     superficie: '#FFFFFF',
     'lienzo-mapa': '#FFFFFF',
-    'fuera-mapa': '#E9F0FF',
-    'margen-mapa': '#E9F0FF',
+    'fuera-mapa': '#FFFFFF',
+    'margen-mapa': '#FFFFFF',
     'borde-mapa': '#BFD0F2',
     'calle-mapa': '#E4EBF7',
     inverso: '#0D152E',
@@ -85,8 +87,8 @@ export const semanticos = {
     fondo: '#0B1120',
     superficie: '#111A2C',
     'lienzo-mapa': '#0F1729',
-    'fuera-mapa': '#0B1120',
-    'margen-mapa': '#0B1120',
+    'fuera-mapa': '#111A2C',
+    'margen-mapa': '#111A2C',
     'borde-mapa': '#2A3A5C',
     'calle-mapa': '#1E293B',
     inverso: '#E8ECF3',
