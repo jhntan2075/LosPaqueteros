@@ -5,7 +5,7 @@ import type { RangosSemaforoApi } from '../../types/api';
 const pct = (fraccion: number) => `${Math.round(fraccion * 1000) / 10} %`;
 
 /** "ajustado < 40 % · crítico < 15 %", como se lee en el informe. */
-export const textoHolgura = (rojo: number, ambar: number) => `ajustado < ${pct(ambar)} · crítico < ${pct(rojo)}`;
+export const textoHolgura = (rojo: number, ambar: number) => `justo < ${pct(ambar)} · urgente < ${pct(rojo)}`;
 
 /** Las tres filas de rangos de una simulación: holgura, carga de unidades y stock de almacenes. */
 export function filasRangos(rangos: RangosSemaforoApi, conHolgura = true): [string, string][] {
@@ -20,5 +20,5 @@ export function filasRangos(rangos: RangosSemaforoApi, conHolgura = true): [stri
       `vacío ≤ ${pct(ocupacionAlmacen.vacio)} · rojo < ${pct(inventario.rojo)} · ámbar < ${pct(inventario.ambar)}`,
     ],
   ];
-  return conHolgura ? [['Semáforo de holgura', textoHolgura(rangos.holgura.rojo, rangos.holgura.ambar)], ...filas] : filas;
+  return conHolgura ? [['Semáforo de tiempo restante', textoHolgura(rangos.holgura.rojo, rangos.holgura.ambar)], ...filas] : filas;
 }

@@ -5,7 +5,7 @@ import type { AlertaOperacion } from '../../lib/atencion';
 import { MarcaSemaforo } from '../map/simbolos';
 import { Aviso, Boton } from '../ui';
 
-// Aviso agrupado de críticos nuevos, sobre el mapa. No usa el aviso global: ese muestra uno a la vez y
+// Aviso agrupado de pedidos urgentes (nivel rojo, "críticos" en el código) nuevos, sobre el mapa. No usa el aviso global: ese muestra uno a la vez y
 // taparía el "Deshacer" de una avería recién registrada. No roba el foco.
 
 const DURACION_MS = 10_000;
@@ -20,8 +20,8 @@ export const AvisoCriticos: React.FC<{ alertas: AlertaOperacion[]; onVer: () => 
   const { retenido, soltar, propsRetener } = useCierreAutomatico({ duracionMs: clave ? DURACION_MS : null, alVencer: onDescartar, reinicio: clave });
   // Al desaparecer (visto o descartado) no llega mouseleave ni blur: la retención se suelta aquí.
   if (retenido && !clave) soltar();
-  const texto = alertas.length === 0 ? null : alertas.length === 1 ? `Crítico nuevo: ${alertas[0].titulo}` : `${alertas.length} críticos nuevos`;
-  useAnuncio('criticos', alertas.length === 0 ? null : alertas.length === 1 ? `Hay un pedido crítico más: ${alertas[0].titulo}` : `Hay ${alertas.length} avisos críticos más`);
+  const texto = alertas.length === 0 ? null : alertas.length === 1 ? `Pedido urgente nuevo: ${alertas[0].titulo}` : `${alertas.length} pedidos urgentes nuevos`;
+  useAnuncio('criticos', alertas.length === 0 ? null : alertas.length === 1 ? `Hay un pedido urgente más: ${alertas[0].titulo}` : `Hay ${alertas.length} pedidos urgentes más`);
 
   if (!texto) return null;
   return (
@@ -35,11 +35,11 @@ export const AvisoCriticos: React.FC<{ alertas: AlertaOperacion[]; onVer: () => 
       marca={<MarcaSemaforo nivel="ROJO" />}
       accion={
         <Boton variante="secundario" tamano="sm" onClick={onVer}>
-          Ver críticos
+          Ver urgentes
         </Boton>
       }
       onCerrar={onDescartar}
-      etiquetaCerrar="Cerrar aviso de críticos"
+      etiquetaCerrar="Cerrar aviso de pedidos urgentes"
       tituloCerrar="Cerrar"
     >
       <span className="block min-w-0 break-words font-medium">{texto}</span>

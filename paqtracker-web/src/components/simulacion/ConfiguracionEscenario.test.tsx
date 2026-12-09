@@ -51,8 +51,8 @@ describe('Nueva simulación · semáforos', () => {
     const seccion = screen.getByRole('region', { name: /Semáforos/ });
 
     expect(within(seccion).getByText('Globales')).toBeTruthy();
-    expect(within(seccion).getByText('Semáforo de holgura')).toBeTruthy();
-    expect(within(seccion).getByText('ajustado < 40 % · crítico < 15 %')).toBeTruthy();
+    expect(within(seccion).getByText('Semáforo de tiempo restante')).toBeTruthy();
+    expect(within(seccion).getByText('justo < 40 % · urgente < 15 %')).toBeTruthy();
     conFecha();
     fireEvent.click(botonEjecutar());
 
@@ -63,7 +63,7 @@ describe('Nueva simulación · semáforos', () => {
   it('personalizar un rango lo envía al crear la simulación, con el formato de la API', async () => {
     render(<ConfiguracionEscenario onAbrir={() => {}} />);
     personalizar();
-    fireEvent.change(campo(/Holgura del pedido: rojo por debajo de/), { target: { value: '10' } });
+    fireEvent.change(campo(/Tiempo restante del pedido: rojo por debajo de/), { target: { value: '10' } });
     fireEvent.change(campo(/Carga de unidades: rojo desde/), { target: { value: '85' } });
     conFecha();
     fireEvent.click(botonEjecutar());
@@ -95,15 +95,15 @@ describe('Nueva simulación · semáforos', () => {
 
     personalizar();
 
-    expect(campo(/Holgura del pedido: rojo por debajo de/).value).toBe('20');
-    expect(campo(/Holgura del pedido: ámbar por debajo de/).value).toBe('50');
+    expect(campo(/Tiempo restante del pedido: rojo por debajo de/).value).toBe('20');
+    expect(campo(/Tiempo restante del pedido: ámbar por debajo de/).value).toBe('50');
   });
 
   it('con rangos distintos de los globales la sección dice "Personalizados"', () => {
     render(<ConfiguracionEscenario onAbrir={() => {}} />);
     personalizar();
 
-    fireEvent.change(campo(/Holgura del pedido: rojo por debajo de/), { target: { value: '10' } });
+    fireEvent.change(campo(/Tiempo restante del pedido: rojo por debajo de/), { target: { value: '10' } });
 
     const seccion = screen.getByRole('region', { name: /Semáforos/ });
     expect(within(seccion).getByText('Personalizados')).toBeTruthy();
@@ -116,11 +116,11 @@ describe('Nueva simulación · semáforos', () => {
     conFecha();
     expect(botonEjecutar().disabled).toBe(false);
 
-    const rojo = campo(/Holgura del pedido: rojo por debajo de/);
+    const rojo = campo(/Tiempo restante del pedido: rojo por debajo de/);
     fireEvent.change(rojo, { target: { value: '50' } });
     fireEvent.blur(rojo);
 
-    expect(screen.getByText(/Holgura del pedido: el rojo \(50 %\) debe ser menor que el ámbar \(40 %\)/)).toBeTruthy();
+    expect(screen.getByText(/Tiempo restante del pedido: el rojo \(50 %\) debe ser menor que el ámbar \(40 %\)/)).toBeTruthy();
     expect(rojo.getAttribute('aria-invalid')).toBe('true');
     expect(botonEjecutar().disabled).toBe(true);
     expect(screen.getByText(/rangos del semáforo completos y en orden/)).toBeTruthy();
@@ -140,10 +140,10 @@ describe('Nueva simulación · semáforos', () => {
   it('la vista previa en bandas sigue lo que se escribe', () => {
     render(<ConfiguracionEscenario onAbrir={() => {}} />);
     personalizar();
-    const holgura = screen.getByRole('group', { name: 'Holgura del pedido' });
+    const holgura = screen.getByRole('group', { name: 'Tiempo restante del pedido' });
     expect(within(holgura).getByText('< 15 %')).toBeTruthy();
 
-    fireEvent.change(campo(/Holgura del pedido: rojo por debajo de/), { target: { value: '25' } });
+    fireEvent.change(campo(/Tiempo restante del pedido: rojo por debajo de/), { target: { value: '25' } });
 
     expect(within(holgura).getByText('< 25 %')).toBeTruthy();
     expect(within(holgura).getByText('25 %–40 %')).toBeTruthy();
@@ -152,7 +152,7 @@ describe('Nueva simulación · semáforos', () => {
   it('"Volver a los globales" descarta lo escrito y no envía rangos propios', async () => {
     render(<ConfiguracionEscenario onAbrir={() => {}} />);
     personalizar();
-    fireEvent.change(campo(/Holgura del pedido: rojo por debajo de/), { target: { value: '10' } });
+    fireEvent.change(campo(/Tiempo restante del pedido: rojo por debajo de/), { target: { value: '10' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Volver a los globales' }));
     expect(within(screen.getByRole('region', { name: /Semáforos/ })).getByText('Globales')).toBeTruthy();
@@ -167,7 +167,7 @@ describe('Nueva simulación · semáforos', () => {
     render(<ConfiguracionEscenario onAbrir={() => {}} />);
     personalizar();
     conFecha();
-    fireEvent.change(campo(/Holgura del pedido: rojo por debajo de/), { target: { value: '50' } });
+    fireEvent.change(campo(/Tiempo restante del pedido: rojo por debajo de/), { target: { value: '50' } });
     expect(botonEjecutar().disabled).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Volver a los globales' }));
@@ -199,7 +199,7 @@ describe('Nueva simulación · partiendo de otra', () => {
   it('si la simulación tenía rangos propios, arranca personalizando con ellos y los envía', async () => {
     render(<ConfiguracionEscenario onAbrir={() => {}} base={{ ...ejecucion, rangosSemaforo: propios }} />);
 
-    expect(campo(/Holgura del pedido: rojo por debajo de/).value).toBe('10');
+    expect(campo(/Tiempo restante del pedido: rojo por debajo de/).value).toBe('10');
     expect(campo(/Carga de unidades: ámbar desde/).value).toBe('60');
     fireEvent.click(botonEjecutar());
 

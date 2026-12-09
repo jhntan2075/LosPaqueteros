@@ -28,11 +28,11 @@ describe('lo que cuenta un total', () => {
     expect([...o.pedidos]).toEqual(['#1002']);
     expect([...o.unidades].sort()).toEqual(['A-01', 'M-01']);
     expect(o.dibujados).toBe(1);
-    expect(o.etiqueta).toBe('1 pedido crítico');
+    expect(o.etiqueta).toBe('1 pedido urgente');
   });
   it('la etiqueta avisa los que el mapa no dibuja', () => {
     const datosConUnRojoSinUnidad = conPedido(conPedido(datos, '#1002', { nivel: 'VERDE' }), '#1004', { nivel: 'ROJO' });
-    expect(objetosDelFoco(datosConUnRojoSinUnidad, criticos).etiqueta).toBe('1 pedido crítico · 1 no está en el mapa');
+    expect(objetosDelFoco(datosConUnRojoSinUnidad, criticos).etiqueta).toBe('1 pedido urgente · 1 no está en el mapa');
     expect(objetosDelFoco(datosConUnRojoSinUnidad, criticos).dibujados).toBe(0);
   });
   it('unidades: las que están en el almacén cuentan pero no se dibujan', () => {

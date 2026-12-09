@@ -82,7 +82,7 @@ export const FiltrosMapa: React.FC<FiltrosMapaProps> = ({ filtros, conteos, onCa
       aria-label="Filtros del mapa"
       data-sin-zoom
       onPointerDown={(e) => e.stopPropagation()}
-      className="w-[300px] max-h-[calc(100vh-260px)] overflow-y-auto bg-superficie border border-neutral-200 rounded-card shadow-overlay cursor-default"
+      className="w-[300px] min-h-0 max-h-[calc(100vh-260px)] overflow-y-auto bg-superficie border border-neutral-200 rounded-card shadow-overlay cursor-default"
     >
       <header className="h-9 pl-3 pr-2 flex items-center border-b border-neutral-200">
         <h2 className="font-semibold text-body text-neutral-900">Filtros</h2>

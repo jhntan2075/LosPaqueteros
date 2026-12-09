@@ -13,7 +13,6 @@ import {
 import { useHayRangosPropios, useRangosSemaforo } from '../../hooks/useRangosSemaforo';
 import { useRaizDeVentanas } from '../../hooks/useRaizDeVentanas';
 import { NIVELES_CARGA, type NivelCarga } from '../../lib/semaforo';
-import { CAPAS, type Capa } from './capas';
 import { Boton } from '../ui';
 import { DialogoRangosSemaforo } from './DialogoRangosSemaforo';
 import { iconoVehiculo } from './iconosVehiculo';
@@ -33,9 +32,9 @@ import {
 } from './simbolos';
 import { useTemaOscuro } from '../../hooks/useTemaOscuro';
 
-// Capas y leyenda del mapa: panel flotante y no modal, para usarlo sin dejar de ver el mapa. Qué capas
-// se dibujan (rutas, unidades, destinos, bloqueos, almacenes) y qué es cada símbolo; el detalle de cada
-// objeto está en su tooltip y en el panel lateral.
+// Leyenda del mapa: panel flotante y no modal, para usarlo sin dejar de ver el mapa. Qué es cada símbolo y
+// qué significa cada color; qué capas se dibujan va aparte, en PanelCapas. El detalle de cada objeto está en
+// su tooltip y en el panel lateral.
 
 const ROJO = '#B91C1C';
 const VERDE = '#15803D';
@@ -74,12 +73,9 @@ const NOMBRE_COLOR: Record<NivelCarga, string> = { VACIO: 'Vacío', VERDE: 'Verd
 
 interface LeyendaMapaProps {
   onCerrar: () => void;
-  /** Qué capas se dibujan; sin valor (o sin onCambiarCapa), el panel no muestra la sección de capas. */
-  capas?: Record<Capa, boolean>;
-  onCambiarCapa?: (clave: Capa) => void;
 }
 
-export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCambiarCapa }) => {
+export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar }) => {
   const [configurando, setConfigurando] = useState(false);
   const raiz = useRaizDeVentanas();
   // Suscrita a los rangos: al guardarlos, la tabla de abajo muestra los nuevos sin esperar a la raíz.
@@ -88,34 +84,23 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
   const rangosDeSimulacion = useHayRangosPropios();
   return (
   <section
-    aria-label="Capas y leyenda"
+    aria-label="Leyenda"
     data-sin-zoom
     onPointerDown={(e) => e.stopPropagation()}
-    className="w-[280px] max-h-[calc(100vh-260px)] overflow-y-auto bg-superficie border border-neutral-200 rounded-card shadow-overlay cursor-default"
+    className="w-[280px] min-h-0 max-h-[calc(100vh-260px)] overflow-y-auto bg-superficie border border-neutral-200 rounded-card shadow-overlay cursor-default"
   >
     <header className="h-9 pl-3 pr-2 flex items-center border-b border-neutral-200">
-      <h2 className="font-semibold text-body text-neutral-900">Capas y leyenda</h2>
+      <h2 className="font-semibold text-body text-neutral-900">Leyenda</h2>
       <button
         type="button"
         onClick={onCerrar}
-        aria-label="Cerrar capas y leyenda"
+        aria-label="Cerrar leyenda"
         className="ml-auto size-6 flex items-center justify-center rounded-control text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
       >
         <X className="size-3.5" />
       </button>
     </header>
 
-    {capas && onCambiarCapa && (
-      <fieldset className="px-3 py-2 border-b border-neutral-200 flex flex-col gap-0.5">
-        <legend className="sr-only">Capas visibles</legend>
-        {CAPAS.map(({ clave, etiqueta }) => (
-          <label key={clave} className="flex items-center gap-2 py-0.5 text-body-sm font-sans text-neutral-900 cursor-pointer">
-            <input type="checkbox" checked={capas[clave]} onChange={() => onCambiarCapa(clave)} className="accent-primary-600" />
-            {etiqueta}
-          </label>
-        ))}
-      </fieldset>
-    )}
 
     <ul className="px-3 py-2">
       <Fila simbolo={<Simbolo caja="-16 -16 32 32"><AlmacenCentral /></Simbolo>} nombre="Almacén central" />
@@ -160,9 +145,9 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
         nombre="En refrigerio"
         detalle="anillo = lo que falta"
       />
-      <Fila simbolo={<Simbolo caja="-14 -14 28 28"><MarcadorDestino color={VERDE} /></Simbolo>} nombre="Destino holgado" detalle="color y forma = holgura" />
-      <Fila simbolo={<Simbolo caja="-14 -14 28 28"><MarcadorDestino color={AMBAR} /></Simbolo>} nombre="Destino ajustado" />
-      <Fila simbolo={<Simbolo caja="-14 -14 28 28"><MarcadorDestino color={ROJO} critico /></Simbolo>} nombre="Destino crítico" />
+      <Fila simbolo={<Simbolo caja="-14 -14 28 28"><MarcadorDestino color={VERDE} /></Simbolo>} nombre="Destino a tiempo" detalle="color y forma = tiempo restante" />
+      <Fila simbolo={<Simbolo caja="-14 -14 28 28"><MarcadorDestino color={AMBAR} /></Simbolo>} nombre="Destino justo de tiempo" />
+      <Fila simbolo={<Simbolo caja="-14 -14 28 28"><MarcadorDestino color={ROJO} critico /></Simbolo>} nombre="Destino urgente" />
       <Fila simbolo={<Simbolo caja="-14 -14 28 28"><MarcadorDestino color={COLOR_EN_ENTREGA} /></Simbolo>} nombre="Entregando ahora" detalle="la unidad está en el destino" />
       <Fila
         simbolo={<Simbolo caja="-14 -11 28 22"><line x1="-12" y1="0" x2="12" y2="0" stroke={COLOR_RUTA_RECORRIDA} strokeWidth="2" /></Simbolo>}
@@ -219,7 +204,7 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
         </tbody>
       </table>
       <div className="grid grid-cols-[52px_repeat(3,minmax(0,1fr))] gap-x-2 items-center text-body-sm">
-        <span className="text-neutral-600">Holgura</span>
+        <span className="text-neutral-600">Tiempo restante</span>
         {NIVELES_HOLGURA.map((nivel) => (
           <span key={nivel} className="flex items-center gap-1 whitespace-nowrap tabular-nums text-neutral-900">
             <MarcaSemaforo nivel={nivel} />

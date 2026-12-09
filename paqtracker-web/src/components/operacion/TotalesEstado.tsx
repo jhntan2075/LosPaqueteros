@@ -43,25 +43,25 @@ export const TotalesEstado: React.FC<TotalesEstadoProps> = ({ foco, onElegir }) 
 
   const porHolgura: Total[] = [
     {
-      etiqueta: 'Críticos',
+      etiqueta: 'Urgentes',
       valor: holgura.rojo,
-      rotulo: 'críticos',
+      rotulo: 'urgentes',
       punto: 'bg-critical-600',
       alerta: { fondo: 'bg-critical-50 border-critical-600/40 hover:border-critical-600', cifra: 'text-critical-700' },
       foco: { tipo: 'holgura', nivel: 'ROJO' },
     },
     {
-      etiqueta: 'Ajustados',
+      etiqueta: 'Justos',
       valor: holgura.ambar,
-      rotulo: 'ajustados',
+      rotulo: 'justos de tiempo',
       punto: 'bg-warn-500',
       alerta: { fondo: 'bg-warn-50 border-warn-500/40 hover:border-warn-500', cifra: 'text-warn-700' },
       foco: { tipo: 'holgura', nivel: 'AMBAR' },
     },
     {
-      etiqueta: 'Holgados',
+      etiqueta: 'A tiempo',
       valor: holgura.verde,
-      rotulo: 'holgados',
+      rotulo: 'a tiempo',
       punto: 'bg-ok-600',
       alerta: { fondo: 'bg-ok-50 border-ok-600/30 hover:border-ok-600', cifra: 'text-ok-700' },
       foco: { tipo: 'holgura', nivel: 'VERDE' },

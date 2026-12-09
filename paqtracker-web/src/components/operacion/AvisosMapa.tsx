@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAnuncio } from '../../hooks/useAnuncio';
 import { motivoRescate, textoRescate } from '../../lib/operacion';
 import type { UnidadOperacion } from '../../types/operacion';
@@ -173,3 +173,29 @@ export const PildoraSiguiendo: React.FC<{ codigo: string; onDejar: () => void }>
     <BotonCerrar etiqueta="Dejar de seguir" titulo="Dejar de seguir" onClick={onDejar} />
   </Pildora>
 );
+
+/** Tiempo que la píldora de "Solo mapa" se queda a la vista antes de apartarse sola. */
+export const ESPERA_OCULTAR_SOLO_MAPA_MS = 6000;
+
+/**
+ * Modo "Solo mapa": recuerda cómo volver a los paneles. Para que no tape el mapa se aparta sola a los pocos
+ * segundos o con su ✕; el modo sigue activo (el botón "Solo mapa" del mapa queda marcado y lo desactiva).
+ * Se monta al entrar al modo, así que cada vez que se entra vuelve a aparecer.
+ */
+export const PildoraSoloMapa: React.FC<{ onMostrarPaneles: () => void }> = ({ onMostrarPaneles }) => {
+  const [visible, setVisible] = useState(true);
+  useEffect(() => {
+    const espera = setTimeout(() => setVisible(false), ESPERA_OCULTAR_SOLO_MAPA_MS);
+    return () => clearTimeout(espera);
+  }, []);
+  if (!visible) return null;
+  return (
+    <Pildora>
+      <span>Solo mapa</span>
+      <button type="button" onClick={onMostrarPaneles} className="min-h-6 rounded-full px-2 font-medium text-primary-700 hover:bg-primary-50">
+        Mostrar paneles
+      </button>
+      <BotonCerrar etiqueta="Ocultar aviso de solo mapa" titulo="Ocultar aviso (sigue en solo mapa)" onClick={() => setVisible(false)} />
+    </Pildora>
+  );
+};

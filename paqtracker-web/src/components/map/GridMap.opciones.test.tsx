@@ -115,12 +115,12 @@ describe('GridMap · opciones de Operación', () => {
   it('por defecto conserva los indicadores sobre el mapa (Simulación)', () => {
     renderConDatos(<GridMap {...base} />);
     expect(screen.getByRole('region', { name: 'Ocupación global' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /pedidos críticos/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /pedidos urgentes/ })).toBeTruthy();
   });
   it('indicadoresEnMapa=false deja solo el buscador arriba', () => {
     renderConDatos(<GridMap {...base} indicadoresEnMapa={false} />);
     expect(screen.queryByRole('region', { name: 'Ocupación global' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /pedidos críticos/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /pedidos urgentes/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /averiadas/ })).toBeNull();
     expect(screen.getByLabelText('Buscar pedido o unidad en el mapa')).toBeTruthy();
   });
@@ -204,7 +204,27 @@ describe('GridMap · opciones de Operación', () => {
     act(() => ref.current!.enfocarBuscador());
     expect(document.activeElement).toBe(screen.getByLabelText('Buscar pedido o unidad en el mapa'));
     act(() => ref.current!.alternarLeyenda());
-    expect(screen.getByRole('region', { name: 'Capas y leyenda' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Leyenda' })).toBeTruthy();
+  });
+
+  it('Capas y Leyenda son paneles separados; ocultar una capa se nota en su píldora', () => {
+    renderConDatos(<GridMap {...base} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Leyenda' }));
+    expect(screen.getByRole('region', { name: 'Leyenda' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Capas' }));
+    // Abrir uno cierra el otro.
+    expect(screen.queryByRole('region', { name: 'Leyenda' })).toBeNull();
+    const capas = screen.getByRole('region', { name: 'Capas' });
+    expect(capas.textContent).not.toContain('Tramo recorrido');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Rutas' }));
+    expect(screen.getByRole('button', { name: 'Capas, 1 oculta' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar todas' }));
+    expect(screen.getByRole('button', { name: 'Capas' })).toBeTruthy();
+  });
+
+  it('la escala tiene la misma forma de píldora que Filtros', () => {
+    const { container } = renderConDatos(<GridMap {...base} />);
+    expect(container.querySelector('[data-escala]')!.className).toContain('rounded-full');
   });
 });
 
@@ -226,6 +246,39 @@ describe('GridMap · encuadre acotado', () => {
       expect(y).toBeLessThanOrEqual(ALTO_MAPA - 27.5);
     }
   });
+  it('con acotada las coordenadas van cada 10 km en el marco: x de 0 a 70 abajo e y de 0 a 50 a la izquierda', () => {
+    const { container } = renderConDatos(<GridMap {...base} acotada />);
+    const valores = (atributo: string) => [...container.querySelectorAll(`[${atributo}]`)].map((t) => Number(t.getAttribute(atributo)));
+    expect(valores('data-coordenada-x')).toEqual([0, 10, 20, 30, 40, 50, 60, 70]);
+    expect(valores('data-coordenada-y')).toEqual(expect.arrayContaining([0, 10, 20, 30, 40]));
+    expect(container.querySelector('[data-coordenada-x="70"]')!.textContent).toBe('70 km');
+    const territorio = container.querySelector('[data-territorio]')!;
+    const fondo = Number(territorio.getAttribute('y')) + Number(territorio.getAttribute('height'));
+    container.querySelectorAll('[data-coordenada-x]').forEach((t) => expect(Number(t.getAttribute('y'))).toBeGreaterThan(fondo));
+  });
+
+  it('con Filtros abierto la ciudad se corre a la derecha del panel y al cerrarlo vuelve a su lugar', () => {
+    vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta.includes('reduce'), addEventListener() {}, removeEventListener() {} }));
+    const { container } = renderConDatos(<GridMap {...base} acotada controlesAlMargen />);
+    const izquierda = () => Number(container.querySelector('rect[data-territorio]')!.getAttribute('x'));
+    const antes = izquierda();
+    fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
+    // 300 del panel más 12 de borde y 12 de aire.
+    expect(izquierda()).toBeGreaterThanOrEqual(324);
+    const panel = container.querySelector('[data-paneles-izquierdos]') as HTMLElement;
+    expect(Number.parseFloat(panel.style.maxHeight)).toBeLessThan(ALTO_MAPA);
+    fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
+    expect(izquierda()).toBeCloseTo(antes, 3);
+    vi.unstubAllGlobals();
+  });
+  it('en celular los paneles quedan encima del mapa y la ciudad no se mueve', () => {
+    const { container } = renderConDatos(<GridMap {...base} acotada controlesAlMargen reservaControles />);
+    const izquierda = () => Number(container.querySelector('rect[data-territorio]')!.getAttribute('x'));
+    const antes = izquierda();
+    fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
+    expect(izquierda()).toBe(antes);
+  });
+
   const cuadricula = (contenedor: HTMLElement) =>
     [...contenedor.querySelectorAll('svg.absolute > line[stroke="#E2E8F0"]')].map((linea) =>
       ['x1', 'y1', 'x2', 'y2'].map((atributo) => Number(linea.getAttribute(atributo))),

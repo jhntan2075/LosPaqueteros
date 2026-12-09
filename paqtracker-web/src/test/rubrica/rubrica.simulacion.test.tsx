@@ -252,7 +252,8 @@ describe('Rúbrica · reporte final de la corrida', () => {
     expect(fila('Indicadores', 'Cumplimiento en plazo')).toContain('100,0 %');
     expect(fila('Indicadores', 'Distancia recorrida')).toContain('321 km');
     expect(fila('Resultado', 'Planificaciones')).toContain('12');
-    expect(fila('Parámetros de la corrida', 'Algoritmo')).toContain('GA');
+    // El algoritmo es un detalle interno: el informe no lo muestra.
+    expect(within(screen.getByRole('heading', { name: 'Parámetros de la corrida' }).parentElement!).queryByText('Algoritmo')).toBeNull();
   });
 
   it('C79 · en el escenario de colapso el reporte marca el instante del colapso', () => {

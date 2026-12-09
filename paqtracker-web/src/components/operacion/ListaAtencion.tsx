@@ -112,7 +112,7 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
   const bloqueos = avisos.filter((a) => a.grupo === 'vias').length;
   const detalleAvisos = [
     enEspera > 0 && `${enEspera} en espera de unidad`,
-    ajustados > 0 && `${ajustados} ${ajustados === 1 ? 'ajustado' : 'ajustados'}`,
+    ajustados > 0 && `${ajustados} ${ajustados === 1 ? 'justo de tiempo' : 'justos de tiempo'}`,
     bloqueos > 0 && `${bloqueos} ${bloqueos === 1 ? 'bloqueo' : 'bloqueos'}`,
   ]
     .filter(Boolean)
@@ -129,7 +129,7 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
           {averias.length === 0 ? (
             <p className="flex items-center gap-1.5 rounded-control bg-neutral-50 px-2.5 py-1.5 text-body-sm text-neutral-600">
               <Check aria-hidden="true" className="size-3.5 shrink-0 text-ok-700" />
-              <span>{hayUrgentes ? 'Ninguna unidad averiada.' : 'Sin averías, stock bajo ni pedidos críticos.'}</span>
+              <span>{hayUrgentes ? 'Ninguna unidad averiada.' : 'Sin averías, stock bajo ni pedidos urgentes.'}</span>
             </p>
           ) : (
             <ul>{averias.map(fila)}</ul>
@@ -142,7 +142,7 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
         ),
       )}
       {stock.length > 0 && seccion('Stock bajo', <ul>{stock.map(fila)}</ul>)}
-      {criticos.length > 0 && seccion('Pedidos críticos', <ul>{criticos.map(fila)}</ul>, <span className="text-body-sm text-neutral-600">holgura</span>)}
+      {criticos.length > 0 && seccion('Pedidos urgentes', <ul>{criticos.map(fila)}</ul>, <span className="text-body-sm text-neutral-600">tiempo restante</span>)}
         </>
       )}
       {parte !== 'urgente' && (

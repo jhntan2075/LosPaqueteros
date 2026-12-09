@@ -16,9 +16,9 @@ const grupos = () => screen.getAllByRole('region').map((r) => r.getAttribute('ar
 const avisos = () => screen.getByRole('button', { name: /^Avisos/ });
 
 describe('ListaAtencion · por tema, con lo urgente primero', () => {
-  it('van averías activas, stock bajo y pedidos críticos; el stock bajo antes, para que no quede fuera de la vista', () => {
+  it('van averías activas, stock bajo y pedidos urgentes; el stock bajo antes, para que no quede fuera de la vista', () => {
     montar();
-    expect(grupos()).toEqual(['Averías activas', 'Stock bajo', 'Pedidos críticos', 'Avisos']);
+    expect(grupos()).toEqual(['Averías activas', 'Stock bajo', 'Pedidos urgentes', 'Avisos']);
     expect(screen.queryByRole('group', { name: 'Tipo de alerta' })).toBeNull();
   });
 
@@ -48,7 +48,7 @@ describe('ListaAtencion · por tema, con lo urgente primero', () => {
   it('ofrece registrar una avería cuando la ejecución lo admite, aunque no haya ninguna', () => {
     const onRegistrarAveria = vi.fn();
     montar({ ...datosRubrica({ tipoEscenario: 'DIA_A_DIA' }), flota: [], pedidos: {}, bloqueos: [], almacenes: [] }, { onRegistrarAveria });
-    expect(screen.getByText('Sin averías, stock bajo ni pedidos críticos.')).toBeTruthy();
+    expect(screen.getByText('Sin averías, stock bajo ni pedidos urgentes.')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Stock bajo' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '+ Registrar avería' }));
     expect(onRegistrarAveria).toHaveBeenCalled();

@@ -230,15 +230,15 @@ describe('Operación · resaltar un total', () => {
   it('pulsar Críticos abre Pedidos filtrado y resalta; se vuelve a Resumen y pulsarlo otra vez quita el resaltado', () => {
     const { container } = montar();
     abrirEstado();
-    fireEvent.click(total('Críticos'));
+    fireEvent.click(total('Urgentes'));
     expect(pestana('Pedidos').getAttribute('aria-selected')).toBe('true');
-    expect(conCriticosFiltrados()).toBe('Críticos');
-    expect(screen.getByText('Resaltado: 1 pedido crítico')).toBeTruthy();
+    expect(conCriticosFiltrados()).toBe('Urgentes');
+    expect(screen.getByText('Resaltado: 1 pedido urgente')).toBeTruthy();
     expect(objetoMapa(container, 'vehiculo:A-01')!.getAttribute('opacity')).toBe('0.2');
     expect(objetoMapa(container, 'vehiculo:M-01')!.getAttribute('opacity')).toBeNull();
     fireEvent.click(volverAEstado());
-    expect(total('Críticos').getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(total('Críticos'));
+    expect(total('Urgentes').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(total('Urgentes'));
     expect(resaltado()).toBeNull();
     expect(objetoMapa(container, 'vehiculo:A-01')!.getAttribute('opacity')).toBeNull();
   });
@@ -251,13 +251,13 @@ describe('Operación · resaltar un total', () => {
     const datos = datosRubrica();
     const { actualizar } = montar({ datos });
     abrirEstado();
-    fireEvent.click(total('Críticos'));
+    fireEvent.click(total('Urgentes'));
     const sinCriticos = {
       ...datos,
       pedidos: Object.fromEntries(Object.entries(datos.pedidos).map(([c, p]) => [c, { ...p, nivel: 'VERDE' as const }])),
     };
     actualizar(sinCriticos);
-    expect(screen.getByText('Resaltado: 0 pedidos críticos')).toBeTruthy();
+    expect(screen.getByText('Resaltado: 0 pedidos urgentes')).toBeTruthy();
     tecla('Escape');
     expect(resaltado()).toBeNull();
   });
@@ -302,8 +302,8 @@ describe('Operación · avisos sobre el mapa', () => {
     const { actualizar, cambios } = montar({ datos: sinAveria });
     expect(screen.queryByText(/Crítico nuevo/)).toBeNull();
     act(() => actualizar(datos));
-    expect(screen.getByText(/Crítico nuevo: Bicicleta B-01/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Ver críticos' }));
+    expect(screen.getByText(/Pedido urgente nuevo: Bicicleta B-01/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver urgentes' }));
     expect(cambios.at(-1)).toBe('resumen');
     expect(screen.queryByText(/Crítico nuevo/)).toBeNull();
   });
@@ -329,7 +329,7 @@ describe('Operación · atajos desactivables (WCAG 2.1.4)', () => {
     expect(panel()).toBeNull();
     // Esc sigue funcionando: quita el resaltado.
     abrirEstado();
-    fireEvent.click(total('Críticos'));
+    fireEvent.click(total('Urgentes'));
     tecla('Escape');
     tecla('Escape');
     expect(resaltado()).toBeNull();

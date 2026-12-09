@@ -51,6 +51,7 @@ const montar = () => {
 };
 const modulo = () => document.querySelector<HTMLElement>('[data-area]')!.parentElement!.parentElement!;
 const enLinea = () => document.querySelector('[data-tiempos="en-linea"]');
+const columna = () => document.querySelector<HTMLElement>('[data-franja="modo"]')!;
 
 let elementoAmpliado: Element | null = null;
 const cambiarElementoAmpliado = (elemento: Element | null) => {
@@ -84,31 +85,31 @@ describe('Simulación · pantalla completa', () => {
     expect(modulo().querySelector('[data-area]')).toBeTruthy();
   });
 
-  it('pide la pantalla completa sobre el contenedor; con ella, los relojes salen de la fila del mapa y van en línea', async () => {
+  it('pide la pantalla completa sobre el contenedor; los relojes siguen en la columna, dentro del módulo', async () => {
     const pedir = vi.fn(async function (this: HTMLElement) {
       cambiarElementoAmpliado(this);
     });
     Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, writable: true, value: pedir });
     montar();
-    expect(ranura().textContent).not.toBe('');
-    expect(enLinea()).toBeNull();
+    expect(columna().textContent).toMatch(/Fecha y hora simulada/);
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Pantalla completa' }));
     });
     expect(pedir.mock.contexts[0]).toBe(modulo());
-    expect(enLinea()).toBeTruthy();
-    expect(ranura().textContent).toBe('');
-    // Al salir (p. ej. con Esc) vuelven a la fila del mapa.
-    cambiarElementoAmpliado(null);
+    expect(modulo().contains(columna())).toBe(true);
+    expect(columna().textContent).toMatch(/Fecha y hora simulada/);
     expect(enLinea()).toBeNull();
-    expect(ranura().textContent).not.toBe('');
+    // Con la columna plegada vuelven a flotar sobre el mapa, también en pantalla completa.
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar la barra de la simulación' }));
+    expect(ranura().textContent).toMatch(/Fecha y hora simulada/);
+    cambiarElementoAmpliado(null);
   });
 
-  it('sin la API del navegador se amplía por CSS, con los relojes en línea, y Esc sale', () => {
+  it('sin la API del navegador se amplía por CSS, con los relojes en la columna, y Esc sale', () => {
     montar();
     fireEvent.click(screen.getByRole('button', { name: 'Pantalla completa' }));
     expect(modulo().className).toContain('fixed inset-0');
-    expect(enLinea()).toBeTruthy();
+    expect(columna().textContent).toMatch(/Fecha y hora simulada/);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(modulo().className).not.toContain('fixed');
     expect(enLinea()).toBeNull();

@@ -175,7 +175,7 @@ export const PedidoRegistrado: React.FC<PedidoRegistradoProps> = ({
               />
               <Indicador
                 className="min-w-0"
-                etiqueta="Holgura"
+                etiqueta="Tiempo restante"
                 valor={
                   <span className="flex items-center gap-1.5">
                     <PuntoHolgura nivel={pedido.nivelHolgura} />

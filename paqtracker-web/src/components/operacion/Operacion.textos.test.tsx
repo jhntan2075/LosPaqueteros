@@ -42,12 +42,12 @@ describe('Textos de Operación', () => {
     expect(screen.getByText('Cantidad').parentElement!.textContent).toMatch(/\d+ paq\./);
   });
 
-  it('el detalle de la unidad dice su posición y cuántos pedidos críticos lleva', () => {
+  it('el detalle de la unidad dice su posición y cuántos pedidos urgentes lleva', () => {
     const datos = datosRubrica();
     const flota = datos.flota.map((u) => (u.codigo === 'A-01' ? { ...u, paradas: u.paradas.map((p) => ({ ...p, nivel: 'ROJO' as const })) } : u));
     panel({ tipo: 'vehiculo', codigo: 'A-01' }, { ...datos, flota });
     expect(texto()).toMatch(/Posición \(\d+,\d+\)/);
-    expect(texto()).toMatch(/\d+ críticos?/);
+    expect(texto()).toMatch(/\d+ urgentes?/);
     expect(texto()).not.toContain('en rojo');
   });
 
@@ -85,7 +85,7 @@ describe('Textos de Operación', () => {
   it('Resumen desglosa los urgentes en su descripción emergente', () => {
     renderConDatos(<ModuloOperacion subvista="resumen" onCambiarSubvista={nada} />);
     const pestana = screen.getByRole('tab', { name: /^Resumen,/ });
-    expect(pestana.getAttribute('title')).toMatch(/^\d+ urgentes?: .*avería.*pedidos? críticos? \(1\)$/);
+    expect(pestana.getAttribute('title')).toMatch(/^\d+ urgentes?: .*avería.*pedidos? urgentes? \(1\)$/);
   });
 
   it('la barra cerrada dice que el porcentaje de Flota es carga', () => {

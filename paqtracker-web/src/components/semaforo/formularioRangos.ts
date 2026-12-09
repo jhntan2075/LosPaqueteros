@@ -40,7 +40,7 @@ const CARGA: CampoUmbral[] = [
 const STOCK: CampoUmbral[] = [{ umbral: 'vacio', etiqueta: 'Vacío hasta' }, ...POR_DEBAJO];
 
 export const GRUPOS: DefinicionGrupo[] = [
-  { grupo: 'holgura', mide: 'Holgura restante sobre el plazo del pedido. Sobre el ámbar es verde.', campos: POR_DEBAJO },
+  { grupo: 'holgura', mide: 'Tiempo restante sobre el plazo del pedido. Sobre el ámbar es verde.', campos: POR_DEBAJO },
   { grupo: 'ocupacionUnidad', mide: 'Carga de la unidad sobre su capacidad. 0 en vacío = solo sin carga.', campos: CARGA },
   { grupo: 'inventario', mide: 'Stock de un intermedio sobre su capacidad: verde desde el ámbar; en rojo salta la alerta de stock bajo.', campos: STOCK },
 ];

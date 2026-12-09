@@ -41,9 +41,9 @@ const FILTROS_ESTADO: { valor: FiltroPedidos; etiqueta: string }[] = [
 ];
 
 const FILTROS_HOLGURA: { valor: FiltroPedidos; etiqueta: string }[] = [
-  { valor: 'CRITICOS', etiqueta: 'Críticos' },
-  { valor: 'AJUSTADOS', etiqueta: 'Ajustados' },
-  { valor: 'HOLGADOS', etiqueta: 'Holgados' },
+  { valor: 'CRITICOS', etiqueta: 'Urgentes' },
+  { valor: 'AJUSTADOS', etiqueta: 'Justos' },
+  { valor: 'HOLGADOS', etiqueta: 'A tiempo' },
 ];
 
 const FILTROS = [...FILTROS_ESTADO, ...FILTROS_HOLGURA];
@@ -60,9 +60,9 @@ const VACIO: Record<FiltroPedidos, string> = {
   EN_ESPERA: 'Ningún pedido espera unidad.',
   POR_ENTREGAR_4H: `Ningún pedido llega a su destino en las próximas ${VENTANA_PANEL_HORAS} h.`,
   ENTREGADOS_4H: `Ningún pedido se entregó en las últimas ${VENTANA_PANEL_HORAS} h.`,
-  CRITICOS: 'Ningún pedido activo está en estado crítico.',
-  AJUSTADOS: 'Ningún pedido activo está ajustado.',
-  HOLGADOS: 'Ningún pedido activo está holgado.',
+  CRITICOS: 'Ningún pedido activo está urgente.',
+  AJUSTADOS: 'Ningún pedido activo está justo de tiempo.',
+  HOLGADOS: 'Ningún pedido activo está a tiempo.',
 };
 
 const nombreAlmacen = (id: Fraccion['origen']) => ALMACENES.find((a) => a.id === id)?.nombre ?? id;
@@ -163,7 +163,7 @@ export const ListaPedidos: React.FC<ListaPedidosProps> = ({ resaltado, onResalta
         <div className="flex flex-wrap gap-1">{FILTROS_ESTADO.map(botonFiltro)}</div>
       </div>
       <div className="flex flex-col gap-1">
-        <TituloGrupo nivel={4}>Holgura</TituloGrupo>
+        <TituloGrupo nivel={4}>Tiempo restante</TituloGrupo>
         <div className="flex flex-wrap gap-1">{FILTROS_HOLGURA.map(botonFiltro)}</div>
       </div>
     </div>

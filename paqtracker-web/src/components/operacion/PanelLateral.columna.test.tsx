@@ -16,7 +16,7 @@ describe('PanelLateral en columna (Operación)', () => {
   it('Estado reúne los totales y lo que requiere atención', () => {
     renderConDatos(panelCon({ variante: 'columna', seleccion: { tipo: 'resumen' } }));
     expect(screen.getByRole('complementary', { name: 'Panel de la operación' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Críticos:/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Urgentes:/ })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Averías activas' })).toBeTruthy();
   });
   it('Flota va sin resumen y conserva la lista de unidades', () => {
@@ -42,7 +42,7 @@ describe('PanelLateral en columna (Operación)', () => {
     expect(marcado('Todos')).toBe('true');
     cleanup();
     renderConDatos(panelCon({ variante: 'columna', seleccion: { tipo: 'pedidos' }, filtros: { version: 1, pedidos: 'CRITICOS' } }));
-    expect(marcado('Críticos')).toBe('true');
+    expect(marcado('Urgentes')).toBe('true');
   });
   it('filtros abre Flota con su estado', () => {
     renderConDatos(panelCon({ variante: 'columna', seleccion: { tipo: 'flota' }, filtros: { version: 1, flota: 'DISPONIBLE' } }));

@@ -81,18 +81,18 @@ describe('AvisoCriticos', () => {
 
   it('tres críticos nuevos se agrupan; uno solo muestra su título', () => {
     montarAviso([B, C, D]);
-    expect(tarjeta().textContent).toContain('3 críticos nuevos');
+    expect(tarjeta().textContent).toContain('3 pedidos urgentes nuevos');
     cleanup();
     montarAviso([B]);
-    expect(tarjeta().textContent).toContain('Crítico nuevo: Pedido B');
+    expect(tarjeta().textContent).toContain('Pedido urgente nuevo: Pedido B');
   });
   it('lo anunciado es solo el mensaje (sin botones) y el aviso no roba el foco', () => {
     const m = montarAviso([B]);
-    expect(anunciado()).toEqual(['Hay un pedido crítico más: Pedido B']);
+    expect(anunciado()).toEqual(['Hay un pedido urgente más: Pedido B']);
     expect(document.activeElement).toBe(document.body);
-    fireEvent.click(screen.getByRole('button', { name: 'Ver críticos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver urgentes' }));
     expect(m.onVer).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Cerrar aviso de críticos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar aviso de pedidos urgentes' }));
     expect(m.onDescartar).toHaveBeenCalled();
   });
   it('al irse el aviso deja de anunciarse', () => {

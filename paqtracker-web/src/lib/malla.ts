@@ -205,3 +205,18 @@ export const trazado = (vista: Vista, puntos: Coordenada[]) =>
       return `${i === 0 ? 'M' : 'L'} ${x} ${y}`;
     })
     .join(' ');
+
+/** Tope del crecimiento de los marcadores (unidades) al acercar. */
+export const ESCALA_MARCADOR_MAXIMA = 1.6;
+/** Zoom (veces la vista completa) al que los marcadores llegan a su tope. */
+const ZOOM_TOPE_MARCADOR = 4;
+
+/**
+ * Cuánto crecen los marcadores al acercar, para que no se vean diminutos sobre calles que se agrandan: 1 en la
+ * vista completa (o más lejos), sube suave (logarítmico) y se detiene en ESCALA_MARCADOR_MAXIMA a 4× de zoom.
+ */
+export const escalaMarcador = (escala: number, escalaBase: number) => {
+  const zoom = escala / escalaBase;
+  if (!(zoom > 1)) return 1;
+  return 1 + (ESCALA_MARCADOR_MAXIMA - 1) * Math.min(1, Math.log(zoom) / Math.log(ZOOM_TOPE_MARCADOR));
+};

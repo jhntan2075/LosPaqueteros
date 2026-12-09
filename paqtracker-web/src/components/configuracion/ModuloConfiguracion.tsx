@@ -378,7 +378,7 @@ export const ModuloConfiguracion: React.FC = () => {
           <Tarjeta
             id="config-semaforo"
             titulo="Semáforo"
-            descripcion="Rangos globales de vacío, verde, ámbar y rojo de unidades y almacenes, y los de holgura y stock bajo. Rigen en el día a día y como punto de partida de cada simulación nueva; cada simulación puede ajustarlos al crearse y los conserva."
+            descripcion="Rangos globales de vacío, verde, ámbar y rojo de unidades y almacenes, y los de tiempo restante de los pedidos y stock bajo. Rigen en el día a día y como punto de partida de cada simulación nueva; cada simulación puede ajustarlos al crearse y los conserva."
           >
             <Boton variante="secundario" icono={SlidersHorizontal} onClick={() => setSemaforoAbierto(true)}>
               Configurar rangos

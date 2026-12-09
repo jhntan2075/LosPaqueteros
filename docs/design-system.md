@@ -64,12 +64,26 @@ de la interfaz, para no confundirlo con una alerta.
 |---|---|
 | Unidad | semáforo + vacío de su **carga** (rúbrica C27): gris y hueca si va vacía, verde, ámbar o rojo; la carga en número |
 | Unidad averiada | color del tipo de avería, con insignia numerada (círculo, rombo, octágono; D10–D12) |
-| Destino | semáforo de holgura en color y marca (cuadrado, triángulo, "!"); violeta mientras se entrega |
+| Destino | semáforo de **tiempo restante** en color y marca (cuadrado = a tiempo, triángulo = justo, "!" = urgente); violeta mientras se entrega |
 | Almacén intermedio | semáforo del stock: verde abastecido, ámbar medio, rojo bajo; vacío, rojo y hueco |
 | Bloqueo | magenta `#BE185D`, línea translúcida y aspa (D02, D03) |
 | Rutas | recorrido gris sólido `#7B8AA1`, pendiente gris punteado `#5B6B84` (≥ 3:1), destacada azul `#1E40AF` |
 | Almacén central, red vial | neutros |
 | Cuadrícula de Operación | azul muy claro `calle-mapa` `#E4EBF7`, todas las calles iguales |
+
+**Tiempo restante (glosario).** La palabra «holgura» no aparece en la interfaz: el semáforo del pedido es el *tiempo
+restante* hasta su hora límite, con los niveles **A tiempo · Justo · Urgente** (`NOMBRE_HOLGURA`). El tooltip del
+destino lo dice en palabras («Quedan 2 h 25 min para la hora límite · a tiempo», «Venció hace 36 min · urgente»). En
+la planificación la medida es otra (cuánto antes llega la unidad a la parada): «Margen al llegar», «110 min antes» /
+«30 min tarde». Los identificadores del código (`NivelHolgura`, `holgura`) no cambian.
+
+**Tooltip de la unidad:** «Carga 24/24 · 100 %», sin el nombre del nivel: el punto de color ya lo codifica (el
+nombre sigue en Filtros y en la Leyenda).
+
+**Paneles de la esquina izquierda.** Con Leyenda (280 px), Filtros (300 px) o Capas (220 px) abiertos, la ciudad se
+corre al espacio libre (reserva el ancho del panel + 24 px) con una animación corta si el usuario no había movido el
+mapa; al cerrarlo vuelve a centrarse. El panel se limita al alto libre del mapa con desplazamiento propio, así las
+píldoras de abajo siguen visibles. En celular los paneles quedan encima del mapa.
 
 ## Pantalla de Operación
 
@@ -86,7 +100,7 @@ en horizontal bajo el mapa, el panel abierto ocupa toda el área, la ciudad qued
 que van en fila abajo (44 px). Con menos de 560 px de alto la barra cerrada se compacta.
 
 **Controles del mapa.** Van en los márgenes que deja la ciudad, sin taparla al 100 %, alineados a 12 px del borde
-libre: buscador completo (208 px) arriba a la izquierda, "Capas y leyenda", "Filtros" y la escala apilados abajo, y
+libre: buscador completo (208 px) arriba a la izquierda, "Capas", "Leyenda", "Filtros" y la escala apilados abajo, y
 el zoom abajo a la derecha (a 12 px a la izquierda del panel flotante). Piden 220 px a la izquierda; si al centrar
 la ciudad no los hay pero sobra ancho, esta se corre lo justo sin achicarse. Con menos espacio quedan como íconos en
 un carril de 56 px por lado, y el buscador se abre al recibir el foco (clic o `/`). Al acercar, el mapa usa toda el
@@ -98,24 +112,36 @@ pantalla lleva barra inferior; la versión se ve en el login (A01).
 28 px (`fuera-mapa`), el mínimo para que ningún símbolo del borde se corte. Marco y margen (`margen-mapa`) son el
 mismo color de página que las demás pantallas en los dos temas (`superficie`: `#FFFFFF` en claro, `#111A2C` en
 oscuro): la pantalla del mapa no tiene otro color que las demás, y la ciudad se lee como una tarjeta más (borde y cuadrícula), igual que el riel, el panel y los
-controles flotantes. Antes el margen era azul pálido `#E9F0FF` en claro y `fondo` `#0B1120`, más oscuro que las páginas, en oscuro. Sin rótulos de ejes ni guías cada tantos kilómetros: todas las calles
-valen lo mismo. No se aleja más que la vista completa; con zoom se arrastra 72 px más allá del borde, para
+controles flotantes. Antes el margen era azul pálido `#E9F0FF` en claro y `fondo` `#0B1120`, más oscuro que las páginas, en oscuro. Coordenadas cada 10 km en el marco (x de 0 a 70 abajo, y de 0 a 50 a la izquierda, 11 px `#64748B`; la
+unidad «km» solo en el último rótulo de cada eje) y esas calles algo más marcadas (1,75 px) cuando la cuadrícula es
+más fina; si el borde de la ciudad sale de la vista, los rótulos se pegan al borde visible. Bajo el cursor sigue el
+nodo exacto («x · y km»). No se aleja más que la vista completa; con zoom se arrastra 72 px más allá del borde, para
 descubrir lo que quede bajo un control. Usa lienzo claro en los dos temas. La corrida de simulación usa este mismo
 mapa; los ajustes oscuros (`lienzo-mapa`) quedan para los minimapas y la leyenda. Prototipo:
 `docs/prototipos/mapa-malla-variantes.html`.
+
+**Marcadores con el zoom.** En la vista completa conservan su tamaño en pantalla; al acercar crecen suave
+(logarítmico, `escalaMarcador` de `lib/malla.ts`): las unidades hasta 1,6× a 4× de zoom, los demás símbolos y los
+rótulos la mitad de eso (rótulo de 11 a 13 px), con el área de clic y el halo de selección a la par. Así no se ven
+diminutos sobre calles anchas ni tapan lo que las rodea.
+
+**Capas, Leyenda, Filtros y escala.** Cuatro píldoras iguales (`rounded-full`, 32 px; 44 px en celular). «Capas»
+abre las casillas de lo que se dibuja y, si hay alguna oculta, se marca con el borde azul y un contador («Mostrar
+todas» las devuelve); «Leyenda» abre qué es cada símbolo y cada color (y «Configurar rangos»). Solo uno de los tres
+paneles se abre a la vez y Esc lo cierra. La escala usa la misma píldora, con el número y la barra en una línea.
 
 **Barra de pestañas.** Estado, Pedidos, Flota, Almacenes y Eventos, siempre en ese orden (de lo general a lo
 particular; atajos `1`–`5`, que la descripción emergente nombra). Todas tienen la misma anatomía: anillo (44 px
 cerrada, 36 px abierta) con el ícono de lucide de la categoría (`TriangleAlert` o `Check`, `Package`, `Truck`,
 `Warehouse`, `ScrollText`), la cifra con la marca del semáforo, una sola línea que la explica (solo cerrada) y el
 nombre. Estado: el anillo reparte los asuntos urgentes por tipo (rojo; verde completo y "al día" si no hay). Pedidos:
-reparto por holgura y cuántos críticos. Flota: carga a bordo con su semáforo. Almacenes: stock con su semáforo y, si
+reparto por tiempo restante y cuántos urgentes. Flota: carga a bordo con su semáforo. Almacenes: stock con su semáforo y, si
 uno está peor que el conjunto, el intermedio más bajo. Eventos: hora del último, sin anillo porque no mide nada, y
 separado de las otras cuatro porque es historial. La cifra siempre va en texto: el anillo no es la única señal. La
 pestaña activa lleva fondo `primary-50`, borde `primary-600` y nombre azul (sobre `primary-100` el verde y el ámbar no
 llegan a 4,5:1).
 
-**Pestaña Estado.** Primero lo que requiere atención: averías activas (con registrar avería; si no hay ninguna alerta urgente se muestra una sola franja calma), stock bajo y pedidos críticos. Después los totales en mini-tarjetas interactivas uniformes (pedidos por holgura con tinte suave y por estado; unidades de flota; y aparte cumplimiento y reporte de cierre), que filtran la lista y resaltan en el mapa, con "‹ Estado" para volver. Al final, los bloqueos activos (desplegados si hay 1–2 y no hay alertas urgentes) y los avisos, plegados.
+**Pestaña Estado.** Primero lo que requiere atención: averías activas (con registrar avería; si no hay ninguna alerta urgente se muestra una sola franja calma), stock bajo y pedidos urgentes. Después los totales en mini-tarjetas interactivas uniformes (pedidos por tiempo restante con tinte suave y por estado; unidades de flota; y aparte cumplimiento y reporte de cierre), que filtran la lista y resaltan en el mapa, con "‹ Estado" para volver. Al final, los bloqueos activos (desplegados si hay 1–2 y no hay alertas urgentes) y los avisos, plegados.
 
 **Ocultar el panel.** Lengüeta externa de 24 × 44 px pegada al borde izquierdo del card flotante (`right-full`,
 `top-12`, `-mr-px`), con la misma superficie, línea, radio y sombra que los demás controles, y una sola flecha hacia la
@@ -136,7 +162,7 @@ segundas líneas bajan de renglón en vez de recortarse. La corrida usa el mismo
 el buscador y los bloqueos acercan. Al abrir un detalle el foco va a su título y al volver, a la fila de origen
 (`useFocoDeDetalle`).
 
-**Avisos sobre el mapa**, en una sola columna y por prioridad: dato atrasado, críticos nuevos, sin pedidos
+**Avisos sobre el mapa**, en una sola columna y por prioridad: dato atrasado, pedidos urgentes nuevos, sin pedidos
 pendientes, averías, resaltado, seguimiento. En celular, "sin pedidos pendientes" va en la franja libre sobre el mapa.
 Ver «Avisos: tres formas» más abajo.
 
@@ -148,25 +174,39 @@ Ver «Avisos: tres formas» más abajo.
 Usa el mismo espacio de trabajo que Operación (`AreaMapaPanel`): mapa, controles en los márgenes, barra de pestañas
 con anillos, panel y botón de ocultar. Un cambio en ese componente vale para las dos pantallas. Lo que la distingue:
 
-- **Barra de modo** (`EncabezadoCorrida`; azul, roja en el colapso): un **header flotante**: una tarjeta con margen de 12 px, `rounded-card` y sombra suave (`shadow-xs`: la grande la cortaría el mapa opaco y dejaría un rectángulo gris) que ocupa casi todo el ancho del área, pero en la página y **encima del mapa, sin taparlo** (el mapa empieza bajo ella). Una línea de 40 px; conserva el relleno de color porque es la señal de que no es la operación real. Plegada es una tarjeta de 32 px con título, estado y %, y se recuerda. Contenido: enlace de regreso "‹ Simulaciones" (es
+- **Barra de modo** (`EncabezadoCorrida`; azul, roja en el colapso). Desde 640 px es una **columna a la izquierda del
+  mapa**, a todo el alto (240 px, margen de 12 px, `rounded-card`, `shadow-xs`): el mapa gana el alto que ocupaba la
+  franja de arriba. De arriba abajo: «‹ Simulaciones» y el botón de plegar, título y estado, pausar y el % grande con
+  la pista de días, la velocidad en una grilla 2 × 2 con su ritmo debajo («3 h por minuto · vale para todos»), los
+  tiempos (abajo), el detalle desplegable y, al pie, «Detener» o «Ver informe» a todo el ancho. Plegada es un riel de
+  56 px (desplegar, volver, estado, pausa, avance vertical con %, detener) y los tiempos vuelven a flotar sobre el
+  mapa; se recuerda, y en tableta (640–1023 px) arranca plegada. En celular sigue siendo la franja de arriba:
+  conserva el relleno de color porque es la señal de que no es la operación real. Una línea de 40 px; plegada es una tarjeta de 32 px con título, estado y %. Contenido: enlace de regreso "‹ Simulaciones" (es
   navegación al listado: la corrida sigue en curso para los demás), título (`h1`), estado, pausar o reanudar (para
   todos los que observan), el avance con los días y las marcas, el % completado, el detalle (ⓘ: periodo, duración
   estimada frente a la ventana de 30–60 min, leyenda de marcas y los tiempos que la barra deja fuera), la velocidad
   (×180 a ×3600, para todos) y, al extremo, "Detener" (irreversible, con confirmación) o "Ver informe" si ya
   terminó. Si la duración se sale de la ventana, el botón de detalle cambia a ▲ sin abrirlo. Bajo 768 px la
   velocidad baja a una segunda línea. Dice siempre que no es la operación real.
-- **Tiempos** (C12–C16): una tarjeta vertical de 208 px que flota bajo el buscador, en el borde izquierdo del mapa
-  (`tiempos` de `GridMap`, hueco `data-hueco-relojes`): los cuatro bloques uno bajo otro (fecha-hora simulada con su
+- **Tiempos** (C12–C16): una tarjeta vertical dentro de la columna de la corrida, a su ancho; con la columna plegada
+  flota bajo el buscador, en el borde izquierdo del mapa (`tiempos` de `GridMap`, hueco `data-hueco-relojes`), de
+  208 px: los cuatro bloques uno bajo otro (fecha-hora simulada con su
   día, tiempo simulado transcurrido, fecha-hora real, tiempo real transcurrido / restante), con una línea entre el par
   simulado y el real, y la conexión («Conectado» / «Sin conexión») al final del bloque simulado, igual que en Operación: dice si ese reloj llega en vivo, así que acompaña al reloj simulado y no al real. Se muestra también con la corrida terminada. Se pliega como la de Operación. Jerarquía con tokens de la escala: etiqueta 11 px (`caption`) <
   transcurrido 13 px (`body`) < real 14 px (`title-sm`) < simulada 18 px (`title`). Ya no se esconde ningún bloque por
-  el ancho. Sin hueco (celular, pantalla completa, informe) los pares van en línea bajo la franja, con la conexión.
+  el ancho. En celular los pares van en línea bajo la franja, con la conexión.
 - **Sin barra inferior.** El estado de la corrida está en la franja; el dato atrasado o sin conexión se avisa sobre
   el mapa mientras la corrida avanza (el mismo aviso que Operación). Los totales no se repiten y la versión no se
   muestra aquí: está en el login (A01).
 - **Flota** abre además con su resumen en número y porcentaje.
 - **Colapso:** el diagnóstico ocupa la zona del panel; cerrado, un botón sobre el mapa lo reabre.
-- No tiene atajos de teclado de pantalla, "Solo mapa" ni ayuda: la barra no anuncia teclas.
+- No tiene atajos de teclado de pantalla ni ayuda: la barra no anuncia teclas. Sí tiene «Solo mapa», como Operación.
+- **Aviso de «Solo mapa»** (las dos pantallas): la píldora «Solo mapa · Mostrar paneles» lleva una ✕ que la oculta
+  sin salir del modo, y se aparta sola a los 6 s; el botón «Solo mapa» del mapa queda marcado mientras dure el modo.
+- **Informe de la corrida:** sin el algoritmo (detalle interno). El factor k se explica («×180 · 1 s real = 3 min
+  simulados (3 h por minuto)») y los valores largos bajan de línea en vez de cortarse. «Exportar informe (PDF)» arma en
+  el navegador (jsPDF + autotable, cargados al exportar) un A4 con banda de encabezado, tarjetas KPI, las tres
+  secciones, la última planificación estable (rutas y paradas, con las tardías en rojo) y pie paginado.
 - En pantallas bajas el mapa conserva un alto mínimo y la pantalla se desplaza.
 
 ## Navegación (riel lateral)

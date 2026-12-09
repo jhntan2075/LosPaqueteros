@@ -61,7 +61,27 @@ export const formatearHolgura = (minutos: number) => {
   return minutos < 0 ? `-${texto}` : texto;
 };
 
-export const sumarMinutos = (fecha: Date, minutos: number) => new Date(fecha.getTime() + minutos * 60_000);
+/** "HH:MM" o "-HH:MM" (como lo da formatearHolgura) → minutos; null si no se puede leer. */
+export const minutosDeHolgura = (texto: string): number | null => {
+  const m = /^(-)?(\d+):(\d{2})$/.exec(texto.trim());
+  if (!m) return null;
+  const minutos = Number(m[2]) * 60 + Number(m[3]);
+  return m[1] ? -minutos : minutos;
+};
+
+/** Tiempo restante en palabras: 145 → "2 h 25 min", 36 → "36 min", 120 → "2 h" (se usa el valor absoluto). */
+export const formatearTiempoRestante = (minutos: number) => {
+  const total = Math.abs(Math.round(minutos));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`;
+};
+
+/** Frase del tiempo que le queda a un pedido: "Quedan 2 h 25 min para la hora límite" o "Venció hace 36 min". */
+export const fraseTiempoRestante = (minutos: number) =>
+  minutos < 0 ? `Venció hace ${formatearTiempoRestante(minutos)}` : `Quedan ${formatearTiempoRestante(minutos)} para la hora límite`;
+
+export const sumarMinutos =(fecha: Date, minutos: number) => new Date(fecha.getTime() + minutos * 60_000);
 
 /** "moto o auto" → "Moto o auto". */
 export const capitalizar = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);

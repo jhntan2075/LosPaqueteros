@@ -185,7 +185,7 @@ const FiltroRapido: React.FC<{ activo: boolean; tono: 'critical' | 'primary'; on
 );
 
 function exportarCsv(pedidos: PedidoEnCola[]) {
-  const encabezado = ['ID', 'Cliente', 'Destino', 'Cantidad', 'Plazo', 'Hora límite', 'Salida', 'Llegada estimada', 'Holgura', 'Vehículo', 'Unidades', 'Estado'];
+  const encabezado = ['ID', 'Cliente', 'Destino', 'Cantidad', 'Plazo', 'Hora límite', 'Salida', 'Llegada estimada', 'Tiempo restante', 'Vehículo', 'Unidades', 'Estado'];
   const filas = pedidos.map((p) => [
     p.codigo,
     p.cliente,
@@ -284,7 +284,7 @@ export const ColaPedidos: React.FC<{
       <EncabezadoPagina
         titulo="Pedidos"
         estado={<Insignia className="tabular-nums">{formatearMiles(total)} pedidos</Insignia>}
-        descripcion="Seguimiento de cada pedido: su holgura, la unidad asignada y su estado."
+        descripcion="Seguimiento de cada pedido: el tiempo que le queda, la unidad asignada y su estado."
         acciones={
           <>
             <Boton icono={Download} onClick={() => exportarCsv(visibles)} title="Descargar lista visible en formato CSV">
@@ -375,7 +375,7 @@ export const ColaPedidos: React.FC<{
               />
 
               <SelectFiltro
-                label="Holgura"
+                label="Tiempo restante"
                 valor={filtros.holgura}
                 activo={filtros.holgura !== TODOS}
                 opciones={[
@@ -438,7 +438,7 @@ export const ColaPedidos: React.FC<{
                   <EncabezadoOrdenable campo="horaLimite" orden={orden} onOrdenar={alternarOrden}>Hora límite</EncabezadoOrdenable>
                   <th className={CELDA}>Salida</th>
                   <th className={CELDA}>Llegada estimada</th>
-                  <EncabezadoOrdenable campo="holgura" orden={orden} onOrdenar={alternarOrden}>Holgura</EncabezadoOrdenable>
+                  <EncabezadoOrdenable campo="holgura" orden={orden} onOrdenar={alternarOrden}>Tiempo restante</EncabezadoOrdenable>
                   <th className={CELDA}>Vehículo</th>
                   <EncabezadoOrdenable campo="estado" orden={orden} onOrdenar={alternarOrden}>Estado</EncabezadoOrdenable>
                   <th className="w-10 px-3 py-2 text-center">

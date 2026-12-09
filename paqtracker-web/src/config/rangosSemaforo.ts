@@ -16,7 +16,7 @@ export const RANGOS_POR_DEFECTO: RangosSemaforoApi = {
 
 /** Nombre visible de cada semáforo, en el mismo orden que en el diálogo. */
 export const NOMBRE_RANGO: Record<keyof RangosSemaforoApi, string> = {
-  holgura: 'Holgura del pedido',
+  holgura: 'Tiempo restante del pedido',
   inventario: 'Stock de almacenes',
   ocupacionUnidad: 'Carga de unidades',
   ocupacionAlmacen: 'Stock de almacenes',
