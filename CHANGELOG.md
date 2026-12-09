@@ -4,6 +4,35 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Navegación en un riel lateral flotante: el mapa gana todo el alto de la barra superior (web)
+
+- La barra superior desaparece. Los cuatro módulos van en un riel flotante a la izquierda de 48 px, solo íconos; si el
+  ratón se queda 500 ms encima se despliega con los nombres, sin botón para abrirlo ni cerrarlo (foco de teclado: al
+  instante; toque: 2,5 s; Esc o salir: se pliega). En celular es una barra inferior con ícono y nombre siempre visibles.
+  Todos los destinos comparten el mismo fondo; el módulo actual se marca con un solo azul (ícono, nombre y una línea al borde,
+  sin relleno), en tema claro y oscuro. El contenido deja una franja de 64 px para el riel.
+  Sin nombre de usuario ni avatar. Al pie del riel, «Salir». El interruptor claro/oscuro va en su propia barra, abajo a la izquierda (alterna siempre entre
+  ambos; «automático» sigue en Configuración). El tema pasa a ser una sola preferencia global, así que el
+  interruptor y Configuración se actualizan juntos.
+- Mismo mapa 70:50 con ~52 px más de alto útil (en 1366 × 768, +7 % de lado; en 1920 × 1080, +5 %): el riel ocupa las
+  bandas libres a los lados del mapa.
+- La conexión ya no va en la navegación: junto a los relojes, con texto bajo el turno.
+- El margen y el marco del mapa (Operación y corrida) dejan de ser azul pálido: usan el color de página de las demás
+  pantallas: blanco en claro y `superficie` (`#111A2C`) en oscuro, donde eran más oscuros que la página. La pantalla del mapa deja de ser la única con otro color y desaparece la costura junto al
+  riel; la ciudad se marca con su filete y su cuadrícula.
+- Los relojes no se reparten en fila por encima del mapa: son una tarjeta vertical bajo el buscador, en el borde izquierdo
+  (176 px en Operación, 208 px en la corrida). Cada dato va con lo que lo explica: en Operación, el reloj de la operación
+  con su turno debajo (se deriva de él) y la conexión bajo el turno (dice si ese reloj llega en vivo), y debajo el reloj real; en la corrida de Simulación, los cuatro bloques (simulado, su transcurrido, real, su transcurrido /
+  restante) uno bajo otro y la conexión al final del bloque simulado (como en Operación, también con la corrida terminada), sin esconder ninguno por el ancho. En 1920 px caben en la banda libre del mapa; en 1366 px
+  solo rozan una esquina vacía, en lugar de cubrir ~600 px del borde superior. En celular, el buscador queda como lupa y el
+  reloj de la operación comparte su fila; en las páginas, una fila a la derecha del encabezado. La tarjeta se pliega a una
+  píldora (hora + conexión) con un botón en su esquina, y se recuerda.
+- En la corrida de Simulación, la barra de modo (estado, avance, velocidad, pausa y «Detener») pasa de franja de borde a borde a un header flotante: tarjeta con margen, bordes redondeados y sombra que ocupa casi todo el ancho, encima del mapa (no lo tapa), con su color de modo; plegada, una tarjeta delgada.
+- Configuración suma una sección «Apariencia y sesión» (tema claro/oscuro/automático y «Cerrar sesión»); en celular es el único sitio de ambos.
+- Se eliminan `TopNavbar`, `MenuModulos` y `SelectorTema`; nuevos `BarraNavegacion`, `InterruptorTema`, `TiemposOperacion`, `IndicadorConexion`,
+  `SeccionApariencia` y `GridMap.tiempos`. Diseño: `docs/superpowers/specs/2026-12-08-navegacion-lateral-design.md`;
+  prototipo: `docs/prototipos/barra-lateral-izquierda.html`.
+
 ### Íconos de vehículo legibles en tema claro y oscuro, y ruta pendiente más delgada (web)
 
 - Un solo contorno de 1,5 px en auto, moto y bicicleta (antes 1 px, 1,8 px y 1,1 px; el ciclista no tenía). El contorno es

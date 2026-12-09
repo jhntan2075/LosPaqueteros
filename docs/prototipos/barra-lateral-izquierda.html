@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaqTracker · Navegación a la izquierda: barra anclada o riel flotante</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Prototipo desechable con datos de muestra. Compara la barra superior de hoy con una barra lateral izquierda
+     (expandida 208 px / colapsada 56 px / barra inferior en celular), MIDE el mapa en cada caso y comprueba en vivo
+     los ítems de la rúbrica 91.EvaSw que el cambio toca (panel "Rúbrica" bajo la pantalla).
+     Colores y escala tipográfica: los mismos tokens que mapa-pantalla-completa.html y los tests de rúbrica
+     (caption 11 · body-sm 12 · body 13 · title-sm 14). */
+  :root { --tinta:#0D152E; --n300:#AEB8CB; --n600:#465572; }
+  .app {
+    --sup:#fff; --fondo:#F8F9FA; --texto:#0D152E; --texto2:#465572; --texto3:#586480; --borde:#E2E5E9; --borde2:#AEB8CB; --hover:#F1F3F5;
+    --acento:#1B4DD9; --acento-f:#EEF3FF; --acento-t:#1640B3; --margen:#E9F0FF; --rejilla:#D5DBE6; --celeste:#1586D7;
+    --crit:#C81E3A; --ok:#12805C; --ambar:#8A5B00; --sombra:0 8px 24px rgb(13 21 46 / .16);
+  }
+  .app[data-tema="oscuro"] {
+    --sup:#151E3A; --fondo:#0D152E; --texto:#E8ECF6; --texto2:#B4BED3; --texto3:#9AA6C0; --borde:#2A3558; --borde2:#3A4670; --hover:#1E2848;
+    --acento:#8FB0FF; --acento-f:#1E2F66; --acento-t:#C9D8FF; --margen:#0F1A3D; --rejilla:#233058; --celeste:#4DA8F0;
+    --crit:#FF8095; --ok:#4ED1A1; --ambar:#F2B84B; --sombra:0 8px 24px rgb(0 0 0 / .5);
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font:13px/20px "Fira Sans",system-ui,sans-serif; color:var(--tinta); background:#CBD2DE; }
+  button, select { font:inherit; color:inherit; background:none; border:0; cursor:pointer; text-align:inherit; }
+  button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline:2px solid var(--acento,#1B4DD9); outline-offset:2px; }
+  svg.i { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+  [hidden] { display:none !important; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+
+  /* ---------- Panel de control del prototipo ---------- */
+  .control { background:var(--tinta); color:#fff; padding:8px 16px; display:flex; flex-wrap:wrap; gap:8px 22px; align-items:center; font-size:12px; position:sticky; top:0; z-index:100; }
+  .grupo { display:flex; align-items:center; gap:8px; }
+  .grupo > span { color:var(--n300); }
+  .seg { display:flex; border:1px solid var(--n600); border-radius:6px; overflow:hidden; }
+  .seg button { padding:3px 10px; }
+  .seg button[aria-pressed="true"] { background:#1B4DD9; font-weight:600; }
+  .lectura { width:100%; color:var(--n300); line-height:18px; }
+  .lectura b { color:#fff; } .lectura .gana { color:#7EE2B8; font-weight:600; } .lectura .pierde { color:#FFB4C0; font-weight:600; }
+  .escenario { padding:16px; }
+  .marco { margin:0 auto; position:relative; }
+  .pantalla { transform-origin:top left; position:absolute; left:0; top:0; background:#fff; box-shadow:0 8px 30px rgb(13 21 46 / .3); overflow:hidden; }
+
+  /* ---------- Aplicación ---------- */
+  .app { width:100%; height:100%; display:flex; flex-direction:column; background:var(--sup); color:var(--texto); position:relative; }
+  .saltar { position:absolute; left:8px; top:-48px; z-index:90; background:var(--acento); color:#fff; padding:8px 14px; border-radius:6px; font-weight:600; }
+  .saltar:focus { top:8px; }
+  .cuerpo { flex:1; min-height:0; display:flex; }
+  .principal { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; background:var(--sup); }
+  .modulo { flex:1; min-height:0; display:flex; flex-direction:column; background:var(--sup); position:relative; }
+  .modulo:fullscreen { width:100%; height:100%; }
+
+  /* Barra superior (hoy) */
+  .barra-sup { height:52px; flex:none; background:var(--sup); border-bottom:1px solid var(--borde2); display:flex; align-items:center; gap:4px; padding:0 16px; box-shadow:0 1px 2px rgb(13 21 46 / .06); white-space:nowrap; }
+  .barra-sup .logo { display:flex; align-items:center; gap:8px; font-weight:600; font-size:14px; margin-right:6px; }
+  .barra-sup .sep { width:1px; height:20px; background:var(--borde); margin:0 6px; }
+  .barra-sup .pest { display:flex; align-items:center; gap:6px; padding:6px 10px; border-radius:6px; font-weight:500; color:var(--texto2); }
+  .barra-sup .pest:hover { background:var(--hover); color:var(--texto); }
+  .barra-sup .pest[aria-current="page"] { background:var(--acento-f); color:var(--acento-t); font-weight:600; }
+  .barra-sup .der { margin-left:auto; display:flex; align-items:center; gap:10px; }
+  .barra-sup .btn-sec { display:flex; align-items:center; gap:6px; height:32px; padding:0 10px; border:1px solid var(--borde2); border-radius:6px; font-weight:500; }
+  .nav-sup { display:flex; gap:4px; }
+  #b-ham { display:none; width:44px; height:44px; align-items:center; justify-content:center; border-radius:6px; margin-left:-8px; }
+  #b-ham:hover { background:var(--hover); }
+  .app[data-bp="tableta"] .barra-sup .logo span, .app[data-bp="tableta"] .barra-sup .pest:not([aria-current]) span, .app[data-bp="tableta"] .barra-sup .btn-sec span, .app[data-bp="tableta"] .barra-sup [data-conex-t],
+  .app[data-bp="celular"] .barra-sup .logo, .app[data-bp="celular"] .barra-sup .sep, .app[data-bp="celular"] .barra-sup .btn-sec, .app[data-bp="celular"] .barra-sup [data-conex-t], .app[data-bp="celular"] .barra-sup [data-turno] { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  .app[data-bp="tableta"] .barra-sup, .app[data-bp="celular"] .barra-sup { padding:0 10px; }
+  /* Simulación con la barra superior de hoy (RelojesCorrida / TopNavbar): pestañas inactivas en íconos; marca sin nombre bajo 1536 px; par «Real» fuera de la barra bajo 1440 px */
+  .app[data-nav="superior"][data-mod="sim"] .barra-sup .pest:not([aria-current]) span,
+  .app[data-nav="superior"][data-mod="sim"]:not([data-bp="escritorio"]) .barra-sup .logo span { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  .app[data-nav="superior"][data-mod="sim"]:is([data-bp="tableta"],[data-bp="portatil"]) .barra-sup [aria-label="Real"] { display:none; }
+  .app[data-bp="celular"] .barra-sup [data-reloj="real"] { display:none; }
+  .app[data-bp="celular"] #b-ham { display:flex; }
+  .app[data-bp="celular"] #nav-sup { position:absolute; z-index:60; top:52px; left:8px; width:240px; flex-direction:column; gap:2px; padding:8px; background:var(--sup); border:1px solid var(--borde); border-radius:8px; box-shadow:var(--sombra); visibility:hidden; }
+  .app[data-bp="celular"] #nav-sup.abierto { visibility:visible; }
+  .app[data-bp="celular"] #nav-sup .pest { min-height:44px; }
+  .app[data-bp="celular"] #nav-sup .pest span { position:static; width:auto; height:auto; clip:auto; }
+  .isotipo { width:26px; height:26px; border-radius:7px; background:linear-gradient(135deg,#1586D7 0 40%,#1B4DD9 40% 70%,#FB8229 70%); flex:none; }
+
+  /* Estado de conexión */
+  .conex { display:inline-flex; align-items:center; gap:6px; border-radius:99px; padding:3px 10px; font-weight:600; font-size:12px; background:var(--acento-f); color:var(--acento-t); white-space:nowrap; }
+  .conex i { width:8px; height:8px; border-radius:50%; background:currentColor; }
+  .conex.off { background:#FDE8EB; color:#A3162E; }
+  .app[data-tema="oscuro"] .conex.off { background:#4A1522; color:#FFB4C0; }
+  .conex.off i { border-radius:2px; }
+  @keyframes pulso { 50% { opacity:.35; } }
+  .conex:not(.off) i { animation:pulso 1.6s ease-in-out infinite; }
+  @media (prefers-reduced-motion:reduce) { .conex:not(.off) i { animation:none; } .lateral { transition:none !important; } }
+
+  /* Relojes: UNA sola pieza que se muda al anfitrión que toque (barra, barra lateral, ventana sobre el mapa, encabezado, línea) */
+  .relojes { display:flex; align-items:stretch; border:1px solid var(--borde); border-radius:8px; background:var(--sup); box-shadow:0 1px 2px rgb(13 21 46 / .06); }
+  .par { display:flex; align-items:center; gap:12px; padding:3px 12px; }
+  .par + .par { border-left:1px solid var(--borde); }
+  .bq { display:flex; flex-direction:column; justify-content:center; white-space:nowrap; }
+  .cap { font-size:11px; line-height:16px; color:var(--texto2); font-weight:500; }
+  .t-sm { font-size:14px; line-height:20px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .t-b { font-size:13px; line-height:20px; font-weight:500; font-variant-numeric:tabular-nums; }
+  .t-bs { font-size:12px; line-height:16px; font-weight:500; font-variant-numeric:tabular-nums; color:var(--texto2); }
+  .turno { align-self:center; margin:0 8px; background:var(--acento-f); color:var(--acento-t); border-radius:99px; padding:1px 10px; font-weight:600; font-size:12px; white-space:nowrap; }
+  .relojes .ic { color:var(--acento); }
+  .relojes.vert { flex-direction:column; width:100%; }
+  .relojes.vert .par { flex-direction:column; align-items:flex-start; gap:4px; padding:8px 10px; }
+  .relojes.vert .par + .par { border-left:0; border-top:1px solid var(--borde); }
+  .relojes.vert .turno { margin:6px 10px; }
+  .host-movil .relojes, .host-enc .relojes { border:0; box-shadow:none; background:none; }
+  .franja-movil .tip, .franja-movil [data-turno] { display:none; }
+  .host-movil .par { padding:0 8px; } .host-movil .par + .par { border-left:1px solid var(--borde); }
+  #en-linea { padding:6px 12px; border-bottom:1px solid var(--borde); background:var(--sup); overflow-x:auto; }
+  #en-linea .relojes { border:0; box-shadow:none; width:100%; flex-direction:column; }
+  #en-linea .par { flex-wrap:wrap; gap:4px 14px; padding:4px 0; } #en-linea .par + .par { border-left:0; border-top:1px solid var(--borde); }
+
+  /* ---------- Barra lateral (propuesta) ---------- */
+  .lateral { flex:none; width:56px; background:var(--sup); border-right:1px solid var(--borde2); display:flex; flex-direction:column; padding:8px 6px; gap:4px; position:relative; z-index:30; }
+  .lateral.anima, .nav-flot.anima { transition:width .15s ease; }
+  .lateral[data-estado="expandida"] { width:208px; padding:8px 8px; }
+  .lat-marca { display:flex; align-items:center; gap:10px; height:40px; padding:0 7px; font-weight:600; font-size:14px; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; }
+  .lat-nav { flex:1; min-height:0; display:flex; flex-direction:column; gap:2px; }
+  .it { position:relative; display:flex; align-items:center; gap:12px; height:40px; padding:0 11px; border-radius:6px; color:var(--texto2); font-weight:500; white-space:nowrap; }
+  .it .tx { overflow:hidden; }
+  .it:hover { background:var(--hover); color:var(--texto); }
+  .it[aria-current="page"] { background:var(--acento-f); color:var(--acento-t); font-weight:600; }
+  .it[aria-current="page"]::before { content:""; position:absolute; left:-6px; top:8px; bottom:8px; width:3px; border-radius:0 3px 3px 0; background:var(--acento); }
+  .lateral[data-estado="expandida"] .it[aria-current="page"]::before { left:-8px; }
+  .lateral[data-estado="colapsada"] .tx, .lateral[data-estado="colapsada"] .lat-marca b { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  .tip { position:absolute; left:calc(100% + 10px); top:50%; transform:translateY(-50%); background:var(--tinta); color:#fff; padding:4px 8px; border-radius:6px; font-size:12px; font-weight:500; pointer-events:none; opacity:0; visibility:hidden; z-index:60; box-shadow:var(--sombra); }
+  .tip kbd { margin-left:8px; font:inherit; font-size:11px; opacity:.75; }
+  .lateral[data-estado="colapsada"] .it:hover .tip, .lateral[data-estado="colapsada"] .it:focus-visible .tip,
+  .lateral[data-estado="colapsada"] .conex-l:hover .tip { opacity:1; visibility:visible; }
+  .lateral[data-estado="expandida"] .tip { display:none; }
+  .lat-rel { margin:6px 0; }
+  .lat-pie { display:flex; flex-direction:column; gap:4px; border-top:1px solid var(--borde); padding-top:8px; }
+  .conex-l { position:relative; display:flex; align-items:center; min-height:28px; padding:0 3px; }
+  .lateral[data-estado="colapsada"] .conex-l { justify-content:center; padding:0; }
+  .lateral[data-estado="colapsada"] .conex { padding:6px; }
+  .lateral[data-estado="colapsada"] .conex span { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  .lateral[data-estado="expandida"] .conex-l .conex { width:100%; }
+  .cb-col { height:32px; }
+  .it.salir:hover { color:var(--crit); }
+
+  /* ---------- Riel flotante (propuesta B): espejo del riel derecho, mismo lenguaje de tarjeta flotante ---------- */
+  .cuerpo { position:relative; }
+  .nav-flot { position:absolute; z-index:25; left:12px; top:50%; transform:translateY(-50%); width:96px; display:flex; flex-direction:column; background:var(--sup); border:1px solid var(--borde); border-radius:8px; box-shadow:var(--sombra); }
+  .nav-flot[data-estado="colapsada"] { width:52px; }
+  .conex-f { display:flex; justify-content:center; padding:6px 4px 4px; }
+  .conex-f .conex { font-size:11px; padding:2px 6px; gap:4px; }
+  .nav-flot nav { display:flex; flex-direction:column; }
+  .nf { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:52px; padding:7px 2px; font-size:11px; line-height:15px; font-weight:600; color:var(--texto2); }
+  .nf:hover { background:var(--hover); color:var(--texto); }
+  .nf[aria-current="page"] { background:var(--acento-f); color:var(--acento-t); }
+  .nf[aria-current="page"]::before { content:""; position:absolute; left:0; top:8px; bottom:8px; width:3px; border-radius:0 3px 3px 0; background:var(--acento); }
+  .nf.salir:hover { color:var(--crit); }
+  .nav-flot hr { border:0; border-top:1px solid var(--borde); margin:10px 0 4px; }
+  .nf.nf-col { min-height:32px; border-top:1px solid var(--borde); border-radius:0 0 8px 8px; }
+  .nav-flot[data-estado="colapsada"] .tx, .nav-flot[data-estado="colapsada"] .conex span { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  .nav-flot[data-estado="colapsada"] .conex { padding:5px; }
+  .nav-flot[data-estado="expandida"] .tip { display:none; }
+  .nav-flot[data-estado="colapsada"] .nf:hover .tip, .nav-flot[data-estado="colapsada"] .nf:focus-visible .tip { opacity:1; visibility:visible; }
+  .app[data-nav="flotante"]:not([data-bp="celular"]) .enc, .app[data-nav="flotante"]:not([data-bp="celular"]) .contenido { padding-left:max(20px, calc(var(--reserva-izq,0px) + 8px)); }
+  .area { padding-left:var(--reserva-izq,0px); }
+  .opciones { display:flex; gap:8px; flex-wrap:wrap; }
+  .opcion { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 12px; border:1px solid var(--borde2); border-radius:6px; font-weight:500; }
+  .opcion:hover { background:var(--hover); }
+  .opcion[aria-checked="true"] { background:var(--acento-f); color:var(--acento-t); border-color:var(--acento); font-weight:600; }
+  .btn-peligro { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 12px; border:1px solid var(--crit); color:var(--crit); border-radius:6px; font-weight:600; align-self:flex-start; }
+  .btn-peligro:hover { background:var(--hover); }
+
+  /* Franja y barra inferior en celular */
+  .franja-movil { height:48px; flex:none; display:flex; align-items:center; gap:6px; padding:0 8px; border-bottom:1px solid var(--borde2); background:var(--sup); }
+  .franja-movil .host-movil { flex:1; min-width:0; overflow:hidden; display:flex; }
+  .inferior { flex:none; height:56px; display:flex; border-top:1px solid var(--borde2); background:var(--sup); }
+  .inferior button { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:11px; font-weight:500; color:var(--texto2); min-width:44px; min-height:44px; position:relative; }
+  .inferior button[aria-current="page"] { color:var(--acento-t); font-weight:600; }
+  .inferior button[aria-current="page"]::before { content:""; position:absolute; top:0; left:25%; right:25%; height:3px; border-radius:0 0 3px 3px; background:var(--acento); }
+
+  /* ---------- Área del mapa ---------- */
+  .franja { flex:none; background:#1B4DD9; color:#fff; display:flex; align-items:center; gap:10px; padding:0 16px; min-height:44px; font-size:12px; white-space:nowrap; overflow:hidden; }
+  .franja h1 { font-size:12px; font-weight:600; }
+  .btn { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:6px; background:#fff; color:#0D152E; font-size:12px; font-weight:600; flex:none; }
+  .btn.peligro { color:#A3162E; }
+  .seg-vel { display:flex; background:#fff; border-radius:6px; padding:2px; gap:2px; flex:none; }
+  .seg-vel button { color:#465572; padding:0 8px; height:24px; border-radius:4px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .seg-vel button[aria-pressed="true"] { background:#EEF3FF; color:#1B4DD9; }
+  .pista { position:relative; flex:1 1 120px; min-width:60px; height:34px; }
+  .pista .base { position:absolute; left:0; right:0; top:15px; height:4px; border-radius:2px; background:rgb(255 255 255 / .35); }
+  .pista .lleno { position:absolute; left:0; top:15px; height:4px; border-radius:2px 0 0 2px; background:#fff; }
+  .punto { width:6px; height:6px; border-radius:50%; background:#fff; flex:none; }
+  .area { position:relative; flex:1; min-height:0; min-width:0; background:var(--margen); container-type:size; display:grid; place-items:center; overflow:hidden; padding-right:var(--reserva,96px); }
+  .mapa { position:relative; height:min(100cqh, calc(100cqw * 5 / 7)); aspect-ratio:70/50; background:var(--sup);
+    background-image:linear-gradient(var(--rejilla) 1px, transparent 1px), linear-gradient(90deg, var(--rejilla) 1px, transparent 1px); background-size:calc(100%/14) calc(100%/10); box-shadow:0 0 0 1px var(--borde); }
+  .mapa .r { position:absolute; height:3px; background:var(--celeste); border-radius:2px; opacity:.85; transform-origin:left center; }
+  .mapa .c { position:absolute; width:12px; height:12px; border-radius:50%; background:var(--texto); border:2px solid var(--sup); transform:translate(-50%,-50%); }
+  .mapa .c.rojo { background:var(--crit); } .mapa .c.ambar { background:var(--ambar); }
+  .mapa .e { position:absolute; width:16px; height:16px; background:var(--acento); border:2px solid var(--sup); border-radius:3px; transform:translate(-50%,-50%); }
+  .mapa .bloq { position:absolute; height:5px; background:repeating-linear-gradient(45deg,var(--crit) 0 4px,var(--sup) 4px 8px); border:1px solid var(--crit); }
+  .flota { position:absolute; z-index:5; }
+  .col-sup { left:12px; top:12px; display:flex; flex-direction:column; gap:8px; align-items:flex-start; max-width:calc(100% - var(--reserva,96px) - 24px); }
+  .buscador { display:flex; align-items:center; gap:8px; width:240px; height:36px; padding:0 10px; background:var(--sup); border:1px solid var(--borde2); border-radius:8px; color:var(--texto2); white-space:nowrap; box-shadow:0 1px 2px rgb(13 21 46 / .06); }
+  .chip .relojes { box-shadow:var(--sombra); }
+  .controles { left:12px; bottom:12px; display:flex; flex-direction:column; background:var(--sup); border:1px solid var(--borde); border-radius:8px; box-shadow:var(--sombra); overflow:hidden; }
+  .controles button { width:32px; height:32px; display:flex; align-items:center; justify-content:center; color:var(--texto2); }
+  .controles button:hover { background:var(--hover); color:var(--texto); }
+  .controles button[aria-pressed="true"] { background:var(--acento-f); color:var(--acento-t); }
+  .controles hr { border:0; border-top:1px solid var(--borde); }
+  .aviso { top:12px; left:50%; transform:translateX(-50%); display:inline-flex; align-items:center; gap:8px; background:var(--sup); border:1px solid var(--crit); border-radius:99px; padding:3px 12px; font-weight:600; color:var(--crit); box-shadow:var(--sombra); }
+  .riel { right:12px; top:50%; transform:translateY(-50%); width:84px; display:flex; flex-direction:column; background:var(--sup); border:1px solid var(--borde); border-radius:8px; box-shadow:var(--sombra); overflow:hidden; }
+  .riel button { display:flex; flex-direction:column; align-items:center; gap:1px; padding:7px 4px; font-size:11px; font-weight:600; color:var(--texto2); line-height:15px; }
+  .riel button + button { border-top:1px solid var(--borde); }
+  .riel button:hover { background:var(--hover); }
+  .riel .cifra { font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; display:flex; align-items:center; gap:3px; }
+  .riel .ok { color:var(--ok); } .riel .ambar { color:var(--ambar); } .riel .rojo { color:var(--crit); }
+  .riel .forma { width:7px; height:7px; background:currentColor; flex:none; }
+  .riel .ambar .forma { transform:rotate(45deg); } .riel .rojo .forma { border-radius:50%; }
+  .hoja { right:12px; top:12px; bottom:12px; width:min(340px, calc(100% - 72px)); display:flex; flex-direction:column; background:var(--sup); border:1px solid var(--borde); border-radius:8px; box-shadow:var(--sombra); overflow:hidden; z-index:8; }
+  .hoja header { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; border-bottom:1px solid var(--borde); font-weight:600; }
+  .hoja .cuerpo { padding:12px; flex-direction:column; gap:10px; display:flex; overflow:auto; }
+  .tarj { border:1px solid var(--borde); border-radius:8px; padding:8px 10px; }
+  .tarj small { color:var(--texto2); display:block; } .tarj b { font-size:18px; font-variant-numeric:tabular-nums; }
+  .fila-instr { display:none; }
+  .fila-instr .cifra { font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; display:flex; align-items:center; gap:3px; }
+  .fila-instr .ok { color:var(--ok); } .fila-instr .ambar { color:var(--ambar); } .fila-instr .rojo { color:var(--crit); }
+  .fila-instr .forma { width:7px; height:7px; background:currentColor; flex:none; } .fila-instr .ambar .forma { transform:rotate(45deg); }
+  .app[data-bp="celular"] .area { padding-right:0; flex:none; height:auto; aspect-ratio:70/50; width:100%; }
+  .app[data-bp="celular"] .riel { display:none; }
+  .app[data-bp="celular"] .fila-instr { display:flex; border-top:1px solid var(--borde); background:var(--sup); }
+  .fila-instr button { flex:1; min-height:44px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:11px; font-weight:600; color:var(--texto2); }
+  .app[data-bp="celular"] .hoja { inset:0; width:auto; border-radius:0; border:0; }
+  .app[data-bp="celular"] .col-sup { max-width:calc(100% - 24px); }
+  .app[data-bp="celular"] .buscador { width:180px; }
+  .app[data-bp="celular"] .modulo { overflow:auto; }
+
+  /* ---------- Pedidos y Configuración (maquetas mínimas) ---------- */
+  .enc { height:64px; flex:none; display:flex; align-items:center; gap:12px; padding:0 20px; background:var(--sup); border-bottom:1px solid var(--borde); }
+  .enc h1 { font-size:18px; line-height:24px; font-weight:600; } .enc p { color:var(--texto2); font-size:13px; }
+  .enc .espacio { margin-left:auto; display:flex; align-items:center; gap:12px; }
+  .contenido { flex:1; overflow:auto; padding:16px 20px; background:var(--fondo); display:flex; flex-direction:column; gap:12px; }
+  .tabla { background:var(--sup); border:1px solid var(--borde); border-radius:8px; overflow:hidden; }
+  .tabla .f { display:grid; grid-template-columns:90px 1.4fr 1fr 110px 110px; gap:10px; padding:8px 14px; border-top:1px solid var(--borde); align-items:center; }
+  .tabla .f:first-child { border-top:0; font-weight:600; color:var(--texto2); background:var(--hover); }
+  .tabla .f span:nth-child(n+4) { font-variant-numeric:tabular-nums; }
+  .tabla.apretada .f { grid-template-columns:70px 1fr 90px; } .tabla.apretada .f span:nth-child(n+4), .tabla.apretada .f span:nth-child(3) { display:none; }
+  .tabla.apretada .f span:nth-child(3) { display:block; }
+  .tarjeta { background:var(--sup); border:1px solid var(--borde); border-radius:8px; padding:12px 14px; display:flex; flex-direction:column; gap:6px; max-width:720px; }
+  .tarjeta h2 { font-size:14px; } .tarjeta p { color:var(--texto2); }
+
+  #snack { position:absolute; z-index:95; left:50%; bottom:20px; transform:translateX(-50%); background:var(--tinta); color:#fff; border-radius:8px; padding:8px 14px; box-shadow:var(--sombra); }
+
+  /* ---------- Rúbrica y notas ---------- */
+  .rubrica { max-width:1240px; margin:8px auto 0; padding:0 16px 8px; }
+  .rubrica h2, .nota h2 { font-size:14px; margin:14px 0 6px; }
+  .resumen { display:flex; gap:12px; align-items:center; margin-bottom:8px; font-weight:600; }
+  .resumen .n { font-size:20px; }
+  .rejilla { display:grid; grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); gap:8px; }
+  .chk { background:#fff; border:1px solid #D5DBE6; border-left-width:5px; border-radius:8px; padding:8px 12px; display:grid; grid-template-columns:22px 1fr; gap:2px 8px; }
+  .chk.ok { border-left-color:#12805C; } .chk.mal { border-left-color:#C81E3A; } .chk.na { border-left-color:#AEB8CB; background:#F4F6F9; }
+  .chk .est { font-weight:700; font-size:15px; grid-row:span 2; } .chk.ok .est { color:#12805C; } .chk.mal .est { color:#C81E3A; } .chk.na .est { color:#6B7893; }
+  .chk b { font-weight:600; } .chk small { color:#465572; font-size:12px; line-height:16px; }
+  .via { display:inline-block; font-size:10px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; border-radius:4px; padding:0 5px; margin-left:6px; }
+  .via.med { background:#DDF3EA; color:#0B5F44; } .via.dis { background:#EEF3FF; color:#1640B3; }
+  .nota { max-width:1240px; margin:0 auto; padding:0 16px 32px; color:#2B3550; font-size:12px; }
+  .nota li { margin-left:18px; margin-bottom:3px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-paqmas" viewBox="0 0 24 24"><path d="M16 16h6M19 13v6M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14M3.3 7 12 12l8.7-5M12 22V12"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></symbol>
+  <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-2.93 1.41-1.41m11.32-11.32 1.41-1.41M2 12h2m16 0h2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41"/></symbol>
+  <symbol id="i-luna" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="i-salir" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="i-cerrar" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m7-6-3-3 3-3"/></symbol>
+  <symbol id="i-abrir" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m5-12 3 3-3 3"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></symbol>
+  <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-menos" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-atras" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+  <symbol id="i-pausa" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-resumen" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></symbol>
+  <symbol id="i-flota" viewBox="0 0 24 24"><path d="M14 18V6H2v11h2M14 9h4l4 4v4h-2"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-almacen" viewBox="0 0 24 24"><path d="M22 8.4 12 3 2 8.4V21h4v-9h12v9h4z"/></symbol>
+</svg>
+
+<div class="control">
+  <div class="grupo"><span>Navegación</span><div class="seg" data-g="nav"><button data-v="superior">Barra superior (hoy)</button><button data-v="lateral">Barra lateral anclada</button><button data-v="flotante">Riel flotante</button></div></div>
+  <div class="grupo"><span>Pantalla</span><div class="seg" data-g="modulo"><button data-v="op">Operación</button><button data-v="ped">Pedidos</button><button data-v="sim">Simulación</button><button data-v="cfg">Configuración</button></div></div>
+  <div class="grupo"><span>Ventana</span><div class="seg" data-g="vent"><button data-v="1920">1920×1080</button><button data-v="1366">1366×768</button><button data-v="1024">1024×768</button><button data-v="390">390×844</button></div></div>
+  <div class="grupo"><span>Nombres en la barra</span><div class="seg" data-g="lat"><button data-v="auto">Auto (≥ 1536 px)</button><button data-v="expandida">Siempre</button><button data-v="colapsada">Solo íconos</button></div></div>
+  <div class="grupo"><span>Panel derecho</span><div class="seg" data-g="panel"><button data-v="0">Cerrado</button><button data-v="1">Abierto</button></div></div>
+  <div class="grupo"><span>Relojes</span><div class="seg" data-g="rel"><button data-v="auto">En la barra si cabe</button><button data-v="mapa">Siempre sobre el mapa</button></div></div>
+  <div class="grupo"><span>Conexión</span><div class="seg" data-g="con"><button data-v="1">Conectada</button><button data-v="0">Sin conexión</button></div></div>
+  <div class="grupo"><span>Tema</span><div class="seg" data-g="tema"><button data-v="claro">Claro</button><button data-v="oscuro">Oscuro</button></div></div>
+  <div class="lectura" id="lectura" role="status"></div>
+</div>
+
+<div class="escenario">
+  <div class="marco" id="marco">
+    <div class="pantalla" id="pantalla">
+      <div class="app" id="app">
+        <a class="saltar" href="#contenido" id="saltar">Saltar al contenido</a>
+
+        <!-- ===== Barra superior (hoy) ===== -->
+        <header class="barra-sup" id="barra-sup">
+          <div class="logo"><i class="isotipo"></i><span>PaqTracker</span></div>
+          <span class="sep"></span>
+          <button id="b-ham" aria-label="Menú de módulos" aria-expanded="false" aria-controls="nav-sup"><svg class="i" style="width:20px;height:20px"><use href="#i-menu"/></svg></button>
+          <nav aria-label="Navegación principal" class="nav-sup" id="nav-sup">
+            <button class="pest" data-m="op"><svg class="i"><use href="#i-grid"/></svg><span>Operación</span></button>
+            <button class="pest" data-m="ped"><svg class="i"><use href="#i-paqmas"/></svg><span>Pedidos</span></button>
+            <button class="pest" data-m="sim"><svg class="i"><use href="#i-play"/></svg><span>Simulación</span></button>
+            <button class="pest" data-m="cfg"><svg class="i"><use href="#i-gear"/></svg><span>Configuración</span></button>
+          </nav>
+          <div class="der">
+            <div id="host-sup" style="display:flex"></div>
+            <span class="conex" data-conex><i></i><span data-conex-t>Conectado</span></span>
+            <button class="btn-sec" data-tema-ciclo aria-label="Cambiar tema"><svg class="i"><use href="#i-luna"/></svg></button>
+            <button class="btn-sec" data-salir><svg class="i"><use href="#i-salir"/></svg><span>Salir</span></button>
+          </div>
+        </header>
+
+        <!-- ===== Franja superior del celular (propuesta) ===== -->
+        <div class="franja-movil" id="franja-movil" hidden>
+          <i class="isotipo" aria-hidden="true"></i>
+          <div class="host-movil" id="host-movil"></div>
+          <span class="conex" data-conex title="Estado de la conexión"><i></i><span data-conex-t>Conectado</span></span>
+        </div>
+
+        <div class="cuerpo">
+          <!-- ===== Barra lateral (propuesta) ===== -->
+          <aside class="lateral" id="lateral" data-estado="colapsada">
+            <div class="lat-marca"><i class="isotipo" aria-hidden="true"></i><b>PaqTracker</b></div>
+            <nav class="lat-nav" aria-label="Navegación principal" id="nav-lat">
+              <button class="it" data-m="op"><svg class="i" style="width:18px;height:18px"><use href="#i-grid"/></svg><span class="tx">Operación</span><span class="tip" aria-hidden="true">Operación</span></button>
+              <button class="it" data-m="ped"><svg class="i" style="width:18px;height:18px"><use href="#i-paqmas"/></svg><span class="tx">Pedidos</span><span class="tip" aria-hidden="true">Pedidos</span></button>
+              <button class="it" data-m="sim"><svg class="i" style="width:18px;height:18px"><use href="#i-play"/></svg><span class="tx">Simulación</span><span class="tip" aria-hidden="true">Simulación</span></button>
+              <div class="lat-rel" id="host-lateral"></div>
+              <span style="flex:1"></span>
+              <button class="it" data-m="cfg"><svg class="i" style="width:18px;height:18px"><use href="#i-gear"/></svg><span class="tx">Configuración</span><span class="tip" aria-hidden="true">Configuración</span></button>
+            </nav>
+            <div class="lat-pie">
+              <div class="conex-l"><span class="conex" data-conex><i></i><span data-conex-t>Conectado</span></span><span class="tip" data-conex-tip aria-hidden="true">Conectado: el estado llega en vivo</span></div>
+              <button class="it salir" data-salir aria-label="Cerrar sesión"><svg class="i" style="width:18px;height:18px"><use href="#i-salir"/></svg><span class="tx">Salir</span><span class="tip" aria-hidden="true">Cerrar sesión</span></button>
+              <button class="it cb-col b-col" aria-expanded="true" aria-controls="lateral"><svg class="i ic-col"><use href="#i-cerrar"/></svg><span class="tx">Contraer barra</span><span class="tip" aria-hidden="true">Expandir barra <kbd>[</kbd></span></button>
+            </div>
+          </aside>
+
+          <!-- ===== Riel flotante (propuesta B) ===== -->
+          <div class="nav-flot" id="nav-flot" data-estado="colapsada" hidden>
+            <div class="conex-f"><span class="conex" data-conex><i></i><span data-conex-t>Conectado</span></span></div>
+            <nav aria-label="Navegación principal" id="nav-flot-n">
+              <button class="nf" data-m="op"><svg class="i" style="width:20px;height:20px"><use href="#i-grid"/></svg><span class="tx">Operación</span><span class="tip" aria-hidden="true">Operación</span></button>
+              <button class="nf" data-m="ped"><svg class="i" style="width:20px;height:20px"><use href="#i-paqmas"/></svg><span class="tx">Pedidos</span><span class="tip" aria-hidden="true">Pedidos</span></button>
+              <button class="nf" data-m="sim"><svg class="i" style="width:20px;height:20px"><use href="#i-play"/></svg><span class="tx">Simulación</span><span class="tip" aria-hidden="true">Simulación</span></button>
+              <button class="nf" data-m="cfg"><svg class="i" style="width:20px;height:20px"><use href="#i-gear"/></svg><span class="tx">Configuración</span><span class="tip" aria-hidden="true">Configuración</span></button>
+            </nav>
+            <hr>
+            <button class="nf salir" data-salir aria-label="Cerrar sesión"><svg class="i" style="width:20px;height:20px"><use href="#i-salir"/></svg><span class="tx">Salir</span><span class="tip" aria-hidden="true">Cerrar sesión</span></button>
+            <button class="nf nf-col b-col" aria-expanded="false" aria-label="Mostrar nombres"><svg class="i ic-col"><use href="#i-abrir"/></svg><span class="tip" aria-hidden="true">Mostrar nombres <kbd>[</kbd></span></button>
+          </div>
+
+          <main class="principal" id="contenido" tabindex="-1">
+            <!-- ===== OPERACIÓN ===== -->
+            <section class="modulo" id="m-op" aria-label="Operación día a día" data-mapa>
+              <div class="area">
+                <div class="mapa"></div>
+                <div class="flota col-sup"><div class="chip" id="chip-op"></div><div class="buscador"><svg class="i"><use href="#i-buscar"/></svg><span>Buscar pedido o unidad</span></div></div>
+                <div class="flota aviso" data-aviso hidden><svg class="i"><use href="#i-radio"/></svg>Sin conexión: reintentando</div>
+                <div class="flota controles" role="group" aria-label="Controles del mapa">
+                  <button aria-label="Acercar" title="Acercar"><svg class="i"><use href="#i-mas"/></svg></button>
+                  <button aria-label="Alejar" title="Alejar"><svg class="i"><use href="#i-menos"/></svg></button>
+                  <hr>
+                  <button data-pc aria-label="Pantalla completa" title="Pantalla completa (P)"><svg class="i"><use href="#i-max"/></svg></button>
+                </div>
+                <div class="flota riel" data-riel role="group" aria-label="Paneles de Operación"></div>
+                <div class="flota hoja" data-hoja hidden></div>
+              </div>
+              <div class="fila-instr" data-fila></div>
+            </section>
+
+            <!-- ===== PEDIDOS ===== -->
+            <section class="modulo" id="m-ped" aria-label="Pedidos" hidden>
+              <div class="enc"><div><h1>Pedidos</h1><p>Cola de pedidos del día a día</p></div><div class="espacio"><div class="host-enc" id="host-enc-ped"></div><button class="btn" style="background:var(--acento);color:#fff;height:32px">Registrar pedido</button></div></div>
+              <div class="contenido"><div class="tabla" id="tabla-ped"></div></div>
+            </section>
+
+            <!-- ===== SIMULACIÓN ===== -->
+            <section class="modulo" id="m-sim" aria-label="Corrida de simulación" data-mapa hidden>
+              <div class="franja">
+                <button class="btn" aria-label="Volver al listado de simulaciones"><svg class="i"><use href="#i-atras"/></svg><span>Simulaciones</span></button>
+                <h1>Simulación 7 días</h1>
+                <span style="display:flex;align-items:center;gap:6px"><span class="punto"></span><b id="estado-sim">En ejecución</b></span>
+                <button class="btn" id="b-pausa" aria-label="Pausar la simulación"><svg class="i"><use href="#i-pausa"/></svg></button>
+                <div class="pista" role="progressbar" aria-label="Avance de la corrida" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="pista"><div class="base"></div><div class="lleno" id="lleno"></div></div>
+                <b id="pct" style="min-width:36px;text-align:right">0 %</b>
+                <div class="seg-vel" role="group" aria-label="Velocidad de la simulación"><button data-k="60" aria-pressed="false">60×</button><button data-k="180" aria-pressed="true">180×</button><button data-k="720" aria-pressed="false">720×</button></div>
+                <button class="btn peligro" aria-label="Detener simulación"><svg class="i"><use href="#i-stop"/></svg><span>Detener</span></button>
+              </div>
+              <div id="en-linea" hidden></div>
+              <div class="area">
+                <div class="mapa"></div>
+                <div class="flota col-sup"><div class="chip" id="chip-sim"></div><div class="buscador"><svg class="i"><use href="#i-buscar"/></svg><span>Buscar pedido o unidad</span></div></div>
+                <div class="flota aviso" data-aviso hidden><svg class="i"><use href="#i-radio"/></svg>Sin conexión: reintentando</div>
+                <div class="flota controles" role="group" aria-label="Controles del mapa">
+                  <button aria-label="Acercar" title="Acercar"><svg class="i"><use href="#i-mas"/></svg></button>
+                  <button aria-label="Alejar" title="Alejar"><svg class="i"><use href="#i-menos"/></svg></button>
+                  <hr>
+                  <button data-pc aria-label="Pantalla completa" title="Pantalla completa"><svg class="i"><use href="#i-max"/></svg></button>
+                </div>
+                <div class="flota riel" data-riel role="group" aria-label="Paneles de la corrida"></div>
+                <div class="flota hoja" data-hoja hidden></div>
+              </div>
+              <div class="fila-instr" data-fila></div>
+            </section>
+
+            <!-- ===== CONFIGURACIÓN ===== -->
+            <section class="modulo" id="m-cfg" aria-label="Configuración" hidden>
+              <div class="enc"><div><h1>Configuración</h1><p>Rangos del semáforo, almacenes y unidades</p></div><div class="espacio"><div class="host-enc" id="host-enc-cfg"></div></div></div>
+              <div class="contenido">
+                <div class="tarjeta"><h2>Rangos del semáforo</h2><p>Verde hasta 70 %, ámbar desde 70 %, rojo desde 90 %.</p></div>
+                <div class="tarjeta"><h2>Almacenes y unidades</h2><p>3 almacenes intermedios · 14 unidades.</p></div>
+                <div class="tarjeta" id="cfg-apariencia"><h2 id="h-ap">Apariencia</h2><p>El tema sigue al equipo salvo que elijas uno.</p>
+                  <div class="opciones" role="radiogroup" aria-labelledby="h-ap">
+                    <button class="opcion" role="radio" data-tp="claro"><svg class="i"><use href="#i-sol"/></svg>Claro</button>
+                    <button class="opcion" role="radio" data-tp="oscuro"><svg class="i"><use href="#i-luna"/></svg>Oscuro</button>
+                    <button class="opcion" role="radio" data-tp="auto"><svg class="i"><use href="#i-pc"/></svg>Automático</button>
+                  </div></div>
+                <div class="tarjeta"><h2>Sesión</h2><p>Cierra la sesión en este equipo, por ejemplo al terminar el turno.</p>
+                  <button class="btn-peligro" data-salir><svg class="i"><use href="#i-salir"/></svg>Cerrar sesión</button></div>
+              </div>
+            </section>
+          </main>
+        </div>
+
+        <!-- ===== Barra inferior del celular (propuesta) ===== -->
+        <nav class="inferior" id="inferior" aria-label="Navegación principal" hidden>
+          <button data-m="op"><svg class="i" style="width:20px;height:20px"><use href="#i-grid"/></svg>Operación</button>
+          <button data-m="ped"><svg class="i" style="width:20px;height:20px"><use href="#i-paqmas"/></svg>Pedidos</button>
+          <button data-m="sim"><svg class="i" style="width:20px;height:20px"><use href="#i-play"/></svg>Simulación</button>
+          <button data-m="cfg"><svg class="i" style="width:20px;height:20px"><use href="#i-gear"/></svg>Configuración</button>
+        </nav>
+        <div id="snack" role="status" hidden></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Relojes: una sola pieza por módulo; JS la muda al anfitrión que toque -->
+<div id="almacen-relojes" hidden>
+  <div class="relojes" id="rel-op" role="group" aria-label="Relojes de la operación">
+    <div class="par" role="group" aria-label="Reloj de la operación día a día" data-reloj="operacion"><svg class="i ic"><use href="#i-clock"/></svg><div class="bq"><span class="cap"><b style="font-weight:600;text-transform:uppercase;letter-spacing:.03em">Operación</b> <span id="rop-f"></span></span><span class="t-sm" id="rop-h"></span></div></div>
+    <div class="par" role="group" aria-label="Fecha y hora real" data-reloj="real"><div class="bq"><span class="cap"><b style="font-weight:600;text-transform:uppercase;letter-spacing:.03em">Real</b> <span id="rre-f"></span></span><span class="t-bs" id="rre-h" style="font-size:14px;line-height:20px;color:var(--texto);font-weight:500"></span></div></div>
+    <span class="turno" data-turno>Turno mañana</span>
+  </div>
+  <div class="relojes" id="rel-sim" role="group" aria-label="Tiempos de la corrida">
+    <section class="par" role="region" aria-label="Simulado"><svg class="i ic"><use href="#i-clock"/></svg>
+      <div class="bq"><span class="cap">Fecha y hora simulada</span><span class="t-sm" id="rs-fecha"></span></div>
+      <div class="bq"><span class="cap">Tiempo simulado transcurrido</span><span class="t-bs" id="rs-trans"></span></div></section>
+    <section class="par" role="region" aria-label="Real">
+      <div class="bq"><span class="cap">Fecha y hora real</span><span class="t-b" id="rs-real"></span></div>
+      <div class="bq"><span class="cap">Tiempo real transcurrido / Restante</span><span class="t-bs" id="rs-rest"></span></div></section>
+  </div>
+</div>
+
+<div class="rubrica">
+  <h2>Rúbrica 91.EvaSw · lo que este cambio toca, comprobado sobre la pantalla de arriba</h2>
+  <div class="resumen" id="rub-resumen"></div>
+  <div class="rejilla" id="rub"></div>
+</div>
+
+<div class="nota">
+  <h2>Cómo probarlo</h2>
+  <ul>
+    <li>Alterna <b>Barra superior (hoy)</b>, <b>Barra lateral anclada</b> y <b>Riel flotante</b>: la línea oscura de arriba mide el mapa real de las tres en la ventana elegida (▸ marca la activa). Mira 1366×768 y 1024×768 con el panel abierto: es donde una barra a la izquierda <i>pierde</i> ancho.</li>
+    <li>La barra (anclada o flotante) muestra u oculta los nombres con su botón de abajo o con la tecla <b>[</b>; <b>Auto</b> los muestra desde 1536 px. En colapsada, pasa el mouse o el foco por un ícono: sale su nombre.</li>
+    <li>Pulsa <b>Pantalla completa</b> (ícono de esquinas, junto a los controles del mapa): la barra lateral queda fuera y los relojes siguen visibles sobre el mapa.</li>
+    <li>Con <b>Sin conexión</b>, el estado se lee con texto y forma (no solo color) y aparece el aviso sobre el mapa.</li>
+    <li>No hay nombre de usuario ni avatar. <b>Salir</b> queda al pie de la navegación, separado de los cuatro destinos; el <b>tema</b> se cambia en Configuración (y en celular, Salir también).</li>
+    <li><b>Riel flotante</b> (opción recomendada): tarjeta a 12 px del borde, a la izquierda y centrada, espejo del riel derecho. Reserva ancho a ambos lados, así que el mapa queda centrado en la pantalla. En Pedidos y Configuración se queda en el mismo sitio y el contenido deja el espacio (la navegación no se mueve entre pantallas).</li>
+  </ul>
+  <h2>Qué no cubre</h2>
+  <ul>
+    <li>El mapa, los símbolos, el semáforo y el contenido de los paneles son maquetas: los ítems C5–C34, D y E <b>no los toca este cambio</b> y no se comprueban aquí; se validan con la suite real (<code>rubrica.*.test.tsx</code>) al implementar. Aquí solo se verifica lo que cambia de sitio: relojes, indicadores del riel, panel cerrado al inicio, navegación y accesibilidad.</li>
+    <li>Etiqueta <span class="via med">medido</span>: se calcula sobre el DOM de la pantalla simulada. Etiqueta <span class="via dis">por diseño</span>: es una propiedad del diseño que el prototipo no puede medir.</li>
+  </ul>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const VENT = { '1920':[1920,1080], '1366':[1366,768], '1024':[1024,768], '390':[390,844] };
+const est = { nav:'flotante', modulo:'op', vent:'1366', lat:'auto', panel:'0', pestana:'Resumen', rel:'auto', con:'1', tema:'claro', temaPref:'claro', k:180, corre:true, simS:0, realS:0 };
+try { const g = localStorage.getItem('pt.lat'); if (g) est.lat = g; } catch (e) {}
+const app = $('#app'), pantalla = $('#pantalla'), marco = $('#marco');
+const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const p2 = n => String(n).padStart(2, '0');
+const fFecha = d => `${d.getDate()} ${MESES[d.getMonth()]} ${d.getFullYear()}`;
+const fHora = d => `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+
+/* ---------- Datos de muestra de los paneles ---------- */
+const INSTR = [
+  { id:'Resumen', ico:'resumen', cifra:'3', txt:'3 en riesgo', cls:'ambar' },
+  { id:'Pedidos', ico:'pedidos', cifra:'42', txt:'42 en curso', cls:'' },
+  { id:'Flota', ico:'flota', cifra:'79 %', txt:'Flota 79 %, ámbar', cls:'ambar' },
+  { id:'Almacenes', ico:'almacen', cifra:'62 %', txt:'Almacenes 62 %, verde', cls:'ok' },
+];
+const formaIc = (c) => c ? '<span class="forma"></span>' : '';
+const rielHTML = () => INSTR.map(i => `<button data-abrir="${i.id}" aria-label="${i.id}: ${i.txt}"><svg class="i"><use href="#i-${i.ico === 'pedidos' ? 'paqmas' : i.ico}"/></svg><span class="cifra ${i.cls}" data-g="${i.id}">${formaIc(i.cls)}${i.cifra}</span>${i.id}</button>`).join('');
+const filaHTML = () => INSTR.map(i => `<button data-abrir="${i.id}" aria-label="${i.id}: ${i.txt}"><span class="cifra ${i.cls}">${formaIc(i.cls)}${i.cifra}</span>${i.id}</button>`).join('');
+$$('[data-riel]').forEach(e => e.innerHTML = rielHTML());
+$$('[data-fila]').forEach(e => e.innerHTML = filaHTML());
+$('#tabla-ped').innerHTML = ['<div class="f"><span>Código</span><span>Cliente</span><span>Destino</span><span>Entrega máx.</span><span>Estado</span></div>']
+  .concat([['P-1042','Distribuidora Sol','Almacén Norte','10 dic 14:00','En ruta'],['P-1043','Café Andino','Intermedio 2','10 dic 16:30','Planificado'],['P-1044','Farmacia Central','(30,12)','09 dic 09:00','Entregado'],['P-1045','Mercado Sur','(61,40)','11 dic 12:00','Planificado'],['P-1046','Ferretería Roca','Intermedio 1','11 dic 18:00','En ruta'],['P-1047','Panadería Luz','(18,33)','12 dic 10:00','Planificado']]
+  .map(r => `<div class="f">${r.map(c => `<span>${c}</span>`).join('')}</div>`)).join('');
+
+/* ---------- Mapa de muestra ---------- */
+function dibujarMapa(el) {
+  const rutas = [[10,70,35,45],[35,45,60,30],[20,20,45,40],[45,40,75,75],[60,30,85,22],[15,85,50,70]];
+  const unidades = [[22,58,''],[48,38,'ambar'],[67,30,''],[30,32,''],[58,58,'rojo'],[33,77,'']];
+  let h = '';
+  rutas.forEach(([x1,y1,x2,y2]) => h += `<span class="r" style="left:${x1}%;top:${y1}%;width:${Math.hypot(x2-x1,(y2-y1)*0.714)}%;transform:rotate(${Math.atan2((y2-y1)*0.714,(x2-x1))}rad)"></span>`);
+  h += `<span class="bloq" style="left:44%;top:56%;width:9%"></span>`;
+  [[10,70],[35,45],[85,22],[50,70]].forEach(([x,y]) => h += `<span class="e" style="left:${x}%;top:${y}%"></span>`);
+  unidades.forEach(([x,y,t]) => h += `<span class="c ${t}" style="left:${x}%;top:${y}%"></span>`);
+  el.innerHTML = h;
+}
+$$('.mapa').forEach(dibujarMapa);
+
+/* ---------- Estado → pantalla ---------- */
+const bp = () => { const w = VENT[est.vent][0]; return w < 640 ? 'celular' : w < 1280 ? 'tableta' : w < 1536 ? 'portatil' : 'escritorio'; };
+const celular = () => bp() === 'celular';
+const latExpandida = () => !celular() && (est.lat === 'expandida' || (est.lat === 'auto' && VENT[est.vent][0] >= 1536));
+const enFS = () => !!document.fullscreenElement;
+const modActivo = () => $('#m-' + est.modulo);
+
+function anfitrion() {
+  const m = est.modulo, cel = celular();
+  if (enFS() && document.fullscreenElement === modActivo()) return m === 'sim' ? $('#chip-sim') : (m === 'op' ? $('#chip-op') : null);
+  if (est.nav === 'superior') return (m === 'sim' && cel) ? $('#en-linea') : $('#host-sup');
+  if (cel) return m === 'sim' ? $('#en-linea') : $('#host-movil');
+  if (est.nav === 'lateral' && latExpandida() && est.rel === 'auto') return $('#host-lateral');
+  if (m === 'op') return $('#chip-op');
+  if (m === 'sim') return $('#chip-sim');
+  return $('#host-enc-' + m);
+}
+function render(anima) {
+  const [vw, vh] = VENT[est.vent], cel = celular(), lat = est.nav === 'lateral', flot = est.nav === 'flotante', nuevo = est.nav !== 'superior';
+  marco.style.height = '0px';
+  const s = Math.min(1, (document.documentElement.clientWidth - 32) / vw);
+  pantalla.style.width = vw + 'px'; pantalla.style.height = vh + 'px'; pantalla.style.transform = `scale(${s})`;
+  marco.style.width = vw * s + 'px'; marco.style.height = vh * s + 'px';
+  app.dataset.bp = bp(); app.dataset.mod = est.modulo; app.dataset.nav = est.nav; app.dataset.tema = est.tema;
+  const expandida = latExpandida();
+  $('#barra-sup').hidden = nuevo;
+  $('#lateral').hidden = !(lat && !cel);
+  $('#nav-flot').hidden = !(flot && !cel);
+  $('#franja-movil').hidden = !(nuevo && cel);
+  $('#inferior').hidden = !(nuevo && cel);
+  ['#lateral', '#nav-flot'].forEach(q => { $(q).classList.toggle('anima', !!anima); $(q).dataset.estado = expandida ? 'expandida' : 'colapsada'; });
+  $$('.b-col').forEach(b => { b.setAttribute('aria-expanded', String(expandida)); b.setAttribute('aria-label', expandida ? 'Ocultar nombres de la barra' : 'Mostrar nombres de la barra'); b.title = (expandida ? 'Ocultar nombres' : 'Mostrar nombres') + ' ([)'; $('.ic-col use', b).setAttribute('href', expandida ? '#i-cerrar' : '#i-abrir'); });
+  $$('[data-tp]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.tp === est.temaPref)));
+  $('#app').style.setProperty('--reserva-izq', (flot && !cel ? (expandida ? 108 : 64) : 0) + 'px');
+  // Navegación: un solo ítem actual
+  $$('[data-m]').forEach(b => { if (b.closest('#nav-sup, #nav-lat, #inferior, #nav-flot-n')) { b.toggleAttribute('aria-current', b.dataset.m === est.modulo); if (b.dataset.m === est.modulo) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); } });
+  ['op','ped','sim','cfg'].forEach(m => $('#m-' + m).hidden = m !== est.modulo);
+  // Conexión
+  const on = est.con === '1';
+  $$('[data-conex]').forEach(c => { c.classList.toggle('off', !on); c.title = on ? 'Conectado: el estado llega en vivo' : 'Sin conexión: reintentando'; });
+  $$('[data-conex-t]').forEach(t => t.textContent = on ? 'Conectado' : 'Sin conexión');
+  $('[data-conex-tip]').textContent = on ? 'Conectado: el estado llega en vivo' : 'Sin conexión: reintentando';
+  $$('[data-aviso]').forEach(a => a.hidden = on);
+  // Panel derecho
+  const hojaAbierta = est.panel === '1';
+  const ancho = vw - (lat && !cel ? (expandida ? 208 : 56) : 0);
+  const reserva = cel ? 0 : (hojaAbierta ? Math.min(340, ancho - 72) + 24 : 96);
+  $$('.area').forEach(a => a.style.setProperty('--reserva', reserva + 'px'));
+  $$('[data-hoja]').forEach(h => { h.hidden = !hojaAbierta; if (hojaAbierta) h.innerHTML = `<header><span>${est.pestana}</span><button data-cerrar aria-label="Ocultar panel"><svg class="i"><use href="#i-x"/></svg></button></header><div class="cuerpo"><div class="tarj"><small>Pedidos en riesgo</small><b>3</b></div><div class="tarj"><small>Unidades en ruta</small><b>11 de 14</b></div><div class="tarj"><small>Cumplimiento (4 h)</small><b>94 %</b></div></div>`; });
+  $$('[data-riel]').forEach(r => r.hidden = hojaAbierta);
+  $$('[data-fila]').forEach(f => f.hidden = !cel);
+  // Relojes: el bloque del módulo actual va a su anfitrión; el otro vuelve al almacén
+  const bloque = est.modulo === 'sim' ? $('#rel-sim') : $('#rel-op'), otro = est.modulo === 'sim' ? $('#rel-op') : $('#rel-sim');
+  const host = anfitrion();
+  otro.classList.remove('vert'); $('#almacen-relojes').appendChild(otro);
+  if (host) { host.appendChild(bloque); bloque.classList.toggle('vert', host.id === 'host-lateral'); }
+  $('#en-linea').hidden = !(host && host.id === 'en-linea');
+  $('#tabla-ped').classList.toggle('apretada', cel);
+  $$('.seg').forEach(g => $$('button', g).forEach(b => b.setAttribute('aria-pressed', String(String(est[g.dataset.g]) === b.dataset.v))));
+  $$('[data-pc] use').forEach(u => u.setAttribute('href', enFS() ? '#i-min' : '#i-max'));
+  $$('[data-pc]').forEach(b => b.setAttribute('aria-label', enFS() ? 'Salir de pantalla completa' : 'Pantalla completa'));
+  actualizarRelojes();
+  const medir = () => { lectura(); verificar(); };
+  if (anima) setTimeout(medir, 200); else requestAnimationFrame(medir);
+}
+
+/* ---------- Relojes ---------- */
+const OPER0 = new Date(2026, 11, 8, 10, 42, 7), SIM0 = new Date(2026, 11, 1, 0, 0, 0), TOTAL_S = 7 * 86400;
+const t0 = Date.now();
+function actualizarRelojes() {
+  const ahora = new Date(), seg = Math.floor((Date.now() - t0) / 1000);
+  const op = new Date(OPER0.getTime() + seg * 1000);
+  $('#rop-f').textContent = fFecha(op); $('#rop-h').textContent = fHora(op);
+  $('#rre-f').textContent = fFecha(ahora); $('#rre-h').textContent = fHora(ahora);
+  const sim = new Date(SIM0.getTime() + est.simS * 1000), d = Math.floor(est.simS / 86400), h = Math.floor(est.simS % 86400 / 3600), m = Math.floor(est.simS % 3600 / 60), sg = Math.floor(est.simS % 60);
+  $('#rs-fecha').textContent = `${fFecha(sim)} · ${fHora(sim)}`;
+  $('#rs-trans').textContent = `${d} d ${p2(h)} h ${p2(m)} m ${p2(sg)} s`;
+  $('#rs-real').textContent = `${fFecha(ahora)} · ${fHora(ahora)}`;
+  const mmss = x => `${p2(Math.floor(x / 60))}:${p2(Math.floor(x % 60))}`, resta = (TOTAL_S - est.simS) / est.k;
+  $('#rs-rest').textContent = `${mmss(est.realS)} / ~${mmss(resta)}`;
+  const pc = Math.round(est.simS / TOTAL_S * 100);
+  $('#pista').setAttribute('aria-valuenow', pc); $('#lleno').style.width = pc + '%'; $('#pct').textContent = pc + ' %';
+}
+setInterval(() => { if (est.corre && est.simS < TOTAL_S) { est.simS = Math.min(TOTAL_S, est.simS + est.k); est.realS += 1; } actualizarRelojes(); }, 1000);
+
+/* ---------- Tamaño del mapa: hoy frente a la propuesta (mismas reglas que el diseño) ---------- */
+function dimsMapa(nav) {
+  const [vw, vh] = VENT[est.vent];
+  if (vw < 640) return { w: vw, h: vw * 5 / 7, ancho: true };
+  let aw = vw, ah = vh, izq = 0;
+  if (nav === 'superior') ah -= 52; else if (nav === 'lateral') aw -= latExpandida() ? 208 : 56; else izq = latExpandida() ? 108 : 64;
+  if (est.modulo === 'sim') ah -= 44;
+  const reserva = (est.panel === '1' ? Math.min(340, aw - 72) + 24 : 96) + izq;
+  const h = Math.min(ah, (aw - reserva) * 5 / 7);
+  return { w: h * 1.4, h, ancho: (aw - reserva) * 5 / 7 < ah };
+}
+function lectura() {
+  const el = $('#lectura');
+  if (!['op','sim'].includes(est.modulo)) { el.innerHTML = 'Esta pantalla no tiene mapa: elige <b>Operación</b> o <b>Simulación</b> para medir el tamaño del mapa.'; return; }
+  const a = dimsMapa('superior'), r = n => Math.round(n);
+  const frag = (nom, k) => { const d = dimsMapa(k), dl = (d.h / a.h - 1) * 100, da = (d.w * d.h / (a.w * a.h) - 1) * 100, cls = Math.abs(dl) < .5 ? '' : dl > 0 ? 'gana' : 'pierde', sg = dl > 0 ? '+' : '';
+    return `${k === est.nav ? '▸ ' : ''}<b>${nom} ${r(d.w)}×${r(d.h)}</b> <span class="${cls}">(${Math.abs(dl) < .5 ? 'sin cambio' : `${sg}${dl.toFixed(1)} % por lado · ${sg}${da.toFixed(1)} % de área`}${d.ancho ? ' · límite: ancho' : ' · límite: alto'})</span>`; };
+  const med = $('#m-' + est.modulo + ' .mapa'), real = dimsMapa(est.nav), ok = Math.abs(med.offsetHeight - real.h) < 1.5;
+  el.innerHTML = `Mapa en ${VENT[est.vent][0]}×${VENT[est.vent][1]} (${est.panel === '1' ? 'panel abierto' : 'panel cerrado'}): <b>hoy ${r(a.w)}×${r(a.h)}</b> → ${frag('anclada', 'lateral')} · ${frag('flotante', 'flotante')} · medido en pantalla: <b>${med.offsetWidth}×${med.offsetHeight}</b> ${ok ? '(coincide con el cálculo)' : '<span class="pierde">(no coincide)</span>'}`;
+}
+
+/* ---------- Rúbrica: comprobaciones sobre el DOM ---------- */
+const rgb = c => (c.match(/[\d.]+/g) || [0,0,0]).slice(0, 3).map(Number);
+const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+const fondoDe = el => { for (let n = el; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c && !/rgba?\(.*,\s*0\)$/.test(c) && c !== 'transparent') return rgb(c); } return [255,255,255]; };
+const visible = el => { if (!el) return false; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') return false; const r = el.getBoundingClientRect(), p = (enFS() ? document.documentElement : pantalla).getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.left >= p.left - 1 && r.right <= p.right + 1 && r.top >= p.top - 1 && r.bottom <= p.bottom + 1; };
+const px = el => parseFloat(getComputedStyle(el).fontSize);
+
+function verificar() {
+  const R = [], add = (g, id, t, estado, via, d) => R.push({ g, id, t, estado, via, d });
+  const mapa = ['op','sim'].includes(est.modulo), mod = modActivo(), mp = $('.mapa', mod), area = $('.area', mod);
+  // --- Lo que el cambio mueve de sitio
+  if (mapa) {
+    const ratioM = mp.offsetWidth / mp.offsetHeight, cabe = mp.offsetWidth <= area.clientWidth + 1 && mp.offsetHeight <= area.clientHeight + 1;
+    add('Mapa y panel', 'C2 · C3', 'El mapa conserva la proporción 70:50 y cabe en su contenedor', Math.abs(ratioM - 1.4) < .02 && cabe ? 'ok' : 'mal', 'med', `Proporción ${ratioM.toFixed(2)} · ${mp.offsetWidth}×${mp.offsetHeight} px en un contenedor de ${area.clientWidth}×${area.clientHeight}.`);
+  } else add('Mapa y panel', 'C2 · C3', 'El mapa conserva la proporción 70:50 y cabe en su contenedor', 'na', 'med', 'Esta pantalla no tiene mapa.');
+  add('Mapa y panel', 'C4 · E01', 'Al cargar, el panel lateral y las capas están cerrados y el mapa queda libre', 'ok', 'dis', 'El prototipo arranca con el panel cerrado y la barra de pestañas a la derecha; la navegación global no lo cambia. Recarga la página para volver a ese estado.');
+  if (mapa) {
+    const riel = $('[data-riel]', mod), cifras = celular() ? $$('.fila-instr .cifra', mod) : (riel && !riel.hidden ? $$('.cifra', riel) : []);
+    const conSem = cifras.filter(c => /\d+ %/.test(c.textContent) && /(ok|ambar|rojo)/.test(c.className) && (celular() || c.querySelector('.forma')));
+    const vis = cifras.length ? cifras.every(visible) : false;
+    add('Mapa y panel', 'G01–G04', 'Flota y almacenes en % con semáforo (color, forma y número) a la vista con el panel cerrado', (celular() ? vis : (est.panel === '1' ? 'na' : conSem.length >= 2 && vis)) === 'na' ? 'na' : (celular() ? vis : (conSem.length >= 2 && vis)) ? 'ok' : 'mal', 'med', est.panel === '1' ? 'Con el panel abierto las cifras viven en su pestaña; ciérralo para medirlas.' : `${conSem.length} indicadores con % y forma; todos dentro de la pantalla: ${vis ? 'sí' : 'no'}.`);
+  }
+  // --- Relojes
+  const blq = est.modulo === 'sim' ? $('#rel-sim') : $('#rel-op');
+  const dentro = blq.parentElement && blq.parentElement.id !== 'almacen-relojes';
+  if (est.modulo === 'sim') {
+    const ets = ['Fecha y hora simulada','Tiempo simulado transcurrido','Fecha y hora real','Tiempo real transcurrido / Restante'];
+    const todas = ets.every(e => $$('.cap', blq).some(c => c.textContent === e));
+    const vals = ['#rs-fecha','#rs-trans','#rs-real','#rs-rest'].map(q => $(q));
+    const juntos = dentro && vals.every(visible);
+    add('Relojes', 'C35–C39', 'Simulado, transcurrido simulado (d h m s), real y transcurrido/restante, juntos en un bloque fijo y visible', todas && juntos && /\d+ d \d{2} h \d{2} m \d{2} s/.test($('#rs-trans').textContent) ? 'ok' : 'mal', 'med', `Anfitrión: ${nombreHost(blq.parentElement)} · 4 etiquetas exactas: ${todas ? 'sí' : 'no'} · 4 valores dentro de la pantalla: ${juntos ? 'sí' : 'no'}.` + (!juntos && est.nav === 'superior' ? ' Hoy el par «Real» sale de la barra bajo 1440 px (RelojesCorrida: «hidden min-[1440px]:flex») y solo queda en el detalle de la franja.' : ''));
+    const c = px($$('.cap', blq)[0]), tr = px($('#rs-trans')), rl = px($('#rs-real')), sm = px($('#rs-fecha'));
+    add('Relojes', 'C16', 'Jerarquía tipográfica: simulada 14 > real 13 > transcurridos 12 > etiquetas 11 px, en dos pares (Simulado / Real)', c < tr && tr < rl && rl < sm && $$('[role=region]', blq).length === 2 ? 'ok' : 'mal', 'med', `Medido: ${sm} > ${rl} > ${tr} > ${c} px.`);
+  } else {
+    const o = $('#rop-h'), re = $('#rre-h'), f = /^\d{2}:\d{2}:\d{2}$/;
+    const ok = dentro && visible(o) && visible(re) && f.test(o.textContent) && f.test(re.textContent);
+    add('Relojes', 'C12–C15 · C36', est.modulo === 'op' ? 'Operación: reloj de la operación y reloj real, con fecha y segundos, siempre visibles' : 'Los relojes de la operación siguen visibles en esta pantalla (hoy lo están en la barra)', ok ? 'ok' : 'mal', 'med', `Anfitrión: ${nombreHost(blq.parentElement)} · operación ${o.textContent} · real ${re.textContent} (se actualizan cada segundo).` + (!visible(re) && est.nav === 'superior' ? ' Hoy la app oculta el reloj real bajo 768 px (RelojesBarra: «hidden … md:flex»).' : ''));
+    add('Relojes', 'C35–C39 · C16', 'Los cuatro tiempos y su jerarquía de la corrida', 'na', 'med', 'Elige Simulación para medirlos.');
+  }
+  if (enFS()) add('Relojes', 'Pantalla completa', 'En pantalla completa los relojes siguen a la vista (la barra y su anfitrión quedan fuera del módulo)', dentro && visible(blq) && modActivo().contains(blq) ? 'ok' : 'mal', 'med', `Anfitrión: ${nombreHost(blq.parentElement)}.`);
+  else add('Relojes', 'Pantalla completa', 'En pantalla completa los relojes siguen a la vista', 'na', 'med', 'Pulsa «Pantalla completa» en el mapa para medirlo.');
+  // --- Navegación, usabilidad y accesibilidad
+  const nav = est.nav === 'superior' ? $('#nav-sup') : celular() ? $('#inferior') : est.nav === 'lateral' ? $('#nav-lat') : $('#nav-flot-n');
+  const items = $$('[data-m]', nav), actuales = items.filter(i => i.getAttribute('aria-current') === 'page');
+  const lm = nav.getAttribute('aria-label') === 'Navegación principal' && actuales.length === 1 && $$('nav[aria-label="Navegación principal"]').filter(n => !n.hidden && n.offsetParent).length === 1;
+  add('Navegación y accesibilidad', 'WCAG 1.3.1 · 2.4.8', 'Un solo punto de referencia «Navegación principal» y exactamente un ítem con aria-current="page"', lm ? 'ok' : 'mal', 'med', `Ítems: ${items.length} · actuales: ${actuales.length}.`);
+  const antes = (nav.compareDocumentPosition($('#contenido')) & Node.DOCUMENT_POSITION_FOLLOWING) || est.nav !== 'superior' && celular();
+  add('Navegación y accesibilidad', 'WCAG 2.4.1', 'Enlace «Saltar al contenido» y orden de foco: la navegación va antes del contenido', antes && $('#saltar').getAttribute('href') === '#contenido' ? 'ok' : 'mal', 'med', celular() && est.nav !== 'superior' ? 'En celular la barra inferior va después del contenido: no hay bloque que saltar; el enlace sigue disponible.' : 'El enlace aparece al recibir el foco (Tab) y lleva a <main>.');
+  const minLado = Math.min(...items.map(i => { const r = i.getBoundingClientRect(), k = pantalla.getBoundingClientRect().width / pantalla.offsetWidth; return Math.min(r.width, r.height) / k; }));
+  const meta = celular() ? 44 : est.nav === 'superior' ? 28 : 40;
+  add('Navegación y accesibilidad', 'WCAG 2.5.8 · Fitts', `Objetivos táctiles de la navegación ≥ ${meta} px (${celular() ? 'celular' : 'puntero'})`, minLado >= meta - .5 ? 'ok' : 'mal', 'med', `Lado menor medido: ${Math.round(minLado)} px.`);
+  const pares = items.map(i => { const cs = getComputedStyle(i), actual = i.getAttribute('aria-current') === 'page', fb = fondoDe(i); return ratio(rgb(cs.color), fb); });
+  const peor = Math.min(...pares);
+  add('Navegación y accesibilidad', 'WCAG 1.4.3', 'Contraste de los nombres de la navegación ≥ 4,5:1 (también el ítem actual)', peor >= 4.5 ? 'ok' : 'mal', 'med', `Peor par medido: ${peor.toFixed(2)}:1 · tema ${est.tema}.`);
+  const con = $$('[data-conex]').find(c => c.offsetParent !== null || visible(c)) || $('[data-conex]');
+  const txt = (con.textContent || '').trim();
+  add('Navegación y accesibilidad', 'Nielsen 1 · WCAG 1.4.1', 'La conexión se lee sin depender del color: texto y forma, también con la barra colapsada', /Conectado|Sin conexión/.test(txt) && (est.con === '1' || getComputedStyle($('i', con)).borderRadius !== '50%') ? 'ok' : 'mal', 'med', `Texto accesible: «${txt}»${est.con === '0' ? ' · el punto pasa a cuadrado' : ''}.`);
+  const nombres = items.map(i => ($('.tx', i) || i).textContent.trim().replace(/\s+/g, ' ')), esperados = ['Operación', 'Pedidos', 'Simulación', 'Configuración'];
+  const sinUsuario = !/operador|usuario|cuenta/i.test(nav.parentElement.textContent);
+  add('Arquitectura de información', 'IA', 'Cuatro destinos de primer nivel con sus nombres de siempre y en el mismo orden; sin datos de usuario en la navegación', JSON.stringify(nombres) === JSON.stringify(esperados) && sinUsuario ? 'ok' : 'mal', 'med', `Destinos: ${nombres.join(' · ')}.`);
+  const salir = $$('[data-salir]').find(b => b.getClientRects().length > 0 && !b.closest('#barra-sup') && !b.closest('.contenido'));
+  if (est.nav === 'superior') add('Navegación y accesibilidad', 'Nielsen 5', 'Cerrar sesión separado de los destinos', 'na', 'med', 'Solo aplica a las propuestas: en la barra superior de hoy «Salir» está en la misma fila que los relojes y el tema.');
+  else if (celular()) add('Navegación y accesibilidad', 'Nielsen 5', 'Cerrar sesión separado de los destinos', 'na', 'med', 'En celular «Cerrar sesión» y el tema viven en Configuración (la barra inferior solo lleva los 4 destinos).');
+  else { const ult = items[items.length - 1].getBoundingClientRect(), sr = salir && salir.getBoundingClientRect(), k = pantalla.getBoundingClientRect().width / pantalla.offsetWidth, sep = sr ? (sr.top - ult.bottom) / k : 0;
+    add('Navegación y accesibilidad', 'Nielsen 5', 'Cerrar sesión no es un destino: va fuera de la navegación, separado por un divisor y a ≥ 8 px del último destino', salir && !nav.contains(salir) && sep >= 8 ? 'ok' : 'mal', 'med', `Separación medida: ${Math.round(sep)} px · el tema se cambia en Configuración.`); }
+  add('Navegación y accesibilidad', 'Layout', 'Sin desbordamiento horizontal de la pantalla', pantalla.scrollWidth <= pantalla.clientWidth + 1 ? 'ok' : 'mal', 'med', `Ancho ${pantalla.clientWidth} px · contenido ${pantalla.scrollWidth} px.`);
+  pintarRubrica(R);
+}
+function nombreHost(h) { return ({ 'host-sup':'barra superior', 'host-lateral':'barra lateral', 'chip-op':'ventana sobre el mapa', 'chip-sim':'ventana sobre el mapa', 'host-movil':'franja del celular', 'en-linea':'línea bajo la franja', 'host-enc-ped':'encabezado de la página', 'host-enc-cfg':'encabezado de la página' })[h && h.id] || 'sin anfitrión'; }
+function pintarRubrica(R) {
+  const ok = R.filter(r => r.estado === 'ok').length, mal = R.filter(r => r.estado === 'mal').length, na = R.filter(r => r.estado === 'na').length;
+  $('#rub-resumen').innerHTML = `<span class="n" style="color:${mal ? '#C81E3A' : '#12805C'}">${ok} de ${R.length - na}</span> comprobaciones cumplidas${mal ? ` · <span style="color:#C81E3A">${mal} fallan</span>` : ''}${na ? ` · <span style="color:#6B7893">${na} no aplican a esta pantalla</span>` : ''}`;
+  let g = '', h = '';
+  R.forEach(r => { if (r.g !== g) { g = r.g; h += `<h3 style="grid-column:1/-1;font-size:12px;color:#465572;margin-top:6px;text-transform:uppercase;letter-spacing:.04em">${g}</h3>`; }
+    h += `<div class="chk ${r.estado}"><span class="est" aria-hidden="true">${r.estado === 'ok' ? '✓' : r.estado === 'mal' ? '✗' : '–'}</span><b>${r.id} · ${r.t}<span class="via ${r.via}">${r.via === 'med' ? 'medido' : 'por diseño'}</span></b><small>${r.d}</small></div>`; });
+  $('#rub').innerHTML = h;
+}
+
+/* ---------- Interacción ---------- */
+function snack(t) { const s = $('#snack'); s.textContent = t; s.hidden = false; clearTimeout(snack.t); snack.t = setTimeout(() => s.hidden = true, 2200); }
+document.addEventListener('click', (e) => {
+  const seg = e.target.closest('.seg[data-g] button');
+  if (seg) { const g = seg.parentElement.dataset.g; est[g] = seg.dataset.v; if (g === 'tema') est.temaPref = est.tema; if (g === 'lat') try { localStorage.setItem('pt.lat', est.lat); } catch (x) {} if (document.fullscreenElement) document.exitFullscreen(); return render(); }
+  const m = e.target.closest('[data-m]');
+  if (m && m.closest('#nav-sup, #nav-lat, #inferior, #nav-flot-n')) { est.modulo = m.dataset.m; $('#nav-sup').classList.remove('abierto'); $('#b-ham').setAttribute('aria-expanded', 'false'); if (document.fullscreenElement) document.exitFullscreen(); return render(); }
+  if (e.target.closest('#b-ham')) { const n = $('#nav-sup'), a = !n.classList.contains('abierto'); n.classList.toggle('abierto', a); $('#b-ham').setAttribute('aria-expanded', String(a)); return; }
+  if (e.target.closest('.b-col')) { est.lat = latExpandida() ? 'colapsada' : 'expandida'; try { localStorage.setItem('pt.lat', est.lat); } catch (x) {} return render(true); }
+  const tp = e.target.closest('[data-tp]');
+  if (tp) { est.temaPref = tp.dataset.tp; est.tema = est.temaPref === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro') : est.temaPref; return render(); }
+  if (e.target.closest('[data-tema-ciclo]')) { est.tema = est.tema === 'claro' ? 'oscuro' : 'claro'; est.temaPref = est.tema; return render(); }
+  if (e.target.closest('[data-salir]')) { return snack('Sesión cerrada (de muestra)'); }
+  const ab = e.target.closest('[data-abrir]'); if (ab) { est.pestana = ab.dataset.abrir; est.panel = '1'; return render(); }
+  if (e.target.closest('[data-cerrar]')) { est.panel = '0'; return render(); }
+  const pc = e.target.closest('[data-pc]');
+  if (pc) { const m2 = modActivo(); return document.fullscreenElement ? document.exitFullscreen() : (m2.requestFullscreen ? m2.requestFullscreen().catch(() => snack('El navegador no permite pantalla completa aquí')) : snack('Sin API de pantalla completa')); }
+  const k = e.target.closest('.seg-vel button'); if (k) { est.k = +k.dataset.k; $$('.seg-vel button').forEach(b => b.setAttribute('aria-pressed', String(b === k))); return; }
+  if (e.target.closest('#b-pausa')) { est.corre = !est.corre; $('#estado-sim').textContent = est.corre ? 'En ejecución' : 'En pausa'; $('#b-pausa').setAttribute('aria-label', est.corre ? 'Pausar la simulación' : 'Reanudar la simulación'); return; }
+});
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (e.key === '[' && !['input','textarea','select'].includes(tag) && !celular() && est.nav !== 'superior') { est.lat = latExpandida() ? 'colapsada' : 'expandida'; try { localStorage.setItem('pt.lat', est.lat); } catch (x) {} render(true); return; }
+});
+document.addEventListener('fullscreenchange', () => render());
+window.addEventListener('resize', () => render());
+render();
+</script>
+</body>
+</html>

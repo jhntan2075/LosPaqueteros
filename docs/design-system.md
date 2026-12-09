@@ -75,10 +75,10 @@ de la interfaz, para no confundirlo con una alerta.
 
 **Zonas.** El mapa ubica y un solo panel a la derecha cuenta y nombra. Cada lista vive en un solo lugar.
 
-**Reparto del ancho.** El área bajo la barra superior es un contenedor de tamaño. El mapa llena el 100 % del área;
+**Reparto del ancho.** El área de la pantalla (a la derecha de la franja de 64 px del riel de navegación) es un contenedor de tamaño. El mapa llena el 100 % del área;
 la ciudad queda al centro del espacio libre a la izquierda del panel derecho, a escala 70:50, y llena el alto. En
 escritorio y tableta el panel flota sobre el mapa con márgenes uniformes de 12 px respecto al borde (`right-3`,
-`rounded-card`, `border-neutral-200`, `shadow-overlay`): cerrado es una barra vertical de 84 px centrada en
+`rounded-card`, borde azulado `border-primary-600/30`, `shadow-xs`): cerrado es una barra vertical de 84 px centrada en
 altura (`top-1/2 -translate-y-1/2`); abierto ocupa `inset-y-3 right-3` con hasta 360 px de ancho
 (`min(360px, 100% − 72px)`). El encuadre del mapa, los controles y los avisos descuentan el ancho ocupado desde el
 borde derecho (`reservaPanelDerecho`), tanto con el panel abierto como con la barra cerrada; bajo 640 px la barra va
@@ -93,11 +93,12 @@ un carril de 56 px por lado, y el buscador se abre al recibir el foco (clic o `/
 área libre y los controles quedan sobre él; las ventanas y los avisos también, mientras estén abiertos. Ninguna
 pantalla lleva barra inferior; la versión se ve en el login (A01).
 
-**Mapa.** Muestra solo la ciudad (70 × 50 km) como una hoja blanca sobre azul muy claro, sin contorno oscuro ni
-fondo gris: filete de 1 px `borde-mapa` `#BFD0F2`, esquinas de 8 px, sin sombra, y la cuadrícula recortada a ella.
-La rodea un marco de 28 px (`fuera-mapa`), el mínimo para que ningún símbolo del borde se corte: en claro se funde
-con el margen (`margen-mapa` `#E9F0FF`) y en oscuro forma una sola hoja blanca sobre el fondo. El azul pálido es
-solo del mapa; no es el azul de las acciones. Sin rótulos de ejes ni guías cada tantos kilómetros: todas las calles
+**Mapa.** Muestra solo la ciudad (70 × 50 km) como una hoja blanca sin contorno oscuro ni fondo gris: filete de
+1 px `borde-mapa` `#BFD0F2`, esquinas de 8 px, sin sombra, y la cuadrícula recortada a ella. La rodea un marco de
+28 px (`fuera-mapa`), el mínimo para que ningún símbolo del borde se corte. Marco y margen (`margen-mapa`) son el
+mismo color de página que las demás pantallas en los dos temas (`superficie`: `#FFFFFF` en claro, `#111A2C` en
+oscuro): la pantalla del mapa no tiene otro color que las demás, y la ciudad se lee como una tarjeta más (borde y cuadrícula), igual que el riel, el panel y los
+controles flotantes. Antes el margen era azul pálido `#E9F0FF` en claro y `fondo` `#0B1120`, más oscuro que las páginas, en oscuro. Sin rótulos de ejes ni guías cada tantos kilómetros: todas las calles
 valen lo mismo. No se aleja más que la vista completa; con zoom se arrastra 72 px más allá del borde, para
 descubrir lo que quede bajo un control. Usa lienzo claro en los dos temas. La corrida de simulación usa este mismo
 mapa; los ajustes oscuros (`lienzo-mapa`) quedan para los minimapas y la leyenda. Prototipo:
@@ -147,19 +148,19 @@ Ver «Avisos: tres formas» más abajo.
 Usa el mismo espacio de trabajo que Operación (`AreaMapaPanel`): mapa, controles en los márgenes, barra de pestañas
 con anillos, panel y botón de ocultar. Un cambio en ese componente vale para las dos pantallas. Lo que la distingue:
 
-- **Franja de modo** (una sola línea de 44 px; azul, roja en el colapso): enlace de regreso "‹ Simulaciones" (es
+- **Barra de modo** (`EncabezadoCorrida`; azul, roja en el colapso): un **header flotante**: una tarjeta con margen de 12 px, `rounded-card` y sombra suave (`shadow-xs`: la grande la cortaría el mapa opaco y dejaría un rectángulo gris) que ocupa casi todo el ancho del área, pero en la página y **encima del mapa, sin taparlo** (el mapa empieza bajo ella). Una línea de 40 px; conserva el relleno de color porque es la señal de que no es la operación real. Plegada es una tarjeta de 32 px con título, estado y %, y se recuerda. Contenido: enlace de regreso "‹ Simulaciones" (es
   navegación al listado: la corrida sigue en curso para los demás), título (`h1`), estado, pausar o reanudar (para
   todos los que observan), el avance con los días y las marcas, el % completado, el detalle (ⓘ: periodo, duración
   estimada frente a la ventana de 30–60 min, leyenda de marcas y los tiempos que la barra deja fuera), la velocidad
   (×180 a ×3600, para todos) y, al extremo, "Detener" (irreversible, con confirmación) o "Ver informe" si ya
   terminó. Si la duración se sale de la ventana, el botón de detalle cambia a ▲ sin abrirlo. Bajo 768 px la
   velocidad baja a una segunda línea. Dice siempre que no es la operación real.
-- **Tiempos** (C12–C16): dos pares en la barra superior, junto a la conexión, como los relojes de Operación:
-  fecha-hora simulada con su transcurrido y fecha-hora real con su transcurrido / restante. Jerarquía con tokens de
-  la escala: etiqueta 11 px (`caption`) < transcurrido 13 px (`body`) < real 14 px (`title-sm`) < simulada 18 px
-  (`title`). Al estrechar la barra primero sale el par real (bajo 1440 px) y luego el transcurrido simulado (bajo
-  1024 px); ambos siguen en el detalle de la franja. En Simulación la marca y las pestañas inactivas quedan solo en
-  íconos. En celular, sin hueco en la barra, los pares van en línea bajo la franja.
+- **Tiempos** (C12–C16): una tarjeta vertical de 208 px que flota bajo el buscador, en el borde izquierdo del mapa
+  (`tiempos` de `GridMap`, hueco `data-hueco-relojes`): los cuatro bloques uno bajo otro (fecha-hora simulada con su
+  día, tiempo simulado transcurrido, fecha-hora real, tiempo real transcurrido / restante), con una línea entre el par
+  simulado y el real, y la conexión («Conectado» / «Sin conexión») al final del bloque simulado, igual que en Operación: dice si ese reloj llega en vivo, así que acompaña al reloj simulado y no al real. Se muestra también con la corrida terminada. Se pliega como la de Operación. Jerarquía con tokens de la escala: etiqueta 11 px (`caption`) <
+  transcurrido 13 px (`body`) < real 14 px (`title-sm`) < simulada 18 px (`title`). Ya no se esconde ningún bloque por
+  el ancho. Sin hueco (celular, pantalla completa, informe) los pares van en línea bajo la franja, con la conexión.
 - **Sin barra inferior.** El estado de la corrida está en la franja; el dato atrasado o sin conexión se avisa sobre
   el mapa mientras la corrida avanza (el mismo aviso que Operación). Los totales no se repiten y la versión no se
   muestra aquí: está en el login (A01).
@@ -168,13 +169,34 @@ con anillos, panel y botón de ocultar. Un cambio en ese componente vale para la
 - No tiene atajos de teclado de pantalla, "Solo mapa" ni ayuda: la barra no anuncia teclas.
 - En pantallas bajas el mapa conserva un alto mínimo y la pantalla se desplaza.
 
-## Barra superior
+## Navegación (riel lateral)
 
-Los cinco módulos se alcanzan en cualquier ancho. Desde 1280 px llevan ícono y nombre; entre 1024 y 1279 solo el
-activo muestra el nombre; entre 640 y 1023 quedan los íconos (el nombre sigue para el lector de pantalla y en la
-descripción emergente). "Conectado" se lee desde 1280 px y "Salir" desde 1366; el turno, desde 1024. Bajo 640 px
-los módulos, el tema y Salir van en un menú de un solo nivel (`layout/MenuModulos.tsx`); quedan a la vista el reloj
-de operación y la conexión.
+Ya no hay barra superior: el mapa conserva todo el alto y el riel usa el sitio que sobra a sus lados (el mapa
+es 70:50 y llena el alto). `layout/BarraNavegacion.tsx`; los cuatro módulos se alcanzan en cualquier ancho.
+
+- **Desde 640 px: riel flotante** (`fixed left-3 top-3 z-40`, `rounded-card`, borde azulado `border-primary-600/30` y `shadow-xs`: así se distingue de la página sin una sombra grande; lo mismo en la barra inferior de celular, la barra del tema y la barra lateral derecha), de 48 px con solo
+  íconos; el contenido deja una franja de 64 px (`sm:pl-16`: 12 de margen, 48 del riel y 4 de aire). Sin botón para abrirlo ni cerrarlo: si el ratón se
+  queda quieto 500 ms encima, se despliega (192 px) sobre el contenido con los nombres; al salir (200 ms de margen),
+  al elegir con el ratón o con Esc, se pliega. El foco de teclado (`:focus-visible`) lo despliega al instante; un
+  toque muestra los nombres 2,5 s. Plegado, el nombre sigue disponible para el lector (`sr-only`). Todos los destinos comparten el mismo fondo (también en tema oscuro); el módulo activo se marca con un solo azul
+  (`primary-700`: ícono, nombre y una línea de 3 px al borde) y `aria-current="page"`, sin relleno. Al pie, bajo una línea, «Salir» (si hay sesión), en tono rojizo (`text-critical-700`, fondo `critical-50` al pasar el ratón): no es un destino sino una acción que cierra la sesión. La transición de ancho se anula con `prefers-reduced-motion`.
+- **Bajo 640 px: barra inferior** de 56 px (zona del pulgar) con ícono y nombre siempre visibles; el contenido
+  reserva ese alto (`max-sm:pb-14`). Solo se monta una de las dos formas, así hay una única navegación principal.
+- **Interruptor de tema en su propia barra** (`layout/InterruptorTema.tsx`): una tarjeta flotante aparte, abajo a la izquierda (`fixed bottom-3 left-3`), fuera de la navegación porque el tema es una preferencia, no un destino. Va en la franja de 64 px, sin tocar los controles del mapa. `aria-pressed`, ícono sol/luna: alterna siempre claro ↔ oscuro, incluso desde «automático». En celular no se monta (queda Configuración).
+- **Sin nombre de usuario ni avatar.** Configuración (`configuracion/SeccionApariencia.tsx`) ofrece además los tres
+  temas (incluido «automático») y «Cerrar sesión»; en celular, donde la barra inferior no tiene sitio, es el único
+  lugar de ambos. El tema es una sola preferencia global (`hooks/useTema.ts`, fuera de los componentes): el
+  interruptor y Configuración se actualizan juntos.
+- **Tiempos y conexión** ya no van en una barra: `layout/TiemposOperacion.tsx` (reloj de la operación, reloj real,
+  turno e indicador de conexión, desde `ContextoTiempos`). Sobre el mapa de Operación es una tarjeta vertical bajo el
+  buscador (`top-14`, `z-[9]` para que la lista de resultados la cubra) con dos bloques: el reloj de la operación y,
+  debajo, el real. Cada dato va con lo que lo explica: el **turno** se deriva del reloj de la operación, así que es
+  su tercera línea (no acompaña al real); la **conexión** dice si ese reloj llega en vivo, así que va con texto («Conectado» / «Sin conexión») justo bajo el turno, para que el estado real se lea siempre. Así cubre solo una esquina de 176 px en vez de una franja de ~600 px: en 1920 px cabe entera en
+  la banda libre a la izquierda del mapa y en 1366 px solo roza su esquina vacía. Un botón en su esquina inferior
+  derecha la pliega a una píldora (hora + conexión), y se recuerda (`paqtracker.tiemposPlegados`; `TarjetaTiempos`). En celular va en la
+  fila del buscador, que queda como lupa, con el reloj de la operación y la conexión solo si falla. En las páginas
+  (`EncabezadoPagina`) van en una fila a la derecha del encabezado, con el turno como insignia. `IndicadorConexion`: en la tarjeta y en las páginas lleva texto; plegada la tarjeta, y en celular, queda
+  el ícono (con nombre para el lector; en celular solo si falla). En la corrida, la conexión va al final del bloque simulado. Cuando falla repite lo que dice el aviso de dato atrasado del mapa, a propósito.
 
 ## Validación de daltonismo (simulación Machado, ΔE76)
 
@@ -291,8 +313,8 @@ verifica ese valor literal.
 
 ## Tema oscuro
 
-Se activa con la clase `oscuro` en `<html>`. El usuario elige en el selector de la barra superior
-(`layout/SelectorTema.tsx`): claro, oscuro o automático (el del sistema operativo, por defecto, que se
+Se activa con la clase `oscuro` en `<html>`. El usuario elige en Configuración, «Apariencia y sesión»
+(`configuracion/SeccionApariencia.tsx`): claro, oscuro o automático (el del sistema operativo, por defecto, que se
 sigue también con la aplicación abierta). La elección se guarda en el navegador (`paqtracker.tema`) y un
 script en `index.html` la aplica antes de dibujar la página, para que no destelle en blanco.
 
