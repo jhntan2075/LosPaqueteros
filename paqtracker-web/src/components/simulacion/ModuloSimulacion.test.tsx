@@ -182,13 +182,16 @@ describe('ModuloSimulacion · corridas guardadas', () => {
     expect(screen.getByText('Colapsada')).toBeTruthy();
     expect(screen.getByText('Duró 40 min')).toBeTruthy();
     expect(screen.getByText(/^3 mar 2026 → 5 mar 2026$/)).toBeTruthy();
-    const region = screen.getByRole('region', { name: 'Cifras de la corrida' });
+    const region = screen.getByRole('region', { name: 'Indicadores' });
     const cifras = within(region);
     expect(cifras.getByText('99,9 %')).toBeTruthy();
     expect(cifras.getByText('1 520')).toBeTruthy();
     expect(cifras.getByText('4 800 paquetes')).toBeTruthy();
-    // El colapso va antes que las cifras: es lo primero que hay que saber.
-    expect(screen.getByText('Colapso logístico').compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Cómo terminó (con los datos del colapso) va antes que las cifras: es lo primero que hay que saber.
+    const veredicto = screen.getByRole('region', { name: 'Cómo terminó la corrida' });
+    expect(veredicto.textContent).toMatch(/^Colapsó el 5 mar 2026/);
+    expect(within(veredicto).getByText('P-123456')).toBeTruthy();
+    expect(veredicto.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Sin algoritmo ni semilla.
     expect(screen.queryByText('Semilla')).toBeNull();
     expect(screen.queryByText('Algoritmo')).toBeNull();

@@ -155,3 +155,31 @@ export function datosPdfResultadoGuardado(ejecucion: EjecucionApi, secciones: Se
     sinPlan: 'Corrida guardada: la base conserva su resultado, no sus planes (la última planificación estable solo se guarda mientras la corrida está en memoria).',
   };
 }
+
+/** Cómo terminó la corrida guardada, en una frase (lo primero que se lee, como en el informe en vivo). */
+export function veredictoGuardado(ejecucion: EjecucionApi, resultado: ResultadoGuardadoApi): { tono: Tono; frase: string } {
+  const m = resultado.metricas;
+  const entregas = `entregó ${formatearMiles(m.entregas)} pedidos (${formatearMiles(m.productosEntregados)} paquetes)`;
+  const plazo = m.incumplimientos === 0 ? 'ninguno fuera de plazo' : `${formatearMiles(m.incumplimientos)} fuera de plazo`;
+  switch (ejecucion.estado) {
+    case 'COLAPSADA':
+      return {
+        tono: 'critical',
+        frase: resultado.colapso
+          ? `Colapsó el ${fecha(resultado.colapso.fecha)}: ${entregas} antes del colapso.`
+          : `Colapsó: ${entregas} antes del colapso.`,
+      };
+    case 'FINALIZADA':
+      return {
+        tono: m.incumplimientos > 0 ? 'warn' : 'ok',
+        frase:
+          ejecucion.tipoEscenario === 'COLAPSO_LOGISTICO'
+            ? `Terminó sin colapsar: ${entregas}, ${plazo}.`
+            : `Completó los ${ejecucion.dias} días simulados: ${entregas}, ${plazo}.`,
+      };
+    case 'CONFIGURADA':
+      return { tono: 'neutral', frase: 'No llegó a iniciarse.' };
+    default:
+      return { tono: 'warn', frase: `Se interrumpió antes de terminar (la API se reinició): ${entregas}, ${plazo}.` };
+  }
+}

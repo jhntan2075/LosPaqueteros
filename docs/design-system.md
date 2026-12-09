@@ -208,6 +208,16 @@ con anillos, panel y botón de ocultar. Un cambio en ese componente vale para la
 - No tiene atajos de teclado de pantalla ni ayuda: la barra no anuncia teclas. Sí tiene «Solo mapa», como Operación.
 - **Aviso de «Solo mapa»** (las dos pantallas): la píldora «Solo mapa · Mostrar paneles» lleva una ✕ que la oculta
   sin salir del modo, y se aparta sola a los 6 s; el botón «Solo mapa» del mapa queda marcado mientras dure el modo.
+- **Tablero de resultados** (`Tablero.tsx`, compartido por el informe en vivo y la corrida guardada): las dos
+  pantallas se leen igual. (1) `BandaVeredicto`: una frase de cómo terminó, en lenguaje de logística («Completó los 5
+  días simulados: entregó 409 de 414 pedidos, ninguno fuera de plazo»; «Colapsó el 3 dic 2026 · 14:20, tras …»), con
+  borde izquierdo del color del estado (verde, ámbar, rojo) y debajo escenario, periodo y cuánto corrió; en la corrida
+  guardada colapsada lleva los datos del colapso. (2) `CifrasTablero` «Indicadores»: cifras grandes (`Indicador`
+  con ícono; 6 en el informe, 4 en la guardada) y, en el informe, `BarraPedidos`: reparto apilado (a tiempo, fuera de
+  plazo, en ruta, en espera) con la leyenda en números. (3) Dos columnas de tarjetas (`SeccionTablero`): Resultado y
+  Parámetros (con los semáforos como `BarraRangos`). El `h2` de cada bloque está en el mismo contenedor que sus
+  datos (la rúbrica los ubica así). Si el PDF no carga porque se desplegó una versión nueva, `AvisoErrorPdf` ofrece
+  «Recargar página» en vez de «Reintentar».
 - **Informe de la corrida:** sin el algoritmo (detalle interno). El factor k se explica («×180 · 1 s real = 3 min
   simulados (3 h por minuto)») y los valores largos bajan de línea en vez de cortarse. «Exportar informe (PDF)» arma en
   el navegador (jsPDF + autotable, cargados al exportar) un A4 con banda de encabezado, tarjetas KPI, las tres

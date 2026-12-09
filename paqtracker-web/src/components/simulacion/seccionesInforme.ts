@@ -68,3 +68,54 @@ export function construirSeccionesInforme(ejecucion: EjecucionApi, estado: Estad
     ],
   };
 }
+
+/** Cómo terminó la corrida, en una frase: lo primero que se lee del informe. */
+export interface VeredictoInforme {
+  tono: Tono;
+  frase: string;
+}
+
+export function veredictoInforme(ejecucion: EjecucionApi, estado: EstadoCorrida, datos: DatosOperacion): VeredictoInforme {
+  const { resumen } = datos;
+  const entregas = `entregó ${formatearMiles(resumen.entregados)} de ${formatearMiles(resumen.total)} pedidos`;
+  const plazo =
+    resumen.fueraDePlazo === 0 ? 'ninguno fuera de plazo' : `${formatearMiles(resumen.fueraDePlazo)} fuera de plazo`;
+  const soportada = formatearDiasHoras(datos.transcurridoSimuladoMs);
+  switch (estado) {
+    case 'COLAPSO':
+      return { tono: 'critical', frase: `Colapsó el ${formatearFechaLarga(datos.reloj, false)}, tras ${soportada} de operación: ${entregas}.` };
+    case 'COMPLETADA':
+      return {
+        tono: resumen.fueraDePlazo > 0 ? 'warn' : 'ok',
+        frase:
+          ejecucion.tipoEscenario === 'COLAPSO_LOGISTICO'
+            ? `Terminó sin colapsar tras ${soportada}: ${entregas}, ${plazo}.`
+            : `Completó los ${ejecucion.dias} días simulados: ${entregas}, ${plazo}.`,
+      };
+    case 'DETENIDA':
+      return { tono: 'warn', frase: `Se detuvo antes de terminar, tras ${soportada}: ${entregas}, ${plazo}.` };
+    default:
+      return { tono: 'primary', frase: `Sigue en curso (${soportada} simulados): por ahora ${entregas}, ${plazo}.` };
+  }
+}
+
+/** "1 dic 2026 · 00:00 → 6 dic 2026 · 00:00 · corrió 02:58 a ×180": el contexto bajo la frase. */
+export const contextoInforme = (ejecucion: EjecucionApi, datos: DatosOperacion) => ({
+  escenario: textoEscenario(ejecucion),
+  periodo: `${formatearFechaLarga(datos.relojInicio, false)} → ${formatearFechaLarga(datos.reloj, false)}`,
+  ejecucion: `corrió ${formatearCronometro(datos.transcurridoRealMs)}${ejecucion.parametros ? ` a ×${ejecucion.parametros.factorAceleracionK}` : ''}`,
+});
+
+/** Reparto de los pedidos para la barra apilada del informe. */
+export const tramosPedidos = (datos: DatosOperacion) => {
+  const { resumen } = datos;
+  return [
+    { nombre: 'entregados a tiempo', cantidad: resumen.enPlazo, tono: 'ok' as Tono },
+    { nombre: 'fuera de plazo', cantidad: resumen.fueraDePlazo, tono: 'critical' as Tono },
+    { nombre: 'en ruta', cantidad: resumen.enRuta, tono: 'primary' as Tono },
+    { nombre: 'en espera', cantidad: resumen.enEspera, tono: 'neutral' as Tono },
+  ];
+};
+
+/** Las filas de semáforo salen como barras en pantalla (y como texto en el PDF). */
+export const esFilaSemaforo = (fila: FilaInforme) => fila.etiqueta.startsWith('Semáforo de');

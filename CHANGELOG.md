@@ -4,6 +4,18 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### El PDF vuelve a cargar tras un despliegue, e informe de la corrida como tablero
+
+- **Causa del «No se pudo generar el PDF» (404 de `assets/jspdf…js`):** jsPDF se carga aparte al exportar y su
+  archivo cambia de nombre en cada build; el despliegue borraba todos los assets y `index.html` se servía sin
+  `Cache-Control`, así que una página abierta antes (o un `index.html` en caché) pedía un archivo que ya no existía.
+  Ahora nginx sirve `index.html` con `no-cache`, `desplegar.sh` conserva los assets anteriores (los poda a los 7
+  días) y, si aun así falla, la web dice «Hay una versión nueva de PaqTracker: recarga la página» con «Recargar página».
+- **Informe de la corrida (Resumen)** con la estructura de tablero de la corrida guardada (piezas compartidas en
+  `Tablero.tsx`): una frase de cómo terminó con el color del estado, los indicadores en cifras grandes con el reparto
+  de los pedidos en una barra, y Resultado y Parámetros en dos columnas con los semáforos como barras. La corrida
+  guardada usa las mismas piezas y suma su frase (con los datos del colapso dentro).
+
 ### Crear la corrida en segundos, «50 km» en el mapa, columna por bloques y corrida guardada en tablero con PDF
 
 - **API · crear una simulación con todos los archivos ya no da 504.** Vincular el lote de pedidos a la corrida era un
