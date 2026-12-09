@@ -15,6 +15,7 @@ import type { PestanaPanel, SubvistaOperacion } from '../../types/operacion';
 import { GridMap, type DestinoMapa, type GridMapHandle } from '../map/GridMap';
 import { AreaMapaPanel } from './AreaMapaPanel';
 import { ProveedorAnuncios } from '../layout/Anuncios';
+import { TiemposOperacion } from '../layout/TiemposOperacion';
 import { AvisoCriticos } from './AvisoCriticos';
 import { AvisoDatoAtrasado } from './AvisoDatoAtrasado';
 import { AvisoSinPedidos } from './AvisoSinPedidos';
@@ -194,6 +195,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
             onAbrirIncidencias={() => abrirPestana('resumen')}
             onHoverCoordenada={onHoverCoordenada}
             onVistaMovida={() => setSiguiendo(null)}
+            tiempos={(disposicion) => <TiemposOperacion apilado={disposicion === 'tarjeta'} compacto />}
             controlesExtra={
               <>
                 <button

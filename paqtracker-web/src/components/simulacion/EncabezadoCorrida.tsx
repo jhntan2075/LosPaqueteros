@@ -1,8 +1,10 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ChevronDown, ChevronUp, FileText, Info, Pause, Play, Square, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Clock, ChevronUp, FileText, Info, Pause, Play, Square, TriangleAlert } from 'lucide-react';
 import { guardarPreferencia, leerPreferencia } from '../../lib/preferencias';
 import { ContextoRanuraRelojes } from '../layout/ranuraRelojes';
+import { IndicadorConexion } from '../layout/IndicadorConexion';
+import { TarjetaTiempos } from '../layout/TarjetaTiempos';
 import { DialogoConfirmacion } from '../modals/DialogoConfirmacion';
 import { Boton } from '../ui';
 import { cn } from '../../lib/clases';
@@ -12,8 +14,9 @@ import { SelectorVelocidad } from './SelectorVelocidad';
 import { formatearCronometro, formatearDiasHoras, formatearFechaLarga } from '../../lib/formato';
 import type { EscenarioSimulacion, EstadoCorrida, MarcaAvance } from '../../types/simulacion';
 
-// Franja de la corrida (Figma "Corrida de Simulación" y "· Hasta el colapso"), compactada para dejar el alto
-// al mapa: una sola línea de 44 px con el regreso al listado, el título y estado, pausar o reanudar, el avance,
+// Barra de modo de la corrida (Figma "Corrida de Simulación" y "· Hasta el colapso"): un header flotante, es decir, una
+// tarjeta con margen, bordes redondeados y sombra que ocupa casi todo el ancho, pero en la página y encima del mapa, para
+// no taparlo. Una sola línea de 40 px con el regreso al listado, el título y estado, pausar o reanudar, el avance,
 // la velocidad y detener. Los dos pares de tiempos (C12–C16) suben a la barra superior, como los relojes de
 // Operación (ver RelojesCorrida); sin hueco allí (celular) van en línea debajo de esta franja.
 // La velocidad (factor k), pausar y detener se cambian en el servidor y valen para todos los que observan.
@@ -141,8 +144,12 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
     };
   }, [detalleAbierto]);
 
+  // En el hueco sobre el mapa son una tarjeta vertical con la conexión al final del bloque simulado (como en Operación); en línea,
+  // una fila con la conexión al final. Se muestra también con la corrida terminada: es el estado real del enlace.
   const relojes = (enLinea: boolean) => (
     <RelojesCorrida
+      apilado={!enLinea}
+      conexion={!enLinea && <IndicadorConexion conectado={conectado} />}
       colapso={colapso}
       terminada={terminada}
       sinHorizonteFijo={sinHorizonteFijo}
@@ -156,14 +163,17 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
     />
   );
 
-  return (
-    <div className="shrink-0">
-      {plegada ? (
+  const franja = (
+      plegada ? (
         // Plegada: una línea delgada que sigue diciendo qué es, en qué estado está y cuánto avanzó.
         <div
           data-franja="modo"
           data-plegada
-          className={cn('flex h-7 items-center gap-2 px-4 text-body-sm text-sobre-color max-sm:px-2', colapso ? 'bg-critical-600' : 'bg-primary-600')}
+          className={cn(
+            'flex items-center gap-2 text-body-sm text-sobre-color',
+            'h-8 rounded-card px-3 shadow-xs max-sm:px-2',
+            colapso ? 'bg-critical-600' : 'bg-primary-600',
+          )}
         >
           <span className="truncate font-semibold">{titulo}</span>
           <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full bg-sobre-color', estado === 'EJECUCION' && 'motion-safe:animate-pulse')} />
@@ -185,7 +195,8 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
       <div
         data-franja="modo"
         className={cn(
-          'flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-1 text-body-sm text-sobre-color max-sm:px-2',
+          'flex items-center text-body-sm text-sobre-color',
+          'min-h-10 flex-wrap gap-x-2.5 gap-y-1 rounded-card px-3 py-0.5 shadow-xs max-sm:px-2',
           colapso ? 'bg-critical-600' : 'bg-primary-600',
         )}
       >
@@ -396,14 +407,33 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
           <ChevronUp className="size-3.5" aria-hidden="true" />
         </button>
       </div>
-      )}
+      )
+  );
 
-      {/* Tiempos (C12–C16): en la barra superior; sin hueco allí, en línea debajo de la franja. */}
+  return (
+    <div className="shrink-0 px-3 pt-3 max-sm:px-2 max-sm:pt-2">
+      {franja}
+
+      {/* Tiempos (C12–C16) y conexión: flotan en la fila de arriba del mapa; sin hueco allí, en línea debajo de la barra. */}
       {ranuraRelojes ? (
-        createPortal(relojes(false), ranuraRelojes)
+        createPortal(
+          <TarjetaTiempos
+            resumen={
+              <>
+                <Clock aria-hidden="true" className="size-3.5 shrink-0 text-primary-600" />
+                {formatearFechaLarga(relojSimulado)}
+                <IndicadorConexion conectado={conectado} compacto />
+              </>
+            }
+          >
+            {relojes(false)}
+          </TarjetaTiempos>,
+          ranuraRelojes,
+        )
       ) : (
-        <div data-tiempos="en-linea" className="border-b border-neutral-200 bg-superficie px-4 py-1 max-sm:px-2">
+        <div data-tiempos="en-linea" className="flex flex-wrap items-center gap-2 px-1 pt-2">
           {relojes(true)}
+          <IndicadorConexion conectado={conectado} />
         </div>
       )}
 

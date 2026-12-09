@@ -1,9 +1,10 @@
 import React from 'react';
 import { ArrowLeft } from 'lucide-react';
+import { TiemposOperacion } from '../layout/TiemposOperacion';
 import { Boton } from './Boton';
 
 // Encabezado común de todas las pestañas: volver (opcional), título único de la página (h1),
-// descripción y acciones a la derecha. Altura mínima 64 px.
+// descripción, acciones y, al final, el reloj de la operación con la conexión. Altura mínima 64 px.
 
 interface EncabezadoPaginaProps {
   titulo: React.ReactNode;
@@ -40,5 +41,7 @@ export const EncabezadoPagina: React.FC<EncabezadoPaginaProps> = ({ titulo, desc
       {children}
     </div>
     {acciones && <div className="flex flex-wrap items-center gap-2">{acciones}</div>}
+    {/* Reloj de la operación, turno y conexión: ya no hay barra superior que los lleve en todas las pantallas. */}
+    <TiemposOperacion />
   </header>
 );

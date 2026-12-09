@@ -117,7 +117,7 @@ describe('EncabezadoCorrida', () => {
     expect(screen.queryByRole('dialog', { name: 'Detalle de la corrida' })).toBeNull();
   });
 
-  it('con hueco en la barra superior los relojes van allí y no en la franja', () => {
+  it('con hueco sobre el mapa los tiempos van allí, en una tarjeta con los cuatro bloques uno bajo otro, y no en la franja', () => {
     const hueco = document.body.appendChild(document.createElement('div'));
     try {
       const { container } = render(
@@ -140,7 +140,20 @@ describe('EncabezadoCorrida', () => {
       );
       expect(within(hueco).getByRole('region', { name: 'Simulado' })).toBeTruthy();
       expect(within(hueco).getByRole('region', { name: 'Real' })).toBeTruthy();
-      expect(within(hueco).getByRole('group', { name: 'Tiempos de la corrida' }).className).toContain('h-10');
+      const tarjeta = within(hueco).getByRole('group', { name: 'Tiempos de la corrida' });
+      expect(tarjeta.className).toContain('flex-col');
+      // Los cuatro bloques, uno bajo otro, sin que ninguno se esconda por el ancho.
+      ['Fecha y hora simulada', 'Tiempo simulado transcurrido', 'Fecha y hora real', 'Tiempo real transcurrido / Restante'].forEach((etiqueta) =>
+        expect(within(tarjeta).getByText(etiqueta).closest('[class*="hidden"]')).toBeNull(),
+      );
+      expect(tarjeta.querySelector('.flex-row, .items-stretch')).toBeNull();
+      expect(within(tarjeta).getByText('Conectado')).toBeTruthy();
+      // La conexión acompaña al reloj simulado (dice si llega en vivo), al final de su bloque como en Operación; no al real.
+      const simulado = within(hueco).getByRole('region', { name: 'Simulado' });
+      expect(within(simulado).getByText('Conectado')).toBeTruthy();
+      expect(within(within(hueco).getByRole('region', { name: 'Real' })).queryByText('Conectado')).toBeNull();
+      const transcurrido = simulado.querySelector('.tabular-nums.text-body-sm')!;
+      expect(transcurrido.compareDocumentPosition(within(simulado).getByText('Conectado')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(container.querySelector('[data-tiempos]')).toBeNull();
     } finally {
       hueco.remove();
@@ -163,5 +176,62 @@ describe('EncabezadoCorrida · plegar la franja', () => {
     renderizar({ escenario: 'SIMULACION_PERIODO', diasTotales: 5, simuladoMs: DIA_MS });
     fireEvent.click(screen.getByRole('button', { name: 'Mostrar la barra de la simulación' }));
     expect(screen.getByRole('button', { name: 'Detener simulación' })).toBeTruthy();
+  });
+});
+
+describe('EncabezadoCorrida · header flotante', () => {
+  afterEach(() => localStorage.clear());
+
+  it('es una tarjeta con margen, bordes redondeados y sombra que ocupa el ancho, con su color de modo', () => {
+    const { container } = renderizar({ escenario: 'SIMULACION_PERIODO', diasTotales: 5, simuladoMs: DIA_MS });
+    const barra = container.querySelector<HTMLElement>('[data-franja="modo"]')!;
+    expect(barra.className).toContain('rounded-card');
+    expect(barra.className).toContain('shadow-xs');
+    expect(barra.className).toContain('bg-primary-600');
+    // El margen lo da el contenedor, que queda en la página (no flota sobre el mapa).
+    expect(barra.parentElement!.className).toContain('px-3');
+    expect(barra.parentElement!.className).toContain('pt-3');
+    expect(barra.closest('[class*="absolute"]')).toBeNull();
+  });
+
+  it('en el colapso conserva el rojo y plegada sigue siendo una tarjeta delgada con título, estado y avance', () => {
+    const { container } = renderizar({ estado: 'COLAPSO', escenario: 'SIMULACION_PERIODO', diasTotales: 5, simuladoMs: DIA_MS });
+    expect(container.querySelector('[data-franja="modo"]')!.className).toContain('bg-critical-600');
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar la barra de la simulación' }));
+    const plegada = container.querySelector<HTMLElement>('[data-franja="modo"]')!;
+    expect(plegada.hasAttribute('data-plegada')).toBe(true);
+    expect(plegada.className).toContain('rounded-card');
+    expect(plegada.className).toContain('shadow-xs');
+    expect(plegada.textContent).toContain('20 %');
+  });
+});
+
+describe('EncabezadoCorrida · conexión en los tiempos', () => {
+  it('también con la corrida terminada la tarjeta muestra el estado de la conexión, en el bloque simulado', () => {
+    const hueco = document.body.appendChild(document.createElement('div'));
+    try {
+      render(
+        <ContextoRanuraRelojes.Provider value={hueco}>
+          <EncabezadoCorrida
+            escenario="SIMULACION_PERIODO"
+            estado="COMPLETADA"
+            inicio={INICIO}
+            relojSimulado={INICIO}
+            simuladoMs={5 * DIA_MS}
+            diasTotales={5}
+            transcurridoRealMs={0}
+            factorAceleracion={180}
+            marcas={[]}
+            conectado={false}
+            onDetener={async () => true}
+            onSalir={() => {}}
+            onVerInforme={() => {}}
+          />
+        </ContextoRanuraRelojes.Provider>,
+      );
+      expect(within(within(hueco).getByRole('region', { name: 'Simulado' })).getByText('Sin conexión')).toBeTruthy();
+    } finally {
+      hueco.remove();
+    }
   });
 });

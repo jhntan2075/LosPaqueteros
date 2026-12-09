@@ -6,7 +6,6 @@ import { ContextoAvisos } from '../../hooks/useAvisos';
 import { averiasFalsas, datosRubrica, prepararEntornoMapa } from '../../test/rubrica/escenario';
 import type { EjecucionApi } from '../../types/api';
 import type { DatosOperacion } from '../../types/operacion';
-import { ContextoRanuraRelojes } from '../layout/ranuraRelojes';
 import { CorridaSimulacion } from './CorridaSimulacion';
 
 // Pantalla completa de la corrida: la franja de control se queda con el mapa y los relojes, que en la barra superior
@@ -38,17 +37,16 @@ const ejecucion: EjecucionApi = {
 };
 
 const nada = () => {};
-let ranura: HTMLElement;
+// Hueco de la fila flotante del mapa donde la corrida pinta sus relojes.
+const ranura = () => document.querySelector<HTMLElement>('[data-hueco-relojes]')!;
 const montar = () => {
   vivo.datos = datosRubrica({ tipoEscenario: 'SIMULACION_PERIODO', factorAceleracion: 180 });
   return render(
-    <ContextoRanuraRelojes.Provider value={ranura}>
-      <ContextoAverias.Provider value={averiasFalsas()}>
-        <ContextoAvisos.Provider value={nada}>
-          <CorridaSimulacion ejecucion={ejecucion} onSalir={nada} />
-        </ContextoAvisos.Provider>
-      </ContextoAverias.Provider>
-    </ContextoRanuraRelojes.Provider>,
+    <ContextoAverias.Provider value={averiasFalsas()}>
+      <ContextoAvisos.Provider value={nada}>
+        <CorridaSimulacion ejecucion={ejecucion} onSalir={nada} />
+      </ContextoAvisos.Provider>
+    </ContextoAverias.Provider>,
   );
 };
 const modulo = () => document.querySelector<HTMLElement>('[data-area]')!.parentElement!.parentElement!;
@@ -65,14 +63,11 @@ const cambiarElementoAmpliado = (elemento: Element | null) => {
 beforeEach(() => {
   prepararEntornoMapa();
   localStorage.clear();
-  ranura = document.createElement('div');
-  document.body.append(ranura);
   elementoAmpliado = null;
   Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => elementoAmpliado });
 });
 afterEach(() => {
   cleanup();
-  ranura.remove();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(document, 'fullscreenElement');
   Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen');
@@ -89,24 +84,24 @@ describe('Simulación · pantalla completa', () => {
     expect(modulo().querySelector('[data-area]')).toBeTruthy();
   });
 
-  it('pide la pantalla completa sobre el contenedor; con ella, los relojes salen de la barra superior y van en línea', async () => {
+  it('pide la pantalla completa sobre el contenedor; con ella, los relojes salen de la fila del mapa y van en línea', async () => {
     const pedir = vi.fn(async function (this: HTMLElement) {
       cambiarElementoAmpliado(this);
     });
     Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', { configurable: true, writable: true, value: pedir });
     montar();
-    expect(ranura.textContent).not.toBe('');
+    expect(ranura().textContent).not.toBe('');
     expect(enLinea()).toBeNull();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Pantalla completa' }));
     });
     expect(pedir.mock.contexts[0]).toBe(modulo());
     expect(enLinea()).toBeTruthy();
-    expect(ranura.textContent).toBe('');
-    // Al salir (p. ej. con Esc) vuelven a la barra superior.
+    expect(ranura().textContent).toBe('');
+    // Al salir (p. ej. con Esc) vuelven a la fila del mapa.
     cambiarElementoAmpliado(null);
     expect(enLinea()).toBeNull();
-    expect(ranura.textContent).not.toBe('');
+    expect(ranura().textContent).not.toBe('');
   });
 
   it('sin la API del navegador se amplía por CSS, con los relojes en línea, y Esc sale', () => {

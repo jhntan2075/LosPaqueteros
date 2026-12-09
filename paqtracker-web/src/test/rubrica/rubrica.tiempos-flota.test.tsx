@@ -2,7 +2,8 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ContextoRanuraRelojes } from '../../components/layout/ranuraRelojes';
-import { TopNavbar } from '../../components/layout/TopNavbar';
+import { ContextoTiempos } from '../../components/layout/contextoTiempos';
+import { TiemposOperacion } from '../../components/layout/TiemposOperacion';
 import { EstadoFlota } from '../../components/operacion/EstadoFlota';
 import { ResumenOperacion } from '../../components/operacion/ResumenOperacion';
 import { EncabezadoCorrida } from '../../components/simulacion/EncabezadoCorrida';
@@ -65,8 +66,12 @@ describe('Rúbrica · tiempos de la simulación', () => {
     }
   });
 
-  it('C36 · en Operación la barra superior muestra la fecha y hora real junto al reloj de la operación', () => {
-    render(<TopNavbar tabActiva="operacion" onCambiarTab={() => {}} relojSimulado="28/10/2026 · 15:04:05" />);
+  it('C36 · en Operación los tiempos muestran la fecha y hora real junto al reloj de la operación', () => {
+    render(
+      <ContextoTiempos.Provider value={{ reloj: '28 oct 2026 · 15:04:05', conectado: true }}>
+        <TiemposOperacion />
+      </ContextoTiempos.Provider>,
+    );
     expect(screen.getByRole('group', { name: 'Fecha y hora real' }).textContent).toMatch(/\d{1,2} \w{3} \d{4} · \d{2}:\d{2}:\d{2}/);
   });
 
@@ -88,7 +93,7 @@ describe('Rúbrica · tiempos de la simulación', () => {
     expect(texto).toMatch(/~31:\d{2}/);
   });
 
-  it('C39 · los tiempos están juntos en un bloque fijo de la barra superior, con el reloj simulado destacado', () => {
+  it('C39 · los tiempos están juntos en un bloque fijo de la fila flotante del mapa, con el reloj simulado destacado', () => {
     const hueco = document.body.appendChild(document.createElement('div'));
     try {
       montarEncabezado(hueco);

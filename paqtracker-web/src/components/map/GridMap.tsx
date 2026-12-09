@@ -136,6 +136,12 @@ interface GridMapProps {
   foco?: { unidades: Set<string>; pedidos: Set<string> } | null;
   /** Controles propios de la pantalla, al final de la pila de zoom. */
   controlesExtra?: React.ReactNode;
+  /**
+   * Tiempos de la pantalla (relojes y conexión). En escritorio y tableta flotan como una tarjeta vertical bajo el
+   * buscador, en el borde izquierdo (`'tarjeta'`: sobre el mapa solo cubren una esquina); en celular van en la fila
+   * de arriba (`'fila'`).
+   */
+  tiempos?: (disposicion: 'tarjeta' | 'fila') => React.ReactNode;
   /** El usuario movió la vista (arrastre, rueda, teclado o botones de zoom); no se llama al centrar por código. */
   onVistaMovida?: () => void;
   children?: React.ReactNode;
@@ -292,6 +298,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     acotada = false,
     foco = null,
     controlesExtra,
+    tiempos,
     onVistaMovida,
     children,
   },
@@ -728,8 +735,11 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           opciones={opcionesDeBusqueda}
           onElegir={elegirOpcion}
           refEntrada={refBuscador}
-          tamano={compactos ? 'compacto' : 'completo'}
+          // En celular, con los tiempos en la misma fila, el buscador queda como lupa (se abre al enfocarlo) para que ambos quepan.
+          tamano={compactos || (reservaControles && tiempos) ? 'compacto' : 'completo'}
         />
+
+        {tiempos && reservaControles && tiempos('fila')}
 
         {indicadoresEnMapa && (
         <>
@@ -779,6 +789,13 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
         </>
         )}
       </div>
+
+      {/* Tiempos: tarjeta bajo el buscador. Por debajo de la fila (z-9) para que la lista de resultados la cubra. */}
+      {tiempos && !reservaControles && (
+        <div data-sin-zoom className="pointer-events-none absolute left-3 top-14 z-[9] [&>*]:pointer-events-auto">
+          {tiempos('tarjeta')}
+        </div>
+      )}
 
       {/* 2. Controles de zoom (a la izquierda del panel derecho si está abierto) */}
       <div

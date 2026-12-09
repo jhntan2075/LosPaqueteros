@@ -213,12 +213,25 @@ describe('Simulación · franjas', () => {
     expect(franja(container).getByText('Duración estimada 40:00')).toBeTruthy();
   });
 
-  it('el avance va en la franja y los tiempos, sin hueco en la barra superior, en línea debajo de ella', () => {
+  it('el avance va en la franja y los tiempos flotan en la fila de arriba del mapa, sin quitarle alto', () => {
     const { container } = corrida();
     expect(franja(container).getByRole('progressbar', { name: 'Avance de la corrida' })).toBeTruthy();
-    const tiempos = within(container.querySelector<HTMLElement>('[data-tiempos="en-linea"]')!);
+    expect(container.querySelector('[data-tiempos="en-linea"]')).toBeNull();
+    const tiempos = within(container.querySelector<HTMLElement>('[data-zona="mapa"] [data-hueco-relojes]')!);
     expect(tiempos.getByRole('region', { name: 'Simulado' })).toBeTruthy();
     expect(tiempos.getByRole('region', { name: 'Real' })).toBeTruthy();
+    // El estado de la conexión se escribe al pie de la tarjeta.
+    expect(tiempos.getByText('Conectado')).toBeTruthy();
+  });
+
+  it('la barra de modo es un header flotante encima del mapa: ocupa el ancho y no lo tapa', () => {
+    const { container } = corrida();
+    const barra = container.querySelector<HTMLElement>('[data-franja="modo"]')!;
+    expect(barra.className).toContain('rounded-card');
+    expect(barra.className).toContain('shadow-xs');
+    // Va antes que el mapa, en la página, no dentro de él.
+    expect(barra.closest('[data-zona="mapa"]')).toBeNull();
+    expect(barra.compareDocumentPosition(container.querySelector('[data-zona="mapa"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('avisa si la duración estimada se sale de la ventana de 30 a 60 min', () => {
@@ -239,12 +252,15 @@ describe('Simulación · franjas', () => {
   it('sin conexión se avisa sobre el mapa mientras la corrida avanza', () => {
     vivo.conectado = false;
     const { container } = corrida();
-    expect(within(container.querySelector<HTMLElement>('[data-zona="mapa"]')!).getByText('Sin conexión')).toBeTruthy();
+    const mapa = container.querySelector<HTMLElement>('[data-zona="mapa"]')!;
+    // El aviso dice qué pasa y desde cuándo; el estado de la tarjeta de relojes lo confirma con una palabra.
+    expect(within(mapa.querySelector<HTMLElement>('[data-aviso="dato"]')!).getByText('Sin conexión')).toBeTruthy();
+    expect(within(mapa.querySelector<HTMLElement>('[data-hueco-relojes]')!).getByText('Sin conexión')).toBeTruthy();
   });
 
   it('terminada la corrida no avisa del dato: el servidor ya no difunde', () => {
     vivo.conectado = false;
-    corrida({ estado: 'FINALIZADA' });
-    expect(screen.queryByText('Sin conexión')).toBeNull();
+    const { container } = corrida({ estado: 'FINALIZADA' });
+    expect(container.querySelector('[data-aviso="dato"]')).toBeNull();
   });
 });

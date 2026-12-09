@@ -142,6 +142,25 @@ describe('GridMap · opciones de Operación', () => {
     renderConDatos(<GridMap {...base} controlesExtra={<button type="button">Extra</button>} />);
     expect(screen.getByRole('button', { name: 'Ver la malla completa' }).parentElement!.contains(screen.getByRole('button', { name: 'Extra' }))).toBe(true);
   });
+  it('tiempos flota como tarjeta bajo el buscador, por debajo de la fila para que la lista de resultados la cubra', () => {
+    const disposicion = vi.fn(() => <p>Relojes</p>);
+    const { container } = renderConDatos(<GridMap {...base} tiempos={disposicion} />);
+    expect(disposicion).toHaveBeenCalledWith('tarjeta');
+    const tarjeta = screen.getByText('Relojes').parentElement!;
+    expect(tarjeta.hasAttribute('data-sin-zoom')).toBe(true);
+    expect(tarjeta.className).toContain('top-14');
+    expect(tarjeta.className).toContain('z-[9]');
+    // No va en la fila del buscador.
+    expect(container.querySelector('.flex-wrap')!.contains(tarjeta)).toBe(false);
+  });
+  it('en celular los tiempos van en la fila del buscador, que queda como lupa para que quepan', () => {
+    vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta.includes('639'), addEventListener() {}, removeEventListener() {} }));
+    const disposicion = vi.fn(() => <p>Relojes</p>);
+    const { container } = renderConDatos(<GridMap {...base} reservaControles tiempos={disposicion} />);
+    expect(disposicion).toHaveBeenCalledWith('fila');
+    expect(container.querySelector('.flex-wrap')!.contains(screen.getByText('Relojes'))).toBe(true);
+    expect(screen.getByRole('combobox', { name: 'Buscar pedido o unidad en el mapa' }).closest('[title="Buscar en el mapa (/)"]')).toBeTruthy();
+  });
   it('onVistaMovida avisa al acercar con el botón, pero no al centrar por código', () => {
     const onVistaMovida = vi.fn();
     const ref = createRef<GridMapHandle>();

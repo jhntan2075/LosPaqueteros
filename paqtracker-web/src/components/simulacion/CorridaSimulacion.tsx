@@ -7,6 +7,7 @@ import { usePanelDeTrabajo } from '../../hooks/usePanelDeTrabajo';
 import { usePantallaCompleta } from '../../hooks/usePantallaCompleta';
 import { useSegundosDesde } from '../../hooks/useSegundosDesde';
 import { ProveedorAnuncios } from '../layout/Anuncios';
+import { ContextoRanuraRelojes } from '../layout/ranuraRelojes';
 import { AvisoDatoAtrasado } from '../operacion/AvisoDatoAtrasado';
 import type { SeleccionResaltable } from '../../lib/envios';
 import { fueraDelAlmacen, resumenRiesgo } from '../../lib/operacion';
@@ -78,6 +79,8 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
   const [verInforme, setVerInforme] = useState(false);
   // "Solo mapa", como en Operación: oculta la barra de pestañas y el panel para ver la ciudad completa.
   const [enfoque, setEnfoque] = useState(false);
+  // Hueco de la fila flotante del mapa donde se pintan los relojes de la corrida; null hasta que el mapa se monta.
+  const [huecoRelojes, setHuecoRelojes] = useState<HTMLElement | null>(null);
   // El diagnóstico se abre solo al detectar el colapso; el usuario puede cerrarlo y reabrirlo.
   const [diagnosticoCerrado, setDiagnosticoCerrado] = useState(false);
 
@@ -146,7 +149,8 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
   }
 
   return (
-    // En pantallas bajas las franjas no dejan sitio al mapa: este conserva un mínimo y la pantalla se desplaza.
+    <ContextoRanuraRelojes.Provider value={huecoRelojes}>
+    {/* En pantallas bajas las franjas no dejan sitio al mapa: este conserva un mínimo y la pantalla se desplaza. */}
     <div
       ref={moduloRef}
       className={`flex-1 flex flex-col min-h-0 overflow-y-auto bg-superficie ${pantallaCompleta.ampliadaPorCss ? 'fixed inset-0 z-[45]' : ''}`}
@@ -201,6 +205,9 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
               onQuitarSeleccion={trabajo.quitarSeleccion}
               onAbrirIncidencias={() => abrirPestana('resumen')}
               onVistaMovida={() => trabajo.setSiguiendo(null)}
+              // Hueco donde la franja de arriba pinta los tiempos de la corrida: una tarjeta que flota sobre el borde
+              // izquierdo del mapa. En celular no hay sitio: van en línea bajo la franja.
+              tiempos={celular ? undefined : () => <div ref={setHuecoRelojes} data-hueco-relojes className="contents" />}
               controlesExtra={
                 <>
                   <button
@@ -274,5 +281,6 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
       />
       </div>
     </div>
+    </ContextoRanuraRelojes.Provider>
   );
 };

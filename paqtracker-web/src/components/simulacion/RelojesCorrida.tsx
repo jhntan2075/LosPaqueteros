@@ -32,8 +32,18 @@ interface RelojesCorridaProps {
   diasTotales: number;
   transcurridoRealMs: number;
   restanteRealMs: number;
-  /** Sin hueco en la barra superior: se muestran todos los bloques y pueden pasar a otra línea. */
+  /** Sin hueco sobre el mapa: se muestran todos los bloques y pueden pasar a otra línea. */
   enLinea?: boolean;
+  /**
+   * Tarjeta vertical: los cuatro bloques uno bajo otro (simulado y su transcurrido; real y su transcurrido). Es
+   * la forma que flota sobre el borde izquierdo del mapa, donde ocupa poco ancho; muestra siempre los cuatro.
+   */
+  apilado?: boolean;
+  /**
+   * Solo apilado: estado de la conexión, al final del bloque simulado, como en Operación (dice si ese reloj llega en vivo,
+   * así que acompaña al reloj y no al real). Se muestra también con la corrida terminada.
+   */
+  conexion?: React.ReactNode;
 }
 
 export const RelojesCorrida: React.FC<RelojesCorridaProps> = ({
@@ -47,56 +57,89 @@ export const RelojesCorrida: React.FC<RelojesCorridaProps> = ({
   transcurridoRealMs,
   restanteRealMs,
   enLinea = false,
-}) => (
-  <div
-    role="group"
-    aria-label="Tiempos de la corrida"
-    className={cn(
-      'flex shrink-0 items-stretch rounded-control border border-neutral-200 bg-superficie shadow-xs',
-      enLinea ? 'flex-wrap' : 'h-10',
-    )}
-  >
-    <section aria-label="Simulado" className="flex items-center gap-3.5 pl-3 pr-3.5 max-sm:px-2.5">
-      <Clock className="size-4 shrink-0 text-primary-600 max-sm:hidden" aria-hidden="true" />
-      <Bloque etiqueta={colapso ? 'Instante del colapso' : 'Fecha y hora simulada'}>
-        <span className="flex items-center gap-2">
-          <span className={cn(HORA_SIMULADA, colapso ? 'text-critical-600' : 'text-neutral-900')}>{formatearFechaLarga(relojSimulado)}</span>
-          <Insignia
-            tono={colapso ? 'critical' : 'primary'}
-            contorno={colapso}
-            className={cn('py-0 leading-4 tabular-nums', !enLinea && 'max-xl:hidden')}
-          >
-            {colapso || sinHorizonteFijo ? `Día simulado ${dia}` : `Día ${dia} de ${diasTotales}`}
-          </Insignia>
-        </span>
-      </Bloque>
-      <span className={cn('my-2 w-px shrink-0 self-stretch bg-neutral-200', !enLinea && 'max-lg:hidden')} aria-hidden="true" />
-      <Bloque etiqueta="Tiempo simulado transcurrido" className={!enLinea ? 'max-lg:hidden' : undefined}>
-        <span className={TRANSCURRIDO}>{formatearDiasHoras(simuladoMs, true)}</span>
-      </Bloque>
-    </section>
-    {/* El par real es el primero en salir de la barra cuando falta ancho; sigue en el detalle de la franja. */}
-    <span
-      className={cn('my-2 w-px shrink-0 self-stretch bg-neutral-200', enLinea ? 'block' : 'hidden min-[1440px]:block')}
-      aria-hidden="true"
-    />
-    <section
-      aria-label="Real"
-      className={cn('items-center gap-3.5 px-3.5 max-sm:px-2.5', enLinea ? 'flex' : 'hidden min-[1440px]:flex')}
+  apilado = false,
+  conexion,
+}) => {
+  const etiquetaDia = colapso || sinHorizonteFijo ? `Día simulado ${dia}` : `Día ${dia} de ${diasTotales}`;
+  const etiquetaReal = colapso || terminada ? 'Tiempo real / Estado' : sinHorizonteFijo ? 'Tiempo real transcurrido' : 'Tiempo real transcurrido / Restante';
+  const textoReal = (
+    <span className={TRANSCURRIDO}>
+      {formatearCronometro(transcurridoRealMs)}
+      <span className="font-normal text-neutral-700">
+        {' · '}
+        {colapso || terminada ? 'terminada' : sinHorizonteFijo ? 'hasta el colapso' : `~${formatearCronometro(restanteRealMs)} restante`}
+      </span>
+    </span>
+  );
+
+  if (apilado) {
+    // Bloques en columna; el texto puede pasar a otra línea en vez de ensanchar la tarjeta sobre el mapa.
+    const bloque = 'whitespace-normal';
+    return (
+      <div role="group" aria-label="Tiempos de la corrida" className="flex w-52 flex-col rounded-card border border-neutral-200 bg-superficie shadow-xs">
+        <section aria-label="Simulado" className="flex flex-col gap-2 px-3 py-2">
+          <Bloque etiqueta={colapso ? 'Instante del colapso' : 'Fecha y hora simulada'} className={bloque}>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className={cn(HORA_SIMULADA, colapso ? 'text-critical-600' : 'text-neutral-900')}>{formatearFechaLarga(relojSimulado)}</span>
+              <Insignia tono={colapso ? 'critical' : 'primary'} contorno={colapso} className="py-0 leading-4 tabular-nums">
+                {etiquetaDia}
+              </Insignia>
+            </span>
+          </Bloque>
+          <Bloque etiqueta="Tiempo simulado transcurrido" className={bloque}>
+            <span className={TRANSCURRIDO}>{formatearDiasHoras(simuladoMs, true)}</span>
+          </Bloque>
+          {conexion && <div className="flex items-start">{conexion}</div>}
+        </section>
+        <span className="h-px bg-neutral-200" aria-hidden="true" />
+        <section aria-label="Real" className="flex flex-col gap-2 px-3 py-2">
+          <Bloque etiqueta="Fecha y hora real" className={bloque}>
+            <RelojReal className={HORA_REAL} />
+          </Bloque>
+          <Bloque etiqueta={etiquetaReal} className={bloque}>
+            {textoReal}
+          </Bloque>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="group"
+      aria-label="Tiempos de la corrida"
+      className={cn(
+        'flex shrink-0 items-stretch rounded-control border border-neutral-200 bg-superficie shadow-xs',
+        enLinea ? 'flex-wrap' : 'h-10',
+      )}
     >
-      <Bloque etiqueta="Fecha y hora real">
-        <RelojReal className={HORA_REAL} />
-      </Bloque>
-      <span className="my-2 w-px shrink-0 self-stretch bg-neutral-200" aria-hidden="true" />
-      <Bloque etiqueta={colapso || terminada ? 'Tiempo real / Estado' : sinHorizonteFijo ? 'Tiempo real transcurrido' : 'Tiempo real transcurrido / Restante'}>
-        <span className={TRANSCURRIDO}>
-          {formatearCronometro(transcurridoRealMs)}
-          <span className="font-normal text-neutral-700">
-            {' · '}
-            {colapso || terminada ? 'terminada' : sinHorizonteFijo ? 'hasta el colapso' : `~${formatearCronometro(restanteRealMs)} restante`}
+      <section aria-label="Simulado" className="flex items-center gap-3.5 pl-3 pr-3.5 max-sm:px-2.5">
+        <Clock className="size-4 shrink-0 text-primary-600 max-sm:hidden" aria-hidden="true" />
+        <Bloque etiqueta={colapso ? 'Instante del colapso' : 'Fecha y hora simulada'}>
+          <span className="flex items-center gap-2">
+            <span className={cn(HORA_SIMULADA, colapso ? 'text-critical-600' : 'text-neutral-900')}>{formatearFechaLarga(relojSimulado)}</span>
+            <Insignia
+              tono={colapso ? 'critical' : 'primary'}
+              contorno={colapso}
+              className={cn('py-0 leading-4 tabular-nums', !enLinea && 'max-xl:hidden')}
+            >
+              {etiquetaDia}
+            </Insignia>
           </span>
-        </span>
-      </Bloque>
-    </section>
-  </div>
-);
+        </Bloque>
+        <span className={cn('my-2 w-px shrink-0 self-stretch bg-neutral-200', !enLinea && 'max-lg:hidden')} aria-hidden="true" />
+        <Bloque etiqueta="Tiempo simulado transcurrido" className={!enLinea ? 'max-lg:hidden' : undefined}>
+          <span className={TRANSCURRIDO}>{formatearDiasHoras(simuladoMs, true)}</span>
+        </Bloque>
+      </section>
+      <span className="my-2 block w-px shrink-0 self-stretch bg-neutral-200" aria-hidden="true" />
+      <section aria-label="Real" className="flex items-center gap-3.5 px-3.5 max-sm:px-2.5">
+        <Bloque etiqueta="Fecha y hora real">
+          <RelojReal className={HORA_REAL} />
+        </Bloque>
+        <span className="my-2 w-px shrink-0 self-stretch bg-neutral-200" aria-hidden="true" />
+        <Bloque etiqueta={etiquetaReal}>{textoReal}</Bloque>
+      </section>
+    </div>
+  );
+};
