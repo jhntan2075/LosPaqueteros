@@ -80,7 +80,12 @@ la planificación la medida es otra (cuánto antes llega la unidad a la parada):
 **Tooltip de la unidad:** «Carga 24/24 · 100 %», sin el nombre del nivel: el punto de color ya lo codifica (el
 nombre sigue en Filtros y en la Leyenda).
 
-**Paneles de la esquina izquierda.** Con Leyenda (280 px), Filtros (300 px) o Capas (220 px) abiertos, la ciudad se
+**Paneles de la esquina izquierda.** Capas, Leyenda y Filtros comparten forma (`panelesMapa.ts`): Leyenda y Filtros
+miden 256 px y Capas, que solo lleva cinco casillas, 176 px (lo justo para «Almacenes» y para el pie «5 ocultas» +
+«Mostrar todas»); todos con un encabezado fijo (`sticky`) con el título y el cierre,
+que no se pierde al desplazarse. Filtros lleva «Limpiar filtros» en ese encabezado. La Leyenda se ordena en secciones
+con título (Almacenes, Unidades, Averías y refrigerio, Destinos, Rutas y bloqueos, Semáforo) que arrancan abiertas y
+se pueden plegar. Con uno abierto, la ciudad se
 corre al espacio libre (reserva el ancho del panel + 24 px) con una animación corta si el usuario no había movido el
 mapa; al cerrarlo vuelve a centrarse. El panel se limita al alto libre del mapa con desplazamiento propio, así las
 píldoras de abajo siguen visibles. En celular los paneles quedan encima del mapa.
@@ -100,9 +105,11 @@ en horizontal bajo el mapa, el panel abierto ocupa toda el área, la ciudad qued
 que van en fila abajo (44 px). Con menos de 560 px de alto la barra cerrada se compacta.
 
 **Controles del mapa.** Van en los márgenes que deja la ciudad, sin taparla al 100 %, alineados a 12 px del borde
-libre: buscador completo (208 px) arriba a la izquierda, "Capas", "Leyenda", "Filtros" y la escala apilados abajo, y
-el zoom abajo a la derecha (a 12 px a la izquierda del panel flotante). Piden 220 px a la izquierda; si al centrar
-la ciudad no los hay pero sobra ancho, esta se corre lo justo sin achicarse. Con menos espacio quedan como íconos en
+libre: buscador completo (176 px, «Buscar en el mapa») arriba a la izquierda, "Capas", "Leyenda", "Filtros" y la escala apilados abajo, y
+el zoom abajo a la derecha (a 12 px a la izquierda del panel flotante). Piden 188 px a la izquierda y, a la derecha,
+la barra más el carril del zoom. Con la ciudad a todo el alto, si a ambos lados hay ese espacio **queda centrada en la
+pantalla** (márgenes iguales); si no, se centra en el área que deja la barra; si tampoco hay, se corre lo justo sin
+achicarse. Con menos espacio quedan como íconos en
 un carril de 56 px por lado, y el buscador se abre al recibir el foco (clic o `/`). Al acercar, el mapa usa toda el
 área libre y los controles quedan sobre él; las ventanas y los avisos también, mientras estén abiertos. Ninguna
 pantalla lleva barra inferior; la versión se ve en el login (A01).
@@ -174,32 +181,20 @@ Ver «Avisos: tres formas» más abajo.
 Usa el mismo espacio de trabajo que Operación (`AreaMapaPanel`): mapa, controles en los márgenes, barra de pestañas
 con anillos, panel y botón de ocultar. Un cambio en ese componente vale para las dos pantallas. Lo que la distingue:
 
-- **Barra de modo** (`EncabezadoCorrida`; azul, roja en el colapso). Desde 640 px es una **columna a la izquierda del
-  mapa**, a todo el alto (240 px, margen de 12 px, `rounded-card`, `shadow-xs`): el mapa gana el alto que ocupaba la
-  franja de arriba. De arriba abajo: «‹ Simulaciones» y el botón de plegar, título y estado, y luego **bloques con
-  título en versalitas separados por una línea suave** (`BloqueColumna`): *Avance* (pausa con texto, «Pausar» /
-  «Reanudar», y el % grande con la pista de días), *Velocidad* (grilla 2 × 2 con su ritmo: «3 h por minuto · aplica a
-  todos los que la ven»), *Tiempo* (los relojes) y *Detalle de la corrida* (abierto por defecto si la ventana mide
-  760 px o más; se recuerda si se pliega); al pie, tras otra línea, «Detener» o «Ver informe» a todo el ancho. En
-  «Hasta el colapso» no hay % ni barra de avance: el bloque dice «Día N» en grande, «Sin horizonte fijo · corre hasta
-  el colapso» y una franja que recorre la pista mientras corre (`animate-deslizar`, quieta con movimiento reducido o
-  en pausa), para no sugerir un avance que no existe. Plegada es un riel de
-  56 px (desplegar, volver, estado, pausa, avance vertical con %, detener) y los tiempos vuelven a flotar sobre el
-  mapa; se recuerda, y en tableta (640–1023 px) arranca plegada. En celular sigue siendo la franja de arriba:
+- **Barra de modo** (`EncabezadoCorrida`; azul, roja en el colapso): una franja arriba del mapa, en todos los anchos, que
   conserva el relleno de color porque es la señal de que no es la operación real. Una línea de 40 px; plegada es una tarjeta de 32 px con título, estado y %. Contenido: enlace de regreso "‹ Simulaciones" (es
   navegación al listado: la corrida sigue en curso para los demás), título (`h1`), estado, pausar o reanudar (para
   todos los que observan), el avance con los días y las marcas, el % completado, el detalle (ⓘ: periodo, duración
-  estimada frente a la ventana de 30–60 min, leyenda de marcas y los tiempos que la barra deja fuera), la velocidad
+  estimada, leyenda de marcas y los tiempos que la barra deja fuera), la velocidad
   (×180 a ×3600, para todos) y, al extremo, "Detener" (irreversible, con confirmación) o "Ver informe" si ya
-  terminó. Si la duración se sale de la ventana, el botón de detalle cambia a ▲ sin abrirlo. Bajo 768 px la
+  terminó. El botón de detalle es siempre ⓘ y no muestra avisos sobre la duración. Bajo 768 px la
   velocidad baja a una segunda línea. Dice siempre que no es la operación real.
-- **Tiempos** (C12–C16): una tarjeta vertical dentro de la columna de la corrida, a su ancho; con la columna plegada
-  flota bajo el buscador, en el borde izquierdo del mapa (`tiempos` de `GridMap`, hueco `data-hueco-relojes`), de
+- **Tiempos** (C12–C16): una tarjeta vertical que flota bajo el buscador, en el borde izquierdo del mapa (`tiempos` de `GridMap`, hueco `data-hueco-relojes`), de
   208 px: los cuatro bloques uno bajo otro (fecha-hora simulada con su
   día, tiempo simulado transcurrido, fecha-hora real, tiempo real transcurrido / restante), con una línea entre el par
   simulado y el real, y la conexión («Conectado» / «Sin conexión») al final del bloque simulado, igual que en Operación: dice si ese reloj llega en vivo, así que acompaña al reloj simulado y no al real. Se muestra también con la corrida terminada. Se pliega como la de Operación. Jerarquía con tokens de la escala: etiqueta 11 px (`caption`) <
   transcurrido 13 px (`body`) < real 14 px (`title-sm`) < simulada 18 px (`title`). Ya no se esconde ningún bloque por
-  el ancho. En celular los pares van en línea bajo la franja, con la conexión.
+  el ancho. En pantalla completa siguen en la misma tarjeta; solo en celular los pares van en línea bajo la franja, con la conexión.
 - **Sin barra inferior.** El estado de la corrida está en la franja; el dato atrasado o sin conexión se avisa sobre
   el mapa mientras la corrida avanza (el mismo aviso que Operación). Los totales no se repiten y la versión no se
   muestra aquí: está en el login (A01).
@@ -236,7 +231,7 @@ con anillos, panel y botón de ocultar. Un cambio en ese componente vale para la
 
 **Mapa · coordenadas del marco.** El rótulo de arriba del eje y («50 km», el único con la unidad) cae en la franja de
 los controles: con los controles al margen y solo el buscador arriba a la izquierda, se dibuja dentro del borde de la
-ciudad, a la derecha del buscador (56 px compacto, 220 px completo); con indicadores en la franja no se dibuja.
+ciudad, a la derecha del buscador (56 px compacto, 188 px completo); con indicadores en la franja no se dibuja.
 
 ## Navegación (riel lateral)
 
@@ -251,7 +246,7 @@ es 70:50 y llena el alto). `layout/BarraNavegacion.tsx`; los cuatro módulos se 
   (`primary-700`: ícono, nombre y una línea de 3 px al borde) y `aria-current="page"`, sin relleno. Al pie, bajo una línea, «Salir» (si hay sesión), en tono rojizo (`text-critical-700`, fondo `critical-50` al pasar el ratón): no es un destino sino una acción que cierra la sesión. La transición de ancho se anula con `prefers-reduced-motion`.
 - **Bajo 640 px: barra inferior** de 56 px (zona del pulgar) con ícono y nombre siempre visibles; el contenido
   reserva ese alto (`max-sm:pb-14`). Solo se monta una de las dos formas, así hay una única navegación principal.
-- **Interruptor de tema en su propia barra** (`layout/InterruptorTema.tsx`): una tarjeta flotante aparte, abajo a la izquierda (`fixed bottom-3 left-3`), fuera de la navegación porque el tema es una preferencia, no un destino. Va en la franja de 64 px, sin tocar los controles del mapa. `aria-pressed`, ícono sol/luna: alterna siempre claro ↔ oscuro, incluso desde «automático». En celular no se monta (queda Configuración).
+- **Interruptor de tema en su propia barra** (`layout/InterruptorTema.tsx`): una tarjeta flotante aparte, abajo a la izquierda (`fixed bottom-3 left-3`), fuera de la navegación porque el tema es una preferencia, no un destino. Va en la franja de 64 px, sin tocar los controles del mapa. Es un interruptor vertical (`role="switch"`, `aria-checked`) de la misma anchura que el riel: muestra el sol arriba y la luna abajo a la vez, y un deslizador marca el modo activo (baja a la luna en oscuro; sin animación si se pidió reducir el movimiento). Alterna siempre claro ↔ oscuro, incluso desde «automático». En celular no se monta (queda Configuración).
 - **Sin nombre de usuario ni avatar.** Configuración (`configuracion/SeccionApariencia.tsx`) ofrece además los tres
   temas (incluido «automático») y «Cerrar sesión»; en celular, donde la barra inferior no tiene sitio, es el único
   lugar de ambos. El tema es una sola preferencia global (`hooks/useTema.ts`, fuera de los componentes): el

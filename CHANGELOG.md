@@ -4,6 +4,27 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### La barra de la simulación vuelve arriba del mapa
+
+- **Web · Corrida de simulación:** los controles (volver, título, estado, pausa, avance con días, velocidad y detener)
+  vuelven a la barra azul de arriba del mapa en todos los anchos; se quita la columna de la izquierda. Los relojes
+  flotan otra vez bajo el buscador. La pista de avance queda alineada con el centro de los botones y la barra tiene
+  10 px de relleno a la izquierda, arriba y abajo del primer botón.
+  El botón ⓘ de detalle ya no avisa «fuera de 30–60 min»: sin ícono ▲, sin globo al pasar el mouse y sin esa frase
+  en la duración estimada.
+- **Web · Mapa:** el buscador dice «Buscar en el mapa» (la lista pedido, unidad o almacén queda en su globo) y mide
+  176 px en vez de 208; el margen que le reserva el mapa baja de 220 a 188 px.
+- **Web · Interruptor de tema:** deja de ser un botón con un solo ícono (sol o luna según el modo) y pasa a un interruptor
+  vertical con el sol y la luna a la vez y un deslizador sobre el modo activo; mide lo mismo de ancho que el riel.
+- **Web · Corrida en pantalla completa:** los relojes y la conexión siguen en la tarjeta flotante sobre el mapa, igual que en
+  pantalla normal; antes pasaban a una fila bajo la barra.
+- **Web · Mapa:** con la barra de la derecha cerrada y espacio a ambos lados, la ciudad queda centrada en la pantalla
+  (antes se centraba en el área que deja la barra y se veía corrida a la izquierda).
+- **Web · Mapa, paneles de la esquina:** Leyenda y Filtros miden 256 px (antes 280 y 300) y Capas 176 (antes 220); el pie
+  de Capas dice «2 ocultas» en vez de «2 capas ocultas». Los tres tienen el encabezado fijo. «Limpiar filtros» pasa al encabezado
+  de Filtros. La Leyenda se ordena en secciones plegables (abiertas al inicio).
+- **Web · Pedidos:** la descripción del encabezado es «Tiempo restante, unidad y estado de cada pedido.»
+
 ### El PDF vuelve a cargar tras un despliegue, e informe de la corrida como tablero
 
 - **Causa del «No se pudo generar el PDF» (404 de `assets/jspdf…js`):** jsPDF se carga aparte al exportar y su
