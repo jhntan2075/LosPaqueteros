@@ -128,6 +128,7 @@ export function adaptarPedido(pedido: PedidoEnMapaApi, ahoraMs: number): PedidoO
     eta: pedido.etaMs === null ? '—' : fechaYHora(pedido.etaMs),
     holgura: formatearHolgura(holguraMinutos),
     holguraMinutos,
+    margenAlLlegar: pedido.etaMs !== null,
     nivel: pedido.nivelHolgura,
     estado: ESTADO_PEDIDO[pedido.estado],
     destino: coordenada(pedido.destino),

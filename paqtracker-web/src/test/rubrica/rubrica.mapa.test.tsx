@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GridMap } from '../../components/map/GridMap';
 import { COLOR_AVERIA, COLOR_AVERIADA_SIN_TIPO, colorDeUnidad, iconoDeUnidad } from '../../components/map/iconosVehiculo';
 import { COLOR_SEMAFORO } from '../../lib/semaforo';
+import { formatearTiempoRestante, textoMargen } from '../../lib/formato';
 import { LeyendaMapa } from '../../components/map/LeyendaMapa';
 import { InsigniaAveria } from '../../components/map/simbolos';
 import { clienteApi } from '../../services/clienteApi';
@@ -257,7 +258,13 @@ describe('Rúbrica · MAPA · unidades de transporte', () => {
     const datos = datosRubrica();
     const { container } = montarOperacion();
     pasarMouse(objetoMapa(container, 'pedido:#1002')!);
-    expect(tooltip()).toContain(`Entregar antes de ${datos.pedidos['#1002'].horaLimite}`);
+    const p = datos.pedidos['#1002'];
+    // Dos cifras distintas, cada una con su nombre: lo que falta para la hora límite (con el reloj) y el margen
+    // con el que llega la unidad (hora límite − llegada estimada). Antes la segunda se leía "quedan …".
+    const falta = Math.round((p.horaLimiteFecha.getTime() - datos.reloj.getTime()) / 60_000);
+    expect(tooltip()).toContain(`Hora límite ${p.horaLimite} · ${falta < 0 ? 'venció hace' : 'en'} ${formatearTiempoRestante(falta)}`);
+    expect(tooltip()).toContain(`Llega ${p.eta} · ${textoMargen(p.holguraMinutos)}`);
+    expect(tooltip()).not.toMatch(/Quedan/);
     expect(tooltip()).toContain(`Por entregar: 3 de ${datos.pedidos['#1002'].cantidad} paquetes`);
     expect(tooltip()).toContain('Llega: M-01');
     expect(tooltip()).not.toContain('tramo bloqueado');

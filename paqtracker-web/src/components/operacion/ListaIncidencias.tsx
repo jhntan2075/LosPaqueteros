@@ -6,7 +6,7 @@ import { useRegistroBloqueo } from '../../hooks/useRegistroBloqueo';
 import type { AbrirRegistroAveria } from '../../hooks/useRegistroAveria';
 import { admisionDeBloqueos } from '../../lib/bloqueos';
 import { formatearMomento } from '../../lib/formato';
-import { cantidadBloqueos, nombreUnidad, pedidosEnRiesgo } from '../../lib/operacion';
+import { cantidadBloqueos, detalleHolgura, nombreUnidad, pedidosEnRiesgo } from '../../lib/operacion';
 import type { Coordenada } from '../../types/domain';
 import type { SeleccionPanel } from '../../types/operacion';
 import { FilaConBarra, TituloSeccion } from './comunes';
@@ -39,7 +39,7 @@ export const ListaIncidencias: React.FC<{
             key={p.codigo}
             color={p.nivel === 'ROJO' ? 'rojo' : 'ambar'}
             titulo={`${p.codigo} · ${p.unidad}`}
-            detalle={`quedan ${p.holgura} · llega ${p.eta}`}
+            detalle={detalleHolgura(p)}
             detalleMono
             onClick={() => onSeleccionar({ tipo: 'pedido', codigo: p.codigo })}
             className="py-1.5 rounded"

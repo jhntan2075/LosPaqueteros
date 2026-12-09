@@ -135,13 +135,18 @@ export const pedidosColaRubrica = (): PedidoApi[] =>
  * la captura de puntero (que el mapa usa para distinguir clic de arrastre) se reemplaza por stubs.
  */
 export function prepararEntornoMapa() {
+  prepararEntornoMapaDe(ANCHO_MAPA, ALTO_MAPA);
+}
+
+/** Igual que prepararEntornoMapa, con otro tamaño de contenedor. */
+export function prepararEntornoMapaDe(ancho: number, alto: number) {
   class ResizeObserverFalso {
     private readonly alCambiar: ResizeObserverCallback;
     constructor(alCambiar: ResizeObserverCallback) {
       this.alCambiar = alCambiar;
     }
     observe(elemento: Element) {
-      this.alCambiar([{ target: elemento, contentRect: { width: ANCHO_MAPA, height: ALTO_MAPA } } as unknown as ResizeObserverEntry], this as never);
+      this.alCambiar([{ target: elemento, contentRect: { width: ancho, height: alto } } as unknown as ResizeObserverEntry], this as never);
     }
     unobserve() {}
     disconnect() {}

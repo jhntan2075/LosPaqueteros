@@ -1,6 +1,6 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ChevronDown, Clock, ChevronUp, FileText, Info, Pause, Play, Square } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, FileText, Info, Pause, Play, Square } from 'lucide-react';
 import { guardarPreferencia } from '../../lib/preferencias';
 import { ContextoRanuraRelojes } from '../layout/ranuraRelojes';
 import { IndicadorConexion } from '../layout/IndicadorConexion';
@@ -320,13 +320,13 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
     </Boton>
   );
 
-  // Tiempos en el hueco sobre el mapa: tarjeta plegable a una píldora.
+  // Tiempos en el hueco sobre el mapa: tarjeta que se pliega a un reloj (se abre al pasar el mouse) para no tapar el mapa.
   const relojesSobreElMapa = (ranura: HTMLElement) =>
     createPortal(
       <TarjetaTiempos
+        conectado={conectado}
         resumen={
           <>
-            <Clock aria-hidden="true" className="size-3.5 shrink-0 text-primary-600" />
             {formatearFechaLarga(relojSimulado)}
             <IndicadorConexion conectado={conectado} compacto />
           </>

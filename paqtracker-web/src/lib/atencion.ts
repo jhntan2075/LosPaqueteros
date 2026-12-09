@@ -4,7 +4,7 @@ import type { Coordenada } from '../types/domain';
 import type { DatosOperacion, PedidoOperacion } from '../types/operacion';
 import { minutosEntre, type SeleccionResaltable } from './envios';
 import { formatearHora, formatearMomento } from './formato';
-import { nombreUnidad, pedidosEnRiesgo } from './operacion';
+import { detalleHolgura, nombreUnidad, pedidosEnRiesgo } from './operacion';
 
 // "Requiere atención" de Operación: lo que el operador debería mirar ahora, ordenado por gravedad. Función
 // pura sobre DatosOperacion; el panel de estado cuenta las críticas y la lista las muestra con filtros.
@@ -29,7 +29,7 @@ const alertaDePedido = (p: PedidoOperacion, gravedad: AlertaOperacion['gravedad'
   grupo: 'pedidos',
   gravedad,
   titulo: `${p.codigo} · ${p.unidad}`,
-  detalle: `quedan ${p.holgura} · llega ${p.eta}`,
+  detalle: detalleHolgura(p),
   momento: p.holgura,
   accion: { tipo: 'seleccionar', seleccion: { tipo: 'pedido', codigo: p.codigo } },
 });

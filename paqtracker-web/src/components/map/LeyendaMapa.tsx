@@ -243,6 +243,10 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar }) => {
           </span>
         ))}
       </div>
+      <p className="text-body-sm text-neutral-600">
+        Tiempo restante de un pedido en ruta: el margen con el que llega su unidad antes de la hora límite. Sin unidad, lo
+        que falta para la hora límite.
+      </p>
       <p className="text-body-sm text-neutral-600">La forma también indica el nivel, no solo el color.</p>
       {rangosDeSimulacion ? (
         <p className="text-body-sm text-neutral-600">

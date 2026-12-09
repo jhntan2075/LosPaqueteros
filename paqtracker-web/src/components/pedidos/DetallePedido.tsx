@@ -141,6 +141,7 @@ export const DetallePedido: React.FC<DetallePedidoProps> = ({ pedido, ejecucionI
               nivel={pedido.nivelHolgura}
               holgura={pedido.holgura}
               holguraMinutos={pedido.holguraMinutos}
+              alLlegar={pedido.eta !== null}
               plazoHoras={pedido.plazoHoras}
             />
             <div className="flex flex-col">

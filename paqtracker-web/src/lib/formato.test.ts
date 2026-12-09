@@ -13,6 +13,9 @@ import {
   formatearMiles,
   formatearPorcentaje,
   formatearMomento,
+  faltaParaLimite,
+  fraseHolgura,
+  textoMargen,
   sumarMinutos,
   unirAlternativas,
 } from './formato';
@@ -83,5 +86,21 @@ describe('formato', () => {
   it('formatea un porcentaje de 0 a 100 con coma decimal', () => {
     expect(formatearPorcentaje(100)).toBe('100,0 %');
     expect(formatearPorcentaje(94.25)).toBe('94,3 %');
+  });
+});
+
+describe('holgura en palabras', () => {
+  it('con llegada estimada dice el margen al llegar; sin ella, lo que falta para la hora límite', () => {
+    expect(fraseHolgura(16, true)).toBe('Llega 16 min antes de la hora límite');
+    expect(fraseHolgura(-12, true)).toBe('Llegaría 12 min tarde');
+    expect(fraseHolgura(40, false)).toBe('Quedan 40 min para la hora límite');
+    expect(fraseHolgura(-5, false)).toBe('Venció hace 5 min');
+    expect(textoMargen(0)).toBe('justo a la hora límite');
+    expect(textoMargen(85)).toBe('1 h 25 min antes');
+  });
+
+  it('lo que falta para la hora límite se mide con el reloj: un pedido que llega 16 min antes puede tener 40 min por delante', () => {
+    expect(faltaParaLimite(fecha(2, 10, 51), fecha(2, 10, 11))).toBe('en 40 min');
+    expect(faltaParaLimite(fecha(2, 10, 6), fecha(2, 10, 11))).toBe('venció hace 5 min');
   });
 });

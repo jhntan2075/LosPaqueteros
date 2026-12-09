@@ -9,13 +9,21 @@ interface BuscadorMapaProps {
   /** Para enfocar el campo desde fuera (atajos de teclado). */
   refEntrada?: React.Ref<HTMLInputElement>;
   /**
-   * Ancho de la píldora. 'compacto' deja solo la lupa y se abre al recibir el foco (clic o atajo "/"), para no
-   * tapar el mapa cuando el margen es angosto.
+   * Ancho de la píldora. 'compacto' deja solo la lupa, para no tapar el mapa: se abre al pasar el mouse (como el
+   * buscador del cliente de Lliclla) o al recibir el foco (clic, Tab o atajo "/"), y queda abierta mientras tenga texto.
    */
   tamano?: 'completo' | 'compacto';
 }
 
-const ANCHO_PILDORA = { completo: 'w-44 px-3', compacto: 'w-11 px-3.5 focus-within:w-44 focus-within:px-3 cursor-text' };
+const ANCHO_PILDORA = {
+  completo: 'w-44 px-3',
+  compacto:
+    'w-11 px-3.5 hover:w-44 hover:px-3 focus-within:w-44 focus-within:px-3 cursor-text motion-safe:transition-[width,padding] motion-safe:duration-200 ease-out',
+};
+
+/** El campo de la píldora compacta: oculto hasta que la píldora se abre. */
+const CAMPO_COMPACTO =
+  'w-0 opacity-0 group-hover:w-full group-hover:opacity-100 group-focus-within:w-full group-focus-within:opacity-100 motion-safe:transition-opacity motion-safe:duration-200';
 
 const ESTILO_PILDORA = 'h-8 bg-superficie shadow-xs rounded-full border border-neutral-200 flex items-center';
 
@@ -39,6 +47,8 @@ export const BuscadorMapa: React.FC<BuscadorMapaProps> = ({ opciones, onElegir, 
   const hayTermino = termino.trim() !== '';
   const sinResultados = hayTermino && (sugerencias.length === 0 || sinCoincidencia);
   const listaAbierta = abierta && sugerencias.length > 0 && !sinCoincidencia;
+  // Con algo escrito no se vuelve a cerrar al quitar el mouse: lo escrito queda a la vista.
+  const plegable = tamano === 'compacto' && termino === '';
   const opcionActiva = listaAbierta && activa >= 0 && activa < sugerencias.length ? activa : -1;
 
   // aria-activedescendant no desplaza la lista: la opción activa se lleva a la vista al recorrerla con el teclado.
@@ -82,9 +92,10 @@ export const BuscadorMapa: React.FC<BuscadorMapaProps> = ({ opciones, onElegir, 
   return (
     <form
       onSubmit={enviar}
-      className={`group ${ESTILO_PILDORA} relative gap-2 focus-within:ring-2 focus-within:ring-primary-600 ${ANCHO_PILDORA[tamano]}`}
+      className={`group ${ESTILO_PILDORA} relative gap-2 focus-within:ring-2 focus-within:ring-primary-600 ${ANCHO_PILDORA[plegable ? 'compacto' : 'completo']}`}
       role="search"
       data-sin-zoom
+      data-plegable={plegable || undefined}
       title={tamano === 'compacto' ? 'Buscar en el mapa (/)' : 'Busca un pedido, una unidad o un almacén'}
       // En compacto, un clic sobre la lupa lleva el foco al campo y lo abre.
       onClick={(e) => e.currentTarget.querySelector('input')?.focus()}
@@ -112,7 +123,7 @@ export const BuscadorMapa: React.FC<BuscadorMapaProps> = ({ opciones, onElegir, 
         onKeyDown={alPresionarTecla}
         className={`w-full min-w-0 text-body-sm font-sans bg-transparent focus:outline-none ${
           sinResultados ? 'text-critical-600' : 'text-neutral-900'
-        } placeholder-neutral-400 ${tamano === 'compacto' ? 'w-0 opacity-0 group-focus-within:w-full group-focus-within:opacity-100' : ''}`}
+        } placeholder-neutral-400 ${plegable ? CAMPO_COMPACTO : ''}`}
       />
       <span role="status" className="absolute left-0 top-9 whitespace-nowrap">
         {sinResultados && (

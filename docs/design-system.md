@@ -22,6 +22,7 @@ El cubo isométrico tiene tres caras, y cada una da origen a un rol de la paleta
 | `src/assets/marca/logo-oscuro.svg` | Fondo navy o modo oscuro (hexágono elevado con borde) |
 | `src/assets/marca/logo-monocromo.svg` | Una tinta (`currentColor`): impresión, sellos |
 | `public/favicon.svg` | Favicon: sin líneas punteadas, que no se leen a 16–32 px |
+| `dibujarIsotipo` (`lib/informePdf.ts`) | El mismo isotipo en vectores de jsPDF para el PDF: 13 mm sobre placa blanca en la banda, 8 mm en las páginas siguientes. Sin imagen que cargar |
 
 ## Roles y paleta
 
@@ -72,8 +73,13 @@ de la interfaz, para no confundirlo con una alerta.
 | Cuadrícula de Operación | azul muy claro `calle-mapa` `#E4EBF7`, todas las calles iguales |
 
 **Tiempo restante (glosario).** La palabra «holgura» no aparece en la interfaz: el semáforo del pedido es el *tiempo
-restante* hasta su hora límite, con los niveles **A tiempo · Justo · Urgente** (`NOMBRE_HOLGURA`). El tooltip del
-destino lo dice en palabras («Quedan 2 h 25 min para la hora límite · a tiempo», «Venció hace 36 min · urgente»). En
+restante* hasta su hora límite, con los niveles **A tiempo · Justo · Urgente** (`NOMBRE_HOLGURA`). Un pedido con
+unidad mide ese tiempo contra su **llegada estimada** (hora límite − llegada): es el margen con el que llega, no lo que
+falta desde ahora, y no se escribe «quedan». El tooltip del destino da las dos cifras con su nombre: «Hora límite
+02/01 10:51 · en 40 min» (con el reloj) y «Llega 02/01 10:35 · 16 min antes · urgente»; las listas dicen «llega …
+· 16 min antes», el buscador «llega 16 min antes» y el detalle «Margen con el que llega» con «Hora límite en 40 min».
+Sin unidad se mide contra el reloj: «Quedan 40 min para la hora límite», «Venció hace 5 min» (`fraseHolgura`,
+`textoMargen`, `faltaParaLimite` en `lib/formato.ts`; `PedidoOperacion.margenAlLlegar`). En
 la planificación la medida es otra (cuánto antes llega la unidad a la parada): «Margen al llegar», «110 min antes» /
 «30 min tarde». Los identificadores del código (`NivelHolgura`, `holgura`) no cambian.
 
@@ -110,7 +116,9 @@ el zoom abajo a la derecha (a 12 px a la izquierda del panel flotante). Piden 18
 la barra más el carril del zoom. Con la ciudad a todo el alto, si a ambos lados hay ese espacio **queda centrada en la
 pantalla** (márgenes iguales); si no, se centra en el área que deja la barra; si tampoco hay, se corre lo justo sin
 achicarse. Con menos espacio quedan como íconos en
-un carril de 56 px por lado, y el buscador se abre al recibir el foco (clic o `/`). Al acercar, el mapa usa toda el
+un carril de 56 px por lado. Con los controles al margen el buscador es siempre una **lupa** (44 px) que se abre a
+176 px al pasar el mouse o al recibir el foco (clic, Tab o `/`), con transición de 200 ms y sin empujar nada, como
+el buscador del cliente de Lliclla; con texto escrito queda abierto. Al acercar, el mapa usa toda el
 área libre y los controles quedan sobre él; las ventanas y los avisos también, mientras estén abiertos. Ninguna
 pantalla lleva barra inferior; la versión se ve en el login (A01).
 
@@ -230,8 +238,9 @@ con anillos, panel y botón de ocultar. Un cambio en ese componente vale para la
   colores (nombres del glosario en el `title`) y, debajo, el texto completo de los rangos; la barra es decorativa.
 
 **Mapa · coordenadas del marco.** El rótulo de arriba del eje y («50 km», el único con la unidad) cae en la franja de
-los controles: con los controles al margen y solo el buscador arriba a la izquierda, se dibuja dentro del borde de la
-ciudad, a la derecha del buscador (56 px compacto, 188 px completo); con indicadores en la franja no se dibuja.
+los controles: con los controles al margen y solo la lupa del buscador arriba a la izquierda (56 px), va afuera, a la
+izquierda del borde como los demás; solo si chocaría con la lupa se dibuja dentro del borde, a su derecha. Con
+indicadores en la franja no se dibuja.
 
 ## Navegación (riel lateral)
 
@@ -257,7 +266,9 @@ es 70:50 y llena el alto). `layout/BarraNavegacion.tsx`; los cuatro módulos se 
   debajo, el real. Cada dato va con lo que lo explica: el **turno** se deriva del reloj de la operación, así que es
   su tercera línea (no acompaña al real); la **conexión** dice si ese reloj llega en vivo, así que va con texto («Conectado» / «Sin conexión») justo bajo el turno, para que el estado real se lea siempre. Así cubre solo una esquina de 176 px en vez de una franja de ~600 px: en 1920 px cabe entera en
   la banda libre a la izquierda del mapa y en 1366 px solo roza su esquina vacía. Un botón en su esquina inferior
-  derecha la pliega a una píldora (hora + conexión), y se recuerda (`paqtracker.tiemposPlegados`; `TarjetaTiempos`). En celular va en la
+  derecha la pliega a un **reloj** de 36 px (con un punto rojo si no hay conexión) que al pasar el mouse o con el foco se
+extiende y muestra la hora y la conexión; con clic vuelve la tarjeta. Se recuerda (`paqtracker.tiemposPlegados`;
+`TarjetaTiempos`). Empieza desplegada (la fecha simulada a la vista); `plegadaPorDefecto` permite arrancarla plegada. En celular va en la
   fila del buscador, que queda como lupa, con el reloj de la operación y la conexión solo si falla. En las páginas
   (`EncabezadoPagina`) van en una fila a la derecha del encabezado, con el turno como insignia. `IndicadorConexion`: en la tarjeta y en las páginas lleva texto; plegada la tarjeta, y en celular, queda
   el ícono (con nombre para el lector; en celular solo si falla). En la corrida, la conexión va al final del bloque simulado. Cuando falla repite lo que dice el aviso de dato atrasado del mapa, a propósito.

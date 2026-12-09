@@ -91,16 +91,57 @@ export async function cargarLibrerias() {
 }
 const finalY = (doc: jsPDF) => (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 0;
 
+/** Formas del isotipo (src/assets/marca/logo.svg, viewBox 147 × 162), en coordenadas del SVG. */
+const ISOTIPO = {
+  ancho: 147,
+  alto: 162,
+  hexagono: { color: rgb('#0D152E'), puntos: [[0, 40], [73.5, 0], [147, 40], [147, 122], [73, 161.5], [0, 122]] },
+  caras: [
+    { color: rgb('#1B4DD9'), puntos: [[8, 51.17], [68, 83.17], [68, 151.17], [8, 119.17]] },
+    { color: rgb('#1586D7'), puntos: [[73, 8.17], [138, 43.11], [73, 77.67], [8, 43.11]] },
+    { color: rgb('#FB8229'), puntos: [[138, 51.17], [78, 83.17], [78, 151.17], [138, 119.17]] },
+  ],
+  /** Agujas del reloj y la línea punteada que baja por la arista. */
+  trazos: [
+    [[40, 50.17], [73, 67.17]],
+    [[102.5, 50.79], [73, 67.17]],
+    ...[72.17, 84.17, 96.17, 108.17, 120.17].map((y) => [[72.93, y], [72.93, y + 6.23]]),
+  ],
+  centro: { color: rgb('#E2E2E4'), x: 73, y: 67.17, r: 6 },
+} as const;
+
+/** Polígono relleno a partir de puntos absolutos (jsPDF.lines usa tramos relativos). */
+function poligono(doc: jsPDF, puntos: readonly (readonly number[])[], x: number, y: number, escala: number) {
+  const [inicio, ...resto] = puntos;
+  const tramos = resto.map((p, i) => [(p[0] - puntos[i][0]) * escala, (p[1] - puntos[i][1]) * escala]);
+  doc.lines(tramos, x + inicio[0] * escala, y + inicio[1] * escala, [1, 1], 'F', true);
+}
+
+/** Dibuja el isotipo en vectores (nítido a cualquier zoom, sin cargar imágenes) con su esquina superior en (x, y). */
+export function dibujarIsotipo(doc: jsPDF, x: number, y: number, alto: number) {
+  const escala = alto / ISOTIPO.alto;
+  doc.setFillColor(...ISOTIPO.hexagono.color);
+  poligono(doc, ISOTIPO.hexagono.puntos, x, y, escala);
+  for (const cara of ISOTIPO.caras) {
+    doc.setFillColor(...cara.color);
+    poligono(doc, cara.puntos, x, y, escala);
+  }
+  doc.setDrawColor(...C.blanco);
+  doc.setLineWidth(4 * escala);
+  doc.setLineCap('round');
+  for (const [a, b] of ISOTIPO.trazos) doc.line(x + a[0] * escala, y + a[1] * escala, x + b[0] * escala, y + b[1] * escala);
+  doc.setLineCap('butt');
+  doc.setFillColor(...ISOTIPO.centro.color);
+  doc.circle(x + ISOTIPO.centro.x * escala, y + ISOTIPO.centro.y * escala, ISOTIPO.centro.r * escala, 'F');
+}
+
 function encabezado(doc: jsPDF, datos: DatosInformePdf, generado: string) {
   doc.setFillColor(...C.primario);
   doc.rect(0, 0, ANCHO_PAGINA, ALTO_BANDA, 'F');
-  // Marca: cubo simplificado del logo, en tres caras.
+  // Marca: el isotipo (cubo con reloj) sobre una placa blanca para que contraste con la banda.
   doc.setFillColor(...C.blanco);
-  doc.roundedRect(MARGEN, 8, 14, 14, 2, 2, 'F');
-  doc.setFillColor(...C.primario);
-  doc.rect(MARGEN + 3, 11, 4, 8, 'F');
-  doc.setFillColor(...C.acento);
-  doc.rect(MARGEN + 7, 11, 4, 8, 'F');
+  doc.roundedRect(MARGEN, 7, 16, 16, 2.5, 2.5, 'F');
+  dibujarIsotipo(doc, MARGEN + 2.1, 8.5, 13);
   doc.setTextColor(...C.blanco);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
@@ -127,7 +168,8 @@ function encabezadoContinuacion(doc: jsPDF) {
   doc.setTextColor(...C.blanco);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
-  doc.text('PaqTracker', MARGEN, 9);
+  dibujarIsotipo(doc, MARGEN, 3, 8);
+  doc.text('PaqTracker', MARGEN + 9.5, 9);
   doc.setFont('helvetica', 'normal');
   doc.text('Informe de la corrida (cont.)', ANCHO_PAGINA - MARGEN, 9, { align: 'right' });
 }

@@ -5,7 +5,7 @@ import { alertaStockBajo, NOMBRE_CARGA, NOMBRE_STOCK, NOMBRE_HOLGURA, SITUACION_
 import { useCerrarConEscape } from '../../hooks/useCerrarConEscape';
 import { cn } from '../../lib/clases';
 import { useTamanoElemento } from '../../hooks/useTamanoElemento';
-import { capitalizar, formatearMomento, fraseTiempoRestante, minutosDeHolgura } from '../../lib/formato';
+import { capitalizar, faltaParaLimite, formatearMomento, fraseHolgura, minutosDeHolgura, textoMargen } from '../../lib/formato';
 import { ContextoDatosOperacion, useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useDeslizamientoUnidades } from '../../hooks/useDeslizamientoUnidades';
 import {
@@ -69,7 +69,7 @@ export interface DestinoMapa {
   pedido: string;
   destino: Coordenada;
   nivel: NivelHolgura;
-  /** Holgura restante ya formateada, para el tooltip del pin. */
+  /** Holgura ya formateada ("00:16"): margen con el que llega la unidad a esta parada, no lo que falta desde ahora. */
   holgura: string;
   unidad: string;
 }
@@ -804,8 +804,9 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           opciones={opcionesDeBusqueda}
           onElegir={elegirOpcion}
           refEntrada={refBuscador}
-          // En celular, con los tiempos en la misma fila, el buscador queda como lupa (se abre al enfocarlo) para que ambos quepan.
-          tamano={compactos || (reservaControles && tiempos) ? 'compacto' : 'completo'}
+          // Con los controles al margen el buscador es una lupa que se abre al pasar el mouse o al enfocarla: abierto
+          // tapaba la esquina del mapa (y el rótulo de 50 km). En celular, con los tiempos en la misma fila, también.
+          tamano={alMargen || (reservaControles && tiempos) ? 'compacto' : 'completo'}
         />
 
         {tiempos && reservaControles && tiempos('fila')}
@@ -1023,7 +1024,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           nodoActivo={nodoActivo}
           mostrarReticula={cursorEnMapa}
           accesoTeclado={accesoTeclado}
-          zonaControlesSuperior={alMargen && !indicadoresEnMapa ? (compactos ? CARRIL_CONTROLES_PX : MARGEN_CONTROLES_AMPLIOS_PX) : null}
+          zonaControlesSuperior={alMargen && !indicadoresEnMapa ? CARRIL_CONTROLES_PX : null}
         />
       )}
 
@@ -1234,13 +1235,20 @@ function contenidoTooltip(
     const porEntregar = conParada.reduce((total, u) => total + u.paradas.filter((p) => p.pedido === d.pedido).reduce((s, p) => s + p.cantidad, 0), 0);
     const entregando = datos.unidades.filter((u) => u.pedidoEnEntrega === d.pedido).map((u) => u.codigo);
     const llegan = conParada.map((u) => u.codigo).filter((c) => !entregando.includes(c));
+    // La holgura de una parada es el margen con el que llega la unidad (hora límite − llegada estimada); lo
+    // que falta para la hora límite se calcula aparte con el reloj. Son dos cifras distintas y se dicen las dos.
     const minutos = minutosDeHolgura(d.holgura);
-    const holgura = `${minutos === null ? `Quedan ${d.holgura}` : fraseTiempoRestante(minutos)} · ${NOMBRE_HOLGURA[d.nivel].toLowerCase()}`;
+    const nivel = NOMBRE_HOLGURA[d.nivel].toLowerCase();
+    const alLlegar = pedido?.margenAlLlegar ?? true;
+    const holgura =
+      pedido && alLlegar && minutos !== null
+        ? `Llega ${pedido.eta} · ${textoMargen(minutos)} · ${nivel}`
+        : `${minutos === null ? `Margen ${d.holgura}` : fraseHolgura(minutos, alLlegar)} · ${nivel}`;
     // Un destino sobre una calle bloqueada se alcanza entrando al tramo: se avisa para que no parezca un error.
     const enBloqueo = datos.bloqueos.some((b) => sobreTramo(d.destino, b.desde, b.hasta));
     return {
       titulo: `Pedido ${d.pedido}`,
-      detalle: pedido ? `Entregar antes de ${pedido.horaLimite}` : holgura,
+      detalle: pedido ? `Hora límite ${pedido.horaLimite} · ${faltaParaLimite(pedido.horaLimiteFecha, reloj)}` : holgura,
       extra: [
         pedido ? `Por entregar: ${porEntregar} de ${pedido.cantidad} paquetes` : `Por entregar: ${porEntregar} paquetes`,
         ...(llegan.length > 0 ? [`${llegan.length === 1 ? 'Llega' : `Llegan ${llegan.length} unidades`}: ${llegan.join(', ')}`] : []),

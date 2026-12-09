@@ -2,7 +2,7 @@
 import { createRef, useState } from 'react';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ALTO_MAPA, ANCHO_MAPA, datosRubrica, objetoMapa, posicionEnPantalla, prepararEntornoMapa } from '../../test/rubrica/escenario';
+import { ALTO_MAPA, ANCHO_MAPA, datosRubrica, objetoMapa, posicionEnPantalla, prepararEntornoMapa, prepararEntornoMapaDe } from '../../test/rubrica/escenario';
 import { renderConDatos } from '../../test/rubrica/montaje';
 import { GridMap, type GridMapHandle } from './GridMap';
 import { useCerrarConEscape } from '../../hooks/useCerrarConEscape';
@@ -299,6 +299,18 @@ describe('GridMap · encuadre acotado', () => {
     // Controles compactos en 1200 × 800: el buscador es una lupa de 56 px.
     expect(Number(rotulo!.getAttribute('x'))).toBeGreaterThanOrEqual(60);
     expect(rotulo!.getAttribute('text-anchor')).toBe('start');
+  });
+  it('con margen amplio (1400 × 800) el "50 km" va afuera, a la izquierda del borde como los demás: el buscador es una lupa', () => {
+    prepararEntornoMapaDe(1400, 800);
+    const { container } = renderConDatos(<GridMap {...base} acotada controlesAlMargen indicadoresEnMapa={false} />);
+    const rotulo = container.querySelector('[data-coordenada-y="50"]')!;
+    const borde = Number(container.querySelector('rect[data-territorio]')!.getAttribute('x'));
+    expect(rotulo.getAttribute('text-anchor')).toBe('end');
+    expect(Number(rotulo.getAttribute('x'))).toBe(borde - 7);
+    expect(Number(rotulo.getAttribute('x'))).toBe(Number(container.querySelector('[data-coordenada-y="40"]')!.getAttribute('x')));
+    // La lupa no tapa la esquina: se abre recién al pasar el mouse o al enfocarla.
+    expect(screen.getByRole('search').hasAttribute('data-plegable')).toBe(true);
+    prepararEntornoMapa();
   });
   it('con los indicadores en la franja de arriba, el rótulo que cae en ella no se dibuja', () => {
     const { container } = renderConDatos(<GridMap {...base} acotada />);
