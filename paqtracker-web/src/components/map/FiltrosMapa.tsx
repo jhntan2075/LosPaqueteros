@@ -6,6 +6,7 @@ import { SIN_FILTROS, alternar, cantidadFiltros, type FiltrosMapa as Filtros } f
 import { capitalizar } from '../../lib/formato';
 import { NIVELES_CARGA, type NivelCarga } from '../../lib/semaforo';
 import { iconoVehiculo } from './iconosVehiculo';
+import { CLASE_ANCHO_PANEL_MAPA, CLASE_ENCABEZADO_PANEL, CLASE_PANEL_MAPA } from './panelesMapa';
 import { MarcaSemaforo } from './simbolos';
 import { useTemaOscuro } from '../../hooks/useTemaOscuro';
 
@@ -82,15 +83,24 @@ export const FiltrosMapa: React.FC<FiltrosMapaProps> = ({ filtros, conteos, onCa
       aria-label="Filtros del mapa"
       data-sin-zoom
       onPointerDown={(e) => e.stopPropagation()}
-      className="w-[300px] min-h-0 max-h-[calc(100vh-260px)] overflow-y-auto bg-superficie border border-neutral-200 rounded-card shadow-overlay cursor-default"
+      className={`${CLASE_ANCHO_PANEL_MAPA} ${CLASE_PANEL_MAPA} max-h-[calc(100vh-260px)]`}
     >
-      <header className="h-9 pl-3 pr-2 flex items-center border-b border-neutral-200">
+      <header className={CLASE_ENCABEZADO_PANEL}>
         <h2 className="font-semibold text-body text-neutral-900">Filtros</h2>
+        {/* Arriba y a la vista aunque el cuerpo se desplace. */}
+        <button
+          type="button"
+          onClick={() => onCambiar(SIN_FILTROS)}
+          disabled={activos === 0}
+          className="ml-auto mr-1 min-h-6 px-1.5 text-body-sm font-medium text-primary-600 hover:underline disabled:text-neutral-400 disabled:no-underline disabled:cursor-default"
+        >
+          Limpiar filtros
+        </button>
         <button
           type="button"
           onClick={onCerrar}
           aria-label="Cerrar filtros"
-          className="ml-auto size-6 flex items-center justify-center rounded-control text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+          className="size-6 flex items-center justify-center rounded-control text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
         >
           <X className="size-3.5" />
         </button>
@@ -118,19 +128,11 @@ export const FiltrosMapa: React.FC<FiltrosMapaProps> = ({ filtros, conteos, onCa
         <ChipsNivel stock marcados={filtros.stock} conteos={conteos.stock} onCambiar={(stock) => onCambiar({ ...filtros, stock })} />
       </Grupo>
 
-      <footer className="px-3 py-2.5 flex items-center gap-2">
+      <footer className="px-3 py-2.5">
         <p role="status" className="text-body-sm text-neutral-600 tabular-nums">
           {conteos.unidades.visibles} de {conteos.unidades.total} unidades en el mapa · {conteos.almacenes.visibles} de{' '}
           {conteos.almacenes.total} almacenes
         </p>
-        <button
-          type="button"
-          onClick={() => onCambiar(SIN_FILTROS)}
-          disabled={activos === 0}
-          className="ml-auto text-body-sm font-medium text-primary-600 hover:underline disabled:text-neutral-400 disabled:no-underline disabled:cursor-default"
-        >
-          Limpiar filtros
-        </button>
       </footer>
     </section>
   );

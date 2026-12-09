@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import {
   alertaStockBajo,
   RANGO_HOLGURA,
@@ -15,6 +15,7 @@ import { useRaizDeVentanas } from '../../hooks/useRaizDeVentanas';
 import { NIVELES_CARGA, type NivelCarga } from '../../lib/semaforo';
 import { Boton } from '../ui';
 import { DialogoRangosSemaforo } from './DialogoRangosSemaforo';
+import { CLASE_ANCHO_PANEL_MAPA, CLASE_ENCABEZADO_PANEL, CLASE_PANEL_MAPA } from './panelesMapa';
 import { iconoVehiculo } from './iconosVehiculo';
 import {
   AlmacenCentral,
@@ -68,6 +69,17 @@ const Fila: React.FC<{ simbolo: React.ReactNode; nombre: string; detalle?: strin
   </li>
 );
 
+/** Grupo de la leyenda con su título; se puede plegar y arranca abierto, así nada queda oculto de entrada. */
+const Seccion: React.FC<{ titulo: string; children: React.ReactNode }> = ({ titulo, children }) => (
+  <details open className="group/seccion border-t border-neutral-200 first:border-t-0">
+    <summary className="flex min-h-8 cursor-pointer list-none items-center px-3 text-overline uppercase text-neutral-600 hover:text-neutral-900 [&::-webkit-details-marker]:hidden">
+      {titulo}
+      <ChevronDown aria-hidden="true" className="ml-auto size-3.5 group-open/seccion:rotate-180" />
+    </summary>
+    <div className="px-3 pb-2">{children}</div>
+  </details>
+);
+
 const NIVELES_HOLGURA: ('ROJO' | 'AMBAR' | 'VERDE')[] = ['ROJO', 'AMBAR', 'VERDE'];
 const NOMBRE_COLOR: Record<NivelCarga, string> = { VACIO: 'Vacío', VERDE: 'Verde', AMBAR: 'Ámbar', ROJO: 'Rojo' };
 
@@ -87,9 +99,9 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar }) => {
     aria-label="Leyenda"
     data-sin-zoom
     onPointerDown={(e) => e.stopPropagation()}
-    className="w-[280px] min-h-0 max-h-[calc(100vh-260px)] overflow-y-auto bg-superficie border border-neutral-200 rounded-card shadow-overlay cursor-default"
+    className={`${CLASE_ANCHO_PANEL_MAPA} ${CLASE_PANEL_MAPA} max-h-[calc(100vh-260px)]`}
   >
-    <header className="h-9 pl-3 pr-2 flex items-center border-b border-neutral-200">
+    <header className={CLASE_ENCABEZADO_PANEL}>
       <h2 className="font-semibold text-body text-neutral-900">Leyenda</h2>
       <button
         type="button"
@@ -102,7 +114,8 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar }) => {
     </header>
 
 
-    <ul className="px-3 py-2">
+    <Seccion titulo="Almacenes">
+    <ul>
       <Fila simbolo={<Simbolo caja="-16 -16 32 32"><AlmacenCentral /></Simbolo>} nombre="Almacén central" />
       <Fila
         simbolo={<Simbolo caja="-14 -14 28 28"><AlmacenIntermedio color={VERDE} fraccionStock={0.6} /></Simbolo>}
@@ -120,10 +133,18 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar }) => {
         }
         nombre={alertaStockBajo()}
       />
+    </ul>
+    </Seccion>
+    <Seccion titulo="Unidades">
+    <ul>
       <Fila simbolo={<IconoUnidad tipo="AUTO" />} nombre="Auto" detalle="color = carga" />
       <Fila simbolo={<IconoUnidad tipo="MOTO" />} nombre="Moto" />
       <Fila simbolo={<IconoUnidad tipo="BICICLETA" />} nombre="Bicicleta" />
       <Fila simbolo={<IconoUnidad tipo="AUTO" hueco />} nombre="Unidad vacía" detalle="ícono hueco" />
+    </ul>
+    </Seccion>
+    <Seccion titulo="Averías y refrigerio">
+    <ul>
       {([1, 2, 3] as const).map((tipo) => (
         <Fila
           key={tipo}
@@ -145,10 +166,18 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar }) => {
         nombre="En refrigerio"
         detalle="anillo = lo que falta"
       />
+    </ul>
+    </Seccion>
+    <Seccion titulo="Destinos">
+    <ul>
       <Fila simbolo={<Simbolo caja="-14 -14 28 28"><MarcadorDestino color={VERDE} /></Simbolo>} nombre="Destino a tiempo" detalle="color y forma = tiempo restante" />
       <Fila simbolo={<Simbolo caja="-14 -14 28 28"><MarcadorDestino color={AMBAR} /></Simbolo>} nombre="Destino justo de tiempo" />
       <Fila simbolo={<Simbolo caja="-14 -14 28 28"><MarcadorDestino color={ROJO} critico /></Simbolo>} nombre="Destino urgente" />
       <Fila simbolo={<Simbolo caja="-14 -14 28 28"><MarcadorDestino color={COLOR_EN_ENTREGA} /></Simbolo>} nombre="Entregando ahora" detalle="la unidad está en el destino" />
+    </ul>
+    </Seccion>
+    <Seccion titulo="Rutas y bloqueos">
+    <ul>
       <Fila
         simbolo={<Simbolo caja="-14 -11 28 22"><line x1="-12" y1="0" x2="12" y2="0" stroke={COLOR_RUTA_RECORRIDA} strokeWidth="2" /></Simbolo>}
         nombre="Tramo recorrido"
@@ -172,8 +201,10 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar }) => {
         detalle={SIMBOLO_BLOQUEO}
       />
     </ul>
+    </Seccion>
 
-    <div className="px-3 pt-2.5 pb-3 border-t border-neutral-200 flex flex-col gap-2.5">
+    <Seccion titulo="Semáforo">
+    <div className="pt-0.5 flex flex-col gap-2.5">
       <table className="w-full text-body-sm tabular-nums">
         <caption className="text-left font-semibold text-body-sm text-neutral-900 pb-1">Semáforo de carga y stock</caption>
         <thead>
@@ -224,6 +255,7 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar }) => {
         </Boton>
       )}
     </div>
+    </Seccion>
     {/* En un portal: la leyenda tiene scroll propio y el diálogo debe cubrir toda la pantalla (o el módulo ampliado). */}
     {configurando && createPortal(<DialogoRangosSemaforo onCerrar={() => setConfigurando(false)} />, raiz)}
   </section>

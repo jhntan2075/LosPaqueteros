@@ -1,6 +1,7 @@
 import React from 'react';
 import { X } from 'lucide-react';
 import { CAPAS, type Capa } from './capas';
+import { CLASE_ANCHO_PANEL_CAPAS, CLASE_ENCABEZADO_PANEL, CLASE_PANEL_MAPA } from './panelesMapa';
 
 // Capas del mapa: qué se dibuja (rutas, unidades, destinos, bloqueos, almacenes). Panel flotante y no modal,
 // separado de la leyenda: una cosa es qué se ve, otra qué significa cada símbolo.
@@ -20,9 +21,9 @@ export const PanelCapas: React.FC<PanelCapasProps> = ({ capas, onCambiarCapa, on
       aria-label="Capas"
       data-sin-zoom
       onPointerDown={(e) => e.stopPropagation()}
-      className="w-[220px] min-h-0 overflow-y-auto bg-superficie border border-neutral-200 rounded-card shadow-overlay cursor-default"
+      className={`${CLASE_ANCHO_PANEL_CAPAS} ${CLASE_PANEL_MAPA}`}
     >
-      <header className="h-9 pl-3 pr-2 flex items-center border-b border-neutral-200">
+      <header className={CLASE_ENCABEZADO_PANEL}>
         <h2 className="font-semibold text-body text-neutral-900">Capas</h2>
         <button
           type="button"
@@ -47,7 +48,7 @@ export const PanelCapas: React.FC<PanelCapasProps> = ({ capas, onCambiarCapa, on
           'Se ven todas las capas'
         ) : (
           <>
-            {ocultas} {ocultas === 1 ? 'capa oculta' : 'capas ocultas'}
+            {ocultas} {ocultas === 1 ? 'oculta' : 'ocultas'}
             <button type="button" onClick={onMostrarTodas} className="ml-auto font-medium text-primary-700 hover:underline">
               Mostrar todas
             </button>

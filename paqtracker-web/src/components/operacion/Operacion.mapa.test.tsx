@@ -123,30 +123,36 @@ describe('Hoja blanca sobre azul', () => {
 });
 
 describe('Controles en los márgenes', () => {
-  it('con márgenes amplios los controles van con su nombre, apilados, y la ciudad queda centrada en el área libre', () => {
+  it('con márgenes amplios los controles van con su nombre, apilados, y la ciudad queda centrada en la pantalla', () => {
     const { container } = operacion(1600, 716);
     const ciudad = caja(container, 'rect[data-territorio]');
-    // La barra cerrada ocupa 84 px + 12 px de margen = 96 px desde el borde derecho.
-    expect(ciudad.x).toBeCloseTo(1600 - 96 - ciudad.derecha);
+    // Sobra para el buscador a la izquierda y para la barra (84 px + 12 de margen) y el zoom a la derecha: los márgenes
+    // a ambos lados de la ciudad son iguales.
+    expect(ciudad.x).toBeCloseTo(1600 - ciudad.derecha);
     expect(ciudad.x).toBeGreaterThanOrEqual(168);
+    expect(1600 - ciudad.derecha).toBeGreaterThanOrEqual(96 + 2 * 56);
     expect(ciudad.alto).toBeCloseTo(716 - 56);
-    expect(buscador().className).toContain('w-52');
-    expect(screen.getByPlaceholderText('Pedido, unidad o almacén')).toBeTruthy();
+    expect(buscador().className).toContain('w-44');
+    expect(screen.getByPlaceholderText('Buscar en el mapa')).toBeTruthy();
     expect(leyenda().closest('.flex-col')).toBeTruthy();
     expect(leyenda().querySelector('span')!.className).not.toContain('sr-only');
     expect(zoom().style.right).toBe('108px');
   });
 
-  it('si el buscador completo no cabe al centrar, la ciudad se corre sin achicarse', () => {
-    // Área de 1378 × 716 con barra flotante (96 px): 1282 px libres; el buscador pide 220 px.
-    const { container } = operacion(1378, 716);
+  it('si no sobra para centrarla en la pantalla, se centra en el área que deja la barra y, si tampoco, se corre sin achicarse', () => {
+    // Área de 1378 × 716: a cada lado quedan 227 px, más que los 208 que pide la barra con el zoom: centrada en la pantalla.
+    const centrada = caja(operacion(1378, 716).container, 'rect[data-territorio]');
+    expect(centrada.x).toBeCloseTo(1378 - centrada.derecha);
+    cleanup();
+    // Área de 1300 × 716 con barra flotante (96 px): 1204 px libres; el buscador pide 188 px.
+    const { container } = operacion(1300, 716);
     const ciudad = caja(container, 'rect[data-territorio]');
-    expect(buscador().className).toContain('w-52');
-    expect(screen.getByPlaceholderText('Pedido, unidad o almacén')).toBeTruthy();
+    expect(buscador().className).toContain('w-44');
+    expect(screen.getByPlaceholderText('Buscar en el mapa')).toBeTruthy();
     expect(ciudad.alto).toBeCloseTo(716 - 56);
     // Se corre solo lo justo para el buscador.
-    expect(ciudad.x).toBeCloseTo(220);
-    expect(1378 - 96 - ciudad.derecha).toBeGreaterThanOrEqual(56);
+    expect(ciudad.x).toBeCloseTo(188);
+    expect(1300 - 96 - ciudad.derecha).toBeGreaterThanOrEqual(56);
     expect(leyenda().querySelector('span')!.className).not.toContain('sr-only');
   });
 
@@ -156,7 +162,7 @@ describe('Controles en los márgenes', () => {
     expect(ciudad.x).toBeGreaterThanOrEqual(56);
     expect(ciudad.derecha).toBeLessThanOrEqual(1006 - 96 - 56);
     expect(buscador().className).toContain('w-11');
-    expect(buscador().className).toContain('focus-within:w-52');
+    expect(buscador().className).toContain('focus-within:w-44');
     expect(leyenda().querySelector('span')!.className).toContain('sr-only');
     expect(leyenda().getAttribute('title')).toBe('Leyenda');
     expect(screen.getByLabelText('Buscar pedido o unidad en el mapa')).toBeTruthy();
@@ -191,7 +197,7 @@ describe('Controles en los márgenes', () => {
       removeEventListener() {},
     }));
     operacion(375, 683);
-    expect(buscador().className).toContain('w-52');
+    expect(buscador().className).toContain('w-44');
     expect(zoom().style.right).toBe('16px');
     expect(leyenda().querySelector('span')!.className).not.toContain('sr-only');
   });

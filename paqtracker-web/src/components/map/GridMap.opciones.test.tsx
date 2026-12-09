@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createRef, useState } from 'react';
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALTO_MAPA, ANCHO_MAPA, datosRubrica, objetoMapa, posicionEnPantalla, prepararEntornoMapa } from '../../test/rubrica/escenario';
 import { renderConDatos } from '../../test/rubrica/montaje';
@@ -207,6 +207,27 @@ describe('GridMap · opciones de Operación', () => {
     expect(screen.getByRole('region', { name: 'Leyenda' })).toBeTruthy();
   });
 
+  it('Leyenda y Filtros comparten ancho (Capas es más angosto), los tres con encabezado fijo, y Limpiar filtros está en el encabezado', () => {
+    renderConDatos(<GridMap {...base} />);
+    for (const [boton, region, ancho] of [['Capas', 'Capas', 'w-[176px]'], ['Leyenda', 'Leyenda', 'w-[256px]'], ['Filtros', 'Filtros del mapa', 'w-[256px]']]) {
+      fireEvent.click(screen.getByRole('button', { name: boton }));
+      const panel = screen.getByRole('region', { name: region });
+      expect(panel.className).toContain(ancho);
+      expect(panel.querySelector('header')!.className).toContain('sticky');
+    }
+    const encabezado = screen.getByRole('region', { name: 'Filtros del mapa' }).querySelector('header')!;
+    expect(within(encabezado).getByRole('button', { name: 'Limpiar filtros' })).toBeTruthy();
+  });
+
+  it('la Leyenda se ordena en secciones abiertas que se pueden plegar', () => {
+    renderConDatos(<GridMap {...base} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Leyenda' }));
+    const leyenda = screen.getByRole('region', { name: 'Leyenda' });
+    const secciones = [...leyenda.querySelectorAll('details')];
+    expect(secciones.map((d) => d.querySelector('summary')!.textContent)).toEqual(['Almacenes', 'Unidades', 'Averías y refrigerio', 'Destinos', 'Rutas y bloqueos', 'Semáforo']);
+    expect(secciones.every((d) => d.open)).toBe(true);
+  });
+
   it('Capas y Leyenda son paneles separados; ocultar una capa se nota en su píldora', () => {
     renderConDatos(<GridMap {...base} />);
     fireEvent.click(screen.getByRole('button', { name: 'Leyenda' }));
@@ -263,8 +284,8 @@ describe('GridMap · encuadre acotado', () => {
     const izquierda = () => Number(container.querySelector('rect[data-territorio]')!.getAttribute('x'));
     const antes = izquierda();
     fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
-    // 300 del panel más 12 de borde y 12 de aire.
-    expect(izquierda()).toBeGreaterThanOrEqual(324);
+    // 256 del panel más 12 de borde y 12 de aire.
+    expect(izquierda()).toBeGreaterThanOrEqual(280);
     const panel = container.querySelector('[data-paneles-izquierdos]') as HTMLElement;
     expect(Number.parseFloat(panel.style.maxHeight)).toBeLessThan(ALTO_MAPA);
     fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));

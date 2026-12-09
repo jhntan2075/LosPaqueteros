@@ -15,7 +15,7 @@ interface BuscadorMapaProps {
   tamano?: 'completo' | 'compacto';
 }
 
-const ANCHO_PILDORA = { completo: 'w-52 px-3', compacto: 'w-11 px-3.5 focus-within:w-52 focus-within:px-3 cursor-text' };
+const ANCHO_PILDORA = { completo: 'w-44 px-3', compacto: 'w-11 px-3.5 focus-within:w-44 focus-within:px-3 cursor-text' };
 
 const ESTILO_PILDORA = 'h-8 bg-superficie shadow-xs rounded-full border border-neutral-200 flex items-center';
 
@@ -85,7 +85,7 @@ export const BuscadorMapa: React.FC<BuscadorMapaProps> = ({ opciones, onElegir, 
       className={`group ${ESTILO_PILDORA} relative gap-2 focus-within:ring-2 focus-within:ring-primary-600 ${ANCHO_PILDORA[tamano]}`}
       role="search"
       data-sin-zoom
-      title={tamano === 'compacto' ? 'Buscar en el mapa (/)' : undefined}
+      title={tamano === 'compacto' ? 'Buscar en el mapa (/)' : 'Busca un pedido, una unidad o un almacén'}
       // En compacto, un clic sobre la lupa lleva el foco al campo y lo abre.
       onClick={(e) => e.currentTarget.querySelector('input')?.focus()}
     >
@@ -94,7 +94,7 @@ export const BuscadorMapa: React.FC<BuscadorMapaProps> = ({ opciones, onElegir, 
         ref={refEntrada}
         type="search"
         role="combobox"
-        placeholder="Pedido, unidad o almacén"
+        placeholder="Buscar en el mapa"
         aria-label="Buscar pedido o unidad en el mapa"
         aria-expanded={listaAbierta}
         aria-controls={idLista}

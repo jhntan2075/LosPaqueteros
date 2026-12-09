@@ -35,6 +35,7 @@ import { colocarRotulos, type Estorbo } from '../../lib/rotulosMapa';
 import { colorDeUnidad, iconoDeUnidad } from './iconosVehiculo';
 import { CAPAS, TODAS_LAS_CAPAS, type Capa } from './capas';
 import { PanelCapas } from './PanelCapas';
+import { ANCHO_PANEL_CAPAS, ANCHO_PANEL_MAPA } from './panelesMapa';
 import { FiltrosMapa, type ConteosFiltros } from './FiltrosMapa';
 import { BuscadorMapa } from './BuscadorMapa';
 import { IndicadoresGlobales } from './IndicadoresGlobales';
@@ -165,34 +166,41 @@ const FRANJA_CONTROLES_CELULAR_PX = 136;
 /** Con menos alto libre que este, la ciudad usa todo el lienzo aunque los controles la cubran en parte. */
 const ALTO_MINIMO_ENTRE_FRANJAS_PX = 150;
 
-/** Margen (px) a la izquierda de la ciudad que piden los controles con nombre: el buscador mide 208 más 12 de borde. */
-const MARGEN_CONTROLES_AMPLIOS_PX = 220;
+/** Margen (px) a la izquierda de la ciudad que piden los controles con nombre: el buscador mide 176 más 12 de borde. */
+const MARGEN_CONTROLES_AMPLIOS_PX = 188;
 /** Carril (px) de los controles reducidos a íconos; también el del zoom, a la derecha. */
 const CARRIL_CONTROLES_PX = 56;
 /** Margen perimetral (px) de los controles flotantes sobre el mapa (left-3, top-3, bottom-3, right-3). */
 const MARGEN_FLOTANTE_PX = 12;
-/** Ancho (px) de los paneles de la esquina izquierda, igual que sus clases w-[...]. */
-const ANCHO_PANEL_IZQUIERDO = { filtros: 300, leyenda: 280, capas: 220 } as const;
 /** Alto (px) que dejan libre los paneles izquierdos para las píldoras y la escala debajo de ellos. */
 const ALTO_PILDORAS_AL_MARGEN_PX = 200;
 const ALTO_PILDORAS_EN_FILA_PX = 80;
 
 /**
- * Márgenes laterales de la ciudad con los controles al margen. Con la ciudad a todo el alto: si sobra para el
- * buscador a ambos lados queda centrada; si solo sobra para él y el carril del zoom, se corre a la derecha sin
- * achicarse; y si no, los controles quedan como íconos en un carril a cada lado.
+ * Márgenes laterales de la ciudad con los controles al margen (`derecho` es el total, con la barra de la derecha).
+ * Con la ciudad a todo el alto: si a ambos lados sobra para los controles (el buscador a la izquierda; la barra y el
+ * zoom a la derecha) queda centrada en la pantalla; si no, centrada en el área que deja la barra; si solo sobra para
+ * el buscador y el carril del zoom, se corre a la derecha sin achicarse; y si no, los controles quedan como íconos
+ * en un carril a cada lado.
  */
 const margenesDeControles = (ancho: number, alto: number, anchoPanelDerecho: number) => {
   const libre = ancho - anchoPanelDerecho;
   const marco = 2 * MARCO_ACOTADO_PX;
+  const anchoAAltoCompleto = (MALLA_ANCHO_KM * (alto - marco)) / MALLA_ALTO_KM;
+  const laterales = (ancho - anchoAAltoCompleto) / 2;
+  if (laterales >= Math.max(MARGEN_CONTROLES_AMPLIOS_PX, anchoPanelDerecho + 2 * CARRIL_CONTROLES_PX)) {
+    return { compactos: false, izquierdo: MARCO_ACOTADO_PX, derecho: MARCO_ACOTADO_PX };
+  }
   const escala = Math.max(0, Math.min((libre - marco) / MALLA_ANCHO_KM, (alto - marco) / MALLA_ALTO_KM));
   const sobra = libre - MALLA_ANCHO_KM * escala;
-  if (sobra / 2 >= MARGEN_CONTROLES_AMPLIOS_PX) return { compactos: false, izquierdo: MARCO_ACOTADO_PX, derecho: MARCO_ACOTADO_PX };
+  if (sobra / 2 >= MARGEN_CONTROLES_AMPLIOS_PX) {
+    return { compactos: false, izquierdo: MARCO_ACOTADO_PX, derecho: anchoPanelDerecho + MARCO_ACOTADO_PX };
+  }
   if (sobra >= MARGEN_CONTROLES_AMPLIOS_PX + CARRIL_CONTROLES_PX) {
     // Se corre solo lo justo: a la derecha queda todo lo que sobre.
-    return { compactos: false, izquierdo: MARGEN_CONTROLES_AMPLIOS_PX, derecho: sobra - MARGEN_CONTROLES_AMPLIOS_PX };
+    return { compactos: false, izquierdo: MARGEN_CONTROLES_AMPLIOS_PX, derecho: anchoPanelDerecho + sobra - MARGEN_CONTROLES_AMPLIOS_PX };
   }
-  return { compactos: true, izquierdo: CARRIL_CONTROLES_PX, derecho: CARRIL_CONTROLES_PX };
+  return { compactos: true, izquierdo: CARRIL_CONTROLES_PX, derecho: anchoPanelDerecho + CARRIL_CONTROLES_PX };
 };
 
 const lienzoDe = (
@@ -217,7 +225,7 @@ const lienzoDe = (
     if (reservaIzquierda > izquierdo) {
       return { ancho, alto, ...base, margenIzquierdo: reservaIzquierda, margenDerecho: anchoPanelDerecho + CARRIL_CONTROLES_PX };
     }
-    return { ancho, alto, ...base, margenIzquierdo: izquierdo, margenDerecho: anchoPanelDerecho + derecho };
+    return { ancho, alto, ...base, margenIzquierdo: izquierdo, margenDerecho: derecho };
   }
   return { ancho, alto, ...base, ...franjas, margenDerecho: anchoPanelDerecho > 0 ? anchoPanelDerecho + 24 : base.margen };
 };
@@ -328,13 +336,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   const [capasAbiertas, setCapasAbiertas] = useState(false);
   // El panel abierto de la esquina izquierda reserva su ancho (más los 12 px del borde y 12 de aire); en celular
   // los paneles quedan encima del mapa, como siempre.
-  const anchoPanelIzquierdo = filtrosAbiertos
-    ? ANCHO_PANEL_IZQUIERDO.filtros
-    : leyendaAbierta
-      ? ANCHO_PANEL_IZQUIERDO.leyenda
-      : capasAbiertas
-        ? ANCHO_PANEL_IZQUIERDO.capas
-        : 0;
+  const anchoPanelIzquierdo = filtrosAbiertos || leyendaAbierta ? ANCHO_PANEL_MAPA : capasAbiertas ? ANCHO_PANEL_CAPAS : 0;
   const reservaIzquierda = alMargen && anchoPanelIzquierdo > 0 ? anchoPanelIzquierdo + 2 * MARGEN_FLOTANTE_PX : 0;
   const lienzo = lienzoDe(ancho, alto, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen, reservaIzquierda);
   const compactos = alMargen && margenesDeControles(ancho, alto, anchoPanelDerecho).compactos;
