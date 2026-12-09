@@ -40,21 +40,25 @@ export interface BarraDeRangos {
   tramos: TramoRango[];
 }
 
-/** Los tres semáforos de una simulación como barras de 0 a 100 %, para el resultado guardado. */
+const tramos = (lista: TramoRango[]) => lista.filter((t) => t.hasta > t.desde);
+
+/** El semáforo de tiempo restante como barra (rojo y ámbar: fracciones del plazo). */
+export const barraHolgura = (rojo: number, ambar: number): BarraDeRangos => ({
+  etiqueta: 'Tiempo restante',
+  texto: textoHolgura(rojo, ambar),
+  tramos: tramos([
+    { desde: 0, hasta: rojo, tono: 'critical', nombre: NOMBRE_HOLGURA.ROJO },
+    { desde: rojo, hasta: ambar, tono: 'warn', nombre: NOMBRE_HOLGURA.AMBAR },
+    { desde: ambar, hasta: 1, tono: 'ok', nombre: NOMBRE_HOLGURA.VERDE },
+  ]),
+});
+
+/** Los tres semáforos de una simulación como barras de 0 a 100 %. */
 export function barrasRangos(rangos: RangosSemaforoApi): BarraDeRangos[] {
   const { holgura, ocupacionUnidad: unidad, inventario, ocupacionAlmacen } = rangos;
   const [, carga, stock] = filasRangos(rangos);
-  const tramos = (lista: TramoRango[]) => lista.filter((t) => t.hasta > t.desde);
   return [
-    {
-      etiqueta: 'Tiempo restante',
-      texto: textoHolgura(holgura.rojo, holgura.ambar),
-      tramos: tramos([
-        { desde: 0, hasta: holgura.rojo, tono: 'critical', nombre: NOMBRE_HOLGURA.ROJO },
-        { desde: holgura.rojo, hasta: holgura.ambar, tono: 'warn', nombre: NOMBRE_HOLGURA.AMBAR },
-        { desde: holgura.ambar, hasta: 1, tono: 'ok', nombre: NOMBRE_HOLGURA.VERDE },
-      ]),
-    },
+    barraHolgura(holgura.rojo, holgura.ambar),
     {
       etiqueta: 'Carga (unidades)',
       texto: carga[1],

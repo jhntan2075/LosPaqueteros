@@ -69,6 +69,26 @@ const nombreAlmacen = (id: IdAlmacenApi) => ALMACENES.find((a) => a.id === id)?.
 const fecha = (ms: number) => formatearDiaMesHora(new Date(ms));
 
 type AutoTable = typeof import('jspdf-autotable').default;
+
+/**
+ * El módulo de jsPDF que pedía la página ya no está en el servidor: se desplegó una versión nueva después de abrirla.
+ * Reintentar no sirve; hay que recargar la página.
+ */
+export class ErrorVersionNueva extends Error {
+  constructor() {
+    super('Hay una versión nueva de PaqTracker: recarga la página para exportar el informe.');
+    this.name = 'ErrorVersionNueva';
+  }
+}
+
+/** jsPDF y autotable se cargan solo al exportar; si su archivo no llega (404 tras un despliegue), ErrorVersionNueva. */
+export async function cargarLibrerias() {
+  try {
+    return await Promise.all([import('jspdf'), import('jspdf-autotable')]);
+  } catch {
+    throw new ErrorVersionNueva();
+  }
+}
 const finalY = (doc: jsPDF) => (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 0;
 
 function encabezado(doc: jsPDF, datos: DatosInformePdf, generado: string) {
@@ -274,7 +294,7 @@ function seccionPlan(doc: jsPDF, autoTable: AutoTable, datos: DatosInformePdf, y
 
 /** Arma el documento del informe (sin descargarlo). */
 export async function construirInformePdf(datos: DatosInformePdf): Promise<jsPDF> {
-  const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
+  const [{ jsPDF }, { default: autoTable }] = await cargarLibrerias();
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
   const generado = formatearFechaLarga(new Date(), false);
 

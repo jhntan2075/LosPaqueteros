@@ -100,8 +100,13 @@ chown -R "$USUARIO:$USUARIO" "$DESTINO_API/datos"
 # Sin index.html el dist esta vacio o incompleto: se conserva la SPA publicada en vez de borrarla.
 if [ -f paqtracker-web/dist/index.html ]; then
     install -d "$DESTINO_WEB"
-    rm -rf "${DESTINO_WEB:?}"/*
+    # Se conservan los assets de despliegues anteriores (nombres con hash, no chocan): una pestaña abierta antes de
+    # desplegar sigue encontrando los modulos que carga tarde, como el jsPDF del informe. Se podan a los 7 dias.
+    find "${DESTINO_WEB:?}" -mindepth 1 -maxdepth 1 ! -name assets -exec rm -rf {} +
     cp -r paqtracker-web/dist/. "$DESTINO_WEB/"
+    if [ -d "$DESTINO_WEB/assets" ]; then
+        find "$DESTINO_WEB/assets" -type f -mtime +7 -delete
+    fi
 else
     echo "== Sin paqtracker-web/dist/index.html: se conserva la SPA ya publicada en ${DESTINO_WEB}"
 fi

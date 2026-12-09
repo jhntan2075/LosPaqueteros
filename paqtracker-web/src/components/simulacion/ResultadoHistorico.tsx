@@ -1,35 +1,25 @@
 import React, { useState } from 'react';
-import { CalendarRange, CheckCircle2, Cpu, FileDown, Package, RefreshCw, Route, Timer } from 'lucide-react';
+import { CalendarRange, CheckCircle2, Cpu, FileDown, Package, Route, Timer } from 'lucide-react';
 import { descargarInformePdf } from '../../lib/informePdf';
-import type { EjecucionApi, ResultadoGuardadoApi } from '../../types/api';
-import { BarraRangos } from '../semaforo/BarraRangos';
-import { Aviso, Boton, EncabezadoPagina, FilaDato, Indicador, Insignia, Tarjeta } from '../ui';
+import type { EjecucionApi } from '../../types/api';
+import { Aviso, Boton, EncabezadoPagina, Insignia } from '../ui';
 import { planParaPdf } from './planParaPdf';
 import type { FilaInforme } from './seccionesInforme';
 import {
-  CAUSA_COLAPSO,
   ESTADO_GUARDADO,
   construirResultadoGuardado,
   datosPdfResultadoGuardado,
+  veredictoGuardado,
   type SeccionesResultadoGuardado,
 } from './seccionesResultadoGuardado';
+import { AvisoErrorPdf, BandaVeredicto, BarrasSemaforos, CifrasTablero, FilasTablero, SeccionTablero } from './Tablero';
 import { barrasRangos } from './textoRangos';
 
 // Resultado de una corrida que ya no está en memoria (pasada o de antes de un reinicio de la API): la base
-// guarda su resumen y el contexto para reproducirla, no el mapa ni las instantáneas. Se lee como un tablero:
-// primero qué corrida fue y cómo terminó, luego cuatro cifras y, abajo, el detalle por tema.
+// guarda su resumen y el contexto para reproducirla, no el mapa ni las instantáneas. Mismo tablero que el informe
+// en vivo (Tablero.tsx): cómo terminó, las cifras y, abajo, el detalle por tema.
 
 const ICONOS_CIFRAS = [CheckCircle2, Package, Route, Cpu];
-
-const Seccion: React.FC<{ titulo: string; children: React.ReactNode }> = ({ titulo, children }) => (
-  <Tarjeta cuerpoClassName="flex flex-col px-5 pb-3 pt-4">
-    <h2 className="border-b border-neutral-200 pb-3 text-title-sm text-neutral-900">{titulo}</h2>
-    {children}
-  </Tarjeta>
-);
-
-const Filas: React.FC<{ filas: FilaInforme[] }> = ({ filas }) =>
-  filas.map((f) => <FilaDato key={f.etiqueta} separador ajustar etiqueta={f.etiqueta} valor={f.valor} tono={f.tono} />);
 
 /** Rutas por tipo de unidad como barras: de un vistazo se ve qué tipo cargó con el reparto. */
 const UsoPorTipo: React.FC<{ uso: SeccionesResultadoGuardado['usoPorTipo'] }> = ({ uso }) => {
@@ -54,23 +44,16 @@ const UsoPorTipo: React.FC<{ uso: SeccionesResultadoGuardado['usoPorTipo'] }> = 
   );
 };
 
-/** El colapso, arriba de todo: es lo primero que hay que saber de una corrida colapsada. */
-const AvisoColapso: React.FC<{ colapso: NonNullable<ResultadoGuardadoApi['colapso']>; filas: FilaInforme[] }> = ({ colapso, filas }) => (
-  <Aviso tono="critical" titulo="Colapso logístico">
-    <p>
-      <strong className="font-semibold">{CAUSA_COLAPSO[colapso.causa]}</strong>
-    </p>
-    <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
-      {filas
-        .filter((f) => f.etiqueta !== 'Causa')
-        .map((f) => (
-          <div key={f.etiqueta} className="flex gap-2">
-            <dt className="text-neutral-600">{f.etiqueta}</dt>
-            <dd className="font-medium tabular-nums text-neutral-900">{f.valor}</dd>
-          </div>
-        ))}
-    </dl>
-  </Aviso>
+/** Datos del colapso dentro de la franja del veredicto: es lo primero que hay que saber de una corrida colapsada. */
+const DetalleColapso: React.FC<{ filas: FilaInforme[] }> = ({ filas }) => (
+  <dl aria-label="Colapso logístico" className="mt-3 grid grid-cols-1 gap-x-6 gap-y-1 border-t border-critical-600/20 pt-3 text-body-sm sm:grid-cols-2 lg:grid-cols-3">
+    {filas.map((f) => (
+      <div key={f.etiqueta} className="flex gap-2">
+        <dt className="text-neutral-600">{f.etiqueta}</dt>
+        <dd className="font-medium tabular-nums text-neutral-900">{f.valor}</dd>
+      </div>
+    ))}
+  </dl>
 );
 
 interface ResultadoHistoricoProps {
@@ -86,15 +69,15 @@ export const ResultadoHistorico: React.FC<ResultadoHistoricoProps> = ({ ejecucio
   const secciones = resultado ? construirResultadoGuardado(ejecucion, resultado) : null;
   const estado = ESTADO_GUARDADO[ejecucion.estado];
   const [exportando, setExportando] = useState(false);
-  const [errorExportar, setErrorExportar] = useState(false);
+  const [errorExportar, setErrorExportar] = useState<unknown>(null);
 
   const exportar = () => {
     if (!secciones) return;
     setExportando(true);
-    setErrorExportar(false);
+    setErrorExportar(null);
     planParaPdf(ejecucion.id)
       .then(({ plan, errorPlan }) => descargarInformePdf({ ...datosPdfResultadoGuardado(ejecucion, secciones), plan, errorPlan }))
-      .catch(() => setErrorExportar(true))
+      .catch((e: unknown) => setErrorExportar(e ?? new Error('PDF')))
       .finally(() => setExportando(false));
   };
 
@@ -128,77 +111,57 @@ export const ResultadoHistorico: React.FC<ResultadoHistoricoProps> = ({ ejecucio
             <Aviso tono="warn">Esta corrida no tiene un resultado guardado.</Aviso>
           </div>
         ) : (
-          <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 sm:p-6">
-            {errorExportar && (
-              <Aviso
-                tono="critical"
-                role="alert"
-                onCerrar={() => setErrorExportar(false)}
-                accion={
-                  <Boton variante="secundario" tamano="sm" icono={RefreshCw} onClick={exportar}>
-                    Reintentar
-                  </Boton>
-                }
-              >
-                No se pudo generar el PDF.
-              </Aviso>
-            )}
+          <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
+            {errorExportar !== null && <AvisoErrorPdf error={errorExportar} onReintentar={exportar} onCerrar={() => setErrorExportar(null)} />}
 
-            {/* Qué corrida fue: escenario, periodo simulado y cuánto tardó en tiempo real. */}
-            <p data-resumen-corrida className="flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm text-neutral-600">
-              <span className="font-semibold text-neutral-900">{secciones.escenario}</span>
-              {secciones.periodo && (
-                <span className="inline-flex items-center gap-1.5">
-                  <CalendarRange className="size-3.5 shrink-0" aria-hidden="true" />
-                  <span className="tabular-nums">{secciones.periodo}</span>
-                </span>
-              )}
-              {secciones.duracion && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Timer className="size-3.5 shrink-0" aria-hidden="true" />
-                  {secciones.duracion}
-                </span>
-              )}
-            </p>
+            <BandaVeredicto
+              {...veredictoGuardado(ejecucion, resultado)}
+              detalle={
+                <>
+                  <span className="font-semibold text-neutral-900">{secciones.escenario}</span>
+                  {secciones.periodo && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <CalendarRange className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span className="tabular-nums">{secciones.periodo}</span>
+                    </span>
+                  )}
+                  {secciones.duracion && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Timer className="size-3.5 shrink-0" aria-hidden="true" />
+                      {secciones.duracion}
+                    </span>
+                  )}
+                </>
+              }
+            >
+              {secciones.colapso.length > 0 && <DetalleColapso filas={secciones.colapso} />}
+            </BandaVeredicto>
 
-            {resultado.colapso && <AvisoColapso colapso={resultado.colapso} filas={secciones.colapso} />}
-
-            <section aria-label="Cifras de la corrida" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {secciones.cifras.map((c, i) => (
-                <Indicador
-                  key={c.etiqueta}
-                  etiqueta={c.etiqueta}
-                  valor={c.valor}
-                  detalle={c.detalle}
-                  tono={c.tono}
-                  icono={ICONOS_CIFRAS[i]}
-                />
-              ))}
-            </section>
+            <CifrasTablero
+              titulo="Indicadores"
+              columnas={4}
+              cifras={secciones.cifras.map((c, i) => ({ ...c, icono: ICONOS_CIFRAS[i] }))}
+            />
 
             <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-              <Seccion titulo="Entregas y costo">
-                <Filas filas={secciones.entregas} />
-              </Seccion>
+              <SeccionTablero titulo="Entregas y costo">
+                <FilasTablero filas={secciones.entregas} />
+              </SeccionTablero>
 
-              <Seccion titulo="Planificador y flota">
-                <Filas filas={secciones.planificador} />
+              <SeccionTablero titulo="Planificador y flota">
+                <FilasTablero filas={secciones.planificador} />
                 <UsoPorTipo uso={secciones.usoPorTipo} />
-              </Seccion>
+              </SeccionTablero>
 
               {ejecucion.rangosSemaforo && (
-                <Seccion titulo="Semáforos de la corrida">
-                  <div className="flex flex-col divide-y divide-dashed divide-neutral-200">
-                    {barrasRangos(ejecucion.rangosSemaforo).map((barra) => (
-                      <BarraRangos key={barra.etiqueta} barra={barra} />
-                    ))}
-                  </div>
-                </Seccion>
+                <SeccionTablero titulo="Semáforos de la corrida">
+                  <BarrasSemaforos barras={barrasRangos(ejecucion.rangosSemaforo)} />
+                </SeccionTablero>
               )}
 
-              <Seccion titulo="Parámetros de la corrida">
-                <Filas filas={secciones.parametros} />
-              </Seccion>
+              <SeccionTablero titulo="Parámetros de la corrida">
+                <FilasTablero filas={secciones.parametros} />
+              </SeccionTablero>
             </div>
           </div>
         )}
