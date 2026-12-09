@@ -284,7 +284,7 @@ export const ColaPedidos: React.FC<{
       <EncabezadoPagina
         titulo="Pedidos"
         estado={<Insignia className="tabular-nums">{formatearMiles(total)} pedidos</Insignia>}
-        descripcion="Seguimiento de cada pedido: el tiempo que le queda, la unidad asignada y su estado."
+        descripcion="Tiempo restante, unidad y estado de cada pedido."
         acciones={
           <>
             <Boton icono={Download} onClick={() => exportarCsv(visibles)} title="Descargar lista visible en formato CSV">
