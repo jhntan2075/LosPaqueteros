@@ -49,7 +49,7 @@ describe('Navegación · riel (pantalla ancha)', () => {
 
   it('se distingue de la página con un borde azulado y una sombra suave (también la barra del tema)', () => {
     montar();
-    for (const barra of [navegacion(), screen.getByRole('button', { name: 'Modo oscuro' }).parentElement!]) {
+    for (const barra of [navegacion(), screen.getByRole('switch', { name: 'Modo oscuro' }).parentElement!]) {
       expect(barra.className).toContain('border-primary-600/30');
       expect(barra.className).toContain('shadow-xs');
       expect(barra.className).not.toContain('shadow-overlay');
@@ -134,17 +134,28 @@ describe('Navegación · riel (pantalla ancha)', () => {
 
   it('el interruptor de tema alterna claro y oscuro, en una barra propia abajo a la izquierda, fuera de la navegación', () => {
     montar();
-    const interruptor = screen.getByRole('button', { name: 'Modo oscuro' });
+    const interruptor = screen.getByRole('switch', { name: 'Modo oscuro' });
     expect(navegacion().contains(interruptor)).toBe(false);
     for (const clase of ['fixed', 'bottom-3', 'left-3']) expect(interruptor.parentElement!.className, clase).toContain(clase);
-    expect(interruptor.getAttribute('aria-pressed')).toBe('false');
+    expect(interruptor.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(interruptor);
-    expect(interruptor.getAttribute('aria-pressed')).toBe('true');
+    expect(interruptor.getAttribute('aria-checked')).toBe('true');
     expect(document.documentElement.classList.contains('oscuro')).toBe(true);
     expect(localStorage.getItem(CLAVE_TEMA)).toBe('oscuro');
     fireEvent.click(interruptor);
-    expect(interruptor.getAttribute('aria-pressed')).toBe('false');
+    expect(interruptor.getAttribute('aria-checked')).toBe('false');
     expect(localStorage.getItem(CLAVE_TEMA)).toBe('claro');
+  });
+
+  it('el interruptor muestra el sol y la luna a la vez, y el deslizador marca el modo activo', () => {
+    montar();
+    const interruptor = screen.getByRole('switch', { name: 'Modo oscuro' });
+    expect(interruptor.querySelectorAll('svg')).toHaveLength(2);
+    const deslizador = interruptor.querySelector('[data-deslizador]')!;
+    expect(deslizador.className).not.toContain('translate-y-9');
+    fireEvent.click(interruptor);
+    expect(deslizador.className).toContain('translate-y-9');
+    expect(interruptor.getAttribute('title')).toBe('Cambiar a modo claro');
   });
 
   it('el interruptor sigue al tema que ya hay (también el elegido en otro sitio)', async () => {
@@ -152,7 +163,7 @@ describe('Navegación · riel (pantalla ancha)', () => {
     montar();
     // La clase de <html> se aplica al montar y el interruptor la lee por un observador (asíncrono).
     await act(async () => {});
-    expect(screen.getByRole('button', { name: 'Modo oscuro' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('switch', { name: 'Modo oscuro' }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('Salir va separado de los módulos y cierra la sesión', () => {
@@ -181,7 +192,7 @@ describe('Navegación · celular', () => {
     }
     expect(within(navegacion()).queryByRole('button', { name: 'Cerrar sesión' })).toBeNull();
     // El tema se cambia desde Configuración.
-    expect(screen.queryByRole('button', { name: 'Modo oscuro' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Modo oscuro' })).toBeNull();
   });
 
   it('elegir un módulo lo abre, y el actual queda marcado', () => {
