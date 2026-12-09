@@ -14,6 +14,7 @@ import { IndicadorRadio } from '../layout/IndicadorRadio';
 import { iconoDeUnidad } from '../map/iconosVehiculo';
 import { SelectorUnidad } from './SelectorUnidad';
 import { Aviso, Boton, Entrada } from '../ui';
+import { useTemaOscuro } from '../../hooks/useTemaOscuro';
 
 // CU-13 Registrar avería. Diálogo modal: la acción saca la unidad de servicio y replanifica sus pedidos,
 // así que pide elegir el tipo a conciencia (sin valor por defecto), muestra cuándo volvería a operar la
@@ -53,6 +54,7 @@ const listarPedidos = (pedidos: string[]) =>
     : `${pedidos.slice(0, PEDIDOS_NOMBRADOS).join(' ')} y ${pedidos.length - PEDIDOS_NOMBRADOS} más`;
 
 export const DialogoRegistrarAveria: React.FC<DialogoRegistrarAveriaProps> = ({ unidadInicial, onCerrar, onRegistrada }) => {
+  useTemaOscuro(); // los íconos de unidad se dibujan según el tema
   const datos = useDatosOperacion();
   const { registrar, pendientes } = useAverias();
   const [codigo, setCodigo] = useState(unidadInicial ?? '');

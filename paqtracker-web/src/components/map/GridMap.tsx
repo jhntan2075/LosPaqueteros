@@ -59,6 +59,7 @@ import haloSeleccion from '../../assets/figma/pedidos/halo.svg';
 import type { Coordenada } from '../../types/domain';
 import type { AlmacenOperacion, BloqueoOperacion, PedidoOperacion, UnidadOperacion } from '../../types/operacion';
 import type { NivelHolgura } from '../../types/pedidos';
+import { useTemaOscuro } from '../../hooks/useTemaOscuro';
 
 /** Destino de un pedido a bordo, dibujado como pin con el color de su holgura. */
 export interface DestinoMapa {
@@ -1284,6 +1285,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   mostrarReticula,
   accesoTeclado,
 }) => {
+  useTemaOscuro(); // los íconos de unidad se dibujan según el tema
   // Reloj simulado de la ejecución: mide cuánto le falta a cada avería.
   const { reloj } = useDatosOperacion();
   // Movimiento fluido (C29): las unidades se deslizan entre dos tics del reloj.
@@ -1603,7 +1605,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
                 d={trazado(vista, pendiente)}
                 fill="none"
                 stroke={destacada ? '#1E40AF' : COLOR_RUTA_PENDIENTE}
-                strokeWidth={destacada ? 3 : 2.5}
+                strokeWidth={destacada ? 2.5 : 2}
                 strokeDasharray={destacada ? '7 5' : '6 4'}
               />
             </g>

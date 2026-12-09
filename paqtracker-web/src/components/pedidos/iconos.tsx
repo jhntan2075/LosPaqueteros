@@ -6,6 +6,7 @@ import { COLOR_SEMAFORO, COLOR_STOCK } from '../../lib/semaforo';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { AlmacenCentral, AlmacenIntermedio, MarcaSemaforo, MarcadorDestino } from '../map/simbolos';
 import { iconoVehiculo } from '../map/iconosVehiculo';
+import { useTemaOscuro } from '../../hooks/useTemaOscuro';
 
 /** Marca del semáforo de holgura, en color y forma: círculo, triángulo o cuadrado; cerrado, círculo hueco. */
 export const PuntoHolgura: React.FC<{ nivel: NivelHolgura }> = ({ nivel }) => (
@@ -41,6 +42,7 @@ export const SimboloUnidad: React.FC<{ tipo: TipoUnidad; color: string; hueco?: 
   x,
   y,
 }) => {
+  useTemaOscuro(); // los íconos de unidad se dibujan según el tema
   const icono = iconoVehiculo(tipo, color, hueco);
   return <image href={icono.href} x={x - icono.centroX} y={y - icono.centroY} width={icono.ancho} height={icono.alto} />;
 };

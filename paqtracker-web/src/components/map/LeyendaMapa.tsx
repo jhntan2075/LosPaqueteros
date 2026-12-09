@@ -31,6 +31,7 @@ import {
   MarcaSemaforo,
   MarcadorDestino,
 } from './simbolos';
+import { useTemaOscuro } from '../../hooks/useTemaOscuro';
 
 // Capas y leyenda del mapa: panel flotante y no modal, para usarlo sin dejar de ver el mapa. Qué capas
 // se dibujan (rutas, unidades, destinos, bloqueos, almacenes) y qué es cada símbolo; el detalle de cada
@@ -52,6 +53,7 @@ const Simbolo: React.FC<{ caja: string; children: React.ReactNode }> = ({ caja, 
 );
 
 const IconoUnidad: React.FC<{ tipo: 'AUTO' | 'MOTO' | 'BICICLETA'; hueco?: boolean }> = ({ tipo, hueco = false }) => {
+  useTemaOscuro(); // los íconos de unidad se dibujan según el tema
   const icono = iconoVehiculo(tipo, GRIS, hueco);
   return <img src={icono.href} alt="" width={icono.ancho} height={icono.alto} className="block max-w-none" />;
 };
@@ -169,7 +171,7 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar, capas, onCam
       <Fila
         simbolo={
           <Simbolo caja="-14 -11 28 22">
-            <line x1="-12" y1="0" x2="12" y2="0" stroke={COLOR_RUTA_PENDIENTE} strokeWidth="2.5" strokeDasharray="6 4" />
+            <line x1="-12" y1="0" x2="12" y2="0" stroke={COLOR_RUTA_PENDIENTE} strokeWidth="2" strokeDasharray="6 4" />
           </Simbolo>
         }
         nombre="Tramo pendiente"

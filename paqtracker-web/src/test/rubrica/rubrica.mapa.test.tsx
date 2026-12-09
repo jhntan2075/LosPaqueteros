@@ -311,7 +311,7 @@ describe('Rúbrica · MAPA · línea de la ruta', () => {
     fireEvent.pointerDown(a01, { button: 0, clientX: 50, clientY: 50, pointerId: 1 });
     fireEvent.pointerUp(a01, { button: 0, clientX: 50, clientY: 50, pointerId: 1 });
     const destacada = rutas(container).find((r) => r.getAttribute('stroke') === '#1E40AF');
-    expect(Number(destacada?.getAttribute('stroke-width'))).toBe(3);
+    expect(Number(destacada?.getAttribute('stroke-width'))).toBe(2.5);
   });
 
   it('revisión 5D · al pasar el mouse por una unidad o su destino, su ruta se destaca sin hacer clic', () => {

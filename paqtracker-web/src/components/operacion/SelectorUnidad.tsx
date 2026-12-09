@@ -5,6 +5,7 @@ import { ESTADO_UNIDAD } from '../../config/glosario';
 import { capitalizar, formatearMomento } from '../../lib/formato';
 import type { UnidadOperacion } from '../../types/operacion';
 import { iconoDeUnidad } from '../map/iconosVehiculo';
+import { useTemaOscuro } from '../../hooks/useTemaOscuro';
 
 // Combobox para elegir una unidad de una flota larga (hasta 150 en una simulación). Patrón ARIA 1.2
 // "combobox con lista": se escribe para filtrar, flechas para moverse, Enter para elegir y Esc para cerrar.
@@ -50,6 +51,7 @@ export const SelectorUnidad = forwardRef<HTMLInputElement, SelectorUnidadProps>(
   { unidades, valor, onCambiar, esBloqueada, reloj },
   ref,
 ) {
+  useTemaOscuro(); // los íconos de unidad se dibujan según el tema
   const id = useId();
   const listaId = `${id}-lista`;
   const [texto, setTexto] = useState('');

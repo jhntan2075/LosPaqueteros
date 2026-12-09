@@ -35,6 +35,7 @@ import { PestanaEstado } from './PestanaEstado';
 import type { FocoOperacion } from '../../lib/focoOperacion';
 import { EstadoFlota } from './EstadoFlota';
 import { ResumenOperacion } from './ResumenOperacion';
+import { useTemaOscuro } from '../../hooks/useTemaOscuro';
 
 // Panel derecho del mapa (Figma 1:4793 detalle de pedido, 1:5300 detalle de vehículo), el mismo en
 // Operación y en la corrida: Resumen, Incidencias, Flota y Bitácora se eligen desde la barra vertical
@@ -356,6 +357,7 @@ const RecuadroRescate: React.FC<{ rescate: RescateUnidad }> = ({ rescate }) => (
 const DetalleVehiculo: React.FC<
   { unidad: UnidadOperacion; onRegistrarAveria: AbrirRegistroAveria; onDeshacerAveria: (unidad: string) => void } & PropsDetalle
 > = ({ unidad, onSeleccionar, onCentrar, onCerrar, onRegistrarAveria, onDeshacerAveria, onVolver, etiquetaVolver, siguiendo, onSeguir }) => {
+  useTemaOscuro(); // los íconos de unidad se dibujan según el tema
   const volver = onVolver ?? (() => onSeleccionar({ tipo: 'incidencias' }));
   const [pestana, setPestana] = useState<'resumen' | 'ruta'>('resumen');
   const parametros = UNIDADES[unidad.tipo];

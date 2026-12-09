@@ -4,6 +4,23 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Íconos de vehículo legibles en tema claro y oscuro, y ruta pendiente más delgada (web)
+
+- Un solo contorno de 1,5 px en auto, moto y bicicleta (antes 1 px, 1,8 px y 1,1 px; el ciclista no tenía). El contorno es
+  del color del lienzo del tema: blanco en claro y un recorte oscuro en oscuro, ya no un anillo brillante que competía con
+  el color, que es el dato.
+- En tema oscuro el semáforo y las averías del ícono usan variantes más claras del mismo matiz, todas con más de 3:1
+  sobre el lienzo (el rojo y las averías 2 y 3 estaban en 2,8:1 y 1,8:1), y las ruedas pasan de 1,2:1 a 5,9:1. La unidad
+  vacía se rellena con el color del lienzo, no con blanco.
+- `iconoVehiculo` recibe el tema (por omisión, la clase `oscuro` de `<html>`) y su caché lo distingue. Quien muestra un
+  ícono llama a `useTemaOscuro()` para redibujarlo al cambiar de tema. Los colores del semáforo y las averías en el resto
+  de la interfaz no cambian.
+- El tramo pendiente de la ruta pasa de 2,5 a 2 px (2,5 la destacada, antes 3); 2 px es el mínimo de la rúbrica (C31).
+- Las insignias de avería y de refrigerio siguen el tema: en oscuro el cuerpo usa la misma variante clara que el ícono de
+  su unidad (antes avería 2 y 3 estaban en 1,8:1), el número y el tazón pasan al color del lienzo (≥ 4,5:1 sobre el cuerpo) y
+  el disco del anillo de reincorporación deja de ser blanco.
+- Prototipo: `docs/prototipos/iconos-vehiculos-temas.html`.
+
 ### Pestaña Almacenes: jerarquía más clara y contadores que despliegan sus unidades (web)
 
 - La tarjeta se lee en tres niveles: nombre con su semáforo (14 px), stock sobre capacidad en 13 px («640/1000 paq.») con

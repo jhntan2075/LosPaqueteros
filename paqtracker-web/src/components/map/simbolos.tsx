@@ -1,6 +1,7 @@
 import React, { useId } from 'react';
 import { COLOR_SEMAFORO, COLOR_STOCK, type NivelCarga } from '../../lib/semaforo';
-import { COLOR_AVERIA } from './iconosVehiculo';
+import { useTemaOscuro } from '../../hooks/useTemaOscuro';
+import { COLOR_AVERIA, COLOR_ICONO_OSCURO } from './iconosVehiculo';
 
 // Símbolos del mapa como elementos SVG, con la geometría de los frames de Figma (pin de destino,
 // depósito central e intermedio). Los usan el mapa y su leyenda, para que la leyenda muestre
@@ -131,18 +132,32 @@ const OCTAGONO = 'M-2.9 -7L2.9 -7L7 -2.9L7 2.9L2.9 7L-2.9 7L-7 2.9L-7 -2.9Z';
 const RADIO_ANILLO = 10;
 
 /**
+ * Insignias (avería, refrigerio): disco del anillo, su borde y lo que va sobre el cuerpo de color (número, tazón),
+ * según el tema. En oscuro el disco y los trazos usan el color del lienzo y el cuerpo, la variante clara del color
+ * (la misma que el ícono de la unidad, ≥ 3:1 sobre el lienzo): el número pasa a oscuro para seguir legible.
+ */
+const PIEL_INSIGNIA = {
+  claro: { disco: '#FFFFFF', borde: '#E2E8F0', sobreColor: '#FFFFFF' },
+  oscuro: { disco: '#0F1729', borde: '#3C4A64', sobreColor: '#0F1729' },
+};
+/** El color de una insignia en el tema vigente. */
+const colorEnTema = (color: string, oscuro: boolean) => (oscuro && COLOR_ICONO_OSCURO[color]) || color;
+
+/**
  * Insignia de avería (D10–D13) centrada en (0, 0): número del tipo sobre una forma propia de cada tipo
  * (1 círculo, 2 rombo, 3 octágono) y con su color. Con `restante` (0–1), un anillo alrededor se vacía a
  * medida que se acerca la reincorporación.
  */
 export const InsigniaAveria: React.FC<{ tipo: 1 | 2 | 3; restante?: number }> = ({ tipo, restante }) => {
-  const color = COLOR_AVERIA[tipo];
+  const oscuro = useTemaOscuro() === 'oscuro';
+  const piel = PIEL_INSIGNIA[oscuro ? 'oscuro' : 'claro'];
+  const color = colorEnTema(COLOR_AVERIA[tipo], oscuro);
   const perimetro = 2 * Math.PI * RADIO_ANILLO;
   return (
     <g>
       {restante !== undefined && (
         <>
-          <circle r={RADIO_ANILLO} fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="2.5" filter={SOMBRA} />
+          <circle r={RADIO_ANILLO} fill={piel.disco} stroke={piel.borde} strokeWidth="2.5" filter={SOMBRA} />
           <circle
             r={RADIO_ANILLO}
             fill="none"
@@ -156,7 +171,7 @@ export const InsigniaAveria: React.FC<{ tipo: 1 | 2 | 3; restante?: number }> = 
       {tipo === 1 && <circle r="6.5" fill={color} />}
       {tipo === 2 && <path d="M0 -7.5L7.5 0L0 7.5L-7.5 0Z" fill={color} />}
       {tipo === 3 && <path d={OCTAGONO} fill={color} />}
-      <text y="3.9" textAnchor="middle" fontSize="11" fontWeight="600" fill="#FFFFFF">
+      <text y="3.9" textAnchor="middle" fontSize="11" fontWeight="600" fill={piel.sobreColor}>
         {tipo}
       </text>
     </g>
@@ -171,30 +186,34 @@ export const COLOR_REFRIGERIO = '#475569';
  * (0–1), un anillo alrededor se vacía a medida que se acerca la hora en que la unidad vuelve a moverse.
  */
 export const InsigniaRefrigerio: React.FC<{ restante?: number }> = ({ restante }) => {
+  const oscuro = useTemaOscuro() === 'oscuro';
+  const piel = PIEL_INSIGNIA[oscuro ? 'oscuro' : 'claro'];
+  // Gris pizarra más claro en oscuro (slate-400, 7:1 sobre el lienzo).
+  const color = oscuro ? '#94A3B8' : COLOR_REFRIGERIO;
   const perimetro = 2 * Math.PI * RADIO_ANILLO;
   return (
     <g>
       {restante !== undefined && (
         <>
-          <circle r={RADIO_ANILLO} fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="2.5" filter={SOMBRA} />
+          <circle r={RADIO_ANILLO} fill={piel.disco} stroke={piel.borde} strokeWidth="2.5" filter={SOMBRA} />
           <circle
             r={RADIO_ANILLO}
             fill="none"
-            stroke={COLOR_REFRIGERIO}
+            stroke={color}
             strokeWidth="2.5"
             strokeDasharray={`${perimetro * Math.min(1, Math.max(0, restante))} ${perimetro}`}
             transform="rotate(-90)"
           />
         </>
       )}
-      <circle r="7" fill={COLOR_REFRIGERIO} />
+      <circle r="7" fill={color} />
       {/* Vapor, palillos y tazón con su base. */}
-      <g fill="none" stroke="#FFFFFF" strokeWidth="0.9" strokeLinecap="round">
+      <g fill="none" stroke={piel.sobreColor} strokeWidth="0.9" strokeLinecap="round">
         <path d="M-2.4 -4.6Q-3.2 -3.6 -2.4 -2.6M-0.6 -4.8Q-1.4 -3.8 -0.6 -2.8" />
         <path d="M2.2 -5L1.2 -1.4M3.6 -4.6L2.4 -1.2" />
       </g>
-      <path d="M-4.4 -1H4.4Q4.2 2.6 0 3.1Q-4.2 2.6 -4.4 -1Z" fill="#FFFFFF" />
-      <rect x="-1.6" y="3.3" width="3.2" height="1" rx="0.5" fill="#FFFFFF" />
+      <path d="M-4.4 -1H4.4Q4.2 2.6 0 3.1Q-4.2 2.6 -4.4 -1Z" fill={piel.sobreColor} />
+      <rect x="-1.6" y="3.3" width="3.2" height="1" rx="0.5" fill={piel.sobreColor} />
     </g>
   );
 };

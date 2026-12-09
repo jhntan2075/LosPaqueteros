@@ -7,6 +7,7 @@ import { capitalizar } from '../../lib/formato';
 import { NIVELES_CARGA, type NivelCarga } from '../../lib/semaforo';
 import { iconoVehiculo } from './iconosVehiculo';
 import { MarcaSemaforo } from './simbolos';
+import { useTemaOscuro } from '../../hooks/useTemaOscuro';
 
 // Panel flotante de filtros globales del mapa (D05–D07), con el mismo formato que "Capas y leyenda": no
 // modal, para ver el efecto en el mapa mientras se filtra. Chips de selección múltiple con su conteo; el
@@ -74,6 +75,7 @@ interface FiltrosMapaProps {
 }
 
 export const FiltrosMapa: React.FC<FiltrosMapaProps> = ({ filtros, conteos, onCambiar, onCerrar }) => {
+  useTemaOscuro(); // los íconos de unidad se dibujan según el tema
   const activos = cantidadFiltros(filtros);
   return (
     <section

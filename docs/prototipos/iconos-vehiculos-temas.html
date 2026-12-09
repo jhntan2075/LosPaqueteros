@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PaqTracker · Íconos de vehículo en tema claro y oscuro</title>
+<style>
+  /* Prototipo desechable. Compara el ícono ACTUAL (src/components/map/iconosVehiculo.ts) con la PROPUESTA:
+     contorno de un solo grosor (1,5 px) del color del lienzo, colores propios del tema oscuro con ≥ 3:1,
+     ruedas y detalles que siguen al tema. Lienzo del mapa: #FFFFFF (claro) y #0F1729 (oscuro), de tailwind.config.js. */
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font:13px/20px system-ui,"Segoe UI",sans-serif; color:#0D152E; background:#CBD2DE; }
+  button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
+  button:focus-visible { outline:2px solid #1B4DD9; outline-offset:2px; }
+  .control { background:#0D152E; color:#fff; padding:8px 16px; display:flex; flex-wrap:wrap; gap:8px 28px; align-items:center; font-size:12px; position:sticky; top:0; z-index:5; }
+  .grupo { display:flex; align-items:center; gap:8px; }
+  .grupo > span { color:#AEB8CB; }
+  .seg { display:flex; border:1px solid #465572; border-radius:6px; overflow:hidden; }
+  .seg button { padding:3px 12px; }
+  .seg button[aria-pressed="true"] { background:#1B4DD9; font-weight:600; }
+  main { max-width:1180px; margin:0 auto; padding:20px; display:flex; flex-direction:column; gap:22px; }
+  h1 { font-size:18px; line-height:26px; }
+  h2 { font-size:14px; line-height:20px; margin-bottom:2px; }
+  .nota { color:#2F3C57; max-width:78ch; }
+  section { display:flex; flex-direction:column; gap:8px; }
+  .dos { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:860px) { .dos { grid-template-columns:1fr; } }
+  .lienzo { border-radius:10px; padding:12px; border:1px solid rgb(13 21 46 / .18); }
+  .lienzo.claro { background:#FFFFFF; color:#0D152E; }
+  .lienzo.oscuro { background:#0F1729; color:#DCE1EA; }
+  .lienzo > b { display:block; font-size:12px; margin-bottom:8px; }
+  .cuadro { display:grid; grid-template-columns:90px max-content max-content; gap:6px 18px; align-items:center; }
+  .cuadro .cab { font-size:11px; font-weight:600; opacity:.75; text-transform:uppercase; letter-spacing:.04em; }
+  .fila { display:flex; gap:4px; align-items:center; }
+  .etq { font-size:12px; }
+  .una { display:flex; flex-direction:column; gap:14px; }
+  .mapas { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .mapas svg { width:100%; height:auto; border-radius:8px; display:block; }
+  table { border-collapse:collapse; font-size:12px; width:100%; background:#fff; border-radius:8px; overflow:hidden; }
+  th, td { padding:4px 10px; text-align:left; border-bottom:1px solid #E2E5E9; font-variant-numeric:tabular-nums; }
+  th { background:#F1F3F5; font-weight:600; }
+  .no { color:#B91C1C; font-weight:600; }
+  .si { color:#15803D; }
+  .tarjeta { background:#fff; border-radius:10px; padding:12px 16px; display:flex; flex-direction:column; gap:4px; }
+  .tarjeta li { margin-left:18px; }
+  .muestras { display:flex; flex-wrap:wrap; gap:8px; }
+  .muestra { display:flex; align-items:center; gap:6px; font-size:12px; }
+  .muestra i { width:14px; height:14px; border-radius:3px; display:inline-block; border:1px solid rgb(128 128 128 / .5); }
+</style>
+</head>
+<body>
+<div class="control">
+  <div class="grupo"><span>Zoom de la comparación</span>
+    <div class="seg" id="zoom">
+      <button data-z="3" aria-pressed="false">3×</button>
+      <button data-z="5" aria-pressed="true">5×</button>
+      <button data-z="7" aria-pressed="false">7×</button>
+    </div>
+  </div>
+  <div class="grupo"><span>Los íconos se dibujan de 28 × 20 px en el mapa; «Tamaño real» los muestra así.</span></div>
+</div>
+
+<main>
+  <header>
+    <h1>Íconos de vehículo en tema claro y oscuro</h1>
+    <p class="nota">Izquierda de cada fila: el ícono <b>actual</b>. Derecha: la <b>propuesta</b>. Mismo dibujo, pero con un contorno uniforme del color del lienzo, colores del tema oscuro con contraste suficiente, y ruedas y detalles que siguen al tema.</p>
+  </header>
+
+  <section>
+    <h2>1 · Comparación ampliada</h2>
+    <p class="nota">Cuatro estados que cubren los casos difíciles: verde (con carga), rojo (casi lleno), vacío (hueco) y avería tipo 2 (el color más oscuro).</p>
+    <div class="una" id="ampliada"></div>
+  </section>
+
+  <section>
+    <h2>2 · En el mapa, tamaño real (28 × 20 px)</h2>
+    <p class="nota">Una ruta punteada, la cuadrícula y unidades de los tres tipos, una de ellas encima de la ruta. Arriba el actual, abajo la propuesta (claro a la izquierda, oscuro a la derecha).</p>
+    <div class="mapas" id="mapas"></div>
+  </section>
+
+  <section>
+    <h2>3 · Contraste del cuerpo contra el lienzo (mínimo 3 : 1, criterio WCAG 1.4.11)</h2>
+    <table id="contraste"></table>
+  </section>
+
+  <section>
+    <h2>4 · Colores de la propuesta</h2>
+    <div class="dos" id="colores"></div>
+  </section>
+
+  <section class="tarjeta">
+    <h2>Qué cambia</h2>
+    <ul>
+      <li><b>Contorno único de 1,5 px</b> en auto, moto y bicicleta (hoy 1 px, 1,8 px y 1,1 px; el ciclista no tenía).</li>
+      <li><b>El contorno es del color del lienzo</b>: en claro sigue siendo blanco; en oscuro deja de ser un anillo blanco y pasa a ser un recorte oscuro.</li>
+      <li><b>Colores propios del tema oscuro</b> para el semáforo y las averías, todos con ≥ 3 : 1.</li>
+      <li><b>Ruedas</b> gris azulado claro en oscuro (hoy casi invisibles, 1,2 : 1).</li>
+      <li><b>Vacío</b>: cuerpo con el color del lienzo y trazo del color; deja de ser una mancha blanca en oscuro.</li>
+      <li><b>Detalles</b> (parabrisas, casco) del color del lienzo sobre el cuerpo.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+const TEMAS = {
+  claro:  { nombre:'Tema claro',  lienzo:'#FFFFFF', rueda:'#1F2937', texto:'#0D152E', rejilla:'#E2E5E9', ruta:'#5B6B84', nodo:'#CBD5E1' },
+  oscuro: { nombre:'Tema oscuro', lienzo:'#0F1729', rueda:'#8794AD', texto:'#DCE1EA', rejilla:'#1E293B', ruta:'#8794AD', nodo:'#3C4A64' },
+};
+// Colores: los actuales (iguales en los dos temas) y los propuestos para el oscuro.
+const ACTUAL = { vacio:'#64748B', verde:'#15803D', ambar:'#C77700', rojo:'#B91C1C', av1:'#0369A1', av2:'#701A75', av3:'#5B3A1E' };
+const PROPUESTO = {
+  claro:  ACTUAL,
+  oscuro: { vacio:'#94A3B8', verde:'#3DBE6E', ambar:'#E8A317', rojo:'#F26D6D', av1:'#4DB2E8', av2:'#D07FD8', av3:'#C89A6A' },
+};
+const NOMBRE = { vacio:'Vacío / sin dato', verde:'Verde', ambar:'Ámbar', rojo:'Rojo', av1:'Avería tipo 1', av2:'Avería tipo 2', av3:'Avería tipo 3' };
+
+/* ---------- Ícono ACTUAL (copia de iconosVehiculo.ts) ---------- */
+const RUEDA_ACTUAL = '#1F2937';
+function svgActual(tipo, color, hueco) {
+  const cuerpo = hueco ? `fill="#FFFFFF" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"` : `fill="${color}"`;
+  const detalle = hueco ? color : '#FFFFFF';
+  const R = RUEDA_ACTUAL;
+  const d = {
+    AUTO:
+      `<rect x="-12" y="-7" width="24" height="14" rx="5" fill="#FFFFFF"/>` +
+      `<g fill="${R}"><rect x="-8" y="-7" width="4.5" height="2" rx="1"/><rect x="3.5" y="-7" width="4.5" height="2" rx="1"/><rect x="-8" y="5" width="4.5" height="2" rx="1"/><rect x="3.5" y="5" width="4.5" height="2" rx="1"/></g>` +
+      `<rect x="-11" y="-5.8" width="22" height="11.6" rx="4.2" ${cuerpo}/>` +
+      `<path d="M2.5 -4L5.8 -3.2Q6.8 0 5.8 3.2L2.5 4Z" fill="${detalle}"/><path d="M-6.8 -3.4L-4.6 -4V4L-6.8 3.4Z" fill="${detalle}"/>`,
+    MOTO:
+      `<g stroke="#FFFFFF" stroke-width="3.6" fill="#FFFFFF" stroke-linejoin="round"><rect x="-11" y="-2" width="22" height="4" rx="2"/><rect x="-10" y="-5" width="8" height="10" rx="1.5"/><path d="M5 -6V6"/></g>` +
+      `<g fill="${R}"><rect x="6" y="-1.8" width="5.5" height="3.6" rx="1.6"/><rect x="-11.5" y="-1.8" width="4" height="3.6" rx="1.6"/></g>` +
+      `<path d="M-4 -2.6L4 -3L7 0L4 3L-4 2.6Z" ${cuerpo}/><rect x="-9.5" y="-4.6" width="7.4" height="9.2" rx="1.4" ${cuerpo}/>` +
+      `<path d="M5.2 -6V6" stroke="${hueco ? color : R}" stroke-width="1.7" stroke-linecap="round"/>`,
+    BICICLETA:
+      `<g stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" fill="none"><path d="M-11 0H11M5.5 -5.5V5.5"/></g>` +
+      `<path d="M-11 0H-4.5M4.5 0H11" stroke="${R}" stroke-width="1.8" stroke-linecap="round"/><path d="M-6 0H6" stroke="${color}" stroke-width="1.8"/>` +
+      `<path d="M5.5 -5.5V5.5" stroke="${color}" stroke-width="1.8" stroke-linecap="round"/>` +
+      `<ellipse cx="-1" cy="0" rx="3.4" ry="4.4" ${cuerpo}/><circle cx="0.2" cy="0" r="1.6" fill="${detalle}"/>`,
+  }[tipo];
+  return envolver(d);
+}
+
+/* ---------- Ícono PROPUESTO: contorno único (O = 1,5 px) del color del lienzo ---------- */
+const O = 1.5;
+function svgPropuesto(tipo, color, hueco, tema) {
+  const T = TEMAS[tema], L = T.lienzo, R = T.rueda;
+  const cuerpo = hueco ? `fill="${L}" stroke="${color}" stroke-width="1.6" stroke-linejoin="round"` : `fill="${color}"`;
+  const detalle = hueco ? color : L;
+  // Silueta: cada pieza con un trazo del color del lienzo de grosor 2·O, para que el contorno mida lo mismo en todas.
+  const sil = (w) => `fill="${L}" stroke="${L}" stroke-width="${w + 2 * O}" stroke-linejoin="round" stroke-linecap="round"`;
+  const d = {
+    AUTO:
+      `<g ${sil(0)}><rect x="-11" y="-5.8" width="22" height="11.6" rx="4.2"/>` +
+      `<rect x="-8" y="-7" width="4.5" height="2" rx="1"/><rect x="3.5" y="-7" width="4.5" height="2" rx="1"/><rect x="-8" y="5" width="4.5" height="2" rx="1"/><rect x="3.5" y="5" width="4.5" height="2" rx="1"/></g>` +
+      `<g fill="${R}"><rect x="-8" y="-7" width="4.5" height="2" rx="1"/><rect x="3.5" y="-7" width="4.5" height="2" rx="1"/><rect x="-8" y="5" width="4.5" height="2" rx="1"/><rect x="3.5" y="5" width="4.5" height="2" rx="1"/></g>` +
+      `<rect x="-11" y="-5.8" width="22" height="11.6" rx="4.2" ${cuerpo}/>` +
+      `<path d="M2.5 -4L5.8 -3.2Q6.8 0 5.8 3.2L2.5 4Z" fill="${detalle}"/><path d="M-6.8 -3.4L-4.6 -4V4L-6.8 3.4Z" fill="${detalle}"/>`,
+    MOTO:
+      `<g ${sil(0)}><rect x="-11" y="-2" width="22" height="4" rx="2"/><rect x="-10" y="-5" width="8" height="10" rx="1.5"/></g>` +
+      `<path d="M5.2 -6V6" stroke="${L}" stroke-width="${1.7 + 2 * O}" stroke-linecap="round"/>` +
+      `<g fill="${R}"><rect x="6" y="-1.8" width="5.5" height="3.6" rx="1.6"/><rect x="-11.5" y="-1.8" width="4" height="3.6" rx="1.6"/></g>` +
+      `<path d="M-4 -2.6L4 -3L7 0L4 3L-4 2.6Z" ${cuerpo}/><rect x="-9.5" y="-4.6" width="7.4" height="9.2" rx="1.4" ${cuerpo}/>` +
+      `<path d="M5.2 -6V6" stroke="${hueco ? color : R}" stroke-width="1.7" stroke-linecap="round"/>`,
+    BICICLETA:
+      `<g fill="none" stroke="${L}" stroke-linecap="round"><path d="M-11 0H11" stroke-width="${2 + 2 * O}"/><path d="M5.5 -5.5V5.5" stroke-width="${2 + 2 * O}"/></g>` +
+      `<ellipse cx="-1" cy="0" rx="3.4" ry="4.4" ${sil(0)}/>` +
+      `<path d="M-11 0H-4.5M4.5 0H11" stroke="${R}" stroke-width="2" stroke-linecap="round"/><path d="M-6 0H6" stroke="${color}" stroke-width="2"/>` +
+      `<path d="M5.5 -5.5V5.5" stroke="${color}" stroke-width="2" stroke-linecap="round"/>` +
+      `<ellipse cx="-1" cy="0" rx="3.4" ry="4.4" ${cuerpo}/><circle cx="0.2" cy="0" r="1.6" fill="${detalle}"/>`,
+  }[tipo];
+  return envolver(d);
+}
+
+function envolver(contenido) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="20" viewBox="-14 -10 28 20">${contenido}</svg>`;
+}
+const uri = (svg) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+function img(svg, z, extra = '') {
+  return `<img src="${uri(svg)}" width="${28 * z}" height="${20 * z}" alt="" ${extra}>`;
+}
+const TIPOS = ['AUTO', 'MOTO', 'BICICLETA'];
+
+/* ---------- Contraste ---------- */
+function lum(h) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+/* ---------- 1 · Comparación ampliada ---------- */
+const ESTADOS = [
+  { nombre:'Verde', clave:'verde', hueco:false },
+  { nombre:'Rojo', clave:'rojo', hueco:false },
+  { nombre:'Vacío', clave:'vacio', hueco:true },
+  { nombre:'Avería 2', clave:'av2', hueco:false },
+];
+let zoom = 5;
+function dibujarAmpliada() {
+  const cont = document.getElementById('ampliada');
+  cont.innerHTML = Object.keys(TEMAS).map((tema) => {
+    const T = TEMAS[tema];
+    const filas = ESTADOS.map((e) => {
+      const act = TIPOS.map((t) => img(svgActual(t, ACTUAL[e.clave], e.hueco), zoom)).join('');
+      const pro = TIPOS.map((t) => img(svgPropuesto(t, PROPUESTO[tema][e.clave], e.hueco, tema), zoom)).join('');
+      return `<span class="etq">${e.nombre}</span><div class="fila">${act}</div><div class="fila">${pro}</div>`;
+    }).join('');
+    return `<div class="lienzo ${tema}" style="overflow-x:auto"><b>${T.nombre} · lienzo ${T.lienzo}</b>
+      <div class="cuadro"><span></span><span class="cab">Actual</span><span class="cab">Propuesta</span>${filas}</div></div>`;
+  }).join('');
+}
+document.getElementById('zoom').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  zoom = Number(b.dataset.z);
+  document.querySelectorAll('#zoom button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  dibujarAmpliada();
+});
+
+/* ---------- 2 · En el mapa, tamaño real ---------- */
+function mapa(tema, version) {
+  const T = TEMAS[tema];
+  const W = 360, H = 150;
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg"><rect width="${W}" height="${H}" fill="${T.lienzo}"/>`;
+  for (let x = 20; x < W; x += 30) s += `<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="${T.rejilla}"/>`;
+  for (let y = 20; y < H; y += 30) s += `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="${T.rejilla}"/>`;
+  s += `<path d="M20 110 H110 V50 H230 V110 H340" fill="none" stroke="${T.ruta}" stroke-width="2" stroke-dasharray="6 4"/>`;
+  [[110, 50], [230, 110], [340, 110]].forEach(([x, y]) => (s += `<circle cx="${x}" cy="${y}" r="5" fill="${T.nodo}"/>`));
+  const col = version === 'actual' ? ACTUAL : PROPUESTO[tema];
+  const poner = (tipo, clave, hueco, x, y, giro, rotulo) => {
+    const svg = version === 'actual' ? svgActual(tipo, col[clave], hueco) : svgPropuesto(tipo, col[clave], hueco, tema);
+    s += `<g transform="translate(${x} ${y}) rotate(${giro})"><image href="${uri(svg)}" x="-14" y="-10" width="28" height="20"/></g>`;
+    s += `<text x="${x + 17}" y="${y + 4}" font-size="11" fill="${T.texto}" font-family="system-ui">${rotulo}</text>`;
+  };
+  poner('AUTO', 'verde', false, 60, 110, 0, 'A-01');
+  poner('MOTO', 'rojo', false, 170, 50, 0, 'M-02');
+  poner('BICICLETA', 'ambar', false, 290, 110, 0, 'B-03');
+  poner('AUTO', 'vacio', true, 110, 80, 90, 'A-04');
+  poner('MOTO', 'av2', false, 230, 80, 90, 'M-05');
+  poner('BICICLETA', 'av3', false, 140, 128, 0, 'B-06');
+  poner('MOTO', 'verde', true, 250, 24, 0, 'M-07');
+  return `<figure style="margin:0"><figcaption style="font-size:11px;font-weight:600;margin-bottom:2px">${version === 'actual' ? 'Actual' : 'Propuesta'} · ${T.nombre.toLowerCase()}</figcaption>` + s + `</svg></figure>`;
+}
+document.getElementById('mapas').innerHTML = ['claro', 'oscuro'].map((t) => mapa(t, 'actual')).join('') + ['claro', 'oscuro'].map((t) => mapa(t, 'propuesta')).join('');
+
+/* ---------- 3 · Contraste ---------- */
+const fmt = (v) => `<span class="${v >= 3 ? 'si' : 'no'}">${v.toFixed(2).replace('.', ',')} ${v >= 3 ? '✓' : '✗'}</span>`;
+let tabla = `<tr><th>Elemento</th><th>Actual · claro</th><th>Actual · oscuro</th><th>Propuesta · claro</th><th>Propuesta · oscuro</th></tr>`;
+Object.keys(NOMBRE).forEach((k) => {
+  tabla += `<tr><td>${NOMBRE[k]}</td><td>${fmt(contraste(ACTUAL[k], TEMAS.claro.lienzo))}</td><td>${fmt(contraste(ACTUAL[k], TEMAS.oscuro.lienzo))}</td>` +
+    `<td>${fmt(contraste(PROPUESTO.claro[k], TEMAS.claro.lienzo))}</td><td>${fmt(contraste(PROPUESTO.oscuro[k], TEMAS.oscuro.lienzo))}</td></tr>`;
+});
+tabla += `<tr><td>Ruedas</td><td>${fmt(contraste(RUEDA_ACTUAL, TEMAS.claro.lienzo))}</td><td>${fmt(contraste(RUEDA_ACTUAL, TEMAS.oscuro.lienzo))}</td>` +
+  `<td>${fmt(contraste(TEMAS.claro.rueda, TEMAS.claro.lienzo))}</td><td>${fmt(contraste(TEMAS.oscuro.rueda, TEMAS.oscuro.lienzo))}</td></tr>`;
+tabla += `<tr><td>Contorno (halo)</td><td>${fmt(contraste('#FFFFFF', TEMAS.claro.lienzo))}</td><td>${fmt(contraste('#FFFFFF', TEMAS.oscuro.lienzo))}</td><td colspan="2">del color del lienzo: separa sin competir</td></tr>`;
+document.getElementById('contraste').innerHTML = tabla;
+
+/* ---------- 4 · Colores ---------- */
+document.getElementById('colores').innerHTML = ['claro', 'oscuro'].map((tema) => {
+  const T = TEMAS[tema];
+  const m = Object.keys(NOMBRE).map((k) => `<span class="muestra"><i style="background:${PROPUESTO[tema][k]}"></i>${NOMBRE[k]} <code>${PROPUESTO[tema][k]}</code></span>`).join('');
+  const fila = Object.keys(NOMBRE).map((k) => img(svgPropuesto('AUTO', PROPUESTO[tema][k], k === 'vacio', tema), 2)).join('');
+  return `<div class="lienzo ${tema}"><b>${T.nombre}</b><div class="fila" style="margin-bottom:8px">${fila}</div><div class="muestras">${m}</div></div>`;
+}).join('');
+
+dibujarAmpliada();
+</script>
+</body>
+</html>

@@ -34,6 +34,7 @@ import { MarcaSemaforo } from '../map/simbolos';
 import { BarraAvance, CLASE_BUSCADOR, ChipFiltro, OrdenarPor } from '../ui';
 import { FilaConBarra, PieLista, TituloSeccion } from './comunes';
 import { FiltrosPlegables } from './FiltrosPlegables';
+import { useTemaOscuro } from '../../hooks/useTemaOscuro';
 
 // OP-07 · Estado de la flota (Figma 1:5813). Implementado sobre la captura del frame: el contexto de
 // diseño no estuvo disponible (límite de llamadas de Figma), así que medidas y espaciados son aproximados.
@@ -139,6 +140,7 @@ export const EstadoFlota: React.FC<EstadoFlotaProps> = ({
   filtroInicial,
   compacta = false,
 }) => {
+  useTemaOscuro(); // los íconos de unidad se dibujan según el tema
   const datos = useDatosOperacion();
   const listaRef = useRef<HTMLUListElement>(null);
   const unidadResaltada = resaltado?.tipo === 'vehiculo' ? resaltado.codigo : null;
