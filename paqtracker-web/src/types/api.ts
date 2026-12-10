@@ -267,6 +267,33 @@ export interface MetricasEjecucionApi {
   usoMotos: number;
   usoBicicletas: number;
   averiasAtendidas: number;
+  pedidosEntregados?: number;
+  pedidosATiempo?: number;
+  pedidosEnRuta?: number;
+  pedidosEnEspera?: number;
+  tiempoPromedioEntregaMin?: number;
+  unidadesAveriadas?: number;
+}
+
+export interface AlmacenCierreApi {
+  codigo: string;
+  nombre: string;
+  stock: number | null;
+  capacidad: number | null;
+  ilimitado: boolean;
+  nivel: 'VERDE' | 'AMBAR' | 'ROJO' | null;
+}
+
+export interface PedidoTardioApi {
+  codigo: string;
+  destinoX: number;
+  destinoY: number;
+  paquetes: number;
+  horaLimite: string;
+  entrega: string | null;
+  retrasoMin: number;
+  unidad: string | null;
+  entregado: boolean;
 }
 
 export interface ColapsoGuardadoApi {
@@ -290,10 +317,42 @@ export interface ResultadoGuardadoApi {
   relojAlcanzado: string | null;
   creadaEn: string;
   finalizadaEn: string | null;
+  almacenesCierre?: AlmacenCierreApi[];
+  pedidosTardios?: PedidoTardioApi[];
+}
+
+export interface InformeEjecucionApi {
+  id: string;
+  nombre: string;
+  tipoEscenario: 'DIA_A_DIA' | 'SIMULACION_PERIODO' | 'COLAPSO_LOGISTICO';
+  estado: 'CONFIGURADA' | 'EN_CURSO' | 'PAUSADA' | 'DETENIDA' | 'COMPLETADA' | 'FINALIZADA' | 'COLAPSADA';
+  algoritmo: 'GA' | 'IACO';
+  fechaInicio: string;
+  horaInicio: string;
+  dias: number;
+  factorAceleracion: number;
+  historica: boolean;
+  flota: ComposicionFlotaApi;
+  parametros: EjecucionApi['parametros'];
+  rangosSemaforo: RangosSemaforoApi | null;
+  metricas: MetricasEjecucionApi;
+  tiempoComputoPromedioMs: number;
+  tiempoComputoUltimoMs: number | null;
+  colapso: ColapsoGuardadoApi | null;
+  almacenes: AlmacenCierreApi[];
+  pedidosTardios: PedidoTardioApi[];
+  plan: PlanEstableApi | null;
+  origenDatos: 'SISTEMA' | 'ARCHIVO';
+  semilla: number | null;
+  relojAlcanzado: string | null;
+  creadaEn: string;
+  finalizadaEn: string | null;
 }
 
 export interface SolicitudEjecucionApi {
   tipoEscenario: 'SIMULACION_PERIODO' | 'COLAPSO_LOGISTICO';
+  /** Nombre opcional elegido para identificar la simulación; si se omite, el servidor genera uno. */
+  nombre?: string;
   /** yyyy-MM-dd */
   fechaInicio: string;
   /** HH:mm del primer día en que arranca el reloj; el servidor usa 00:00 si se omite. */

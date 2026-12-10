@@ -16,14 +16,17 @@ import pe.pucp.paqtracker.modulos.difusion.aplicacion.servicio.NomenclaturaOpera
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.DetallePedido;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.HitoPedido;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.AvancePedido;
+import pe.pucp.paqtracker.modulos.ejecucion.dominio.ColapsoRegistrado;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.EstadoAvance;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.EstadoPedido;
+import pe.pucp.paqtracker.modulos.ejecucion.dominio.PedidoTardio;
 import pe.pucp.paqtracker.simulacion.AveriaAplicada;
 import pe.pucp.paqtracker.simulacion.Desvio;
 import pe.pucp.paqtracker.simulacion.ResultadoPaso;
 import pe.pucp.paqtracker.simulacion.SimulacionEnCurso;
 import pe.pucp.paqtracker.simulacion.Trasbordo;
 import pe.pucp.paqtracker.simulacion.UnidadEnTransito;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -238,6 +241,66 @@ public final class SeguimientoPedidos {
      * @return KPI y semaforo global
      */
     public IndicadoresOperacion indicadores(SimulacionEnCurso simulacion, double minuto) {
+        ResumenPedidos resumen = calcularResumen(minuto, true);
+        return new IndicadoresOperacion(pedidos.size(), resumen.aTiempo, resumen.entregados - resumen.aTiempo,
+                resumen.enEspera, resumen.enRuta,
+                contarUnidades(simulacion, EstadoVehiculo.EN_RUTA),
+                contarUnidades(simulacion, EstadoVehiculo.DISPONIBLE_EN_ALMACEN),
+                contarUnidades(simulacion, EstadoVehiculo.AVERIADA),
+                resumen.tiempoPromedioMin, ultimoTaMs,
+                simulacion.getResultado().getReplanificaciones(), simulacion.getResultado().getDistanciaTotal(),
+                resumen.entregados == 0 ? PORCENTAJE_TOTAL : PORCENTAJE_TOTAL * resumen.aTiempo / resumen.entregados,
+                simulacion.huboColapso() ? NIVEL_ROJO : resumen.peorNivel);
+    }
+
+    /**
+     * Resumen de pedidos para persistencia e informes.
+     *
+     * @return conteos de entregados, a tiempo, en ruta, en espera y promedio de entrega en minutos
+     */
+    public ResumenPedidos resumenPedidos() {
+        return calcularResumen(0, false);
+    }
+
+    /**
+     * @param limite  cantidad maxima de pedidos tardios a devolver
+     * @param colapso colapso registrado si hubo, para incluir el pedido causante si aun no se entrego
+     * @return los pedidos con mayor retraso, ordenados de mayor a menor retraso
+     */
+    public List<PedidoTardio> pedidosTardios(int limite, ColapsoRegistrado colapso) {
+        List<PedidoTardio> tardios = new ArrayList<>();
+        for (Seguimiento seguimiento : pedidos.values()) {
+            if (seguimiento.estado == EstadoPedido.ENTREGADO
+                    && seguimiento.entregaReal > seguimiento.pedido.getHoraLimite()) {
+                Pedido pedido = seguimiento.pedido;
+                int retraso = seguimiento.entregaReal - pedido.getHoraLimite();
+                tardios.add(new PedidoTardio(NomenclaturaOperacion.codigoPedido(pedido.getId()),
+                        pedido.getDestino().getX(), pedido.getDestino().getY(), pedido.getCantidad(),
+                        lineaTiempo.aFecha(pedido.getHoraLimite()).toInstant(),
+                        lineaTiempo.aFecha(seguimiento.entregaReal).toInstant(), retraso,
+                        unidadDe(seguimiento), true));
+            }
+        }
+        tardios.sort(Comparator.comparingInt(PedidoTardio::retrasoMin).reversed());
+        if (colapso != null && tardios.stream().noneMatch(t -> t.codigo().equals(colapso.pedido()))) {
+            buscarPorCodigo(colapso.pedido()).ifPresent(seguimiento -> {
+                Pedido pedido = seguimiento.pedido;
+                int retraso = colapso.llegadaEstimada() == null ? 0
+                        : (int) Math.max(0, Duration.between(colapso.horaLimite(), colapso.llegadaEstimada()).toMinutes());
+                tardios.add(0, new PedidoTardio(colapso.pedido(), pedido.getDestino().getX(),
+                        pedido.getDestino().getY(), pedido.getCantidad(), colapso.horaLimite(),
+                        colapso.llegadaEstimada(), retraso, colapso.unidad(), false));
+            });
+        }
+        return tardios.size() <= limite ? List.copyOf(tardios) : List.copyOf(tardios.subList(0, limite));
+    }
+
+    /** Tiempo de computo (Ta) de la ultima planificacion ejecutada. */
+    public long ultimoTaMs() {
+        return ultimoTaMs;
+    }
+
+    private ResumenPedidos calcularResumen(double minuto, boolean conSemaforo) {
         int[] conteo = new int[EstadoPedido.values().length];
         int aTiempo = 0;
         long minutosEntrega = 0;
@@ -247,20 +310,35 @@ public final class SeguimientoPedidos {
             if (seguimiento.estado == EstadoPedido.ENTREGADO) {
                 minutosEntrega += seguimiento.entregaReal - seguimiento.pedido.getInstanteRegistro();
                 aTiempo += seguimiento.entregaReal <= seguimiento.pedido.getHoraLimite() ? 1 : 0;
-            } else {
+            } else if (conSemaforo) {
                 peorNivel = peor(peorNivel, nivel(seguimiento, minuto));
             }
         }
         int entregados = conteo[EstadoPedido.ENTREGADO.ordinal()];
-        return new IndicadoresOperacion(pedidos.size(), aTiempo, entregados - aTiempo,
-                conteo[EstadoPedido.REGISTRADO.ordinal()], conteo[EstadoPedido.EN_TRANSITO.ordinal()],
-                contarUnidades(simulacion, EstadoVehiculo.EN_RUTA),
-                contarUnidades(simulacion, EstadoVehiculo.DISPONIBLE_EN_ALMACEN),
-                contarUnidades(simulacion, EstadoVehiculo.AVERIADA),
-                entregados == 0 ? 0.0 : (double) minutosEntrega / entregados, ultimoTaMs,
-                simulacion.getResultado().getReplanificaciones(), simulacion.getResultado().getDistanciaTotal(),
-                entregados == 0 ? PORCENTAJE_TOTAL : PORCENTAJE_TOTAL * aTiempo / entregados,
-                simulacion.huboColapso() ? NIVEL_ROJO : peorNivel);
+        double promedio = entregados == 0 ? 0.0 : (double) minutosEntrega / entregados;
+        return new ResumenPedidos(entregados, aTiempo, conteo[EstadoPedido.EN_TRANSITO.ordinal()],
+                conteo[EstadoPedido.REGISTRADO.ordinal()], promedio, peorNivel);
+    }
+
+    private Optional<Seguimiento> buscarPorCodigo(String codigo) {
+        return pedidos.values().stream()
+                .filter(s -> NomenclaturaOperacion.codigoPedido(s.pedido.getId()).equals(codigo)).findFirst();
+    }
+
+    private static String unidadDe(Seguimiento seguimiento) {
+        if (seguimiento.unidad != null) {
+            return seguimiento.unidad;
+        }
+        return seguimiento.fracciones.stream()
+                .filter(f -> f.estado == EstadoFraccion.ENTREGADA)
+                .reduce((a, b) -> b)
+                .map(f -> f.unidad)
+                .orElse(null);
+    }
+
+    /** Resumen de pedidos al cierre o en un instante dado. */
+    public record ResumenPedidos(int entregados, int aTiempo, int enRuta, int enEspera, double tiempoPromedioMin,
+                                 String peorNivel) {
     }
 
     private boolean registrarLlegada(Tramo tramo) {

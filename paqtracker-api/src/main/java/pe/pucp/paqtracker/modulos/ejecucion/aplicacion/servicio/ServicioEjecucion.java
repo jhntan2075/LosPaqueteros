@@ -7,6 +7,7 @@ import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.MensajeEventoEjecucion
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.PedidoEnMapa;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.AveriaProgramada;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.EstimacionAveria;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.InformeEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.DetallePedido;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.PlanEstable;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.PuntoPlanificacion;
@@ -89,6 +90,17 @@ public class ServicioEjecucion {
     public RespuestaEjecucion consultar(String id) {
         return registro.buscar(id).map(mapeador::aRespuesta)
                 .or(() -> repositorio.buscar(id).map(mapeador::aRespuesta))
+                .orElseThrow(() -> new RecursoNoEncontradoException("ejecución", id));
+    }
+
+    /**
+     * @param id identificador de la ejecucion (en memoria o guardada)
+     * @return datos unificados para el informe de la simulacion en PDF
+     * @throws RecursoNoEncontradoException si no esta en memoria ni guardada
+     */
+    public InformeEjecucion informe(String id) {
+        return registro.buscar(id).map(mapeador::informe)
+                .or(() -> repositorio.buscar(id).map(mapeador::informe))
                 .orElseThrow(() -> new RecursoNoEncontradoException("ejecución", id));
     }
 

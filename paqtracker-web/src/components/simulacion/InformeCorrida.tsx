@@ -25,6 +25,7 @@ import { Boton, EncabezadoPagina, EstadoVacio, Insignia, Pestanas, Tarjeta } fro
 import { ESTADO_CORRIDA } from './estadoCorrida';
 import { DonaPedidos, GraficoBarras, GraficoLineas, MarcaLeyenda } from './Graficos';
 import { planParaPdf } from './planParaPdf';
+import { extrasInformeBackend } from './datosInformeBackend';
 import {
   construirSeccionesInforme,
   contextoInforme,
@@ -48,16 +49,26 @@ async function pedirPlanificaciones(id: string): Promise<PuntoPlanificacionApi[]
 }
 
 /** Mismas filas que el informe en pantalla, para que el PDF audite exactamente lo que se ve. */
+function rotuloDeEstado(estado: EstadoCorrida, fueraDePlazo: number): string {
+  if (estado === 'COLAPSO') return 'COLAPSO';
+  if (estado === 'COMPLETADA') return fueraDePlazo > 0 ? 'CON ATRASOS' : 'CUMPLIDA';
+  if (estado === 'DETENIDA') return 'DETENIDA';
+  return 'EN CURSO';
+}
+
 async function exportarPdf(ejecucion: EjecucionApi, estado: EstadoCorrida, datos: DatosOperacion, planificaciones: PuntoPlanificacionApi[]) {
   const secciones = construirSeccionesInforme(ejecucion, estado, datos);
   const aPdf = (filas: FilaInforme[]) => filas.map((f) => ({ etiqueta: f.etiqueta, valor: f.valor, critico: f.tono === 'critical' }));
   const indicador = (etiqueta: string) => ({ etiqueta, valor: secciones.indicadores.find((f) => f.etiqueta === etiqueta)?.valor ?? '-' });
   const veredicto = veredictoInforme(ejecucion, estado, datos);
   const { plan, errorPlan } = await planParaPdf(ejecucion.id);
+  const extras = await extrasInformeBackend(ejecucion.id, plan?.pedidosSinAsignar.length ?? 0);
   await descargarInformePdf({
     ejecucionId: ejecucion.id,
     escenario: textoEscenario(ejecucion),
     estado: ESTADO_CORRIDA[estado].texto,
+    parcial: estado === 'EJECUCION' || estado === 'PAUSADA',
+    rotuloVeredicto: rotuloDeEstado(estado, datos.resumen.fueraDePlazo),
     titular: veredicto.frase,
     tonoTitular: veredicto.tono,
     contexto: Object.values(contextoInforme(ejecucion, datos)).join(' · '),
@@ -67,9 +78,15 @@ async function exportarPdf(ejecucion: EjecucionApi, estado: EstadoCorrida, datos
     resultado: aPdf([{ etiqueta: 'Cómo terminó', valor: veredicto.frase, tono: veredicto.tono }, ...secciones.resultado]),
     indicadores: aPdf(secciones.indicadores),
     parametros: aPdf(secciones.parametros),
+    semaforos: ejecucion.rangosSemaforo
+      ? barrasRangos(ejecucion.rangosSemaforo)
+      : ejecucion.parametros
+        ? [barraHolgura(ejecucion.parametros.fraccionSemaforoRojo, ejecucion.parametros.fraccionSemaforoAmbar)]
+        : undefined,
     plan,
     errorPlan,
     colapso: estado === 'COLAPSO',
+    ...extras,
   });
 }
 

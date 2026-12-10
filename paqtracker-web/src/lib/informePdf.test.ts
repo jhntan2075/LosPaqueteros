@@ -38,8 +38,8 @@ describe('isotipo del PDF', () => {
   });
 });
 
-describe('línea de tiempo del plan en el PDF', () => {
-  it('parte cada barra en el momento del plan, numera las entregas y lleva la leyenda de símbolos', async () => {
+describe('estructura continua del informe en el PDF', () => {
+  it('fluye sin saltos forzados entre secciones y omite el glosario', async () => {
     const { construirInformePdf } = await import('./informePdf');
     const plan0 = new Date(2026, 11, 6, 23, 30).getTime();
     const h = 3_600_000;
@@ -60,16 +60,43 @@ describe('línea de tiempo del plan en el PDF', () => {
         horaLimiteMs: plan0 + (llegada + margen) * h,
       })),
     });
-    // 30 unidades: el diagrama sigue en otra página con su eje.
-    const rutas = Array.from({ length: 30 }, (_, i) => ruta(`A-${String(i + 1).padStart(2, '0')}`, i % 2 ? -2 : 0.5, 5, [[1, 4], [2, 1], [3, -1]]));
+    const rutas = Array.from({ length: 10 }, (_, i) =>
+      ruta(`A-${String(i + 1).padStart(2, '0')}`, i % 2 ? -2 : 0.5, 5, [
+        [1, 4],
+        [2, 1],
+        [3, -0.2],
+      ]),
+    );
     const doc = await construirInformePdf({
       ejecucionId: 'sim-1',
-      escenario: 'Periodo',
+      escenario: 'Simulación 5 días',
       estado: 'Completada',
-      kpis: [],
+      rotuloVeredicto: 'CUMPLIDA',
+      titular: 'Completó los 5 días simulados.',
+      tonoTitular: 'ok',
+      kpis: [
+        { etiqueta: 'Cumplimiento en plazo', valor: '100,0 %', detalle: '10 de 10', tono: 'ok' },
+        { etiqueta: 'Entregados', valor: '10', detalle: 'de 10 pedidos' },
+        { etiqueta: 'Fuera de plazo', valor: '0', detalle: 'ningún tardío', tono: 'ok' },
+        { etiqueta: 'Tiempo medio', valor: '4 h 10 min', detalle: 'desde registro' },
+        { etiqueta: 'Distancia', valor: '300 km', detalle: 'pico 10' },
+      ],
+      reparto: [
+        { nombre: 'entregados a tiempo', cantidad: 10, tono: 'ok' },
+        { nombre: 'fuera de plazo', cantidad: 0, tono: 'critical' },
+        { nombre: 'en ruta al cierre', cantidad: 0, tono: 'primary' },
+        { nombre: 'en espera al cierre', cantidad: 0, tono: 'neutral' },
+      ],
+      operacion: {
+        entregas: [{ etiqueta: 'Entregados a tiempo', valor: '10' }],
+        flota: [{ etiqueta: 'Flota', valor: '10 A' }],
+        rutasTipo: [{ tipo: 'Autos', unidades: '10', rutas: '10' }],
+        almacenes: [{ nombre: 'Central', stock: 'sin tope', estado: 'Abastecido' }],
+        planificador: [{ etiqueta: 'Planificaciones', valor: '12' }],
+      },
       resultado: [],
       indicadores: [],
-      parametros: [],
+      parametros: [{ etiqueta: 'Inicio', valor: '1 dic 2026' }],
       colapso: false,
       plan: {
         ejecucionId: 'sim-1',
@@ -77,19 +104,17 @@ describe('línea de tiempo del plan en el PDF', () => {
         algoritmo: 'GA',
         instanteMs: plan0,
         tiempoComputoMs: 120,
-        unidadesDespachadas: 15,
+        unidadesDespachadas: 10,
         rutas,
         pedidosSinAsignar: [],
         colapso: null,
       } as never,
     });
     const texto = doc.output();
-    expect(texto).toContain('(Plan 23:30)');
-    expect(texto).toContain('(Recorrido)');
-    expect(texto).toContain('(Por recorrer)');
-    expect(texto).toContain('(Momento del plan)');
-    expect(texto).toContain('(06/12)');
-    expect(texto).toContain('(07/12)');
-    expect(doc.getNumberOfPages()).toBeGreaterThan(2);
+    expect(texto).toContain('(Informe de la simulación)');
+    expect(texto).toContain('(Unidades con ruta)');
+    expect(texto).toContain('(Paradas del plan con menos margen)');
+    expect(texto).not.toContain('(Cómo leer este informe)');
+    expect(doc.getNumberOfPages()).toBeGreaterThanOrEqual(2);
   });
 });

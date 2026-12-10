@@ -16,6 +16,7 @@ import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso.CasoUsoControlarE
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso.CasoUsoEjecutarColapso;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso.CasoUsoEjecutarDiaADia;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso.CasoUsoEjecutarSimulacionPeriodo;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.InformeEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.PlanEstable;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.PuntoPlanificacion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.RespuestaEjecucion;
@@ -102,6 +103,18 @@ public class ControladorEjecuciones {
     @GetMapping("/{id}")
     public RespuestaEjecucion consultar(@PathVariable String id) {
         return servicioEjecucion.consultar(id);
+    }
+
+    /**
+     * Datos unificados para generar el informe de la simulacion en PDF (tanto para ejecuciones en vivo
+     * como para ejecuciones guardadas).
+     *
+     * @param id identificador de la ejecucion
+     * @return informe completo
+     */
+    @GetMapping("/{id}/informe")
+    public InformeEjecucion informe(@PathVariable String id) {
+        return servicioEjecucion.informe(id);
     }
 
     /**

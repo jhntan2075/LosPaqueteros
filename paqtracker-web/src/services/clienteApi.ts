@@ -3,6 +3,7 @@ import type {
   EjecucionApi,
   ErrorApi,
   ImportacionApi,
+  InformeEjecucionApi,
   MensajeEstadoApi,
   MensajeEventoApi,
   PedidoApi,
@@ -119,6 +120,7 @@ export const clienteApi = {
   /** Última planificación estable (G08–G10); 404 si la ejecución aún no planificó. */
   planEstable: (id: string) => solicitar<PlanEstableApi>(`/ejecuciones/${encodeURIComponent(id)}/plan-estable`),
   planificaciones: (id: string) => solicitar<PuntoPlanificacionApi[]>(`/ejecuciones/${encodeURIComponent(id)}/planificaciones`),
+  informe: (id: string) => solicitar<InformeEjecucionApi>(`/ejecuciones/${encodeURIComponent(id)}/informe`),
 
   listarPedidos: (ejecucionId: string) => solicitar<PedidoApi[]>(`/pedidos?ejecucionId=${encodeURIComponent(ejecucionId)}`),
   detallePedido: (ejecucionId: string, codigo: string) =>

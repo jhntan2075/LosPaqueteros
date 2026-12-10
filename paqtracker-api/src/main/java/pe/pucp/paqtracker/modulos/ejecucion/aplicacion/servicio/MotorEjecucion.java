@@ -15,6 +15,7 @@ import pe.pucp.paqtracker.modelo.Pedido;
 import pe.pucp.paqtracker.modelo.TipoAveria;
 import pe.pucp.paqtracker.modelo.Tramo;
 import pe.pucp.paqtracker.modelo.Vehiculo;
+import pe.pucp.paqtracker.modulos.configuracion.dominio.RangosSemaforo;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.AveriaEnCurso;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.ContextoInstantanea;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.MensajeEstadoEjecucion;
@@ -36,8 +37,12 @@ import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.ResultadoRegistroPedi
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudAveriaEnVivo;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudBloqueoEnVivo;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudPedidoEnVivo;
+import pe.pucp.paqtracker.modulos.ejecucion.dominio.AlmacenCierre;
+import pe.pucp.paqtracker.modulos.ejecucion.dominio.ColapsoRegistrado;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.EstadoEjecucion;
+import pe.pucp.paqtracker.modulos.ejecucion.dominio.PedidoTardio;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.RegistroEjecucion;
+import pe.pucp.paqtracker.modulos.ejecucion.dominio.ResultadoEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.TipoEscenario;
 import pe.pucp.paqtracker.modulos.planificacion.aplicacion.dto.ComposicionFlota;
 import pe.pucp.paqtracker.simulacion.AveriaAplicada;
@@ -594,6 +599,37 @@ public final class MotorEjecucion {
     }
 
     /**
+     * Foto consistente del estado en vivo para el informe de la simulacion.
+     *
+     * @param globales rangos del semaforo globales, por si esta ejecucion no tiene propios
+     * @return foto con metricas, colapso, almacenes, top 10 de tardios, plan estable e instante alcanzado
+     */
+    public FotoInformeEnVivo consultarInforme(RangosSemaforo globales) {
+        return enHiloMotor(() -> {
+            ResultadoEjecucion metricas = persistencia.resultadoPrevio()
+                    .sumar(MetricasEjecucion.de(simulacion, seguimiento));
+            ColapsoRegistrado colapso = MetricasEjecucion.colapso(simulacion.getResultado(), lineaTiempo, codigosFlota);
+            RangosSemaforo rangos = configuracion.rangosSemaforo() != null ? configuracion.rangosSemaforo() : globales;
+            List<AlmacenCierre> almacenes = MetricasEjecucion.almacenes(simulacion, rangos);
+            List<PedidoTardio> tardios = seguimiento.pedidosTardios(10, colapso);
+            PlanEstable plan = planEstable == null ? null
+                    : simulacion.getResultado().getColapso().map(c -> planEstable.conColapso(new PlanEstable.ColapsoPlan(
+                            lineaTiempo.aMilisegundos(c.getInstante()), NomenclaturaOperacion.codigoPedido(c.getIdPedido()),
+                            c.getCausa().name()))).orElse(planEstable);
+            return new FotoInformeEnVivo(metricas, colapso, almacenes, tardios, plan, seguimiento.ultimoTaMs(),
+                    lineaTiempo.aFecha(minutoVisible()).toInstant(), persistencia.origenDatos(),
+                    persistencia.semilla());
+        });
+    }
+
+    /** Foto inmutable de una ejecucion viva para armar su informe. */
+    public record FotoInformeEnVivo(ResultadoEjecucion metricas, ColapsoRegistrado colapso,
+                                    List<AlmacenCierre> almacenes, List<PedidoTardio> tardios,
+                                    PlanEstable plan, long ultimoTaMs, Instant relojAlcanzado,
+                                    String origenDatos, Long semilla) {
+    }
+
+    /**
      * Procesa un tick en el hilo del motor y espera a que termine. Permite a las pruebas avanzar el
      * motor de forma determinista sin competir con el tick programado.
      */
@@ -1030,13 +1066,20 @@ public final class MotorEjecucion {
     private void guardar(Instant finalizadaEn) {
         ResultadoSimulacion resultado = simulacion.getResultado();
         ComposicionFlota flota = configuracion.flota();
+        ColapsoRegistrado colapso = MetricasEjecucion.colapso(resultado, lineaTiempo, codigosFlota);
+        RangosSemaforo rangos = configuracion.rangosSemaforo() != null ? configuracion.rangosSemaforo()
+                : new RangosSemaforo(new RangosSemaforo.CortesPorDebajo(0.10, 0.30),
+                        new RangosSemaforo.CortesPorDebajo(0.15, 0.35),
+                        RangosSemaforo.OCUPACION_UNIDAD_POR_DEFECTO,
+                        RangosSemaforo.OCUPACION_ALMACEN_POR_DEFECTO);
         persistencia.repositorio().guardar(new RegistroEjecucion(configuracion.idRegistro(), configuracion.nombre(),
                 configuracion.tipoEscenario(), estado, configuracion.algoritmo().name(), configuracion.fechaInicio(),
                 configuracion.horaInicio(), configuracion.dias(), reloj.getFactorAceleracion(),
                 configuracion.creadaEn(), finalizadaEn, flota.autos(), flota.motos(), flota.bicicletas(),
-                persistencia.resultadoPrevio().sumar(MetricasEjecucion.de(resultado)),
-                MetricasEjecucion.colapso(resultado, lineaTiempo, codigosFlota), persistencia.origenDatos(),
-                persistencia.semilla(), persistencia.parametros(), lineaTiempo.aFecha(minutoVisible()).toInstant()));
+                persistencia.resultadoPrevio().sumar(MetricasEjecucion.de(simulacion, seguimiento)),
+                colapso, persistencia.origenDatos(),
+                persistencia.semilla(), persistencia.parametros(), lineaTiempo.aFecha(minutoVisible()).toInstant(),
+                MetricasEjecucion.almacenes(simulacion, rangos), seguimiento.pedidosTardios(10, colapso)));
         ultimoGuardado = relojPared.instant();
     }
 

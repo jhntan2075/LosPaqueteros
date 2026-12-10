@@ -4,6 +4,7 @@ import { descargarInformePdf } from '../../lib/informePdf';
 import type { EjecucionApi } from '../../types/api';
 import { Aviso, Boton, EncabezadoPagina, Insignia } from '../ui';
 import { planParaPdf } from './planParaPdf';
+import { extrasInformeBackend } from './datosInformeBackend';
 import type { FilaInforme } from './seccionesInforme';
 import {
   ESTADO_GUARDADO,
@@ -75,8 +76,25 @@ export const ResultadoHistorico: React.FC<ResultadoHistoricoProps> = ({ ejecucio
     if (!secciones) return;
     setExportando(true);
     setErrorExportar(null);
-    planParaPdf(ejecucion.id)
-      .then(({ plan, errorPlan }) => descargarInformePdf({ ...datosPdfResultadoGuardado(ejecucion, secciones), plan, errorPlan }))
+    Promise.all([planParaPdf(ejecucion.id), extrasInformeBackend(ejecucion.id)])
+      .then(([{ plan, errorPlan }, extras]) => {
+        const base = datosPdfResultadoGuardado(ejecucion, secciones);
+        const rotuloVeredicto =
+          ejecucion.estado === 'COLAPSADA'
+            ? 'COLAPSO'
+            : (ejecucion.resultado?.metricas.incumplimientos ?? 0) > 0
+              ? 'CON ATRASOS'
+              : 'CUMPLIDA';
+        return descargarInformePdf({
+          ...base,
+          parcial: false,
+          rotuloVeredicto,
+          semaforos: ejecucion.rangosSemaforo ? barrasRangos(ejecucion.rangosSemaforo) : undefined,
+          plan,
+          errorPlan,
+          ...extras,
+        });
+      })
       .catch((e: unknown) => setErrorExportar(e ?? new Error('PDF')))
       .finally(() => setExportando(false));
   };

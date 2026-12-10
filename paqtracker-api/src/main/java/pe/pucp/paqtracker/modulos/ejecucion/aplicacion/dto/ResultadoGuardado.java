@@ -1,9 +1,12 @@
 package pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto;
 
+import pe.pucp.paqtracker.modulos.ejecucion.dominio.AlmacenCierre;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.ColapsoRegistrado;
+import pe.pucp.paqtracker.modulos.ejecucion.dominio.PedidoTardio;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.RegistroEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.ResultadoEjecucion;
 import java.time.Instant;
+import java.util.List;
 
 /**
  * Resultado guardado de una ejecucion que ya no esta en memoria (corrida pasada o de antes de un reinicio).
@@ -16,10 +19,13 @@ import java.time.Instant;
  * @param relojAlcanzado          instante simulado hasta el que llego, o null
  * @param creadaEn                instante real de creacion
  * @param finalizadaEn            instante real de termino, o null
+ * @param almacenesCierre         stock de almacenes al cierre
+ * @param pedidosTardios          hasta 10 pedidos con mayor retraso
  */
 public record ResultadoGuardado(ResultadoEjecucion metricas, double tiempoComputoPromedioMs, ColapsoRegistrado colapso,
                                 String origenDatos, Long semilla, Instant relojAlcanzado, Instant creadaEn,
-                                Instant finalizadaEn) {
+                                Instant finalizadaEn, List<AlmacenCierre> almacenesCierre,
+                                List<PedidoTardio> pedidosTardios) {
 
     /**
      * @param registro ejecucion guardada
@@ -28,6 +34,7 @@ public record ResultadoGuardado(ResultadoEjecucion metricas, double tiempoComput
     public static ResultadoGuardado de(RegistroEjecucion registro) {
         return new ResultadoGuardado(registro.resultado(), registro.resultado().tiempoComputoPromedioMs(),
                 registro.colapso(), registro.origenDatos(), registro.semilla(), registro.relojAlcanzado(),
-                registro.creadaEn(), registro.finalizadaEn());
+                registro.creadaEn(), registro.finalizadaEn(), registro.almacenesCierre(),
+                registro.pedidosTardios());
     }
 }

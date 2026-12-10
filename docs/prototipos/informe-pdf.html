@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Informe de la simulación en PDF · propuesta de contenido · PaqTracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Prototipo desechable con datos de muestra: no cambia la aplicación. Colores y tipografía (Fira Sans) de tailwind.config.js (el PDF se imprime siempre en claro).
+     Las hojas son A4 reales (210 × 297 mm) y las medidas de texto están en pt, como en jsPDF. */
+  :root {
+    --tinta:#0D152E; --n50:#F8F9FA; --n100:#F1F3F5; --n200:#E2E5E9; --n300:#AEB8CB; --n600:#465572; --n700:#2F3C57;
+    --azul:#1B4DD9; --celeste:#1586D7; --naranja:#FB8229; --naranja50:#FFF3E8; --naranja700:#B44D08;
+    --ok:#12805C; --ok700:#0E6B4C; --ok50:#E6F6F0; --crit:#C81E3A; --crit50:#FDECEF; --azul50:#EEF3FF;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font:10pt/1.4 'Fira Sans',system-ui,-apple-system,'Segoe UI',sans-serif; color:var(--tinta); background:#E2E5E9; font-variant-numeric:tabular-nums; }
+  button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
+
+  /* ---------- panel de control del prototipo ---------- */
+  .control { position:sticky; top:0; z-index:10; background:var(--tinta); color:#fff; padding:8px 16px; display:flex; flex-wrap:wrap; gap:8px 24px; align-items:center; font-size:12px; }
+  .grupo { display:flex; align-items:center; gap:8px; }
+  .grupo > span { color:var(--n300); }
+  .seg { display:flex; border:1px solid var(--n600); border-radius:6px; overflow:hidden; }
+  .seg button { padding:4px 12px; }
+  .seg button[aria-pressed="true"] { background:var(--azul); font-weight:600; }
+  .lectura { margin-left:auto; color:var(--n300); }
+  .lectura b { color:#fff; }
+  .lectura .mal { color:#FF95A6; }
+  .descr { max-width:794px; margin:16px auto 0; padding:0 4px; font:13px/1.45 'Fira Sans',system-ui,sans-serif; color:var(--n600); }
+  .descr b { color:var(--tinta); }
+  main.gris { filter:grayscale(1); }
+
+  /* ---------- hoja A4 ---------- */
+  .hojas { padding:16px; display:flex; flex-direction:column; align-items:center; gap:18px; }
+  .hoja { --m:14mm; width:210mm; height:297mm; background:#fff; position:relative; overflow:hidden; box-shadow:0 8px 24px rgb(13 21 46 / .16); font-size:8.5pt; }
+  .banda { background:#fff; color:var(--tinta); height:21mm; padding:2mm var(--m) 0; display:flex; align-items:center; justify-content:space-between; }
+  .cont .banda { height:13mm; padding:0 var(--m); border-bottom:.3mm solid var(--n200); }
+  .marca { display:flex; align-items:center; gap:3mm; }
+  .marca-logo { width:11.5mm; height:12.6mm; display:grid; place-items:center; flex:none; }
+  .marca-logo svg { width:100%; height:100%; }
+  .cont .marca-logo { width:6.5mm; height:7.2mm; }
+  .marca b { font-size:14.5pt; font-weight:700; display:block; line-height:1.1; letter-spacing:-.01em; }
+  .marca small { font-size:8pt; color:var(--n600); }
+  .cont .marca b { font-size:10pt; }
+  .titulo-der { text-align:right; }
+  .titulo-der b { font-size:14pt; font-weight:600; display:block; line-height:1.15; }
+  .titulo-der small { font-size:8.5pt; color:var(--n600); }
+  .cont .titulo-der b { font-size:9.5pt; font-weight:500; color:var(--n600); }
+  .sub { padding:1.5mm var(--m) 0; color:var(--n600); display:flex; justify-content:space-between; align-items:center; gap:6mm; font-size:8pt; }
+  .cuerpo { padding:0 var(--m); }
+  .pie { position:absolute; left:0; right:0; bottom:0; height:13mm; background:var(--n50); border-top:.3mm solid var(--n200); padding:0 var(--m); display:flex; align-items:center; justify-content:space-between; font-size:7.8pt; color:var(--n600); }
+
+  .estado { display:inline-block; border:.28mm solid; border-radius:1.4mm; padding:.25mm 1.8mm; font-weight:600; font-size:7.2pt; letter-spacing:.03em; }
+  .estado.parcial { color:var(--naranja700); border-color:var(--naranja); background:var(--naranja50); }
+  .estado.final { color:var(--ok700); border-color:var(--ok); background:var(--ok50); }
+
+  h2.sec { font-size:11.5pt; font-weight:600; line-height:1.25; padding:0 0 1.6mm; margin:6mm 0 2.8mm; border-bottom:.3mm solid var(--n200); display:flex; justify-content:space-between; align-items:baseline; color:var(--tinta); }
+  h2.sec small { font-size:8pt; font-weight:400; color:var(--n600); }
+  h3 { font-size:8.8pt; font-weight:600; margin:0 0 1.6mm; color:var(--n700); }
+  .primero { margin-top:4mm; }
+  .col2 { display:grid; grid-template-columns:1fr 1fr; gap:6mm; align-items:start; }
+
+  /* veredicto */
+  .ver { display:flex; gap:3.5mm; align-items:center; padding:3mm 3.8mm; border:.3mm solid; border-radius:2.2mm; }
+  .ver .rot { flex:none; font-weight:600; font-size:7.2pt; letter-spacing:.04em; padding:.7mm 2.2mm; border-radius:1.4mm; color:#fff; }
+  .ver p { font-size:10pt; line-height:1.35; font-weight:600; color:var(--tinta); }
+  .ver small { display:block; font-weight:400; font-size:8pt; color:var(--n600); margin-top:.6mm; }
+  .t-ok { border-color:rgb(18 128 92 / .35); background:var(--ok50); } .t-ok .rot { background:var(--ok); }
+  .t-warn { border-color:rgb(251 130 41 / .45); background:var(--naranja50); } .t-warn .rot { background:var(--naranja700); }
+  .t-crit { border-color:rgb(200 30 58 / .35); background:var(--crit50); } .t-crit .rot { background:var(--crit); }
+  .t-info { border-color:rgb(27 77 217 / .3); background:var(--azul50); } .t-info .rot { background:var(--azul); }
+  .aviso-parcial { margin-bottom:3mm; padding:2.2mm 3.2mm; border:.3mm solid rgb(251 130 41 / .45); background:var(--naranja50); color:var(--naranja700); border-radius:2mm; font-size:8.2pt; }
+
+  /* tarjetas */
+  .kpis { display:grid; grid-template-columns:repeat(5,1fr); gap:2.8mm; margin-top:3.5mm; }
+  .kpi { background:#fff; border:.3mm solid var(--n200); border-radius:2.2mm; padding:2.4mm 2.8mm; min-height:20.5mm; box-shadow:0 .3mm .6mm rgb(13 21 46 / .04); }
+  .kpi.crit { border-color:rgb(200 30 58 / .35); background:var(--crit50); }
+  .kpi.warn { border-color:rgb(251 130 41 / .45); background:var(--naranja50); }
+  .kpi.ok { border-color:rgb(18 128 92 / .35); background:var(--ok50); }
+  .kpi small { display:block; font-size:7.3pt; font-weight:500; color:var(--n600); }
+  .kpi b { display:block; font-size:13.5pt; font-weight:600; line-height:1.25; margin:.6mm 0; color:var(--tinta); }
+  .kpi.crit b { color:var(--crit); }
+  .kpi.warn b { color:var(--naranja700); }
+  .kpi.ok b { color:var(--ok700); }
+  .kpi .nd { font-size:9.2pt; color:var(--n600); font-weight:600; line-height:1.85; }
+  .kpi span { display:block; font-size:7.3pt; color:var(--n600); line-height:1.25; }
+
+  /* barra de reparto */
+  .barra { display:flex; height:4.5mm; border:.25mm solid var(--n200); border-radius:1.4mm; overflow:hidden; }
+  .barra i { display:block; min-width:.8mm; }
+  .leyenda { display:grid; grid-template-columns:repeat(4,1fr); gap:3mm; margin-top:2mm; }
+  .leyenda div { font-size:7.8pt; line-height:1.3; color:var(--n600); }
+  .leyenda i { display:inline-block; width:2.3mm; height:2.3mm; margin-right:1.4mm; border-radius:.6mm; vertical-align:-.3mm; }
+  .leyenda b { display:block; font-size:10pt; font-weight:600; color:var(--tinta); }
+  .c-ok { background:var(--ok); } .c-crit { background:var(--crit); } .c-azul { background:var(--azul); } .c-gris { background:var(--n300); }
+
+  /* requiere atención */
+  .alertas { display:grid; grid-template-columns:1fr 1fr; gap:2.5mm 3.5mm; }
+  .al { border:.3mm solid var(--n200); border-radius:1.8mm; padding:2mm 2.8mm; background:#fff; }
+  .al b { display:block; font-size:8.3pt; font-weight:600; color:var(--tinta); }
+  .al span { font-size:7.7pt; color:var(--n600); display:block; line-height:1.3; margin-top:.3mm; }
+  .al.crit { border-color:rgb(200 30 58 / .35); background:var(--crit50); }
+  .al.crit b { color:var(--crit); }
+  .al.warn { border-color:rgb(251 130 41 / .45); background:var(--naranja50); }
+  .al.warn b { color:var(--naranja700); }
+  .sinalerta { border:.3mm solid rgb(18 128 92 / .35); background:var(--ok50); color:var(--ok700); border-radius:1.8mm; padding:2.4mm 3.2mm; font-weight:600; }
+  .colapso { margin-bottom:3mm; border:.35mm solid rgb(200 30 58 / .45); border-radius:2.2mm; overflow:hidden; background:#fff; }
+  .colapso header { background:var(--crit50); color:var(--crit); border-bottom:.3mm solid rgb(200 30 58 / .25); font-weight:600; padding:1.6mm 3mm; display:flex; justify-content:space-between; }
+  .colapso dl { display:grid; grid-template-columns:repeat(5,1fr); gap:2mm; padding:2.4mm 3mm; }
+  .colapso dt { font-size:7.2pt; color:var(--n600); }
+  .colapso dd { font-weight:600; font-size:8.8pt; color:var(--tinta); }
+  .colapso p { padding:0 3mm 2.4mm; color:var(--n600); font-size:7.9pt; }
+
+  /* tablas */
+  table { width:100%; border-collapse:collapse; font-size:8pt; }
+  th { background:var(--n100); color:var(--n700); border-bottom:.35mm solid var(--n200); text-align:left; padding:1.4mm 2mm; font-size:7.4pt; font-weight:600; }
+  td { padding:1.3mm 2mm; vertical-align:middle; border-bottom:.2mm solid var(--n100); }
+  tbody tr:nth-child(even) td { background:var(--n50); }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  th.num { text-align:right; }
+  td.crit { color:var(--crit); font-weight:600; }
+  td.sec { color:var(--n600); }
+  tr.dato td:first-child { color:var(--n600); width:48%; }
+  tr.dato td:last-child { text-align:right; font-weight:600; }
+  .pie-tabla { margin-top:1.6mm; font-size:7.8pt; color:var(--n600); }
+  .minibar { display:inline-block; vertical-align:middle; width:20mm; height:2.2mm; background:var(--n200); border-radius:1mm; overflow:hidden; margin-right:1.6mm; }
+  .minibar i { display:block; height:100%; background:var(--azul); } .minibar i.bajo { background:var(--crit); }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:2.8mm; margin-bottom:3mm; }
+  .stats div { background:var(--n50); border:.3mm solid var(--n200); border-radius:1.8mm; padding:1.8mm 2.6mm; font-size:7.4pt; color:var(--n600); }
+  .stats b { display:block; font-size:10.5pt; font-weight:600; color:var(--tinta); margin-top:.3mm; }
+  .stats b.crit { color:var(--crit); }
+  .nota-bloque { border:.3mm solid var(--n200); border-radius:2.2mm; padding:3mm 4mm; color:var(--n600); background:var(--n50); line-height:1.4; }
+  .nota-bloque b { color:var(--tinta); font-weight:600; }
+  dl.gloso { display:grid; grid-template-columns:34mm 1fr; gap:1.6mm 4mm; font-size:8pt; }
+  dl.gloso dt { font-weight:600; color:var(--tinta); } dl.gloso dd { color:var(--n600); }
+  .nd-txt { color:var(--n600); font-style:italic; font-weight:400; }
+
+  /* ---------- notas fuera de las hojas ---------- */
+  .origen { max-width:980px; margin:8px auto 40px; padding:16px 20px; background:#fff; border:1px solid var(--n200); border-radius:10px; font:13px/1.45 'Fira Sans',system-ui,sans-serif; box-shadow:0 1px 2px rgb(13 21 46 / .06); }
+  .origen h2 { font-size:15px; font-weight:600; margin-bottom:4px; }
+  .origen p { color:var(--n600); margin-bottom:10px; }
+  .origen table { font-size:12px; }
+  .origen th { font-size:11px; }
+  .origen td { border-bottom:1px solid var(--n200); vertical-align:top; }
+  .origen tbody tr:nth-child(even) td { background:transparent; }
+  .si { color:var(--ok700); font-weight:600; } .nuevo { color:var(--naranja700); font-weight:600; }
+
+  @page { size:A4; margin:0; }
+  @media print {
+    body { background:#fff; }
+    .control, .descr, .origen { display:none; }
+    .hojas { padding:0; gap:0; display:block; }
+    .hoja { box-shadow:none; break-after:page; }
+  }
+</style>
+</head>
+<body>
+<div class="control">
+  <div class="grupo"><span>Caso</span>
+    <div class="seg" id="casos"></div>
+  </div>
+  <div class="grupo"><span>Impresión</span>
+    <div class="seg"><button type="button" id="gris" aria-pressed="false">Escala de grises</button></div>
+  </div>
+  <div class="lectura" id="lectura"></div>
+</div>
+
+<div class="descr" id="descr"></div>
+<main class="hojas" id="hojas"></main>
+
+<section class="origen">
+  <h2>De dónde sale cada dato (y qué cambia en el backend)</h2>
+  <p>«Sí» = ya llega hoy. «Nuevo» = hay que agregarlo en la API (migración V14 para lo guardado). B1: cumplimiento con la fórmula del backend. B2: métricas que faltan en un lado. B3: pedidos tardíos. B4: detalle del colapso en vivo.</p>
+  <table>
+    <thead><tr><th>Bloque del informe</th><th>Dato</th><th>Corrida en vivo</th><th>Corrida guardada</th></tr></thead>
+    <tbody>
+      <tr><td>Veredicto y tarjetas</td><td>Cumplimiento (entregados a tiempo ÷ entregados), entregados, fuera de plazo</td><td class="si">Sí · <code>IndicadoresApi</code></td><td class="nuevo">Nuevo · B1 (<code>pedidos_entregados</code>, <code>pedidos_a_tiempo</code>)</td></tr>
+      <tr><td>Tarjetas</td><td>Tiempo promedio de entrega</td><td class="si">Sí</td><td class="nuevo">Nuevo · B2</td></tr>
+      <tr><td>Tarjetas y barra de reparto</td><td>Pedidos en ruta y en espera al cierre</td><td class="si">Sí · <code>ResumenPedidos</code></td><td class="nuevo">Nuevo · B2</td></tr>
+      <tr><td>Requiere atención</td><td>Detalle del colapso (causa, pedido, unidad, hora límite, llegada estimada)</td><td class="nuevo">Nuevo · B4 (hoy solo instante, pedido y causa)</td><td class="si">Sí · <code>ColapsoGuardadoApi</code></td></tr>
+      <tr><td>Requiere atención</td><td>Pedidos tardíos (total + los 10 peores)</td><td class="nuevo">Nuevo · B3 (calculado desde memoria)</td><td class="nuevo">Nuevo · B3 (10 filas guardadas)</td></tr>
+      <tr><td>Requiere atención</td><td>Unidades averiadas y almacenes con stock bajo al cierre</td><td class="si">Sí</td><td class="nuevo">Nuevo · B2</td></tr>
+      <tr><td>Requiere atención</td><td>Pedidos sin unidad asignada</td><td class="si">Sí · <code>PlanEstableApi</code></td><td>No disponible (no se guarda el plan)</td></tr>
+      <tr><td>Entregas</td><td>Paquetes fuera de plazo, retraso acumulado</td><td class="nuevo">Nuevo · B2 (hoy solo guardado)</td><td class="si">Sí · <code>MetricasEjecucionApi</code></td></tr>
+      <tr><td>Flota y distancia</td><td>Pico en ruta, rutas por tipo, costo, averías atendidas</td><td class="nuevo">Nuevo · B2</td><td class="si">Sí</td></tr>
+      <tr><td>Planificador</td><td>Cómputo último · promedio y máximo</td><td>Último: sí · promedio y máximo: <span class="nuevo">Nuevo · B2</span></td><td>Promedio y máximo: <span class="si">sí</span> · último: no disponible</td></tr>
+      <tr><td>Almacenes</td><td>Stock y capacidad al cierre</td><td class="si">Sí · <code>AlmacenOperacion</code></td><td class="nuevo">Nuevo · B2</td></tr>
+      <tr><td>Última planificación estable</td><td>Rutas, paradas y margen al llegar</td><td class="si">Sí</td><td>No disponible (fuera de alcance)</td></tr>
+      <tr><td>Anexo</td><td>Parámetros, rangos del semáforo, semilla, origen de los pedidos</td><td class="si">Sí</td><td class="si">Sí (los saltos del reloj no se guardan en corridas históricas)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<script>
+/* ===== Utilidades ===== */
+const esc = (s) => String(s);
+const isotipo = `<svg viewBox="0 0 147 162" aria-hidden="true"><polygon fill="#0D152E" points="0,40 73.5,0 147,40 147,122 73,161.5 0,122"/><polygon fill="#1B4DD9" points="8,51.17 68,83.17 68,151.17 8,119.17"/><polygon fill="#1586D7" points="73,8.17 138,43.11 73,77.67 8,43.11"/><polygon fill="#FB8229" points="138,51.17 78,83.17 78,151.17 138,119.17"/><g stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"><path d="M40 50.17 73 67.17M102.5 50.79 73 67.17M72.93 72.17v6.23M72.93 84.17v6.23M72.93 96.17v6.23M72.93 108.17v6.23M72.93 120.17v6.23"/></g><circle cx="73" cy="67.17" r="6" fill="#E2E2E4"/></svg>`;
+
+function tabla(cab, filas, { num = [], ancho = [] } = {}) {
+  const th = cab.map((c, i) => `<th class="${num.includes(i) ? 'num' : ''}" ${ancho[i] ? `style="width:${ancho[i]}"` : ''}>${c}</th>`).join('');
+  const tr = filas.map((f) => `<tr>${f.map((c, i) => {
+    const o = typeof c === 'object' && c !== null ? c : { t: c };
+    return `<td class="${[num.includes(i) ? 'num' : '', o.crit ? 'crit' : '', o.sec ? 'sec' : ''].join(' ')}">${o.t}</td>`;
+  }).join('')}</tr>`).join('');
+  return `<table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`;
+}
+const datos = (filas) => `<table><tbody>${filas.map(([e, v, crit]) => `<tr class="dato"><td>${e}</td><td class="${crit ? 'crit' : ''}">${v}</td></tr>`).join('')}</tbody></table>`;
+const sec = (t, d = '') => `<h2 class="sec">${t}${d ? `<small>${d}</small>` : ''}</h2>`;
+const nd = (t = 'No disponible') => `<span class="nd-txt">${t}</span>`;
+
+/* ===== Bloques ===== */
+function bloqueVeredicto(d) {
+  return `${d.parcial ? `<div class="aviso-parcial"><b>Informe parcial.</b> La corrida sigue en curso: las cifras son las del ${d.datosAl} (reloj simulado). Vuelve a exportarlo al terminar.</div>` : ''}
+  <div class="ver t-${d.ver.tono}"><span class="rot">${d.ver.rotulo}</span><p>${d.ver.frase}<small>${d.periodo} · ${d.duracion}</small></p></div>`;
+}
+const bloqueKpis = (d) => `<div class="kpis">${d.kpis.map((k) => `<div class="kpi ${k.tono || ''}"><small>${k.e}</small>${k.nd ? `<b class="nd">${k.v}</b>` : `<b>${k.v}</b>`}<span>${k.d}</span></div>`).join('')}</div>`;
+function bloqueReparto(d) {
+  const t = d.reparto.reduce((s, r) => s + r.n, 0);
+  return `${sec('Cómo quedaron los pedidos', `${d.totalTxt} pedidos en total`)}
+  <div class="barra">${d.reparto.map((r) => `<i class="${r.c}" style="width:${(r.n / t) * 100}%"></i>`).join('')}</div>
+  <div class="leyenda">${d.reparto.map((r) => `<div><i class="${r.c}"></i>${r.nombre}<b>${r.nTxt}</b>${r.pct}</div>`).join('')}</div>`;
+}
+function bloqueAtencion(d) {
+  const colapso = d.colapso ? `<div class="colapso"><header><span>El colapso: por qué se detuvo la corrida</span><span>${d.colapso.cuando}</span></header>
+    <dl>${d.colapso.campos.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl><p>${d.colapso.explica}</p></div>` : '';
+  const alertas = d.alertas.length
+    ? `<div class="alertas">${d.alertas.map((a) => `<div class="al ${a.tono}"><b>${a.t}</b><span>${a.d}</span></div>`).join('')}</div>`
+    : `<div class="sinalerta">✓ Sin alertas: ${d.sinAlertasTxt}</div>`;
+  // Con el recuadro del colapso arriba, la lista se acorta a 5 para que la página 1 siga siendo un resumen.
+  const t = { ...d.tardios, items: d.tardios.items.slice(0, d.colapso ? 5 : 10) };
+  const tard = t.total === 0 ? '' : `<h3 style="margin-top:4mm">Pedidos fuera de plazo <span style="font-weight:400;color:var(--n600)">· los ${t.items.length} de mayor retraso, de ${t.total}</span></h3>
+    ${tabla(['Pedido', 'Destino', 'Paq.', 'Hora límite', 'Entrega', 'Retraso', 'Unidad'], t.items.map((i) => [i[0], i[1], i[2], i[3], { t: i[4], sec: i[4].startsWith('No entregado') }, { t: i[5], crit: true }, i[6]]), { num: [2, 5], ancho: ['15%', '13%', '8%', '18%', '25%', '12%', '9%'] })}
+    ${t.total > t.items.length ? `<p class="pie-tabla">Faltan ${t.total - t.items.length} pedidos con menos retraso; el retraso acumulado de los ${t.total} es ${t.retrasoAcum}.</p>` : ''}`;
+  return `${sec('Qué requiere atención')}${colapso}${alertas}${tard}`;
+}
+
+function pagina1(d) {
+  return `<div class="cuerpo primero">${bloqueVeredicto(d)}${bloqueKpis(d)}${bloqueReparto(d)}${bloqueAtencion(d)}</div>`;
+}
+
+function bloqueOperacion(d) {
+  const maxRutas = Math.max(...d.rutasTipo.map((r) => r[1]));
+  return `${sec('La operación en detalle')}
+  <div class="col2">
+    <div><h3>Entregas</h3>${datos(d.entregas)}</div>
+    <div><h3>Flota y distancia</h3>${datos(d.flota)}</div>
+  </div>
+  <div class="col2" style="margin-top:4mm">
+    <div><h3>Rutas hechas por tipo de unidad</h3>${tabla(['Tipo', 'Unidades', 'Rutas'], d.rutasTipo.map((r) => [r[0], r[2], `${r[1]}`]), { num: [1, 2] })}</div>
+    <div><h3>Almacenes al cierre</h3>${tabla(['Almacén', 'Stock', 'Estado'], d.almacenes.map((a) => [a[0], a[1], a[2]]), { num: [1] })}</div>
+  </div>
+  <h3 style="margin-top:4mm">Planificador</h3>
+  ${datos(d.planificador)}`;
+}
+function bloquePlan(d) {
+  if (!d.plan) return `${sec('Última planificación estable')}<div class="nota-bloque"><b>Esta corrida guardada no conserva su plan.</b> La base guarda el resultado de la corrida (cifras, colapso y pedidos más tardíos), no sus rutas: el plan solo existe mientras la corrida está en memoria. Las rutas y paradas sí aparecen en el informe de una corrida en curso o recién terminada.</div>`;
+  const p = d.plan;
+  return `${sec(p.antesColapso ? 'Última planificación estable (antes del colapso)' : 'Última planificación estable', `planificada el ${p.cuando} · reloj simulado`)}
+  <div class="stats">${p.stats.map((s) => `<div>${s[0]}<b class="${s[2] ? 'crit' : ''}">${s[1]}</b></div>`).join('')}</div>
+  ${tabla(['Unidad', 'Origen', 'Salida', 'Regreso', 'Paradas', 'Carga', 'Km'], p.rutas, { num: [4, 5, 6] })}
+  <p class="pie-tabla">${p.masRutas}</p>`;
+}
+function pagina2(d) { return `<div class="cuerpo">${bloqueOperacion(d)}${bloquePlan(d)}</div>`; }
+
+function pagina3(d) {
+  const riesgo = d.plan ? `${sec('Paradas del plan con menos margen', 'margen al llegar = hora límite − llegada prevista')}
+    ${tabla(['Unidad', 'N.º', 'Pedido', 'Destino', 'Llegada prevista', 'Hora límite', 'Margen'], d.plan.riesgo.map((r) => [...r.slice(0, 6), { t: r[6], crit: r[6].includes('tarde') }]), { num: [1, 6] })}
+    <p class="pie-tabla">${d.plan.riesgoPie}</p>
+    ${d.plan.sinAsignar.length ? `<h3 style="margin-top:4mm;color:var(--crit)">Pedidos sin unidad asignada (${d.plan.sinAsignar.length})</h3><p>${d.plan.sinAsignar.join(', ')}</p>` : ''}` : '';
+  return `<div class="cuerpo">${riesgo}
+  ${sec('Parámetros de la corrida', 'para reproducirla')}
+  <div class="col2"><div>${datos(d.params.slice(0, Math.ceil(d.params.length / 2)))}</div><div>${datos(d.params.slice(Math.ceil(d.params.length / 2)))}</div></div>
+  ${sec('Cómo leer este informe')}
+  <dl class="gloso">
+    <dt>Fuera de plazo</dt><dd>Pedido entregado después de su hora límite, o vencido sin entregar.</dd>
+    <dt>Cumplimiento en plazo</dt><dd>Pedidos entregados a tiempo ÷ pedidos entregados. Los pedidos aún en ruta o en espera no cuentan.</dd>
+    <dt>Reloj simulado</dt><dd>La hora dentro de la simulación. El «tiempo de ejecución» es el que tardó la corrida en la vida real, que es menor por el factor de aceleración.</dd>
+    <dt>Plan estable</dt><dd>El plan vigente tras la última planificación que terminó sin declarar colapso.</dd>
+    <dt>Margen al llegar</dt><dd>Minutos entre la llegada prevista de una parada y la hora límite de su pedido. Negativo: llega tarde.</dd>
+    <dt>Salto de planificación</dt><dd>Cada cuántos minutos simulados se vuelve a planificar. El cómputo debe caber dentro de ese salto en tiempo real.</dd>
+  </dl></div>`;
+}
+
+/* ===== Datos de muestra ===== */
+const tardiosA = [
+  ['P-00512', '(41, 17)', '6', '2 dic · 14:20', '2 dic · 15:07', '47 min', 'A-04'],
+  ['P-00688', '(12, 33)', '3', '3 dic · 09:10', '3 dic · 09:51', '41 min', 'M-22'],
+  ['P-00731', '(55, 8)', '8', '3 dic · 18:45', '3 dic · 19:21', '36 min', 'A-09'],
+  ['P-00790', '(23, 40)', '2', '4 dic · 11:30', '4 dic · 12:03', '33 min', 'B-31'],
+  ['P-00845', '(60, 22)', '5', '4 dic · 16:05', '4 dic · 16:34', '29 min', 'M-08'],
+  ['P-00902', '(8, 12)', '1', '4 dic · 20:40', '4 dic · 21:06', '26 min', 'B-12'],
+  ['P-00977', '(47, 30)', '4', '5 dic · 08:15', '5 dic · 08:37', '22 min', 'M-40'],
+  ['P-01033', '(30, 5)', '7', '5 dic · 13:50', '5 dic · 14:09', '19 min', 'A-15'],
+  ['P-01108', '(19, 44)', '2', '5 dic · 19:00', '5 dic · 19:15', '15 min', 'B-27'],
+  ['P-01140', '(66, 35)', '3', '5 dic · 22:25', '5 dic · 22:37', '12 min', 'M-33'],
+];
+const tardiosB = [
+  ['P-00871', '(58, 41)', '3', '4 dic · 17:30', 'No entregado · llegada estimada 18:15', '45 min', 'A-12'],
+  ['P-00604', '(14, 22)', '5', '2 dic · 10:05', '2 dic · 10:43', '38 min', 'M-19'],
+  ['P-00655', '(49, 9)', '2', '2 dic · 15:40', '2 dic · 16:14', '34 min', 'A-02'],
+  ['P-00702', '(33, 37)', '6', '3 dic · 08:30', '3 dic · 09:01', '31 min', 'B-44'],
+  ['P-00748', '(62, 18)', '4', '3 dic · 13:15', '3 dic · 13:42', '27 min', 'M-31'],
+  ['P-00790', '(7, 29)', '1', '3 dic · 19:20', '3 dic · 19:44', '24 min', 'B-08'],
+  ['P-00811', '(40, 45)', '8', '4 dic · 09:00', '4 dic · 09:21', '21 min', 'A-21'],
+  ['P-00830', '(25, 11)', '3', '4 dic · 12:45', '4 dic · 13:03', '18 min', 'M-06'],
+  ['P-00849', '(53, 33)', '2', '4 dic · 15:10', '4 dic · 15:26', '16 min', 'B-17'],
+  ['P-00860', '(16, 40)', '5', '4 dic · 16:25', '4 dic · 16:38', '13 min', 'M-27'],
+];
+
+const CASOS = {
+  a: {
+    boton: 'Completada con atrasos', desc: '<b>Simulación de 5 días, en vivo y terminada.</b> El caso más común: cumple casi todo, pero hay que ver qué falló.',
+    estadoTxt: 'Completada', final: true, parcial: false, escenario: 'Simulación 5 días', id: 'ej-7f3a21',
+    periodo: '1 dic 2026 · 00:00 → 6 dic 2026 · 00:00', duracion: 'corrió 00:40:00 a ×180', datosAl: '6 dic 2026 · 00:00',
+    ver: { tono: 'warn', rotulo: 'CON ATRASOS', frase: 'Completó los 5 días simulados: entregó 1 198 de 1 240 pedidos, 12 fuera de plazo.' },
+    kpis: [
+      { e: 'Cumplimiento en plazo', v: '99,0 %', d: '1 186 de 1 198 entregados a tiempo', tono: 'warn' },
+      { e: 'Entregados', v: '1 198', d: 'de 1 240 pedidos (97&nbsp;%)' },
+      { e: 'Fuera de plazo', v: '12', d: '1,0 % de los entregados', tono: 'crit' },
+      { e: 'Tiempo medio de entrega', v: '5 h 42 min', d: 'desde que se registra el pedido' },
+      { e: 'Distancia recorrida', v: '18 462 km', d: 'pico de 97 unidades en ruta' },
+    ],
+    totalTxt: '1 240',
+    reparto: [
+      { n: 1186, nombre: 'entregados a tiempo', nTxt: '1 186', pct: '95,6 %', c: 'c-ok' },
+      { n: 12, nombre: 'entregados fuera de plazo', nTxt: '12', pct: '1,0 %', c: 'c-crit' },
+      { n: 31, nombre: 'en ruta al cierre', nTxt: '31', pct: '2,5 %', c: 'c-azul' },
+      { n: 11, nombre: 'en espera al cierre', nTxt: '11', pct: '0,9 %', c: 'c-gris' },
+    ],
+    alertas: [
+      { tono: 'crit', t: '12 pedidos entregados fuera de plazo', d: 'Retraso acumulado de 4 h 55 min. El mayor, 47 min (P-00512).' },
+      { tono: 'warn', t: '11 pedidos en espera al cierre', d: '3 sin unidad asignada en el plan: P-01201, P-01215, P-01230.' },
+      { tono: 'warn', t: '1 unidad averiada al cierre', d: 'M-17, con la avería en curso. Se atendieron 4 averías en la corrida.' },
+      { tono: 'warn', t: '1 almacén con stock bajo', d: 'Intermedio 2: 18 % de su capacidad.' },
+    ],
+    tardios: { total: 12, items: tardiosA, retrasoAcum: '4 h 55 min' },
+    entregas: [['Entregados a tiempo', '1 186'], ['Entregados fuera de plazo', '12', true], ['Paquetes fuera de plazo', '38', true], ['Retraso acumulado', '4 h 55 min'], ['Tiempo medio de entrega', '5 h 42 min'], ['En ruta · en espera al cierre', '31 · 11']],
+    flota: [['Flota', '28 A · 52 M · 64 B (144)'], ['Pico de unidades en ruta', '97'], ['Distancia recorrida', '18 462 km'], ['Costo de operación', '14 903'], ['Averías atendidas', '4'], ['Unidades averiadas al cierre', '1']],
+    rutasTipo: [['Autos', 312, '28'], ['Motos', 587, '52'], ['Bicicletas', 401, '64']],
+    almacenes: [['Central', 'sin tope', 'Abastecido'], ['Intermedio 1', '640 / 1 000', { t: '64 % · OK' }], ['Intermedio 2', '180 / 1 000', { t: '18 % · bajo', crit: true }]],
+    planificador: [['Planificaciones', '240'], ['Tiempo de cómputo · última · promedio · máximo', '412 ms · 386 ms · 1 204 ms'], ['Salto de planificación', '30 min simulados = 10 s reales (×180)'], ['Peor caso frente al salto', '12 % del tiempo disponible']],
+    plan: {
+      cuando: '5 dic · 23:30', antesColapso: false,
+      stats: [['Unidades con ruta', '14'], ['Paradas pendientes', '34'], ['Paquetes · km', '118 · 212 km'], ['Sin asignar · paradas tarde', '3 · 2', true]],
+      rutas: [
+        ['<b>A-03</b>', 'Central', '5 dic · 22:50', '6 dic · 02:10', '4', '20/24 · 83 %', '41'],
+        ['<b>A-11</b>', 'Central', '5 dic · 23:05', '6 dic · 02:40', '3', '18/24 · 75 %', '37'],
+        ['<b>A-19</b>', 'Intermedio 2', '5 dic · 23:10', '6 dic · 01:35', '3', '22/24 · 92 %', '29'],
+        ['<b>M-05</b>', 'Intermedio 1', '5 dic · 23:20', '6 dic · 00:45', '3', '7/8 · 88 %', '16'],
+        ['<b>M-12</b>', 'Central', '5 dic · 23:25', '6 dic · 01:10', '2', '6/8 · 75 %', '14'],
+        ['<b>M-28</b>', 'Intermedio 2', '5 dic · 23:30', '6 dic · 00:55', '2', '8/8 · 100 %', '12'],
+        ['<b>B-07</b>', 'Intermedio 1', '5 dic · 23:30', '6 dic · 00:20', '2', '4/4 · 100 %', '5'],
+        ['<b>B-14</b>', 'Central', '5 dic · 23:30', '6 dic · 00:15', '1', '3/4 · 75 %', '3'],
+      ],
+      masRutas: 'Se muestran 8 de 14 rutas, las de más paradas. Las otras 6 suman 14 paradas, 30 paquetes y 55 km.',
+      riesgo: [
+        ['A-11', '3', 'P-01218', '(44, 20)', '6 dic · 02:31', '6 dic · 02:20', '11 min tarde'],
+        ['M-12', '2', 'P-01224', '(9, 36)', '6 dic · 01:05', '6 dic · 01:00', '5 min tarde'],
+        ['A-19', '2', 'P-01209', '(51, 29)', '6 dic · 01:12', '6 dic · 01:20', '8 min antes'],
+        ['M-05', '3', 'P-01212', '(14, 41)', '6 dic · 00:40', '6 dic · 00:52', '12 min antes'],
+        ['B-07', '2', 'P-01221', '(22, 9)', '6 dic · 00:18', '6 dic · 00:31', '13 min antes'],
+        ['A-03', '4', 'P-01205', '(63, 12)', '6 dic · 02:08', '6 dic · 02:22', '14 min antes'],
+      ],
+      riesgoPie: 'Paradas con margen de 15 min o menos: 6 de 34. Las 28 restantes llegan con más holgura.',
+      sinAsignar: ['P-01201', 'P-01215', 'P-01230'],
+    },
+    params: [['Inicio', '1 dic 2026 · 00:00'], ['Pedidos', 'Del sistema'], ['Algoritmo · semilla', 'GA · 4 217'], ['Flota', '28 A · 52 M · 64 B'], ['Factor de aceleración (k)', '×180'], ['Planifica cada', '30 min simulados'], ['Actualiza la vista cada', '1 s reales'], ['Semáforo de tiempo restante', 'rojo < 10 %, ámbar < 30 %']],
+  },
+  b: {
+    boton: 'Colapso', desc: '<b>Hasta el colapso.</b> La corrida se detuvo porque una entrega no llegó a tiempo; el informe empieza por la causa y usa el plan anterior al colapso.',
+    estadoTxt: 'Colapsada', final: true, parcial: false, escenario: 'Hasta el colapso', id: 'ej-2c91e0',
+    periodo: '1 dic 2026 · 00:00 → 4 dic 2026 · 17:42', duracion: 'corrió 00:29:54 a ×180', datosAl: '4 dic 2026 · 17:42',
+    ver: { tono: 'crit', rotulo: 'COLAPSO', frase: 'Colapsó el 4 dic 2026 · 17:42, tras 3 d 17 h de operación: entregó 812 de 960 pedidos.' },
+    kpis: [
+      { e: 'Cumplimiento en plazo', v: '97,3 %', d: '790 de 812 entregados a tiempo', tono: 'warn' },
+      { e: 'Entregados', v: '812', d: 'de 960 pedidos (85&nbsp;%)' },
+      { e: 'Fuera de plazo', v: '22', d: '2,7 % de los entregados', tono: 'crit' },
+      { e: 'Tiempo medio de entrega', v: '6 h 05 min', d: 'desde que se registra el pedido' },
+      { e: 'Distancia recorrida', v: '11 904 km', d: 'pico de 144 unidades en ruta' },
+    ],
+    totalTxt: '960',
+    reparto: [
+      { n: 790, nombre: 'entregados a tiempo', nTxt: '790', pct: '82,3 %', c: 'c-ok' },
+      { n: 22, nombre: 'entregados fuera de plazo', nTxt: '22', pct: '2,3 %', c: 'c-crit' },
+      { n: 96, nombre: 'en ruta al colapso', nTxt: '96', pct: '10,0 %', c: 'c-azul' },
+      { n: 52, nombre: 'en espera al colapso', nTxt: '52', pct: '5,4 %', c: 'c-gris' },
+    ],
+    colapso: {
+      cuando: '4 dic 2026 · 17:42',
+      campos: [['Causa', 'Entrega fuera de plazo'], ['Pedido', 'P-00871'], ['Unidad', 'A-12'], ['Hora límite', '4 dic · 17:30'], ['Llegada estimada', '4 dic · 18:15 (45 min tarde)']],
+      explica: 'Con las unidades disponibles, el pedido P-00871 no llega antes de su hora límite, así que la corrida se detuvo. En ese momento había 139 de 144 unidades en ruta (97&nbsp;%).',
+    },
+    alertas: [
+      { tono: 'warn', t: '52 pedidos en espera, 7 sin unidad asignada', d: 'Según el plan anterior al colapso: P-00912, P-00918, P-00921 y 4 más.' },
+      { tono: 'warn', t: '3 unidades averiadas', d: 'Se atendieron 6 averías antes del colapso.' },
+      { tono: 'warn', t: '2 almacenes con stock bajo', d: 'Intermedio 1: 9 % · Intermedio 2: 11 % de su capacidad.' },
+      { tono: 'crit', t: '22 pedidos fuera de plazo', d: 'Retraso acumulado de 6 h 20 min; ver la lista de abajo.' },
+    ],
+    tardios: { total: 22, items: tardiosB, retrasoAcum: '6 h 20 min' },
+    entregas: [['Entregados a tiempo', '790'], ['Entregados fuera de plazo', '22', true], ['Paquetes fuera de plazo', '71', true], ['Retraso acumulado', '6 h 20 min'], ['Tiempo medio de entrega', '6 h 05 min'], ['En ruta · en espera al colapso', '96 · 52']],
+    flota: [['Flota', '28 A · 52 M · 64 B (144)'], ['Pico de unidades en ruta', '144'], ['Distancia recorrida', '11 904 km'], ['Costo de operación', '11 220'], ['Averías atendidas', '6'], ['Unidades averiadas al colapso', '3']],
+    rutasTipo: [['Autos', 261, '28'], ['Motos', 498, '52'], ['Bicicletas', 322, '64']],
+    almacenes: [['Central', 'sin tope', 'Abastecido'], ['Intermedio 1', '90 / 1 000', { t: '9 % · bajo', crit: true }], ['Intermedio 2', '110 / 1 000', { t: '11 % · bajo', crit: true }]],
+    planificador: [['Planificaciones', '177'], ['Tiempo de cómputo · última · promedio · máximo', '1 842 ms · 702 ms · 1 842 ms'], ['Salto de planificación', '30 min simulados = 10 s reales (×180)'], ['Peor caso frente al salto', '18 % del tiempo disponible']],
+    plan: {
+      cuando: '4 dic · 17:30', antesColapso: true,
+      stats: [['Unidades con ruta', '31'], ['Paradas pendientes', '96'], ['Paquetes · km', '352 · 601 km'], ['Sin asignar · paradas tarde', '7 · 5', true]],
+      rutas: [
+        ['<b>A-12</b>', 'Central', '4 dic · 17:00', '4 dic · 20:20', '6', '22/24 · 92 %', '58'],
+        ['<b>A-05</b>', 'Central', '4 dic · 17:05', '4 dic · 20:05', '5', '24/24 · 100 %', '52'],
+        ['<b>A-18</b>', 'Intermedio 2', '4 dic · 17:10', '4 dic · 19:40', '5', '20/24 · 83 %', '44'],
+        ['<b>M-14</b>', 'Intermedio 1', '4 dic · 17:10', '4 dic · 19:15', '4', '8/8 · 100 %', '27'],
+        ['<b>M-22</b>', 'Central', '4 dic · 17:15', '4 dic · 19:30', '4', '7/8 · 88 %', '25'],
+        ['<b>M-40</b>', 'Intermedio 2', '4 dic · 17:15', '4 dic · 19:00', '3', '6/8 · 75 %', '19'],
+        ['<b>B-09</b>', 'Intermedio 1', '4 dic · 17:20', '4 dic · 18:30', '3', '4/4 · 100 %', '8'],
+        ['<b>B-31</b>', 'Central', '4 dic · 17:25', '4 dic · 18:25', '2', '3/4 · 75 %', '5'],
+      ],
+      masRutas: 'Se muestran 8 de 31 rutas, las de más paradas. Las otras 23 suman 64 paradas, 238 paquetes y 363 km.',
+      riesgo: [
+        ['A-12', '6', 'P-00871', '(58, 41)', '4 dic · 18:15', '4 dic · 17:30', '45 min tarde'],
+        ['A-05', '4', 'P-00880', '(36, 8)', '4 dic · 19:02', '4 dic · 18:40', '22 min tarde'],
+        ['A-18', '5', 'P-00885', '(61, 30)', '4 dic · 19:38', '4 dic · 19:25', '13 min tarde'],
+        ['M-14', '4', 'P-00893', '(20, 43)', '4 dic · 19:10', '4 dic · 19:00', '10 min tarde'],
+        ['M-22', '3', 'P-00897', '(44, 16)', '4 dic · 19:21', '4 dic · 19:15', '6 min tarde'],
+        ['M-40', '3', 'P-00902', '(52, 34)', '4 dic · 18:55', '4 dic · 19:02', '7 min antes'],
+        ['B-09', '2', 'P-00906', '(11, 40)', '4 dic · 18:22', '4 dic · 18:33', '11 min antes'],
+      ],
+      riesgoPie: 'Paradas con margen de 15 min o menos: 7 de 96, 5 de ellas ya tarde. Las otras 89 llegan con más holgura.',
+      sinAsignar: ['P-00912', 'P-00918', 'P-00921', 'P-00924', 'P-00927', 'P-00931', 'P-00934'],
+    },
+    params: [['Inicio', '1 dic 2026 · 00:00'], ['Pedidos', 'Archivo subido para esta corrida'], ['Algoritmo · semilla', 'GA · 9 052'], ['Flota', '28 A · 52 M · 64 B'], ['Factor de aceleración (k)', '×180'], ['Planifica cada', '30 min simulados'], ['Actualiza la vista cada', '1 s reales'], ['Semáforo de tiempo restante', 'rojo < 10 %, ámbar < 30 %']],
+  },
+  c: {
+    boton: 'Guardada, sin plan', desc: '<b>Corrida guardada de 3 días, cumplida.</b> No hay alertas ni pedidos tardíos, y la base no conserva el plan: el informe lo dice en vez de dejar un hueco.',
+    estadoTxt: 'Finalizada', final: true, parcial: false, escenario: 'Simulación 3 días', id: 'ej-51b8d4',
+    periodo: '3 mar 2026 · 00:00 → 6 mar 2026 · 00:00', duracion: 'duró 24 min', datosAl: '6 mar 2026 · 00:00',
+    ver: { tono: 'ok', rotulo: 'CUMPLIDA', frase: 'Completó los 3 días simulados: entregó 704 de 720 pedidos, ninguno fuera de plazo.' },
+    kpis: [
+      { e: 'Cumplimiento en plazo', v: '100,0 %', d: '704 de 704 entregados a tiempo', tono: 'ok' },
+      { e: 'Entregados', v: '704', d: 'de 720 pedidos (98&nbsp;%)' },
+      { e: 'Fuera de plazo', v: '0', d: 'ningún pedido tardío', tono: 'ok' },
+      { e: 'Tiempo medio de entrega', v: '4 h 51 min', d: 'desde que se registra el pedido' },
+      { e: 'Distancia recorrida', v: '9 876 km', d: 'pico de 71 unidades en ruta' },
+    ],
+    totalTxt: '720',
+    reparto: [
+      { n: 704, nombre: 'entregados a tiempo', nTxt: '704', pct: '97,8 %', c: 'c-ok' },
+      { n: 0, nombre: 'entregados fuera de plazo', nTxt: '0', pct: '0,0 %', c: 'c-crit' },
+      { n: 12, nombre: 'en ruta al cierre', nTxt: '12', pct: '1,7 %', c: 'c-azul' },
+      { n: 4, nombre: 'en espera al cierre', nTxt: '4', pct: '0,6 %', c: 'c-gris' },
+    ],
+    alertas: [], sinAlertasTxt: 'sin pedidos fuera de plazo, unidades averiadas ni almacenes con stock bajo. Los 16 pedidos sin entregar (12 en ruta, 4 en espera) son los que quedan al cortar la simulación.',
+    tardios: { total: 0, items: [], retrasoAcum: '0 min' },
+    entregas: [['Entregados a tiempo', '704'], ['Entregados fuera de plazo', '0'], ['Paquetes fuera de plazo', '0'], ['Retraso acumulado', '0 min'], ['Tiempo medio de entrega', '4 h 51 min'], ['En ruta · en espera al cierre', '12 · 4']],
+    flota: [['Flota', '16 A · 30 M · 40 B (86)'], ['Pico de unidades en ruta', '71'], ['Distancia recorrida', '9 876 km'], ['Costo de operación', '8 114'], ['Averías atendidas', '0'], ['Unidades averiadas al cierre', '0']],
+    rutasTipo: [['Autos', 188, '16'], ['Motos', 342, '30'], ['Bicicletas', 219, '40']],
+    almacenes: [['Central', 'sin tope', 'Abastecido'], ['Intermedio 1', '720 / 1 000', '72 % · OK'], ['Intermedio 2', '655 / 1 000', '66 % · OK']],
+    planificador: [['Planificaciones', '144'], ['Tiempo de cómputo · promedio · máximo', '301 ms · 877 ms'], ['Salto de planificación', 'No disponible (corrida guardada sin parámetros del reloj)'], ['Peor caso frente al salto', 'No disponible']],
+    plan: null,
+    params: [['Inicio', '3 mar 2026 · 00:00'], ['Pedidos', 'Del sistema'], ['Algoritmo · semilla', 'GA · 1 733'], ['Flota', '16 A · 30 M · 40 B'], ['Factor de aceleración (k)', 'No disponible'], ['Planifica cada', 'No disponible'], ['Actualiza la vista cada', 'No disponible'], ['Semáforo de tiempo restante', 'No disponible']],
+  },
+  d: {
+    boton: 'En curso, sin entregas', desc: '<b>Informe parcial, a las 3 h de simulación.</b> Todavía no hay entregas: el cumplimiento dice «Sin entregas aún» en lugar de un 100 % que no significa nada.',
+    estadoTxt: 'En curso', final: false, parcial: true, escenario: 'Simulación 5 días', id: 'ej-9d04b7',
+    periodo: '1 dic 2026 · 00:00 → 1 dic 2026 · 03:00', duracion: 'lleva 00:01:00 a ×180', datosAl: '1 dic 2026 · 03:00',
+    ver: { tono: 'info', rotulo: 'EN CURSO', frase: 'Sigue en curso (3 h simuladas): por ahora 0 de 36 pedidos entregados, ninguno fuera de plazo.' },
+    kpis: [
+      { e: 'Cumplimiento en plazo', v: 'Sin entregas aún', d: 'se calcula con los pedidos ya entregados', nd: true },
+      { e: 'Entregados', v: '0', d: 'de 36 pedidos (0&nbsp;%)' },
+      { e: 'Fuera de plazo', v: '0', d: 'ningún pedido tardío', tono: 'ok' },
+      { e: 'Tiempo medio de entrega', v: 'Sin entregas aún', d: 'se calcula con los entregados', nd: true },
+      { e: 'Distancia recorrida', v: '214 km', d: 'pico de 14 unidades en ruta' },
+    ],
+    totalTxt: '36',
+    reparto: [
+      { n: 0, nombre: 'entregados a tiempo', nTxt: '0', pct: '0,0 %', c: 'c-ok' },
+      { n: 0, nombre: 'entregados fuera de plazo', nTxt: '0', pct: '0,0 %', c: 'c-crit' },
+      { n: 14, nombre: 'en ruta', nTxt: '14', pct: '38,9 %', c: 'c-azul' },
+      { n: 22, nombre: 'en espera', nTxt: '22', pct: '61,1 %', c: 'c-gris' },
+    ],
+    alertas: [{ tono: 'warn', t: '22 pedidos en espera, 2 sin unidad asignada', d: 'Según el último plan: P-00031, P-00036.' }],
+    tardios: { total: 0, items: [], retrasoAcum: '0 min' },
+    entregas: [['Entregados a tiempo', '0'], ['Entregados fuera de plazo', '0'], ['Paquetes fuera de plazo', '0'], ['Retraso acumulado', '0 min'], ['Tiempo medio de entrega', nd('Sin entregas aún')], ['En ruta · en espera', '14 · 22']],
+    flota: [['Flota', '28 A · 52 M · 64 B (144)'], ['Pico de unidades en ruta', '14'], ['Distancia recorrida', '214 km'], ['Costo de operación', '198'], ['Averías atendidas', '0'], ['Unidades averiadas', '0']],
+    rutasTipo: [['Autos', 9, '28'], ['Motos', 13, '52'], ['Bicicletas', 7, '64']],
+    almacenes: [['Central', 'sin tope', 'Abastecido'], ['Intermedio 1', '990 / 1 000', '99 % · OK'], ['Intermedio 2', '985 / 1 000', '99 % · OK']],
+    planificador: [['Planificaciones', '6'], ['Tiempo de cómputo · última · promedio · máximo', '198 ms · 211 ms · 305 ms'], ['Salto de planificación', '30 min simulados = 10 s reales (×180)'], ['Peor caso frente al salto', '3 % del tiempo disponible']],
+    plan: {
+      cuando: '1 dic · 03:00', antesColapso: false,
+      stats: [['Unidades con ruta', '4'], ['Paradas pendientes', '9'], ['Paquetes · km', '31 · 64 km'], ['Sin asignar · paradas tarde', '2 · 0']],
+      rutas: [
+        ['<b>A-01</b>', 'Central', '1 dic · 02:40', '1 dic · 05:10', '3', '18/24 · 75 %', '24'],
+        ['<b>M-02</b>', 'Intermedio 1', '1 dic · 02:50', '1 dic · 04:20', '2', '6/8 · 75 %', '15'],
+        ['<b>M-09</b>', 'Central', '1 dic · 02:55', '1 dic · 04:05', '2', '5/8 · 63 %', '13'],
+        ['<b>B-03</b>', 'Intermedio 2', '1 dic · 03:00', '1 dic · 04:10', '2', '2/4 · 50 %', '12'],
+      ],
+      masRutas: 'Se muestran las 4 rutas del plan.',
+      riesgo: [
+        ['M-02', '2', 'P-00028', '(10, 40)', '1 dic · 04:12', '1 dic · 07:00', '168 min antes'],
+        ['B-03', '2', 'P-00033', '(50, 28)', '1 dic · 04:05', '1 dic · 09:30', '325 min antes'],
+      ],
+      riesgoPie: 'Ninguna parada llega tarde. Se muestran las 2 de menor margen.',
+      sinAsignar: ['P-00031', 'P-00036'],
+    },
+    params: [['Inicio', '1 dic 2026 · 00:00'], ['Pedidos', 'Del sistema'], ['Algoritmo · semilla', 'GA · 6 410'], ['Flota', '28 A · 52 M · 64 B'], ['Factor de aceleración (k)', '×180'], ['Planifica cada', '30 min simulados'], ['Actualiza la vista cada', '1 s reales'], ['Semáforo de tiempo restante', 'rojo < 10 %, ámbar < 30 %']],
+  },
+};
+
+/* ===== Ensamblado de páginas ===== */
+function hoja(d, n, total, cuerpo) {
+  const cont = n > 1;
+  const banda = cont
+    ? `<div class="banda"><div class="marca"><div class="marca-logo">${isotipo}</div><b>PaqTracker</b></div><div class="titulo-der"><b>Informe de la simulación</b></div></div>`
+    : `<div class="banda"><div class="marca"><div class="marca-logo">${isotipo}</div><div><b>PaqTracker</b><small>Seguimiento de entregas</small></div></div>
+        <div class="titulo-der"><b>Informe de la simulación</b><small>${d.escenario} · ${d.estadoTxt}</small></div></div>
+       <div class="sub"><span>Ejecución ${d.id} · generado el 7 dic 2026</span><span><span class="estado ${d.final ? 'final' : 'parcial'}">${d.final ? 'FINAL' : 'PARCIAL'}</span> datos al ${d.datosAl} (reloj simulado)</span></div>`;
+  return `<article class="hoja ${cont ? 'cont' : ''}" aria-label="Página ${n} de ${total}">${banda}${cuerpo}
+    <div class="pie"><span>PaqTracker · Informe generado el 7 dic 2026</span><span>Página ${n} de ${total}</span></div></article>`;
+}
+
+let casoActual = CASOS[location.hash.slice(1)] ? location.hash.slice(1) : 'a';
+function dibujar() {
+  const d = CASOS[casoActual];
+  const paginas = [pagina1(d), pagina2(d), pagina3(d)];
+  document.getElementById('hojas').innerHTML = paginas.map((p, i) => hoja(d, i + 1, paginas.length, p)).join('');
+  document.getElementById('descr').innerHTML = d.desc;
+  document.querySelectorAll('#casos button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.caso === casoActual)));
+  revisarDesborde();
+}
+function revisarDesborde() {
+  const hojas = [...document.querySelectorAll('.hoja')];
+  const mal = [];
+  hojas.forEach((h, i) => {
+    const pie = h.querySelector('.pie').offsetTop;
+    const ultimo = [...h.querySelectorAll('.cuerpo > *')].pop();
+    // .hoja es el offsetParent de sus hijos: offsetTop ya se mide desde el borde de la hoja.
+    const finContenido = ultimo ? ultimo.offsetTop + ultimo.offsetHeight : 0;
+    h.dataset.libre = ((pie - finContenido) / 3.7795).toFixed(0); // mm libres sobre el pie
+    if (finContenido > pie - 4) mal.push(i + 1);
+  });
+  document.getElementById('lectura').innerHTML = mal.length
+    ? `<span class="mal">⚠ Se desborda la página ${mal.join(', ')}: hay que recortar o repartir</span>`
+    : `<b>${hojas.length} páginas A4</b> · el contenido cabe en todas (mm libres: ${hojas.map((h) => h.dataset.libre).join(' · ')})`;
+}
+
+document.getElementById('casos').innerHTML = Object.entries(CASOS).map(([k, c]) => `<button type="button" data-caso="${k}" aria-pressed="false">${c.boton}</button>`).join('');
+document.getElementById('casos').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  casoActual = b.dataset.caso; dibujar();
+});
+document.getElementById('gris').addEventListener('click', (e) => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  e.currentTarget.setAttribute('aria-pressed', String(on));
+  document.getElementById('hojas').classList.toggle('gris', on);
+});
+dibujar();
+</script>
+</body>
+</html>

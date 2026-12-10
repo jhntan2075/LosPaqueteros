@@ -64,6 +64,24 @@ public class ColumnasResultado {
     @Column(name = "averias_atendidas", nullable = false)
     private int averiasAtendidas;
 
+    @Column(name = "pedidos_entregados", nullable = false)
+    private int pedidosEntregados;
+
+    @Column(name = "pedidos_a_tiempo", nullable = false)
+    private int pedidosATiempo;
+
+    @Column(name = "pedidos_en_ruta", nullable = false)
+    private int pedidosEnRuta;
+
+    @Column(name = "pedidos_en_espera", nullable = false)
+    private int pedidosEnEspera;
+
+    @Column(name = "tiempo_promedio_entrega_min", nullable = false)
+    private double tiempoPromedioEntregaMin;
+
+    @Column(name = "unidades_averiadas", nullable = false)
+    private int unidadesAveriadas;
+
     /** Constructor requerido por JPA. */
     protected ColumnasResultado() {
     }
@@ -90,6 +108,12 @@ public class ColumnasResultado {
         this.usoMotos = resultado.usoMotos();
         this.usoBicicletas = resultado.usoBicicletas();
         this.averiasAtendidas = resultado.averiasAtendidas();
+        this.pedidosEntregados = resultado.pedidosEntregados();
+        this.pedidosATiempo = resultado.pedidosATiempo();
+        this.pedidosEnRuta = resultado.pedidosEnRuta();
+        this.pedidosEnEspera = resultado.pedidosEnEspera();
+        this.tiempoPromedioEntregaMin = resultado.tiempoPromedioEntregaMin();
+        this.unidadesAveriadas = resultado.unidadesAveriadas();
     }
 
     /**
@@ -99,6 +123,7 @@ public class ColumnasResultado {
         return new ResultadoEjecucion(entregas, incumplimientos, entregasTarde, distanciaKm, costoTotal,
                 productosEntregados, productosFueraPlazo, retrasoTotalMin, retrasoPonderado, replanificaciones,
                 tiempoComputoMaxMs, tiempoComputoTotalMs, planificacionesMedidas, picoUnidades, usoAutos,
-                usoMotos, usoBicicletas, averiasAtendidas);
+                usoMotos, usoBicicletas, averiasAtendidas, pedidosEntregados, pedidosATiempo, pedidosEnRuta,
+                pedidosEnEspera, tiempoPromedioEntregaMin, unidadesAveriadas);
     }
 }

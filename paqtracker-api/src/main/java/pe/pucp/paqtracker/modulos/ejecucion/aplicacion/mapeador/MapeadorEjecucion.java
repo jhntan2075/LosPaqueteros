@@ -7,6 +7,7 @@ import pe.pucp.paqtracker.modulos.configuracion.aplicacion.dto.RangosSemaforoApi
 import pe.pucp.paqtracker.modulos.configuracion.dominio.FuenteRangosSemaforo;
 import pe.pucp.paqtracker.modulos.configuracion.dominio.RangosSemaforo;
 import pe.pucp.paqtracker.modulos.difusion.aplicacion.dto.MensajeEstadoEjecucion;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.InformeEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.ParametrosEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.RespuestaEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.ResultadoGuardado;
@@ -74,6 +75,44 @@ public class MapeadorEjecucion {
                 registro.fechaInicio(), registro.horaInicio(), registro.dias(), reloj, null, null, null,
                 new ComposicionFlota(registro.autos(), registro.motos(), registro.bicicletas()), true,
                 ResultadoGuardado.de(registro), rangosGuardados(registro.parametros()));
+    }
+
+    /**
+     * @param motor motor de la ejecucion en memoria
+     * @return datos unificados del informe de la simulacion en vivo
+     */
+    public InformeEjecucion informe(MotorEjecucion motor) {
+        ConfiguracionMotor configuracion = motor.getConfiguracion();
+        RangosSemaforo globales = semaforo.vigentes();
+        MotorEjecucion.FotoInformeEnVivo foto = motor.consultarInforme(globales);
+        RangosSemaforo propios = configuracion.rangosSemaforo();
+        RangosSemaforo activos = propios == null ? globales : propios;
+        ParametrosEjecucion parametros = new ParametrosEjecucion(configuracion.scSegundos(),
+                configuracion.saMinutos(), motor.getFactorAceleracion(), activos.holgura().rojo(),
+                activos.holgura().ambar());
+        return new InformeEjecucion(configuracion.id(), configuracion.nombre(),
+                configuracion.tipoEscenario().name(), motor.getEstado().name(), configuracion.algoritmo().name(),
+                configuracion.fechaInicio(), configuracion.horaInicio(), configuracion.dias(),
+                motor.getFactorAceleracion(), false, configuracion.flota(), parametros,
+                RangosSemaforoApi.desde(activos), foto.metricas(), foto.metricas().tiempoComputoPromedioMs(),
+                foto.ultimoTaMs(), foto.colapso(), foto.almacenes(), foto.tardios(), foto.plan(),
+                foto.origenDatos(), foto.semilla(), foto.relojAlcanzado(),
+                configuracion.creadaEn(), null);
+    }
+
+    /**
+     * @param registro ejecucion guardada en base de datos
+     * @return datos unificados del informe para una ejecucion historica
+     */
+    public InformeEjecucion informe(RegistroEjecucion registro) {
+        return new InformeEjecucion(registro.id(), registro.nombre() == null ? registro.id() : registro.nombre(),
+                registro.tipoEscenario().name(), registro.estado().name(), registro.algoritmo(),
+                registro.fechaInicio(), registro.horaInicio(), registro.dias(), registro.factorAceleracion(), true,
+                new ComposicionFlota(registro.autos(), registro.motos(), registro.bicicletas()), null,
+                rangosGuardados(registro.parametros()), registro.resultado(),
+                registro.resultado().tiempoComputoPromedioMs(), null, registro.colapso(),
+                registro.almacenesCierre(), registro.pedidosTardios(), null, registro.origenDatos(),
+                registro.semilla(), registro.relojAlcanzado(), registro.creadaEn(), registro.finalizadaEn());
     }
 
     /**
