@@ -195,7 +195,7 @@ export const ModuloOperacion: React.FC<ModuloOperacionProps> = ({
             onAbrirIncidencias={() => abrirPestana('resumen')}
             onHoverCoordenada={onHoverCoordenada}
             onVistaMovida={() => setSiguiendo(null)}
-            tiempos={(disposicion) => <TiemposOperacion apilado={disposicion === 'tarjeta'} compacto />}
+            tiempos={(disposicion) => <TiemposOperacion apilado plegadaPorDefecto={disposicion === 'fila'} />}
             controlesExtra={
               <>
                 <button

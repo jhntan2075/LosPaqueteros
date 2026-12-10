@@ -141,9 +141,9 @@ interface GridMapProps {
   controlesExtra?: React.ReactNode;
   /**
    * Tiempos de la pantalla (relojes y conexión). En escritorio y tableta flotan bajo el buscador, a la izquierda de
-   * la ciudad (`'tarjeta'`), solo si caben sin taparla; si no caben (paneles de los dos lados abiertos, pantalla
-   * angosta) van en la fila de arriba (`'fila'`) y la ciudad baja para dejarles la franja, salvo que la pantalla
-   * los saque del mapa con `onTiemposFuera`. En celular van siempre en la fila de arriba.
+   * la ciudad (`'tarjeta'`); si no caben, la ciudad se corre a la derecha para dejarles su ancho o, si así se achica
+   * más, baja y van en la fila de arriba (`'fila'`), salvo que la pantalla los saque del mapa con `onTiemposFuera`.
+   * En celular van siempre en la fila de arriba.
    */
   tiempos?: (disposicion: 'tarjeta' | 'fila') => React.ReactNode;
   /**
@@ -356,20 +356,34 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   // El panel abierto de la esquina izquierda reserva su ancho (más los 12 px del borde y 12 de aire); en celular
   // los paneles quedan encima del mapa, como siempre.
   const anchoPanelIzquierdo = filtrosAbiertos || leyendaAbierta ? ANCHO_PANEL_MAPA : capasAbiertas ? ANCHO_PANEL_CAPAS : 0;
-  const reservaIzquierda = alMargen && anchoPanelIzquierdo > 0 ? anchoPanelIzquierdo + 2 * MARGEN_FLOTANTE_PX : 0;
+  const reservaPanelIzquierdo = alMargen && anchoPanelIzquierdo > 0 ? anchoPanelIzquierdo + 2 * MARGEN_FLOTANTE_PX : 0;
   // ¿Caben los tiempos a la izquierda de la ciudad (o encima, si sobra alto) sin taparla? Se mide con la vista
   // completa, no con la del usuario, para que no salten al acercar o arrastrar. Plegados se miden en pantalla.
   const [tamTiempos, setTamTiempos] = useState({ ancho: anchoTiempos, alto: ALTO_TIEMPOS_PLEGADOS_PX });
   const tiemposFuera = (() => {
     if (!tiempos || reservaControles || ancho === 0 || alto === 0) return false;
-    const encuadre = vistaCompleta(lienzoDe(ancho, alto, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen, reservaIzquierda));
+    const encuadre = vistaCompleta(lienzoDe(ancho, alto, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen, reservaPanelIzquierdo));
     const marco = acotada ? MARCO_ACOTADO_PX : 0;
     const libreIzquierda = encuadre.x - marco - MARGEN_FLOTANTE_PX;
     const libreArriba = encuadre.y - marco - TOPE_TIEMPOS_PX;
     return libreIzquierda < tamTiempos.ancho + AIRE_TIEMPOS_PX && libreArriba < tamTiempos.alto + AIRE_TIEMPOS_PX;
   })();
-  const tiemposEnFila = !!tiempos && (reservaControles || (tiemposFuera && !onTiemposFuera));
-  const reservaSuperior = tiemposFuera && !onTiemposFuera ? FRANJA_TIEMPOS_PX : 0;
+  // Si no caben, se les hace sitio donde la ciudad pierda menos: corriéndola a la derecha (la tarjeta sigue a la
+  // izquierda, como con el panel de capas; lo normal en pantallas anchas, donde la ciudad está limitada por el alto)
+  // o bajándola para dejarles la fila de arriba (pantallas más angostas). Sin controles al margen no hay carril que
+  // correr: van en la fila. En celular, siempre en la fila.
+  const tiemposSinHueco = tiemposFuera && !onTiemposFuera;
+  const tiemposAlCostado = (() => {
+    if (!tiemposSinHueco || !alMargen) return false;
+    const izquierda = Math.max(reservaPanelIzquierdo, MARGEN_FLOTANTE_PX + tamTiempos.ancho + AIRE_TIEMPOS_PX + (acotada ? MARCO_ACOTADO_PX : 0));
+    const alCostado = escalaDeEncuadre(lienzoDe(ancho, alto, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen, izquierda));
+    const arriba = escalaDeEncuadre(lienzoDe(ancho, alto, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen, reservaPanelIzquierdo, FRANJA_TIEMPOS_PX));
+    return alCostado >= arriba;
+  })();
+  const tiemposEnFila = !!tiempos && (reservaControles || (tiemposSinHueco && !tiemposAlCostado));
+  const reservaTiempos = tiemposAlCostado ? MARGEN_FLOTANTE_PX + tamTiempos.ancho + AIRE_TIEMPOS_PX + (acotada ? MARCO_ACOTADO_PX : 0) : 0;
+  const reservaSuperior = tiemposSinHueco && !tiemposAlCostado ? FRANJA_TIEMPOS_PX : 0;
+  const reservaIzquierda = Math.max(reservaPanelIzquierdo, reservaTiempos);
   const lienzo = lienzoDe(ancho, alto, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen, reservaIzquierda, reservaSuperior);
   // Antes de pintar: los tiempos no deben verse un instante en otro sitio.
   useLayoutEffect(() => {
@@ -399,11 +413,15 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   const vista = ancho > 0 && alto > 0 ? (vistaUsuario ? limitarVista(vistaUsuario, lienzo) : vistaCompleta(lienzo)) : null;
   // Al abrir o cerrar un panel izquierdo, la vista completa se corre animada al nuevo espacio libre: parte de la
   // vista que había y el efecto de más abajo la lleva a la nueva. Una vista movida por el usuario solo se limita.
+  // El hueco de los tiempos no anima: depende del tamaño de la pantalla, no de un gesto del usuario.
   const [reservaVista, setReservaVista] = useState(reservaIzquierda);
+  const [reservaPanelVista, setReservaPanelVista] = useState(reservaPanelIzquierdo);
   const [vistaDeTransicion, setVistaDeTransicion] = useState<Vista | null>(null);
+  if (reservaPanelIzquierdo !== reservaPanelVista) setReservaPanelVista(reservaPanelIzquierdo);
   if (reservaIzquierda !== reservaVista) {
+    const porPanel = reservaPanelIzquierdo !== reservaPanelVista;
     setReservaVista(reservaIzquierda);
-    if ((vistaUsuario === null || vistaUsuario === vistaDeTransicion) && ancho > 0 && alto > 0) {
+    if (porPanel && (vistaUsuario === null || vistaUsuario === vistaDeTransicion) && ancho > 0 && alto > 0) {
       const previa = vistaCompleta(lienzoDe(ancho, alto, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen, reservaVista));
       setVistaUsuario(previa);
       setVistaDeTransicion(previa);
@@ -913,7 +931,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
       </div>
 
       {/* Tiempos: tarjeta bajo el buscador. Por debajo de la fila (z-9) para que la lista de resultados la cubra. */}
-      {tiempos && !reservaControles && !tiemposFuera && (
+      {tiempos && !tiemposEnFila && !(tiemposFuera && onTiemposFuera) && (
         <div ref={refTiempos} data-tiempos-sobre-mapa data-sin-zoom className="pointer-events-none absolute left-3 top-14 z-[9] [&>*]:pointer-events-auto">
           {tiempos('tarjeta')}
         </div>

@@ -39,8 +39,7 @@ describe('EncabezadoCorrida', () => {
     expect(screen.getAllByText('Día simulado 298').length).toBeGreaterThan(0);
     expect(screen.queryByText(/de 30/)).toBeNull();
     expect(screen.queryByText(/restante/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Detalle de la corrida' }));
-    expect(screen.getByText(/sin fecha de fin/)).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Corrida' })).getByText(/sin fecha de fin/)).toBeTruthy();
   });
 
   it('hasta el colapso: la pista no es un avance (sin porcentaje) y lo dice con el día simulado', () => {
@@ -119,12 +118,29 @@ describe('EncabezadoCorrida', () => {
     expect(onSalir).toHaveBeenCalledTimes(1);
   });
 
-  it('el detalle se cierra con Escape', () => {
-    renderizar();
-    fireEvent.click(screen.getByRole('button', { name: 'Detalle de la corrida' }));
-    expect(screen.getByRole('dialog', { name: 'Detalle de la corrida' })).toBeTruthy();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Detalle de la corrida' })).toBeNull();
+  it('la conexión se ve siempre en la franja y ya no hay botón de detalle', () => {
+    const { rerender } = renderizar();
+    expect(screen.queryByRole('button', { name: 'Detalle de la corrida' })).toBeNull();
+    const franja = document.querySelector<HTMLElement>('[data-franja="modo"]')!;
+    expect(franja.querySelector('[data-conexion]')!.textContent).toContain('Conectado');
+    rerender(
+      <EncabezadoCorrida
+        escenario="COLAPSO_LOGISTICO"
+        estado="EJECUCION"
+        inicio={INICIO}
+        relojSimulado={new Date(INICIO.getTime() + 297 * DIA_MS)}
+        simuladoMs={297 * DIA_MS}
+        diasTotales={30}
+        transcurridoRealMs={60_000}
+        factorAceleracion={180}
+        marcas={[]}
+        onDetener={async () => true}
+        onSalir={() => {}}
+        onVerInforme={() => {}}
+        conectado={false}
+      />,
+    );
+    expect(franja.querySelector('[data-conexion]')!.textContent).toContain('Sin conexión');
   });
 
   it('con hueco sobre el mapa los tiempos van allí, en una tarjeta con los cuatro bloques uno bajo otro, y no en la franja', () => {

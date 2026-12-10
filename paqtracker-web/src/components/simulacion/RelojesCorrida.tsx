@@ -44,6 +44,8 @@ interface RelojesCorridaProps {
    * así que acompaña al reloj y no al real). Se muestra también con la corrida terminada.
    */
   conexion?: React.ReactNode;
+  /** Solo apilado: datos de la corrida (periodo, duración, marcas del avance) en una sección al final. */
+  detalle?: React.ReactNode;
   /** Clases del contenedor apilado (en la columna de la corrida ocupa todo el ancho y no lleva sombra). */
   className?: string;
 }
@@ -61,6 +63,7 @@ export const RelojesCorrida: React.FC<RelojesCorridaProps> = ({
   enLinea = false,
   apilado = false,
   conexion,
+  detalle,
   className,
 }) => {
   const etiquetaDia = colapso || sinHorizonteFijo ? `Día simulado ${dia}` : `Día ${dia} de ${diasTotales}`;
@@ -103,6 +106,14 @@ export const RelojesCorrida: React.FC<RelojesCorridaProps> = ({
             {textoReal}
           </Bloque>
         </section>
+        {detalle && (
+          <>
+            <span className="h-px bg-neutral-200" aria-hidden="true" />
+            <section aria-label="Corrida" className="flex flex-col gap-1.5 px-3 py-2 pr-8 text-body-sm">
+              {detalle}
+            </section>
+          </>
+        )}
       </div>
     );
   }

@@ -140,19 +140,24 @@ describe('Controles en los márgenes', () => {
   });
 
   it('si no sobra para centrarla en la pantalla, se centra en el área que deja la barra y, si tampoco, se corre sin achicarse', () => {
-    // Área de 1378 × 716: a cada lado quedan 227 px, más que los 208 que pide la barra con el zoom: centrada en la pantalla.
-    const centrada = caja(operacion(1378, 716).container, 'rect[data-territorio]');
-    expect(centrada.x).toBeCloseTo(1378 - centrada.derecha);
+    // Área de 1378 × 716: a cada lado quedan 227 px, pero los relojes (240 px) no caben a la izquierda. La ciudad,
+    // limitada por el alto, se corre a la derecha sin achicarse y los relojes siguen como tarjeta al costado.
+    const corrida = operacion(1378, 716).container;
+    const alCostado = caja(corrida, 'rect[data-territorio]');
+    expect(corrida.querySelector('[data-tiempos-sobre-mapa]')).toBeTruthy();
+    expect(alCostado.alto).toBeCloseTo(716 - 56);
+    expect(alCostado.x - 28).toBeGreaterThanOrEqual(12 + 240 + 8);
     cleanup();
     // Área de 1300 × 716 con barra flotante (96 px): 1204 px libres; el buscador pide 188 px.
     const { container } = operacion(1300, 716);
     const ciudad = caja(container, 'rect[data-territorio]');
     expect(buscador().className).toContain('w-44');
     expect(screen.getByPlaceholderText('Buscar en el mapa')).toBeTruthy();
-    // A la izquierda de la ciudad no caben los relojes: pasan a la fila de arriba y la ciudad baja (84 px) para que
-    // no le queden encima.
-    expect(container.querySelector('[data-tiempos-sobre-mapa]')).toBeNull();
-    expect(ciudad.alto).toBeCloseTo(716 - 84 - 28);
+    // Los relojes siguen como tarjeta al costado: la ciudad se corre para no quedar debajo y pierde menos que bajando
+    // para dejarles la fila de arriba (84 px).
+    expect(container.querySelector('[data-tiempos-sobre-mapa]')).toBeTruthy();
+    expect(ciudad.x - 28).toBeGreaterThanOrEqual(12 + 240 + 8);
+    expect(ciudad.alto).toBeGreaterThanOrEqual(716 - 84 - 28);
     // Deja libre el sitio del buscador (más baja, la ciudad es más angosta y queda centrada en el resto).
     expect(ciudad.x).toBeGreaterThanOrEqual(188);
     expect(1300 - 96 - ciudad.derecha).toBeGreaterThanOrEqual(56);
