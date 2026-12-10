@@ -12,14 +12,14 @@ import type { BarraDeRangos } from './textoRangos';
 // Piezas del tablero de resultados, compartidas por el informe de la corrida (en vivo) y la corrida guardada:
 // las dos pantallas se leen igual. Primero cómo terminó (una frase), luego las cifras y, abajo, el detalle.
 
-/** Borde y fondo de la franja del veredicto por tono. */
+/** Borde uniforme y fondo suave de la franja del veredicto por tono. */
 const BANDA: Record<Tono, string> = {
-  neutral: 'border-l-neutral-400 bg-neutral-50',
-  primary: 'border-l-primary-600 bg-primary-50',
-  info: 'border-l-info-600 bg-info-50',
-  ok: 'border-l-ok-600 bg-ok-50',
-  warn: 'border-l-warn-500 bg-warn-50',
-  critical: 'border-l-critical-600 bg-critical-50',
+  neutral: 'border-neutral-200 bg-neutral-50',
+  primary: 'border-primary-600/25 bg-primary-50',
+  info: 'border-info-600/25 bg-info-50',
+  ok: 'border-ok-600/25 bg-ok-50',
+  warn: 'border-warn-500/35 bg-warn-50',
+  critical: 'border-critical-600/30 bg-critical-50',
 };
 
 /** Cómo terminó la corrida, en una frase, con el contexto debajo (escenario, periodo, duración). */
@@ -29,7 +29,7 @@ export const BandaVeredicto: React.FC<{ tono: Tono; frase: string; detalle?: Rea
   detalle,
   children,
 }) => (
-  <section aria-label="Cómo terminó la corrida" data-veredicto={tono} className={cn('rounded-card border border-l-4 border-neutral-200 px-4 py-3 sm:px-5', BANDA[tono])}>
+  <section aria-label="Cómo terminó la corrida" data-veredicto={tono} className={cn('rounded-card border px-4 py-3 sm:px-5', BANDA[tono])}>
     <p className="text-title-sm font-semibold text-neutral-900 text-pretty">{frase}</p>
     {detalle && <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-body-sm text-neutral-600">{detalle}</div>}
     {children}
@@ -40,8 +40,8 @@ export const BandaVeredicto: React.FC<{ tono: Tono; frase: string; detalle?: Rea
  * Tarjeta de sección. El título va en el mismo contenedor que las filas (no en el encabezado de la Tarjeta):
  * las pruebas de la rúbrica localizan cada fila desde el título (`heading.parentElement`).
  */
-export const SeccionTablero: React.FC<{ titulo: string; children: React.ReactNode }> = ({ titulo, children }) => (
-  <Tarjeta cuerpoClassName="flex flex-col px-5 pb-3 pt-4">
+export const SeccionTablero: React.FC<{ titulo: string; className?: string; children: React.ReactNode }> = ({ titulo, className, children }) => (
+  <Tarjeta className={cn('h-full', className)} cuerpoClassName="flex flex-1 flex-col px-5 pb-3 pt-4">
     <h2 className="border-b border-neutral-200 pb-3 text-title-sm text-neutral-900">{titulo}</h2>
     {children}
   </Tarjeta>
@@ -72,7 +72,7 @@ export const CifrasTablero: React.FC<{ titulo: string; cifras: CifraTablero[]; c
       <h2 id={idTitulo} className="text-title-sm text-neutral-900">
         {titulo}
       </h2>
-      <div className={cn('grid grid-cols-2 gap-3', columnas === 6 ? 'sm:grid-cols-3 xl:grid-cols-6' : 'lg:grid-cols-4')}>
+      <div className={cn('grid grid-cols-2 gap-2.5', columnas === 6 ? 'sm:grid-cols-3 xl:grid-cols-6' : 'lg:grid-cols-4')}>
         {cifras.map((c) => (
           <Indicador key={c.etiqueta} etiqueta={c.etiqueta} valor={c.valor} detalle={c.detalle} tono={c.tono} icono={c.icono} className="bg-superficie" />
         ))}

@@ -56,10 +56,75 @@ describe('Informe de la corrida · tablero', () => {
     const indicadores = screen.getByRole('region', { name: 'Indicadores' });
     expect(veredicto.compareDocumentPosition(indicadores) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(indicadores).getByText('Reparto de los pedidos')).toBeTruthy();
-    // Los semáforos salen como barras con su texto, no como filas que se parten.
+    // Los semáforos salen como barras en su propia sección, fuera de Parámetros de la corrida.
     expect(document.querySelectorAll('[data-barra-rangos]').length).toBeGreaterThan(0);
     expect(screen.queryByText('Semáforo de tiempo restante')).toBeNull();
     expect(screen.getByText('justo < 40 % · urgente < 15 %')).toBeTruthy();
+    expect(screen.getByText('sim-1')).toBeTruthy();
+    const parametros = screen.getByRole('heading', { name: 'Parámetros de la corrida' }).parentElement!;
+    expect(within(parametros).queryByText('justo < 40 % · urgente < 15 %')).toBeNull();
+    expect(within(parametros).getByText(/10 autos · 15 motos · 12 bicis/)).toBeTruthy();
+  });
+
+  it('muestra métricas operativas, uso de flota y almacenes al cierre cuando el informe del backend responde', async () => {
+    vi.spyOn(clienteApi, 'informe').mockResolvedValue({
+      id: 'sim-1',
+      nombre: 'Simulación 5 días',
+      tipoEscenario: 'SIMULACION_PERIODO',
+      estado: 'FINALIZADA',
+      algoritmo: 'GA',
+      fechaInicio: '2026-03-03',
+      horaInicio: '00:00:00',
+      dias: 5,
+      factorAceleracion: 180,
+      historica: false,
+      flota: { autos: 10, motos: 15, bicicletas: 12 },
+      parametros: null,
+      rangosSemaforo: null,
+      metricas: {
+        entregas: 1,
+        incumplimientos: 0,
+        entregasTarde: 0,
+        distanciaKm: 321,
+        costoTotal: 1450,
+        productosEntregados: 18,
+        productosFueraPlazo: 0,
+        retrasoTotalMin: 0,
+        retrasoPonderado: 0,
+        replanificaciones: 12,
+        tiempoComputoMaxMs: 90,
+        tiempoComputoTotalMs: 420,
+        planificacionesMedidas: 12,
+        picoUnidades: 9,
+        usoAutos: 4,
+        usoMotos: 6,
+        usoBicicletas: 3,
+        averiasAtendidas: 1,
+        tiempoPromedioEntregaMin: 75,
+        unidadesAveriadas: 0,
+      },
+      tiempoComputoPromedioMs: 35,
+      tiempoComputoUltimoMs: 26,
+      colapso: null,
+      almacenes: [
+        { codigo: 'ALM-C', nombre: 'Almacén Central', stock: null, capacidad: null, ilimitado: true, nivel: 'VERDE' },
+        { codigo: 'ALM-1', nombre: 'Intermedio Norte', stock: 120, capacidad: 200, ilimitado: false, nivel: 'VERDE' },
+      ],
+      pedidosTardios: [],
+      plan: null,
+      origenDatos: 'SISTEMA',
+      semilla: 42,
+      relojAlcanzado: null,
+      creadaEn: '2026-03-03T00:00:00Z',
+      finalizadaEn: null,
+    });
+    montar();
+    expect(await screen.findByRole('heading', { name: 'Servicio y uso de flota' })).toBeTruthy();
+    expect(screen.getByText('1 h 15 min')).toBeTruthy();
+    expect(screen.getByText('9 unidades simultáneas')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Almacenes al cierre' })).toBeTruthy();
+    expect(screen.getByText('Almacén Central')).toBeTruthy();
+    expect(screen.getByText('Intermedio Norte')).toBeTruthy();
   });
 
   it('en el colapso la frase va en rojo y dice cuándo colapsó', () => {

@@ -106,9 +106,17 @@ export const ResultadoHistorico: React.FC<ResultadoHistoricoProps> = ({ ejecucio
         descripcion="Corrida guardada: se conserva su resultado, no el mapa."
         volver={{ texto: 'Ver otras simulaciones', onClick: onSalir }}
         estado={
-          <Insignia tamano="md" tono={estado.tono} punto contorno={estado.tono === 'critical'}>
-            {estado.texto}
-          </Insignia>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="rounded-control border border-neutral-200 bg-neutral-50 px-2 py-0.5 font-mono text-caption font-medium text-neutral-700"
+              title="Identificador de la corrida"
+            >
+              {ejecucion.id}
+            </span>
+            <Insignia tamano="md" tono={estado.tono} punto contorno={estado.tono === 'critical'}>
+              {estado.texto}
+            </Insignia>
+          </div>
         }
         acciones={
           <>
@@ -161,7 +169,7 @@ export const ResultadoHistorico: React.FC<ResultadoHistoricoProps> = ({ ejecucio
               cifras={secciones.cifras.map((c, i) => ({ ...c, icono: ICONOS_CIFRAS[i] }))}
             />
 
-            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
               <SeccionTablero titulo="Entregas y costo">
                 <FilasTablero filas={secciones.entregas} />
               </SeccionTablero>

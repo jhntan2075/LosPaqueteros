@@ -63,7 +63,10 @@ export function construirSeccionesInforme(ejecucion: EjecucionApi, estado: Estad
     ],
     parametros: [
       { etiqueta: 'Inicio', valor: formatearFechaLarga(datos.relojInicio, false) },
-      { etiqueta: 'Flota', valor: `${ejecucion.flota.autos} A · ${ejecucion.flota.motos} M · ${ejecucion.flota.bicicletas} B` },
+      {
+        etiqueta: 'Flota',
+        valor: `${formatearMiles(ejecucion.flota.autos)} autos · ${formatearMiles(ejecucion.flota.motos)} motos · ${formatearMiles(ejecucion.flota.bicicletas)} bicis`,
+      },
       ...filasParametros(ejecucion),
     ],
   };

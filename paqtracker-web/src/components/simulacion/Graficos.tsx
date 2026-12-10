@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { cn } from '../../lib/clases';
-import { formatearDiaMesHora, formatearMiles } from '../../lib/formato';
+import { formatearDiaMesHora, formatearMiles, formatearPorcentaje } from '../../lib/formato';
 import type { Tono } from '../ui';
 import type { TramoPedidos } from './Tablero';
 
@@ -42,14 +42,14 @@ export const MarcaLeyenda: React.FC<{ tono: Tono; forma?: 'punto' | 'linea' | 'b
   />
 );
 
-/** Reparto de los pedidos en una dona, con su lista de estados y cifras al lado. */
+/** Reparto de los pedidos en una dona, con una cuadrícula compacta 2×2 de estados, cifras y porcentajes al lado. */
 export const DonaPedidos: React.FC<{ tramos: (TramoPedidos & { detalle: string })[] }> = ({ tramos }) => {
   const total = tramos.reduce((s, t) => s + t.cantidad, 0);
   const R = 56;
   const CIRC = 2 * Math.PI * R;
   let desplazamiento = 0;
   return (
-    <div className="flex flex-wrap items-center gap-6">
+    <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-6">
       <svg
         width="150"
         height="150"
@@ -90,21 +90,28 @@ export const DonaPedidos: React.FC<{ tramos: (TramoPedidos & { detalle: string }
           pedidos
         </text>
       </svg>
-      <ul className="flex min-w-[220px] flex-1 flex-col gap-2.5">
-        {tramos.map((t) => (
-          <li key={t.nombre} className="flex items-start justify-between gap-3 text-body-sm">
-            <span className="flex items-start gap-2">
-              <span className="mt-1">
-                <MarcaLeyenda tono={t.tono} />
-              </span>
-              <span>
-                <span className="text-neutral-900 first-letter:uppercase">{t.nombre}</span>
-                <span className="block text-caption text-neutral-600">{t.detalle}</span>
-              </span>
-            </span>
-            <strong className="font-semibold tabular-nums text-neutral-900">{formatearMiles(t.cantidad)}</strong>
-          </li>
-        ))}
+      <ul className="grid w-full flex-1 grid-cols-1 gap-2.5 sm:grid-cols-2">
+        {tramos.map((t) => {
+          const porcentaje = total > 0 ? formatearPorcentaje((t.cantidad / total) * 100) : '0,0 %';
+          return (
+            <li
+              key={t.nombre}
+              className="flex flex-col justify-between gap-1 rounded-control border border-neutral-200 bg-neutral-50/70 px-3 py-2.5 text-body-sm"
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="inline-flex items-center gap-2 font-medium text-neutral-900">
+                  <MarcaLeyenda tono={t.tono} />
+                  <span className="first-letter:uppercase">{t.nombre}</span>
+                </span>
+                <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+                  <strong className="font-semibold tabular-nums text-neutral-900">{formatearMiles(t.cantidad)}</strong>
+                  <span className="text-caption tabular-nums text-neutral-600">({porcentaje})</span>
+                </span>
+              </div>
+              <span className="pl-4 text-caption text-neutral-600">{t.detalle}</span>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
@@ -217,63 +224,92 @@ export function GraficoLineas<T extends { instanteMs: number }>({ puntos, series
   );
 }
 
-/** Una barra por planificación (Ta), con la línea del promedio y la más lenta resaltada. */
+/** Una barra por planificación (Ta), con margen respecto al eje Y, promedio visible y marcador en el pico. */
 export const GraficoBarras: React.FC<{ puntos: { instanteMs: number; tiempoComputoMs: number }[]; etiqueta: string }> = ({ puntos, etiqueta }) => {
-  const ALTO = 170;
+  const ALTO = 200;
+  const MARGEN_SUP = 22;
+  const PADDING_IZQ = 12;
+  const PADDING_DER = 8;
   const n = puntos.length;
   const valores = puntos.map((p) => p.tiempoComputoMs);
-  const maximo = Math.max(10, Math.ceil(Math.max(...valores) / 10) * 10);
-  const indiceMax = valores.indexOf(Math.max(...valores));
+  const valorMax = valores.length > 0 ? Math.max(...valores) : 0;
+  const maximo = Math.max(10, Math.ceil(valorMax / 10) * 10);
+  const indiceMax = valores.indexOf(valorMax);
   const promedio = valores.reduce((a, b) => a + b, 0) / Math.max(1, n);
-  const ancho = (ANCHO - MARGEN_IZQ) / Math.max(1, n);
-  const x = (i: number) => MARGEN_IZQ + i * ancho + ancho / 2;
-  const y = (v: number) => ALTO - MARGEN_INF - (v / maximo) * (ALTO - MARGEN_INF - 6);
+  const inicioX = MARGEN_IZQ + PADDING_IZQ;
+  const anchoUtil = ANCHO - inicioX - PADDING_DER;
+  const ancho = anchoUtil / Math.max(1, n);
+  const x = (i: number) => inicioX + i * ancho + ancho / 2;
+  const y = (v: number) => ALTO - MARGEN_INF - (v / maximo) * (ALTO - MARGEN_INF - MARGEN_SUP);
   const inicio = puntos[0]?.instanteMs ?? 0;
   const fin = puntos[n - 1]?.instanteMs ?? inicio;
   const { ref, indice, mover, salir } = useCursor(n, x);
+  const xMax = indiceMax >= 0 ? x(indiceMax) : inicioX;
+  const yMax = indiceMax >= 0 ? y(valorMax) : y(0);
+  const anclaMax = xMax < inicioX + 48 ? 'start' : xMax > ANCHO - 48 ? 'end' : 'middle';
+  const promRedondeado = Math.round(promedio);
+  const mostrarRotuloProm = Math.abs(y(promedio) - y(0)) > 14 && Math.abs(y(promedio) - y(maximo)) > 14;
+
   return (
-    <div className="relative">
-      <svg ref={ref} viewBox={`0 0 ${ANCHO} ${ALTO}`} className="block h-auto w-full overflow-visible" role="img" aria-label={etiqueta} onMouseMove={mover} onMouseLeave={salir}>
-        {[0, 0.5, 1].map((f) => (
-          <g key={f}>
-            <line x1={MARGEN_IZQ} x2={ANCHO} y1={y(maximo * f)} y2={y(maximo * f)} className={f === 0 ? 'stroke-neutral-300' : 'stroke-neutral-100'} />
-            <text x={MARGEN_IZQ - 6} y={y(maximo * f) + 4} textAnchor="end" className="fill-neutral-600 text-caption tabular-nums">
-              {Math.round(maximo * f)}
+    <div className="flex flex-1 flex-col justify-between gap-3">
+      <div className="relative">
+        <svg ref={ref} viewBox={`0 0 ${ANCHO} ${ALTO}`} className="block h-auto w-full overflow-visible" role="img" aria-label={etiqueta} onMouseMove={mover} onMouseLeave={salir}>
+          {[0, 0.5, 1].map((f) => (
+            <g key={f}>
+              <line x1={MARGEN_IZQ} x2={ANCHO} y1={y(maximo * f)} y2={y(maximo * f)} className={f === 0 ? 'stroke-neutral-300' : 'stroke-neutral-100'} />
+              <text x={MARGEN_IZQ - 6} y={y(maximo * f) + 4} textAnchor="end" className="fill-neutral-600 text-caption tabular-nums">
+                {Math.round(maximo * f)}
+              </text>
+            </g>
+          ))}
+          <line x1={MARGEN_IZQ} x2={MARGEN_IZQ} y1={MARGEN_SUP - 4} y2={ALTO - MARGEN_INF} className="stroke-neutral-200" />
+          {valores.map((v, i) => (
+            <rect
+              key={i}
+              x={(inicioX + i * ancho).toFixed(2)}
+              y={y(v).toFixed(1)}
+              width={Math.max(1.2, ancho - 0.6).toFixed(2)}
+              height={(ALTO - MARGEN_INF - y(v)).toFixed(1)}
+              className={i === indiceMax ? RELLENO.warn : indice === i ? RELLENO.primary : 'fill-primary-600/35'}
+            />
+          ))}
+          <line x1={MARGEN_IZQ} x2={ANCHO} y1={y(promedio)} y2={y(promedio)} strokeWidth="1.8" strokeDasharray="6 4" className="stroke-primary-700" />
+          {mostrarRotuloProm && (
+            <text x={ANCHO - 2} y={y(promedio) - 4} textAnchor="end" className="fill-primary-700 text-caption font-medium tabular-nums">
+              Prom. {promRedondeado} ms
             </text>
-          </g>
-        ))}
-        {valores.map((v, i) => (
-          <rect
-            key={i}
-            x={(MARGEN_IZQ + i * ancho).toFixed(2)}
-            y={y(v).toFixed(1)}
-            width={Math.max(1, ancho - 0.6).toFixed(2)}
-            height={(ALTO - MARGEN_INF - y(v)).toFixed(1)}
-            className={i === indiceMax ? RELLENO.warn : indice === i ? RELLENO.primary : 'fill-primary-600/35'}
-          />
-        ))}
-        <line x1={MARGEN_IZQ} x2={ANCHO} y1={y(promedio)} y2={y(promedio)} strokeWidth="1.5" strokeDasharray="5 4" className="stroke-primary-700" />
-        <text x={MARGEN_IZQ} y={ALTO - 6} className="fill-neutral-600 text-caption tabular-nums">
-          {formatearDiaMesHora(new Date(inicio))}
-        </text>
-        <text x={ANCHO} y={ALTO - 6} textAnchor="end" className="fill-neutral-600 text-caption tabular-nums">
-          {formatearDiaMesHora(new Date(fin))}
-        </text>
-      </svg>
-      {indice !== null && (
-        <Tooltip izquierda={x(indice)}>
-          Planificación {indice + 1} · {formatearDiaMesHora(new Date(puntos[indice].instanteMs))}: {valores[indice]} ms
-        </Tooltip>
-      )}
-      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-body-sm text-neutral-700">
+          )}
+          {indiceMax >= 0 && n > 0 && (
+            <g aria-hidden="true">
+              <circle cx={xMax} cy={yMax} r="3.5" className="fill-warn-500 stroke-superficie" strokeWidth="1.5" />
+              <text x={xMax} y={Math.max(11, yMax - 7)} textAnchor={anclaMax} className="fill-warn-700 text-caption font-semibold tabular-nums">
+                {formatearMiles(valorMax)} ms
+              </text>
+            </g>
+          )}
+          {indice !== null && <line x1={x(indice)} x2={x(indice)} y1={MARGEN_SUP - 4} y2={ALTO - MARGEN_INF} strokeDasharray="3 3" className="stroke-neutral-400" />}
+          <text x={inicioX} y={ALTO - 6} className="fill-neutral-600 text-caption tabular-nums">
+            {formatearDiaMesHora(new Date(inicio))}
+          </text>
+          <text x={ANCHO - PADDING_DER} y={ALTO - 6} textAnchor="end" className="fill-neutral-600 text-caption tabular-nums">
+            {formatearDiaMesHora(new Date(fin))}
+          </text>
+        </svg>
+        {indice !== null && (
+          <Tooltip izquierda={x(indice)}>
+            Planificación {indice + 1} · {formatearDiaMesHora(new Date(puntos[indice].instanteMs))}: {valores[indice]} ms
+          </Tooltip>
+        )}
+      </div>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-body-sm text-neutral-700">
         <li className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className="h-2.5 w-2 rounded-sm bg-primary-600/35" /> Una planificación
         </li>
         <li className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-0.5 w-3.5 bg-primary-700" /> Promedio: <b className="tabular-nums">{Math.round(promedio)} ms</b>
+          <span aria-hidden="true" className="h-0.5 w-3.5 bg-primary-700" /> Promedio: <b className="tabular-nums">{promRedondeado} ms</b>
         </li>
         <li className="inline-flex items-center gap-1.5">
-          <MarcaLeyenda tono="warn" forma="barra" /> La más lenta: <b className="tabular-nums">{valores[indiceMax] ?? 0} ms</b>
+          <MarcaLeyenda tono="warn" forma="barra" /> La más lenta: <b className="tabular-nums">{valorMax} ms</b>
         </li>
       </ul>
     </div>
