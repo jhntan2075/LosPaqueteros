@@ -28,6 +28,7 @@ import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.AveriaProgramada;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.DetallePedido;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.EstimacionAveria;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.PlanEstable;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.PuntoPlanificacion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.RutaPlanificada;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.ResultadoRegistroBloqueos;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.ResultadoRegistroPedido;
@@ -82,6 +83,8 @@ public final class MotorEjecucion {
     private static final long ESPERA_MAXIMA_SEGUNDOS = 60;
     private static final long SIN_COMPUTO = -1L;
     private static final int SIN_PASO_DIFERIDO = -1;
+    /** Tope de puntos por planificacion guardados para el informe (una semana a Sa = 30 min son 336). */
+    static final int MAX_PUNTOS_PLANIFICACION = 2000;
     /** Cada cuanto tiempo real se guarda el resultado parcial, para no perderlo si la API se cae. */
     private static final Duration INTERVALO_GUARDADO = Duration.ofMinutes(1);
 
@@ -113,6 +116,13 @@ public final class MotorEjecucion {
     private final HistorialEventos historialEventos = new HistorialEventos();
     /** Plan vigente tras la ultima planificacion que termino sin colapso; null hasta la primera. */
     private volatile PlanEstable planEstable;
+    /**
+     * Un punto por planificacion, para los graficos del informe. Acotado: al llenarse se conserva uno de cada dos
+     * (la forma de la curva se mantiene) y se registra cada vez la mitad de seguido.
+     */
+    private final List<PuntoPlanificacion> planificaciones = new ArrayList<>();
+    private int pasoMuestreo = 1;
+    private int planificacionesOmitidas;
     private int siguientePaso;
     /** Paso con planificacion pedido por un registro en un minuto que ya tuvo su paso, o SIN_PASO_DIFERIDO. */
     private int pasoDiferido = SIN_PASO_DIFERIDO;
@@ -762,8 +772,37 @@ public final class MotorEjecucion {
         if (paso.huboPlanificacion() && !paso.isColapsoDeclarado()) {
             planEstable = construirPlanEstable(paso);
         }
+        if (paso.huboPlanificacion()) {
+            registrarPlanificacion(paso);
+        }
         difundirEventos(paso, completados);
         return paso;
+    }
+
+    private void registrarPlanificacion(ResultadoPaso paso) {
+        if (++planificacionesOmitidas < pasoMuestreo) {
+            return;
+        }
+        planificacionesOmitidas = 0;
+        planificaciones.add(new PuntoPlanificacion(lineaTiempo.aMilisegundos(paso.getInstante()),
+                paso.getTiempoComputoMs(), simulacion.getCola().size(), simulacion.getUnidadesEnTransito().size(),
+                paso.getUnidadesDespachadas().size()));
+        if (planificaciones.size() >= MAX_PUNTOS_PLANIFICACION) {
+            List<PuntoPlanificacion> mitad = new ArrayList<>();
+            for (int i = 0; i < planificaciones.size(); i += 2) {
+                mitad.add(planificaciones.get(i));
+            }
+            planificaciones.clear();
+            planificaciones.addAll(mitad);
+            pasoMuestreo *= 2;
+        }
+    }
+
+    /**
+     * @return un punto por planificacion (o una muestra pareja si fueron demasiadas), en orden de tiempo
+     */
+    public List<PuntoPlanificacion> consultarPlanificaciones() {
+        return enHiloMotor(() -> List.copyOf(planificaciones));
     }
 
     /**
@@ -834,7 +873,9 @@ public final class MotorEjecucion {
             evento("PLAN_ACTUALIZADO", "Planificación en " + paso.getTiempoComputoMs() + " ms: "
                     + paso.getUnidadesDespachadas().size() + " unidades despachadas", instanteMs,
                     Map.of("tiempoComputoMs", paso.getTiempoComputoMs(),
-                            "unidadesDespachadas", paso.getUnidadesDespachadas().size()));
+                            "unidadesDespachadas", paso.getUnidadesDespachadas().size(),
+                            "pedidosEnEspera", simulacion.getCola().size(),
+                            "unidadesEnRuta", simulacion.getUnidadesEnTransito().size()));
         }
         for (Tramo tramo : completados) {
             boolean aTiempo = tramo.getLlegada() <= seguimiento.horaLimite(tramo.getIdPedido());

@@ -5,8 +5,9 @@ import { guardarPreferencia } from '../../lib/preferencias';
 
 // Envoltorio de la tarjeta de tiempos que flota sobre el mapa. Cubre una esquina del mapa (172–208 px): con el
 // panel derecho abierto o en pantallas medianas puede estorbar, así que se pliega y se recuerda por navegador.
-// Plegada es solo un reloj (no tapa el mapa); al pasar el mouse o con el foco se extiende y muestra la hora y la
-// conexión, como el buscador; con clic se despliega la tarjeta. Control del usuario (heurística 3 de Nielsen).
+// Plegada queda como una píldora con la fecha y hora siempre visibles (el tiempo debe verse durante toda la
+// simulación, sin pasar el mouse) y la conexión; con clic se despliega la tarjeta. Visibilidad del estado y control
+// del usuario (heurísticas 1 y 3 de Nielsen).
 
 export const CLAVE_TIEMPOS_PLEGADOS = 'paqtracker.tiemposPlegados';
 
@@ -21,7 +22,7 @@ function leerPlegada(porDefecto: boolean): boolean {
 }
 
 interface TarjetaTiemposProps {
-  /** Lo que se ve al pasar el mouse sobre el reloj plegado: la hora principal y la conexión. */
+  /** Lo que se ve siempre en el reloj plegado: la fecha y hora principal y la conexión. */
   resumen: React.ReactNode;
   /** Estado de la conexión: sin ella, el reloj plegado lleva un punto rojo (se ve sin pasar el mouse). */
   conectado?: boolean;
@@ -52,17 +53,17 @@ export const TarjetaTiempos: React.FC<TarjetaTiemposProps> = ({ resumen, conecta
           {!conectado && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-critical-600 ring-2 ring-superficie" />}
         </span>
         <span className="sr-only">Mostrar los relojes. </span>
-        {/* Oculto a la vista hasta pasar el mouse o enfocar; el lector de pantalla lo lee siempre. */}
-        <span
-          data-resumen-relojes
-          className={cn(
-            'flex max-w-0 items-center gap-2 overflow-hidden whitespace-nowrap opacity-0',
-            'group-hover:ml-2 group-hover:max-w-xs group-hover:opacity-100 group-focus-visible:ml-2 group-focus-visible:max-w-xs group-focus-visible:opacity-100',
-            'motion-safe:transition-[max-width,opacity,margin] motion-safe:duration-200 ease-out',
-          )}
-        >
+        {/* El tiempo se ve siempre (requisito: la hora de la simulación no depende del mouse); solo la flecha
+            aparece al pasar el mouse o con el foco, como pista de que se despliega. */}
+        <span data-resumen-relojes className="ml-2 flex items-center gap-2 whitespace-nowrap">
           {resumen}
-          <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-neutral-500" />
+          <ChevronDown
+            aria-hidden="true"
+            className={cn(
+              'size-3.5 shrink-0 text-neutral-500 opacity-40 group-hover:opacity-100 group-focus-visible:opacity-100',
+              'motion-safe:transition-opacity motion-safe:duration-200',
+            )}
+          />
         </span>
       </button>
     );

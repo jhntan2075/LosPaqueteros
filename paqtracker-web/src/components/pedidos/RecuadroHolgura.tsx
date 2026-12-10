@@ -7,7 +7,7 @@ import { PuntoHolgura } from './iconos';
 
 // Recuadro del tiempo restante (holgura) del detalle de un pedido: el mismo en el panel de Operación y en el detalle de Pedidos.
 // Con llegada estimada la holgura es el margen con el que llega la unidad, no lo que falta para la hora límite:
-// el título lo dice y, si se conoce, debajo va lo que de verdad falta ("Hora límite en 40 min").
+// el título lo dice y, si se conoce, debajo va lo que de verdad falta ("Plazo vence en 40 min").
 
 const BORDE_NIVEL: Record<NivelHolgura, string> = {
   ROJO: 'border-critical-600',
@@ -39,7 +39,7 @@ export const RecuadroHolgura: React.FC<RecuadroHolguraProps> = ({ nivel, holgura
         </span>
         <span className={`tabular-nums text-kpi ${COLOR_HOLGURA[nivel]}`}>{holgura}</span>
         {alLlegar && faltaLimite && nivel !== 'CERRADO' && (
-          <span className="font-sans text-body-sm tabular-nums text-neutral-600">Hora límite {faltaLimite}</span>
+          <span className="font-sans text-body-sm tabular-nums text-neutral-600">Plazo {faltaLimite}</span>
         )}
       </div>
       <div className="flex flex-col items-end text-body-sm">

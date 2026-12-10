@@ -116,6 +116,8 @@ export const PantallaLogin: React.FC<PantallaLoginProps> = ({ aviso, usuarioInic
       {/* Panel de marca: solo en escritorio */}
       <aside className="relative hidden min-[900px]:flex flex-col justify-between overflow-hidden bg-marca text-white px-8 py-7">
         <IlustracionOperacion />
+        {/* Velo de izquierda a derecha: la columna de texto queda siempre legible sobre la malla. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-3/5 bg-gradient-to-r from-marca via-marca/70 to-transparent" />
         <div className="relative flex items-center gap-2.5 text-title tracking-tight">
           <img src={logoOscuro} alt="" aria-hidden="true" className="h-[30px] w-auto" />
           PaqTracker

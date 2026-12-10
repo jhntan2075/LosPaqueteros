@@ -194,7 +194,7 @@ const DetallePedido: React.FC<{ pedido: PedidoOperacion; fraccionResaltada?: str
         <div className="py-1.5 border-b border-neutral-200 flex flex-col gap-0.5">
           <Dato etiqueta="Tipo de entrega" valor={etiquetaPlazo(pedido.plazoHoras)} />
           <Dato etiqueta="Registrado" valor={pedido.registrado} />
-          <Dato etiqueta="Hora límite" valor={pedido.horaLimite} />
+          <Dato etiqueta="Entregar antes de" valor={pedido.horaLimite} />
           <Dato etiqueta="Llegada estimada" valor={pedido.eta} />
           <Dato etiqueta="Destino" valor={`(${pedido.destino.x},${pedido.destino.y})`} />
         </div>

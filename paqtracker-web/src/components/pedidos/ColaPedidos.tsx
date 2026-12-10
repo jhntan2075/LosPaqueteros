@@ -185,7 +185,7 @@ const FiltroRapido: React.FC<{ activo: boolean; tono: 'critical' | 'primary'; on
 );
 
 function exportarCsv(pedidos: PedidoEnCola[]) {
-  const encabezado = ['ID', 'Cliente', 'Destino', 'Cantidad', 'Plazo', 'Hora límite', 'Salida', 'Llegada estimada', 'Tiempo restante', 'Vehículo', 'Unidades', 'Estado'];
+  const encabezado = ['ID', 'Cliente', 'Destino', 'Cantidad', 'Plazo', 'Entregar antes de', 'Salida', 'Llegada estimada', 'Tiempo restante', 'Vehículo', 'Unidades', 'Estado'];
   const filas = pedidos.map((p) => [
     p.codigo,
     p.cliente,
@@ -435,7 +435,7 @@ export const ColaPedidos: React.FC<{
                   <th className={CELDA}>Destino</th>
                   <EncabezadoOrdenable campo="cantidad" orden={orden} onOrdenar={alternarOrden} alinear="right">Cant.</EncabezadoOrdenable>
                   <th className={CELDA}>Plazo</th>
-                  <EncabezadoOrdenable campo="horaLimite" orden={orden} onOrdenar={alternarOrden}>Hora límite</EncabezadoOrdenable>
+                  <EncabezadoOrdenable campo="horaLimite" orden={orden} onOrdenar={alternarOrden}>Entregar antes de</EncabezadoOrdenable>
                   <th className={CELDA}>Salida</th>
                   <th className={CELDA}>Llegada estimada</th>
                   <EncabezadoOrdenable campo="holgura" orden={orden} onOrdenar={alternarOrden}>Tiempo restante</EncabezadoOrdenable>

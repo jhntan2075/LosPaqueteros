@@ -49,7 +49,7 @@ const FILTROS_HOLGURA: { valor: FiltroPedidos; etiqueta: string }[] = [
 const FILTROS = [...FILTROS_ESTADO, ...FILTROS_HOLGURA];
 
 const ORDENES: { valor: OrdenPedidos; etiqueta: string }[] = [
-  { valor: 'HORA_LIMITE', etiqueta: 'Hora límite' },
+  { valor: 'HORA_LIMITE', etiqueta: 'Entregar antes de' },
   { valor: 'LLEGADA', etiqueta: 'Llegada' },
   { valor: 'SALIDA', etiqueta: 'Salida' },
 ];
@@ -79,7 +79,7 @@ const ResumenRuta: React.FC<{ pedido: PedidoOperacion; reloj: Date; orden: Orden
     return (
       <>
         {p.estado} · Sin unidad ·{' '}
-        <span className={claseOrden('HORA_LIMITE')}>límite {formatearMomento(p.horaLimiteFecha, reloj)}</span>
+        <span className={claseOrden('HORA_LIMITE')}>antes de {formatearMomento(p.horaLimiteFecha, reloj)}</span>
       </>
     );
   }

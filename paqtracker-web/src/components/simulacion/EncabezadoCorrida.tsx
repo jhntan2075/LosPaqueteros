@@ -320,7 +320,8 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
     </Boton>
   );
 
-  // Tiempos en el hueco sobre el mapa: tarjeta que se pliega a un reloj (se abre al pasar el mouse) para no tapar el mapa.
+  // Tiempos en el hueco sobre el mapa: tarjeta que se pliega a una píldora con la fecha, hora y día simulados
+  // siempre visibles, para no tapar el mapa sin esconder el tiempo.
   const relojesSobreElMapa = (ranura: HTMLElement) =>
     createPortal(
       <TarjetaTiempos
@@ -328,6 +329,7 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
         resumen={
           <>
             {formatearFechaLarga(relojSimulado)}
+            <span className="font-normal text-neutral-600">{sinHorizonteFijo ? `Día ${dia}` : `Día ${dia} de ${diasTotales}`}</span>
             <IndicadorConexion conectado={conectado} compacto />
           </>
         }

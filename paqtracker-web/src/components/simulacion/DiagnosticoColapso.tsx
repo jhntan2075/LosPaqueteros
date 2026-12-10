@@ -81,7 +81,7 @@ export const DiagnosticoColapso: React.FC<DiagnosticoColapsoProps> = ({ diaColap
                 </Insignia>
               </div>
               <Dato etiqueta="Destino / Cantidad" valor={`(${critico.destino.x},${critico.destino.y}) · ${critico.cantidad} u`} />
-              <Dato etiqueta="Registrado / Límite" valor={`${critico.registrado} → ${critico.horaLimite}`} />
+              <Dato etiqueta="Registrado / Entregar antes de" valor={`${critico.registrado} → ${critico.horaLimite}`} />
               <Dato etiqueta="Mejor llegada factible" valor={critico.eta} />
               <Dato etiqueta="Tiempo restante" valor={critico.holgura} tono="critical" />
             </div>

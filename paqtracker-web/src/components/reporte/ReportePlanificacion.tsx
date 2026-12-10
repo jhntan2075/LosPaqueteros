@@ -1,27 +1,47 @@
-import React, { useState } from 'react';
-import { Download, Printer, RefreshCw } from 'lucide-react';
-import { ALMACENES, UNIDADES } from '../../config/dominio';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronRight, Download, Printer, RefreshCw, Search, SearchX } from 'lucide-react';
+import { UNIDADES } from '../../config/dominio';
 import { usePlanEstable } from '../../hooks/usePlanEstable';
-import { capitalizar, formatearDiaMesHora, formatearMiles } from '../../lib/formato';
+import { formatearMiles } from '../../lib/formato';
 import { cn } from '../../lib/clases';
-import type { IdAlmacenApi, PlanEstableApi, RutaPlanificadaApi } from '../../types/api';
-import { Aviso, Boton, Indicador } from '../ui';
+import { proyectar, tramoOrtogonal, trazado } from '../../lib/malla';
+import { COLOR_SEMAFORO, nivelDeOcupacion } from '../../lib/semaforo';
+import type { PlanEstableApi, RutaPlanificadaApi } from '../../types/api';
+import type { Coordenada } from '../../types/domain';
+import { MiniMapaMalla } from '../map/MiniMapaMalla';
+import { COLOR_RUTA_PENDIENTE } from '../map/simbolos';
+import { SimboloAlmacen, SimboloDestino } from '../pedidos/iconos';
+import { BandaVeredicto } from '../simulacion/Tablero';
+import { Aviso, Boton, EstadoVacio, Indicador, Insignia, Selector, TEXTO_TONO, Tarjeta, type Tono } from '../ui';
+import {
+  coincide,
+  etiquetaMargen,
+  fecha,
+  fraseRuta,
+  hora,
+  margenMinutos,
+  nombreAlmacen,
+  nombreUnidad,
+  ocupacion,
+  ORDENES_PLAN,
+  ordenarRutas,
+  peorMargen,
+  resumirPlan,
+  saleConEstePlan,
+  textoMargenPlan,
+  tonoMargen,
+  ubicacionAlmacen,
+  veredictoPlan,
+  type OrdenPlan,
+} from './lecturaPlan';
 
 // Reporte de la última planificación estable (rúbrica 91.EvaSw G08 simulación del periodo, G09 cierre del día a
-// día, G10 colapso): el plan vigente tras la última planificación que terminó sin colapso, una ruta por unidad
-// con sus paradas en orden. Es una foto: se pide al abrir y con "Actualizar", no con cada instantánea.
-
-const MS_POR_MINUTO = 60_000;
-
-const nombreAlmacen = (id: IdAlmacenApi) => ALMACENES.find((a) => a.id === id)?.nombre ?? id;
-const nombreUnidad = (ruta: RutaPlanificadaApi) => `${capitalizar(UNIDADES[ruta.tipo].nombre)} ${ruta.unidad}`;
-const fecha = (ms: number) => formatearDiaMesHora(new Date(ms));
-
-/** Holgura con la que llega la parada: positiva a tiempo, negativa con retraso. */
-const holguraMinutos = (llegadaMs: number, horaLimiteMs: number) => Math.round((horaLimiteMs - llegadaMs) / MS_POR_MINUTO);
+// día, G10 colapso): el plan vigente tras la última planificación que terminó sin colapso. Primero el veredicto
+// (¿llegan a tiempo?), luego cuándo está cada unidad en la calle, a dónde va y, por unidad, sus entregas contadas
+// en una frase. Es una foto: se pide al abrir y con "Actualizar", no con cada instantánea.
 
 function exportarCsv(plan: PlanEstableApi) {
-  const encabezado = ['Unidad', 'Tipo', 'Origen', 'Salida', 'Regreso', 'Km de la ruta', 'Orden', 'Pedido', 'Destino', 'Paquetes', 'Llegada estimada', 'Hora límite', 'Margen al llegar (min)'];
+  const encabezado = ['Unidad', 'Tipo', 'Origen', 'Salida', 'Regreso', 'Km de la ruta', 'Carga', 'Capacidad', 'Orden', 'Pedido', 'Destino', 'Paquetes', 'Llegada estimada', 'Entregar antes de', 'Margen al llegar (min)'];
   const filas = plan.rutas.flatMap((ruta) =>
     ruta.paradas.map((p, i) => [
       ruta.unidad,
@@ -30,84 +50,277 @@ function exportarCsv(plan: PlanEstableApi) {
       fecha(ruta.salidaMs),
       fecha(ruta.regresoMs),
       ruta.distanciaKm,
+      ruta.carga,
+      ruta.capacidad,
       i + 1,
       p.pedido,
       `(${p.destino.x}; ${p.destino.y})`,
       p.cantidad,
       fecha(p.llegadaMs),
       fecha(p.horaLimiteMs),
-      holguraMinutos(p.llegadaMs, p.horaLimiteMs),
+      margenMinutos(p),
     ]),
   );
-  const sinAsignar = plan.pedidosSinAsignar.map((codigo) => ['', '', '', '', '', '', '', codigo, '', '', 'Sin unidad asignada', '', '']);
+  const sinAsignar = plan.pedidosSinAsignar.map((codigo) => ['', '', '', '', '', '', '', '', '', codigo, '', '', 'Sin unidad asignada', '', '']);
   const csv = [encabezado, ...filas, ...sinAsignar].map((fila) => fila.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
   const enlace = document.createElement('a');
   enlace.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
   enlace.download = `planificacion-${plan.ejecucionId}-${new Date(plan.instanteMs).toISOString().slice(0, 16).replace(':', '')}.csv`;
   enlace.click();
   URL.revokeObjectURL(enlace.href);
+  return { nombre: enlace.download, filas: filas.length };
 }
 
-/** Celda de la tabla de rutas (encabezado y cuerpo comparten el mismo relleno). */
-const CELDA = 'px-2.5 py-1.5';
+const FONDO_PARADA: Record<Tono, string> = {
+  neutral: 'bg-neutral-500',
+  primary: 'bg-primary-600',
+  info: 'bg-info-600',
+  ok: 'bg-ok-600',
+  warn: 'bg-warn-500',
+  critical: 'bg-critical-600',
+};
 
-const FilaRuta: React.FC<{ ruta: RutaPlanificadaApi }> = ({ ruta }) => {
-  const [abierta, setAbierta] = useState(false);
-  const idParadas = `paradas-${ruta.unidad}`;
-  const ocupacion = ruta.capacidad === 0 ? 0 : Math.round((ruta.carga / ruta.capacidad) * 100);
+const PIN: Record<Tono, string> = {
+  neutral: COLOR_SEMAFORO.VACIO,
+  primary: COLOR_SEMAFORO.VACIO,
+  info: COLOR_SEMAFORO.VACIO,
+  ok: COLOR_SEMAFORO.VERDE,
+  warn: COLOR_SEMAFORO.AMBAR,
+  critical: COLOR_SEMAFORO.ROJO,
+};
+
+const MS_HORA = 3_600_000;
+
+/** ¿Cuándo está cada unidad en la calle? Barra salida → regreso, entregas numeradas y el momento del plan. */
+const LineaTiempoPlan: React.FC<{ plan: PlanEstableApi; rutas: RutaPlanificadaApi[]; onElegir: (unidad: string) => void }> = ({ plan, rutas, onElegir }) => {
+  const inicio = Math.floor(Math.min(plan.instanteMs, ...rutas.map((r) => r.salidaMs)) / MS_HORA) * MS_HORA;
+  const fin = Math.ceil(Math.max(...rutas.map((r) => r.regresoMs)) / MS_HORA) * MS_HORA + MS_HORA;
+  const total = Math.max(1, fin - inicio);
+  const pos = (ms: number) => `${(((ms - inicio) / total) * 100).toFixed(2)}%`;
+  const horas = total / MS_HORA;
+  const paso = horas > 24 ? 6 : horas > 12 ? 2 : 1;
+  const marcas = Array.from({ length: Math.floor(horas / paso) + 1 }, (_, i) => inicio + i * paso * MS_HORA);
   return (
-    <>
-      <tr className="border-b border-neutral-100">
-        <td className={CELDA}>
-          <button
-            type="button"
-            onClick={() => setAbierta(!abierta)}
-            aria-expanded={abierta}
-            aria-controls={idParadas}
-            className="whitespace-nowrap font-semibold text-neutral-900 hover:underline"
-          >
-            <span aria-hidden="true" className="inline-block w-3 text-neutral-600">
-              {abierta ? '▾' : '▸'}
+    <div className="flex flex-col gap-2.5">
+      <div className="grid grid-cols-[4.5rem_1fr] items-center gap-x-3 gap-y-2.5">
+        {rutas.map((r) => (
+          <React.Fragment key={r.unidad}>
+            <button
+              type="button"
+              onClick={() => onElegir(r.unidad)}
+              title={`Ver el detalle de ${r.unidad}`}
+              className="justify-self-start rounded-control px-1 text-left text-body-sm font-semibold tabular-nums text-primary-700 hover:underline"
+            >
+              {r.unidad}
+            </button>
+            <div className="relative h-6 rounded-control bg-neutral-50" title={`${r.unidad}: sale ${hora(r.salidaMs)}, regresa ${hora(r.regresoMs)}`}>
+              <div
+                className={cn('absolute top-1 h-4 rounded-full bg-primary-100', !saleConEstePlan(r, plan) && 'barra-rayada')}
+                style={{ left: pos(r.salidaMs), width: `${(((r.regresoMs - r.salidaMs) / total) * 100).toFixed(2)}%` }}
+              />
+              {r.paradas.map((p, i) => (
+                <span
+                  key={`${p.pedido}-${i}`}
+                  title={`Entrega ${i + 1}: ${p.pedido} a las ${hora(p.llegadaMs)} · ${textoMargenPlan(margenMinutos(p))}`}
+                  className={cn(
+                    'absolute top-0.5 flex size-5 -translate-x-1/2 items-center justify-center rounded-full border-2 border-superficie text-caption font-semibold leading-none text-sobre-color',
+                    FONDO_PARADA[tonoMargen(margenMinutos(p))],
+                  )}
+                  style={{ left: pos(p.llegadaMs) }}
+                >
+                  {i + 1}
+                </span>
+              ))}
+              <span aria-hidden="true" className="absolute -bottom-1 -top-1 w-0.5 bg-neutral-900" style={{ left: pos(plan.instanteMs) }} />
+            </div>
+          </React.Fragment>
+        ))}
+        <span />
+        <div className="relative h-4 text-caption tabular-nums text-neutral-600">
+          {marcas.map((ms) => (
+            <span key={ms} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: pos(ms) }}>
+              {new Date(ms).getHours() === 0 ? fecha(ms).slice(0, 5) : hora(ms)}
             </span>
-            {nombreUnidad(ruta)}
-          </button>
-        </td>
-        <td className={cn(CELDA, 'text-neutral-700')}>{nombreAlmacen(ruta.almacenOrigen)}</td>
-        <td className={cn(CELDA, 'tabular-nums')}>{fecha(ruta.salidaMs)}</td>
-        <td className={cn(CELDA, 'tabular-nums')}>{fecha(ruta.regresoMs)}</td>
-        <td className={cn(CELDA, 'text-right tabular-nums')}>{ruta.paradas.length}</td>
-        <td className={cn(CELDA, 'whitespace-nowrap text-right tabular-nums')}>
-          {ruta.carga}/{ruta.capacidad} · {ocupacion} %
-        </td>
-        <td className={cn(CELDA, 'text-right tabular-nums')}>{formatearMiles(ruta.distanciaKm)}</td>
-      </tr>
-      {abierta && (
-        <tr id={idParadas} className="bg-neutral-50">
-          <td colSpan={7} className={CELDA}>
-            <ol aria-label={`Paradas de ${ruta.unidad}`} className="flex flex-col gap-0.5 text-body-sm">
-              {ruta.paradas.map((p, i) => {
-                const holgura = holguraMinutos(p.llegadaMs, p.horaLimiteMs);
-                return (
-                  // Columnas fijas para que las paradas se lean alineadas, como una subtabla.
-                  <li key={`${p.pedido}-${i}`} className="grid grid-cols-[1.5rem_6rem_5rem_4.5rem_1fr_1fr] gap-2 tabular-nums">
-                    <span className="text-neutral-600">{i + 1}.</span>
-                    <span className="font-semibold text-neutral-900">{p.pedido}</span>
-                    <span className="text-neutral-600">
-                      ({p.destino.x},{p.destino.y})
-                    </span>
-                    <span>{p.cantidad} paq.</span>
-                    <span>llega {fecha(p.llegadaMs)}</span>
-                    <span className={holgura < 0 ? 'text-critical-600' : 'text-neutral-600'}>
-                      límite {fecha(p.horaLimiteMs)} · {holgura < 0 ? `${-holgura} min tarde` : `llega ${holgura} min antes`}
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-          </td>
-        </tr>
+          ))}
+        </div>
+      </div>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-body-sm text-neutral-700">
+        <li className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="barra-rayada h-2.5 w-4 rounded-full bg-primary-100" /> Ya estaba en camino
+        </li>
+        <li className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="h-2.5 w-4 rounded-full bg-primary-100" /> Sale con este plan
+        </li>
+        <li className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="h-3 w-0.5 bg-neutral-900" /> Momento del plan
+        </li>
+        <li className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-2.5 rounded-full bg-ok-600" />
+          <span aria-hidden="true" className="size-2.5 rounded-full bg-warn-500" />
+          <span aria-hidden="true" className="size-2.5 rounded-full bg-critical-600" /> Entrega, por margen
+        </li>
+      </ul>
+    </div>
+  );
+};
+
+/** ¿A dónde van? Los destinos con el símbolo del mapa (color por margen) y la ruta de la unidad elegida. */
+const MapaPlan: React.FC<{ rutas: RutaPlanificadaApi[]; elegida: string | null; onElegir: (unidad: string) => void }> = ({ rutas, elegida, onElegir }) => {
+  const puntos: Coordenada[] = rutas.flatMap((r) => [...(ubicacionAlmacen(r.almacenOrigen) ? [ubicacionAlmacen(r.almacenOrigen)!] : []), ...r.paradas.map((p) => p.destino)]);
+  const recorrido = (r: RutaPlanificadaApi) => {
+    const origen = ubicacionAlmacen(r.almacenOrigen);
+    const nodos = [...(origen ? [origen] : []), ...r.paradas.map((p) => p.destino)];
+    return nodos.slice(1).flatMap((n, i) => tramoOrtogonal(nodos[i], n));
+  };
+  const origenes = [...new Set(rutas.map((r) => r.almacenOrigen))];
+  return (
+    <MiniMapaMalla alto={260} encuadrar={puntos.length ? puntos : undefined} etiqueta={`Mapa con los destinos de ${rutas.length} unidades`}>
+      {(vista) => (
+        <svg className="absolute inset-0 h-full w-full overflow-visible">
+          {rutas.map((r) => {
+            const activa = r.unidad === elegida;
+            return (
+              <path
+                key={r.unidad}
+                d={trazado(vista, recorrido(r))}
+                fill="none"
+                stroke={activa ? undefined : COLOR_RUTA_PENDIENTE}
+                strokeWidth={activa ? 3 : 1.5}
+                strokeDasharray={activa ? undefined : '4 4'}
+                opacity={elegida && !activa ? 0.35 : 0.9}
+                className={activa ? 'stroke-primary-600' : undefined}
+              />
+            );
+          })}
+          {origenes.map((id) => {
+            const u = ubicacionAlmacen(id);
+            if (!u) return null;
+            const p = proyectar(vista, u);
+            return <SimboloAlmacen key={id} almacen={id} x={p.x} y={p.y} escala={0.8} />;
+          })}
+          {rutas.flatMap((r) =>
+            r.paradas.map((parada, i) => {
+              const p = proyectar(vista, parada.destino);
+              const tono = tonoMargen(margenMinutos(parada));
+              return (
+                <g
+                  key={`${r.unidad}-${parada.pedido}-${i}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${r.unidad}, entrega ${i + 1}: ${parada.pedido} en (${parada.destino.x}, ${parada.destino.y})`}
+                  className="cursor-pointer focus:outline-none"
+                  opacity={elegida && r.unidad !== elegida ? 0.45 : 1}
+                  onClick={() => onElegir(r.unidad)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onElegir(r.unidad);
+                    }
+                  }}
+                >
+                  <title>{`${r.unidad} · entrega ${i + 1}: ${parada.pedido} en (${parada.destino.x}, ${parada.destino.y}) · ${textoMargenPlan(margenMinutos(parada))}`}</title>
+                  <SimboloDestino color={PIN[tono]} critico={tono === 'critical'} x={p.x} y={p.y} />
+                </g>
+              );
+            }),
+          )}
+        </svg>
       )}
-    </>
+    </MiniMapaMalla>
+  );
+};
+
+/** Una unidad: resumen siempre visible y, al abrirla, la frase y la tabla de sus entregas. */
+const TarjetaUnidad: React.FC<{ ruta: RutaPlanificadaApi; plan: PlanEstableApi; abierta: boolean; resaltada: boolean; onAlternar: () => void }> = ({
+  ruta,
+  plan,
+  abierta,
+  resaltada,
+  onAlternar,
+}) => {
+  const idDetalle = `detalle-${ruta.unidad}`;
+  const porcentaje = ocupacion(ruta);
+  const peor = peorMargen(ruta);
+  return (
+    <article
+      id={`unidad-${ruta.unidad}`}
+      className={cn(
+        'scroll-mt-4 overflow-hidden rounded-card border bg-superficie transition-shadow',
+        abierta ? 'border-primary-100' : 'border-neutral-200',
+        resaltada && 'ring-2 ring-primary-600/50',
+      )}
+    >
+      <button
+        type="button"
+        onClick={onAlternar}
+        aria-expanded={abierta}
+        aria-controls={idDetalle}
+        className="grid w-full grid-cols-[1rem_1fr_auto] items-center gap-x-3 gap-y-1.5 px-4 py-3 text-left hover:bg-neutral-50 md:grid-cols-[1rem_12rem_1fr_11rem_4rem]"
+      >
+        <ChevronRight aria-hidden="true" className={cn('size-4 text-neutral-500 motion-safe:transition-transform', abierta && 'rotate-90')} />
+        <span className="flex flex-col">
+          <span className="text-body font-semibold text-neutral-900">{nombreUnidad(ruta)}</span>
+          <span className="flex items-center gap-1.5 text-caption text-neutral-600">
+            {ruta.paradas.length} {ruta.paradas.length === 1 ? 'entrega' : 'entregas'}
+            <Insignia tono={tonoMargen(peor)}>{etiquetaMargen(peor)}</Insignia>
+          </span>
+        </span>
+        <span className="col-span-2 col-start-2 text-body-sm text-neutral-700 md:col-span-1 md:col-start-auto">
+          {nombreAlmacen(ruta.almacenOrigen)} · sale {hora(ruta.salidaMs)} → regresa {hora(ruta.regresoMs)}
+          {!saleConEstePlan(ruta, plan) && <span className="text-neutral-600"> (ya en camino)</span>}
+        </span>
+        <span className="col-span-2 col-start-2 flex flex-col gap-1 text-caption text-neutral-700 md:col-span-1 md:col-start-auto" aria-label={`Carga ${ruta.carga} de ${ruta.capacidad} paquetes, ${porcentaje} %`}>
+          <span className="tabular-nums">
+            Carga <b className="font-semibold">{ruta.carga}/{ruta.capacidad}</b> · {porcentaje} %
+          </span>
+          <span className="h-1.5 overflow-hidden rounded-full bg-neutral-100">
+            <span className="block h-full rounded-full" style={{ width: `${porcentaje}%`, background: COLOR_SEMAFORO[nivelDeOcupacion(ruta.carga, ruta.capacidad)] }} />
+          </span>
+        </span>
+        <span className="row-start-1 col-start-3 text-right text-body font-semibold tabular-nums text-neutral-900 md:col-start-auto md:row-start-auto">{ruta.distanciaKm} km</span>
+      </button>
+      {abierta && (
+        <div id={idDetalle} className="border-t border-neutral-200 bg-neutral-50 px-4 pb-4 pt-3">
+          <p className="mb-3 rounded-card border border-dashed border-neutral-300 bg-superficie px-3 py-2.5 text-body-sm text-neutral-900 text-pretty">{fraseRuta(ruta, plan)}</p>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-body-sm tabular-nums text-neutral-900">
+              <caption className="sr-only">Paradas de {ruta.unidad}</caption>
+              <thead className="text-overline uppercase text-neutral-600">
+                <tr className="border-b border-neutral-200">
+                  <th className="px-2 py-1.5 font-semibold">N.º</th>
+                  <th className="px-2 py-1.5 font-semibold">Pedido</th>
+                  <th className="px-2 py-1.5 font-semibold">Destino</th>
+                  <th className="px-2 py-1.5 text-right font-semibold">Paq.</th>
+                  <th className="px-2 py-1.5 font-semibold">Llega</th>
+                  <th className="px-2 py-1.5 font-semibold">Entregar antes de</th>
+                  <th className="px-2 py-1.5 font-semibold">Margen</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ruta.paradas.map((p, i) => {
+                  const margen = margenMinutos(p);
+                  return (
+                    <tr key={`${p.pedido}-${i}`} className="border-b border-neutral-100 last:border-0">
+                      <td className="px-2 py-2">{i + 1}</td>
+                      <td className="px-2 py-2 font-semibold">{p.pedido}</td>
+                      <td className="px-2 py-2">
+                        ({p.destino.x}, {p.destino.y})
+                      </td>
+                      <td className="px-2 py-2 text-right">{p.cantidad}</td>
+                      <td className="px-2 py-2">{fecha(p.llegadaMs)}</td>
+                      <td className="px-2 py-2">{fecha(p.horaLimiteMs)}</td>
+                      <td className="px-2 py-2">
+                        <Insignia tono={tonoMargen(margen)}>{textoMargenPlan(margen)}</Insignia>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </article>
   );
 };
 
@@ -119,6 +332,27 @@ interface ReportePlanificacionProps {
 
 export const ReportePlanificacion: React.FC<ReportePlanificacionProps> = ({ ejecucionId, actualizable = false }) => {
   const { plan, cargando, error, sinPlan, recargar } = usePlanEstable(ejecucionId);
+  const [busqueda, setBusqueda] = useState('');
+  const [orden, setOrden] = useState<OrdenPlan>('salida');
+  const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
+  const [resaltada, setResaltada] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const refBuscar = useRef<HTMLInputElement>(null);
+
+  // Atajo «/» para buscar (heurística 7: aceleradores para quien ya conoce la pantalla).
+  useEffect(() => {
+    const alTeclear = (e: KeyboardEvent) => {
+      const escribiendo = e.target instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName);
+      if (e.key === '/' && !escribiendo && refBuscar.current) {
+        e.preventDefault();
+        refBuscar.current.focus();
+      }
+    };
+    window.addEventListener('keydown', alTeclear);
+    return () => window.removeEventListener('keydown', alTeclear);
+  }, []);
+
+  const rutasVisibles = useMemo(() => (plan ? ordenarRutas(plan.rutas, orden).filter((r) => coincide(r, busqueda)) : []), [plan, orden, busqueda]);
 
   if (cargando && !plan) return <p className="p-6 text-body text-neutral-600">Cargando la última planificación…</p>;
   if (sinPlan)
@@ -144,12 +378,36 @@ export const ReportePlanificacion: React.FC<ReportePlanificacionProps> = ({ ejec
       </div>
     );
 
-  const paquetes = plan.rutas.reduce((total, r) => total + r.carga, 0);
-  const km = plan.rutas.reduce((total, r) => total + r.distanciaKm, 0);
-  const paradas = plan.rutas.reduce((total, r) => total + r.paradas.length, 0);
+  const resumen = resumirPlan(plan);
+  const veredicto = veredictoPlan(resumen);
+  const todasAbiertas = plan.rutas.length > 0 && plan.rutas.every((r) => abiertas.has(r.unidad));
+
+  const alternar = (unidad: string) =>
+    setAbiertas((previo) => {
+      const siguiente = new Set(previo);
+      if (siguiente.has(unidad)) siguiente.delete(unidad);
+      else siguiente.add(unidad);
+      return siguiente;
+    });
+
+  /** Desde la línea de tiempo o el mapa: abre la unidad, la lleva a la vista y la resalta un momento. */
+  const elegir = (unidad: string) => {
+    setBusqueda('');
+    setAbiertas((previo) => new Set(previo).add(unidad));
+    setResaltada(unidad);
+    window.setTimeout(() => {
+      document.getElementById(`unidad-${unidad}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }, 0);
+    window.setTimeout(() => setResaltada((actual) => (actual === unidad ? null : actual)), 1600);
+  };
+
+  const exportar = () => {
+    const { nombre, filas } = exportarCsv(plan);
+    setAviso(`Se descargó ${nombre} (${filas} ${filas === 1 ? 'entrega' : 'entregas'}).`);
+  };
 
   return (
-    <section aria-label="Última planificación estable" data-imprimible className="flex flex-col gap-4 p-6">
+    <section aria-label="Última planificación estable" data-imprimible className="flex flex-col gap-5 p-4 sm:p-6">
       <header className="flex flex-wrap items-start gap-3">
         <div className="flex flex-col gap-1">
           <h2 className="text-title-sm text-neutral-900">Última planificación estable</h2>
@@ -164,7 +422,7 @@ export const ReportePlanificacion: React.FC<ReportePlanificacionProps> = ({ ejec
               Actualizar
             </Boton>
           )}
-          <Boton variante="secundario" tamano="sm" icono={Download} onClick={() => exportarCsv(plan)}>
+          <Boton variante="secundario" tamano="sm" icono={Download} onClick={exportar}>
             Exportar CSV
           </Boton>
           <Boton variante="secundario" tamano="sm" icono={Printer} onClick={() => window.print()}>
@@ -172,6 +430,12 @@ export const ReportePlanificacion: React.FC<ReportePlanificacionProps> = ({ ejec
           </Boton>
         </div>
       </header>
+
+      {aviso && (
+        <Aviso tono="ok" role="status" onCerrar={() => setAviso(null)} etiquetaCerrar="Cerrar aviso de descarga">
+          {aviso}
+        </Aviso>
+      )}
 
       {plan.colapso && (
         <Aviso tono="critical" role="status">
@@ -182,54 +446,138 @@ export const ReportePlanificacion: React.FC<ReportePlanificacionProps> = ({ ejec
         </Aviso>
       )}
 
+      <BandaVeredicto tono={veredicto.tono} frase={veredicto.frase} />
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Indicador
           className="bg-superficie"
-          etiqueta="Unidades con ruta"
+          etiqueta="Unidades en ruta"
           valor={plan.rutas.length}
-          detalle={`${paradas} ${paradas === 1 ? 'parada' : 'paradas'} pendientes`}
+          detalle={`${resumen.salenConEstePlan} salen con este plan · ${resumen.paradas} ${resumen.paradas === 1 ? 'entrega' : 'entregas'}`}
         />
-        <Indicador className="bg-superficie" etiqueta="Paquetes planificados" valor={formatearMiles(paquetes)} />
-        <Indicador className="bg-superficie" etiqueta="Distancia de las rutas" valor={`${formatearMiles(km)} km`} />
+        <Indicador className="bg-superficie" etiqueta="Paquetes en camino" valor={formatearMiles(resumen.paquetes)} detalle={`entre ${plan.rutas.length} unidades`} />
+        <Indicador className="bg-superficie" etiqueta="Km por recorrer" valor={`${formatearMiles(resumen.km)} km`} detalle="suma de las rutas, ida y vuelta" />
         <Indicador
           className="bg-superficie"
-          etiqueta="Pedidos sin asignar"
+          etiqueta="Pedidos sin unidad"
           valor={plan.pedidosSinAsignar.length}
-          detalle={plan.pedidosSinAsignar.length === 0 ? 'Todos tienen unidad' : 'Entran en la próxima planificación'}
+          tono={plan.pedidosSinAsignar.length ? 'critical' : 'ok'}
+          detalle={plan.pedidosSinAsignar.length === 0 ? 'Todos tienen quién los lleve' : 'Entran en la próxima planificación'}
         />
       </div>
+
+      {plan.rutas.length > 0 && (
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <Tarjeta cuerpoClassName="flex flex-col gap-3 p-4">
+            <div>
+              <h3 className="text-title-sm text-neutral-900">¿Cuándo está cada unidad en la calle?</h3>
+              <p className="text-body-sm text-neutral-600">
+                Cada barra va de la salida al regreso; los círculos son sus entregas, del color de su margen. Haz clic en una unidad para ver su detalle.
+              </p>
+            </div>
+            <LineaTiempoPlan plan={plan} rutas={ordenarRutas(plan.rutas, 'salida')} onElegir={elegir} />
+          </Tarjeta>
+          <Tarjeta cuerpoClassName="flex flex-col gap-3 p-4">
+            <div>
+              <h3 className="text-title-sm text-neutral-900">¿A dónde van?</h3>
+              <p className="text-body-sm text-neutral-600">Destinos en la ciudad con los símbolos del mapa. Elige un destino para ver la ruta de su unidad.</p>
+            </div>
+            <MapaPlan rutas={plan.rutas} elegida={resaltada ?? (abiertas.size === 1 ? [...abiertas][0] : null)} onElegir={elegir} />
+          </Tarjeta>
+        </div>
+      )}
 
       {plan.rutas.length === 0 ? (
         <p className="text-body text-neutral-600">El plan no deja entregas pendientes: todas las unidades terminaron sus rutas.</p>
       ) : (
-        <div className="overflow-x-auto rounded-card border border-neutral-200 bg-superficie shadow-xs">
-          <table className="w-full border-collapse text-left text-body-sm text-neutral-900">
-            <caption className="sr-only">Rutas del plan, una por unidad; cada fila se despliega con sus paradas en orden.</caption>
-            <thead className="bg-neutral-50 text-overline uppercase text-neutral-600">
-              <tr>
-                <th className={cn(CELDA, 'font-semibold')}>Unidad</th>
-                <th className={cn(CELDA, 'font-semibold')}>Origen</th>
-                <th className={cn(CELDA, 'font-semibold')}>Salida</th>
-                <th className={cn(CELDA, 'font-semibold')}>Regreso</th>
-                <th className={cn(CELDA, 'text-right font-semibold')}>Paradas</th>
-                <th className={cn(CELDA, 'text-right font-semibold')}>Carga</th>
-                <th className={cn(CELDA, 'text-right font-semibold')}>Km</th>
-              </tr>
-            </thead>
-            <tbody>
-              {plan.rutas.map((ruta) => (
-                <FilaRuta key={ruta.unidad} ruta={ruta} />
+        <section aria-labelledby="titulo-unidades" className="flex flex-col gap-3">
+          <h3 id="titulo-unidades" className="text-title-sm text-neutral-900">
+            Detalle por unidad
+          </h3>
+          <div className="flex flex-wrap items-center gap-2" data-no-imprimir>
+            <label className="relative min-w-[220px] flex-1">
+              <span className="sr-only">Buscar unidad o pedido</span>
+              <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-neutral-500" />
+              <input
+                ref={refBuscar}
+                type="search"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setBusqueda('');
+                }}
+                placeholder="Buscar unidad (A-05) o pedido (P-3006789) · atajo /"
+                className="h-9 w-full rounded-control border border-neutral-200 bg-superficie pl-8 pr-3 text-body-sm text-neutral-900 placeholder:text-neutral-500"
+              />
+            </label>
+            <label className="flex items-center gap-2 text-body-sm text-neutral-600">
+              Ordenar por
+              <Selector value={orden} onChange={(e) => setOrden(e.target.value as OrdenPlan)} className="h-9 w-auto">
+                {ORDENES_PLAN.map((o) => (
+                  <option key={o.valor} value={o.valor}>
+                    {o.etiqueta}
+                  </option>
+                ))}
+              </Selector>
+            </label>
+            <Boton variante="secundario" tamano="sm" onClick={() => setAbiertas(todasAbiertas ? new Set() : new Set(plan.rutas.map((r) => r.unidad)))}>
+              {todasAbiertas ? 'Cerrar todas' : 'Abrir todas'}
+            </Boton>
+          </div>
+          <p aria-live="polite" className="text-body-sm text-neutral-600">
+            {busqueda.trim() ? `Mostrando ${rutasVisibles.length} de ${plan.rutas.length} unidades` : ''}
+          </p>
+          {rutasVisibles.length === 0 ? (
+            <EstadoVacio
+              icono={SearchX}
+              titulo={`Ninguna unidad ni pedido coincide con «${busqueda.trim()}»`}
+              descripcion="Revisa el código, por ejemplo A-05 o P-3006789."
+              accion={
+                <Boton variante="secundario" tamano="sm" onClick={() => setBusqueda('')}>
+                  Limpiar búsqueda
+                </Boton>
+              }
+              className="rounded-card border border-dashed border-neutral-300"
+            />
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              {rutasVisibles.map((ruta) => (
+                <TarjetaUnidad
+                  key={ruta.unidad}
+                  ruta={ruta}
+                  plan={plan}
+                  abierta={abiertas.has(ruta.unidad)}
+                  resaltada={resaltada === ruta.unidad}
+                  onAlternar={() => alternar(ruta.unidad)}
+                />
               ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          )}
+        </section>
       )}
 
       {plan.pedidosSinAsignar.length > 0 && (
         <p className="text-body-sm text-neutral-600">
-          <span className="font-medium text-neutral-900">Sin asignar:</span> {plan.pedidosSinAsignar.join(', ')}
+          <span className="font-medium text-neutral-900">Sin unidad asignada:</span> {plan.pedidosSinAsignar.join(', ')}
         </p>
       )}
+
+      <Tarjeta cuerpoClassName="grid grid-cols-1 gap-3 p-4 text-body-sm sm:grid-cols-2">
+        <div>
+          <p className="font-semibold text-neutral-900">Carga de la unidad</p>
+          <p className="text-neutral-700">
+            <b className={TEXTO_TONO.ok}>Verde</b> por debajo del umbral ámbar · <b className={TEXTO_TONO.warn}>ámbar</b> se va llenando ·{' '}
+            <b className={TEXTO_TONO.critical}>rojo</b> va casi lleno (los mismos rangos de la corrida).
+          </p>
+        </div>
+        <div>
+          <p className="font-semibold text-neutral-900">Margen de la entrega</p>
+          <p className="text-neutral-700">
+            <b className={TEXTO_TONO.ok}>Verde</b> llega con holgura · <b className={TEXTO_TONO.warn}>ámbar</b> llega con menos de 2 h de margen ·{' '}
+            <b className={TEXTO_TONO.critical}>rojo</b> llegaría después de su plazo.
+          </p>
+        </div>
+      </Tarjeta>
     </section>
   );
 };

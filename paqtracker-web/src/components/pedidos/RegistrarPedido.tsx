@@ -343,7 +343,7 @@ export const RegistrarPedido: React.FC<RegistrarPedidoProps> = ({ onCancelar, on
                         {plazo} h
                       </span>
                       <span className="text-caption text-neutral-600">
-                        Límite {prefijoDiaCard}
+                        Entregar antes de {prefijoDiaCard}
                         {formatearHora(limiteCard)}
                       </span>
                     </label>
@@ -409,9 +409,9 @@ export const RegistrarPedido: React.FC<RegistrarPedidoProps> = ({ onCancelar, on
               </Aviso>
             )}
 
-            {/* Hora límite resultante */}
+            {/* Plazo resultante */}
             <Indicador
-              etiqueta="Hora límite estimada de entrega:"
+              etiqueta="Entregar antes de (estimado):"
               valor={
                 horaLimite && plazoHoras !== null ? (
                   <span className="flex flex-wrap items-baseline gap-x-2">

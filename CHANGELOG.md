@@ -4,6 +4,25 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Reloj siempre visible, «Entregar antes de», login sin solapes e informe de la corrida rediseñado
+
+- **Relojes:** plegados ya no esconden la hora hasta pasar el mouse: la píldora muestra siempre la fecha y hora (en la
+  corrida, también «Día N de M») y la conexión. En anchos medianos el transcurrido simulado ya no se oculta; cae antes
+  la fecha real.
+- **Plazo del pedido:** «Hora límite» pasa a **«Entregar antes de»** en el panel, el detalle, la cola, los filtros, el
+  registro, el CSV y el PDF; las frases dicen «Plazo vence en 40 min» / «Plazo vencido hace 10 min» y «Quedan 40 min
+  del plazo».
+- **Login:** la ilustración se ancla a la derecha y sus almacenes y rutas se movieron fuera de la columna de texto; un
+  velo a la izquierda deja legible el titular. Ya no tapa al almacén Central ni choca con el logo.
+- **Ingreso rápido** en el login: entra con la cuenta del equipo sin escribir la contraseña (para revisar el sistema).
+- **API:** `GET /api/ejecuciones/{id}/planificaciones` devuelve un punto por planificación (pedidos en espera,
+  unidades en ruta, Ta); `PLAN_ACTUALIZADO` suma esos dos conteos.
+- **Informe de la corrida:** reparto de pedidos en dona, gráficos reales de la operación y del tiempo de cómputo,
+  ayuda ocultable, glosario, pestañas en la URL y confirmación antes de «Nueva corrida». La última planificación suma
+  veredicto, línea de tiempo, minimapa con los símbolos del mapa, una frase por unidad, búsqueda y orden.
+- **PDF:** mismo orden y palabras que la pantalla: veredicto, reparto, gráfico de cómputo, línea de tiempo del plan y
+  frase por unidad.
+
 ### Logo en el PDF, «llega 16 min antes» en vez de «quedan 16 min», buscador y relojes que se abren al pasar el mouse
 
 - **PDF:** el encabezado lleva el isotipo de PaqTracker (cubo con reloj) dibujado en vectores, sobre una placa
