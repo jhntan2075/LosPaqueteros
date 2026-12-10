@@ -6,16 +6,22 @@ import { RecuadroHolgura } from './RecuadroHolgura';
 afterEach(cleanup);
 
 describe('Recuadro de la holgura', () => {
-  it('con llegada estimada la llama margen al llegar y dice aparte lo que falta para que venza el plazo', () => {
-    render(<RecuadroHolgura nivel="ROJO" holgura="00:16" holguraMinutos={16} plazoHoras={4} alLlegar faltaLimite="vence en 40 min" />);
-    expect(screen.getByText('Margen con el que llega')).toBeTruthy();
-    expect(screen.getByText('Plazo vence en 40 min')).toBeTruthy();
-    expect(screen.queryByText('Tiempo restante para entregar')).toBeNull();
+  it('con llegada estimada muestra la duración antes del plazo en palabras', () => {
+    render(<RecuadroHolgura nivel="ROJO" holguraMinutos={16} plazoHoras={4} alLlegar />);
+    expect(screen.getByText('Tiempo antes del plazo')).toBeTruthy();
+    expect(screen.getByText('16 min')).toBeTruthy();
+    expect(screen.queryByText(/Plazo vence/)).toBeNull();
   });
 
-  it('sin llegada estimada es el tiempo restante y no repite el plazo', () => {
-    render(<RecuadroHolgura nivel="VERDE" holgura="02:00" holguraMinutos={120} plazoHoras={4} faltaLimite="vence en 2 h" />);
+  it('con retraso al llegar indica retraso estimado en palabras', () => {
+    render(<RecuadroHolgura nivel="ROJO" holguraMinutos={-12} plazoHoras={4} alLlegar />);
+    expect(screen.getByText('Retraso estimado al llegar')).toBeTruthy();
+    expect(screen.getByText('12 min')).toBeTruthy();
+  });
+
+  it('sin llegada estimada muestra el tiempo restante para entregar', () => {
+    render(<RecuadroHolgura nivel="VERDE" holguraMinutos={120} plazoHoras={4} />);
     expect(screen.getByText('Tiempo restante para entregar')).toBeTruthy();
-    expect(screen.queryByText(/^Plazo /)).toBeNull();
+    expect(screen.getByText('2 h')).toBeTruthy();
   });
 });

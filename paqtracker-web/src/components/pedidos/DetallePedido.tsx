@@ -3,10 +3,9 @@ import { Map as MapIcon, Package, X } from 'lucide-react';
 import { ALMACENES, UNIDADES } from '../../config/dominio';
 import { NOMBRE_ESTADO_FRACCION, etiquetaPlazo } from '../../config/glosario';
 import { useCerrarConEscape } from '../../hooks/useCerrarConEscape';
-import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useFocoAtrapado } from '../../hooks/useFocoAtrapado';
 import { useTrazabilidadPedido } from '../../hooks/useTrazabilidadPedido';
-import { capitalizar, faltaParaLimite, formatearHora } from '../../lib/formato';
+import { capitalizar, formatearHora } from '../../lib/formato';
 import { vehiculoDeCodigo } from '../../services/servicioPedidos';
 import type { EstadoFraccion, Fraccion } from '../../types/operacion';
 import type { PedidoEnCola } from '../../types/pedidos';
@@ -77,7 +76,6 @@ interface DetallePedidoProps {
 
 /** Panel lateral con el detalle y la trazabilidad del pedido; se cierra con Esc o tocando fuera. */
 export const DetallePedido: React.FC<DetallePedidoProps> = ({ pedido, ejecucionId, estado, onCerrar, onVerEnLienzo }) => {
-  const { reloj } = useDatosOperacion();
   const hitos = useTrazabilidadPedido(ejecucionId, pedido.codigo, pedido.estado);
   const cerrarRef = useRef<HTMLButtonElement>(null);
   const dialogo = useRef<HTMLElement>(null);
@@ -126,10 +124,8 @@ export const DetallePedido: React.FC<DetallePedidoProps> = ({ pedido, ejecucionI
             <TituloGrupo>Plazo</TituloGrupo>
             <RecuadroHolgura
               nivel={pedido.nivelHolgura}
-              holgura={pedido.holgura}
               holguraMinutos={pedido.holguraMinutos}
               alLlegar={pedido.eta !== null}
-              faltaLimite={faltaParaLimite(new Date(pedido.horaLimiteMs), reloj)}
               plazoHoras={pedido.plazoHoras}
             />
             <div className="flex flex-col">

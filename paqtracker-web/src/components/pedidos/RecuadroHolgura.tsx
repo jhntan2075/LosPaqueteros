@@ -1,13 +1,13 @@
 import React from 'react';
 import { cn } from '../../lib/clases';
 import { NOMBRE_HOLGURA, RANGO_HOLGURA } from '../../config/glosario';
+import { formatearTiempoRestante } from '../../lib/formato';
 import type { NivelHolgura } from '../../types/pedidos';
 import { COLOR_HOLGURA } from './estilos';
 import { PuntoHolgura } from './iconos';
 
-// Recuadro del tiempo restante (holgura) del detalle de un pedido: el mismo en el panel de Operación y en el detalle de Pedidos.
-// Con llegada estimada la holgura es el margen con el que llega la unidad, no lo que falta para la hora límite:
-// el título lo dice y, si se conoce, debajo va lo que de verdad falta ("Plazo vence en 40 min").
+// Recuadro del tiempo restante / anticipación de entrega en el detalle de un pedido (Operación y Pedidos).
+// Muestra la duración en palabras ("7 h 40 min", nunca "07:40") para que no se confunda con una hora del reloj.
 
 const BORDE_NIVEL: Record<NivelHolgura, string> = {
   ROJO: 'border-critical-600',
@@ -18,29 +18,29 @@ const BORDE_NIVEL: Record<NivelHolgura, string> = {
 
 interface RecuadroHolguraProps {
   nivel: NivelHolgura;
-  /** Holgura ya formateada ("02:57"). */
-  holgura: string;
   holguraMinutos: number;
   plazoHoras: number;
-  /** true si la holgura se midió contra la llegada estimada. */
+  /** true si se midió contra la llegada estimada (cuánto antes o después del plazo llega). */
   alLlegar?: boolean;
-  /** Lo que falta para la hora límite desde ahora ("en 40 min"); solo se muestra con alLlegar. */
-  faltaLimite?: string;
   className?: string;
 }
 
-export const RecuadroHolgura: React.FC<RecuadroHolguraProps> = ({ nivel, holgura, holguraMinutos, plazoHoras, alLlegar = false, faltaLimite, className }) => {
+export const RecuadroHolgura: React.FC<RecuadroHolguraProps> = ({ nivel, holguraMinutos, plazoHoras, alLlegar = false, className }) => {
   const fraccion = holguraMinutos / (plazoHoras * 60);
+  const etiqueta = alLlegar
+    ? holguraMinutos < 0
+      ? 'Retraso estimado al llegar'
+      : 'Tiempo antes del plazo'
+    : holguraMinutos < 0
+      ? 'Plazo vencido hace'
+      : 'Tiempo restante para entregar';
   return (
-    <div className={cn('border rounded-control px-3 py-2 flex items-center justify-between', BORDE_NIVEL[nivel], className)}>
+    <div className={cn('border rounded-control px-3 py-2 flex items-center justify-between gap-3', BORDE_NIVEL[nivel], className)}>
       <div className="flex flex-col">
         <span className="flex items-center gap-2 font-sans text-body-sm text-neutral-600">
-          <PuntoHolgura nivel={nivel} /> {alLlegar ? 'Margen con el que llega' : 'Tiempo restante para entregar'}
+          <PuntoHolgura nivel={nivel} /> {etiqueta}
         </span>
-        <span className={`tabular-nums text-kpi ${COLOR_HOLGURA[nivel]}`}>{holgura}</span>
-        {alLlegar && faltaLimite && nivel !== 'CERRADO' && (
-          <span className="font-sans text-body-sm tabular-nums text-neutral-600">Plazo {faltaLimite}</span>
-        )}
+        <span className={`tabular-nums text-kpi ${COLOR_HOLGURA[nivel]}`}>{formatearTiempoRestante(holguraMinutos)}</span>
       </div>
       <div className="flex flex-col items-end text-body-sm">
         <span className={`tabular-nums ${COLOR_HOLGURA[nivel]}`}>

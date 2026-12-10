@@ -1,8 +1,8 @@
 import React from 'react';
-import { CheckCircle2, Map as MapIcon, Plus, ArrowLeft, Truck, Clock, RefreshCw, User, ClipboardList } from 'lucide-react';
+import { CheckCircle2, Map as MapIcon, Plus, ArrowLeft, RefreshCw } from 'lucide-react';
 import { ALMACENES, UNIDADES } from '../../config/dominio';
 import { ESTADO_EN_ESPERA, etiquetaPlazo } from '../../config/glosario';
-import { capitalizar, formatearDiaMesHora, formatearHolgura } from '../../lib/formato';
+import { capitalizar, formatearDiaMesHora, formatearTiempoRestante } from '../../lib/formato';
 import { cn } from '../../lib/clases';
 import { proyectar, tramoOrtogonal, trazado } from '../../lib/malla';
 import type { Coordenada } from '../../types/domain';
@@ -10,7 +10,7 @@ import type { PedidoRegistrado as Pedido, VehiculoAsignado } from '../../types/p
 import { MiniMapaMalla } from '../map/MiniMapaMalla';
 import { COLOR_SIN_DATO, colorDeUnidad, unidadVacia } from '../map/iconosVehiculo';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
-import { Aviso, Boton, FilaDato, Indicador, Insignia, Tarjeta, TituloGrupo } from '../ui';
+import { Aviso, Boton, FilaDato, Indicador, Insignia, Tarjeta } from '../ui';
 import { COLOR_HOLGURA, COLOR_PIN_HOLGURA, TONO_ESTADO } from './estilos';
 import { PuntoHolgura, RotuloMapa, SimboloAlmacen, SimboloDestino, SimboloUnidad } from './iconos';
 
@@ -134,22 +134,11 @@ export const PedidoRegistrado: React.FC<PedidoRegistradoProps> = ({
 
         {/* Doble columna: resumen del pedido y planificación */}
         <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
-          <Tarjeta cuerpoClassName="flex flex-col gap-3">
-            <TituloGrupo icono={User} className="border-b border-neutral-200 pb-3">
-              Resumen del pedido
-            </TituloGrupo>
+          <Tarjeta titulo="Resumen del pedido" divisor cuerpoClassName="flex flex-col gap-3">
             <div className="flex flex-col">
               <FilaDato separador etiqueta="Cliente" valor={borrador.cliente} texto />
-              <FilaDato
-                separador
-                etiqueta="Nodo de destino"
-                valor={
-                  <span className="rounded bg-primary-50 px-1.5 py-0.5 text-primary-700">
-                    X: {borrador.destino.x} · Y: {borrador.destino.y}
-                  </span>
-                }
-              />
-              <FilaDato separador etiqueta="Cantidad" valor={`${borrador.cantidad} unidades de P`} />
+              <FilaDato separador etiqueta="Destino" valor={`(${borrador.destino.x}, ${borrador.destino.y})`} />
+              <FilaDato separador etiqueta="Cantidad" valor={`${borrador.cantidad} paq.`} />
               <FilaDato separador etiqueta="Tipo de entrega" valor={etiquetaPlazo(borrador.plazoHoras)} texto />
               <FilaDato
                 separador
@@ -160,26 +149,33 @@ export const PedidoRegistrado: React.FC<PedidoRegistradoProps> = ({
             </div>
           </Tarjeta>
 
-          <Tarjeta cuerpoClassName="flex flex-col gap-4">
-            <TituloGrupo icono={ClipboardList} className="border-b border-neutral-200 pb-3">
-              Resultado de la planificación
-            </TituloGrupo>
-
+          <Tarjeta
+            titulo={replanificacion.replanifico ? 'Resultado de la planificación' : 'Planificación'}
+            divisor
+            cuerpoClassName="flex flex-col gap-4"
+          >
             <div className="grid grid-cols-3 gap-2.5">
-              <Indicador className="min-w-0" etiqueta="Vehículo" icono={Truck} valor={<ValorKpi>{nombreVehiculo}</ValorKpi>} />
+              <Indicador className="min-w-0" etiqueta="Vehículo" valor={<ValorKpi>{nombreVehiculo}</ValorKpi>} />
               <Indicador
                 className="min-w-0"
                 etiqueta="Llegada estimada"
-                icono={Clock}
                 valor={<ValorKpi>{pedido.eta ? formatearDiaMesHora(pedido.eta) : '—'}</ValorKpi>}
               />
               <Indicador
                 className="min-w-0"
-                etiqueta="Tiempo restante"
+                etiqueta={
+                  pedido.eta
+                    ? pedido.holguraMinutos < 0
+                      ? 'Retraso estimado'
+                      : 'Tiempo antes del plazo'
+                    : pedido.holguraMinutos < 0
+                      ? 'Plazo vencido hace'
+                      : 'Tiempo restante'
+                }
                 valor={
                   <span className="flex items-center gap-1.5">
                     <PuntoHolgura nivel={pedido.nivelHolgura} />
-                    <ValorKpi className={COLOR_HOLGURA[pedido.nivelHolgura]}>{formatearHolgura(pedido.holguraMinutos)}</ValorKpi>
+                    <ValorKpi className={COLOR_HOLGURA[pedido.nivelHolgura]}>{formatearTiempoRestante(pedido.holguraMinutos)}</ValorKpi>
                   </span>
                 }
               />
@@ -189,7 +185,7 @@ export const PedidoRegistrado: React.FC<PedidoRegistradoProps> = ({
             {vehiculo && pedido.posicionVehiculo && (
               <figure className="mt-1 flex flex-col gap-1.5">
                 <MiniMapaRuta pedido={pedido} vehiculo={vehiculo} unidad={pedido.posicionVehiculo} />
-                <figcaption className="text-center text-caption text-neutral-600">
+                <figcaption className="text-center text-body-sm text-neutral-600">
                   El destino se agregó a la ruta de {vehiculo.codigo}.
                 </figcaption>
               </figure>
@@ -207,14 +203,14 @@ export const PedidoRegistrado: React.FC<PedidoRegistradoProps> = ({
         </div>
 
         {/* Acciones finales */}
-        <Tarjeta cuerpoClassName="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 pt-4">
           <Boton icono={Plus} onClick={onRegistrarOtro}>
             Registrar otro pedido
           </Boton>
           <Boton variante="fantasma" icono={ArrowLeft} onClick={onVerCola}>
             Volver a la cola de pedidos
           </Boton>
-        </Tarjeta>
+        </div>
       </div>
     </div>
   );

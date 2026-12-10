@@ -7,7 +7,7 @@ import { admisionDeAverias, useAveriaPendiente } from '../../hooks/useAverias';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useFocoDeDetalle } from '../../hooks/useFocoDeDetalle';
 import { useTrazabilidadPedido } from '../../hooks/useTrazabilidadPedido';
-import { capitalizar, faltaParaLimite, formatearHora, formatearKm, formatearMomento } from '../../lib/formato';
+import { capitalizar, formatearHora, formatearKm, formatearMomento } from '../../lib/formato';
 import { destinoCargaAveriada, distanciaDesdeOrigen, fueraDelAlmacen, motivoRescate, nombreUnidad, textoRescate, unidadPorCodigo } from '../../lib/operacion';
 import { BORDE_SEMAFORO, BORDE_STOCK, FONDO_SEMAFORO, FONDO_STOCK, TEXTO_SEMAFORO, TEXTO_STOCK, nivelDeOcupacion } from '../../lib/semaforo';
 import { turnoVigente } from '../../lib/turnos';
@@ -184,11 +184,9 @@ const DetallePedido: React.FC<{ pedido: PedidoOperacion; fraccionResaltada?: str
         <div className="p-3 border-b border-neutral-200">
           <RecuadroHolgura
             nivel={pedido.nivel}
-            holgura={pedido.holgura}
             holguraMinutos={pedido.holguraMinutos}
             plazoHoras={pedido.plazoHoras}
             alLlegar={pedido.margenAlLlegar}
-            faltaLimite={faltaParaLimite(pedido.horaLimiteFecha, datos.reloj)}
           />
         </div>
         <div className="py-1.5 border-b border-neutral-200 flex flex-col gap-0.5">

@@ -15,7 +15,7 @@ import type { NivelHolgura, PedidoRegistrado } from '../../types/pedidos';
 import { IndicadorRadio } from '../layout/IndicadorRadio';
 import { MiniMapaMalla } from '../map/MiniMapaMalla';
 import { COLOR_SIN_DATO } from '../map/iconosVehiculo';
-import { Aviso, Boton, Campo, Entrada, FilaDato, Indicador, Insignia, Tarjeta, TituloGrupo, type TonoAviso } from '../ui';
+import { Aviso, Boton, Campo, Entrada, FilaDato, Indicador, Insignia, Tarjeta, type TonoAviso } from '../ui';
 import { COLOR_PIN_HOLGURA } from './estilos';
 import { RotuloMapa, SimboloAlmacen, SimboloDestino } from './iconos';
 
@@ -38,15 +38,22 @@ const ESTILO_FACTIBILIDAD: Record<NivelFactibilidad, { titulo: string; tono: Ton
 const CAJA_CONTROL =
   'flex h-10 items-center rounded-control border border-neutral-300 bg-superficie transition-colors focus-within:border-primary-600 focus-within:ring-2 focus-within:ring-primary-600/20';
 
-const InputCoordenada: React.FC<{ id?: string; eje: 'X' | 'Y'; valor: string; maximo: number; ayuda?: string; onCambiar: (valor: string) => void }> = ({
-  id,
-  eje,
-  valor,
-  maximo,
-  ayuda,
-  onCambiar,
-}) => (
-  <label className={cn(CAJA_CONTROL, 'w-28 gap-2 px-3')}>
+const InputCoordenada: React.FC<{
+  id?: string;
+  eje: 'X' | 'Y';
+  valor: string;
+  maximo: number;
+  invalido?: boolean;
+  ayuda?: string;
+  onCambiar: (valor: string) => void;
+}> = ({ id, eje, valor, maximo, invalido = false, ayuda, onCambiar }) => (
+  <label
+    className={cn(
+      CAJA_CONTROL,
+      'w-28 gap-2 px-3',
+      invalido && 'border-critical-600 focus-within:border-critical-600 focus-within:ring-critical-600/20',
+    )}
+  >
     <span className="text-body-sm font-semibold text-neutral-600">{eje}:</span>
     <input
       id={id}
@@ -56,8 +63,9 @@ const InputCoordenada: React.FC<{ id?: string; eje: 'X' | 'Y'; valor: string; ma
       max={maximo}
       value={valor}
       onChange={(e) => onCambiar(e.target.value)}
-      aria-label={`Coordenada ${eje} del nodo de destino (0 a ${maximo})`}
+      aria-label={`Coordenada ${eje} del destino (0 a ${maximo})`}
       aria-describedby={ayuda}
+      aria-invalid={invalido || undefined}
       className={`w-full min-w-0 bg-transparent text-body font-medium tabular-nums text-neutral-900 focus-visible:outline-none ${SIN_SPINNER}`}
     />
   </label>
@@ -163,7 +171,12 @@ export const RegistrarPedido: React.FC<RegistrarPedidoProps> = ({ onCancelar, on
 
   const cantidad = Number(cantidadTexto);
   const cantidadValida = cantidadTexto !== '' && Number.isInteger(cantidad) && cantidad >= 1 && cantidad <= CANTIDAD_MAXIMA;
-  const destino = { x: Number(x), y: Number(y) };
+  const errorCantidad = cantidadTexto !== '' && !cantidadValida ? `Ingresa un número entero de 1 a ${CANTIDAD_MAXIMA} paquetes.` : undefined;
+  const xNum = Number(x);
+  const yNum = Number(y);
+  const xInvalido = x !== '' && (!Number.isInteger(xNum) || xNum < 0 || xNum > MALLA_ANCHO_KM);
+  const yInvalido = y !== '' && (!Number.isInteger(yNum) || yNum < 0 || yNum > MALLA_ALTO_KM);
+  const destino = { x: xNum, y: yNum };
   const destinoCompleto = x !== '' && y !== '';
   const destinoValido = destinoCompleto && coordenadaValida(destino);
   const salidas = almacenesDeSalida(datos.flota, datos.almacenes);
@@ -206,7 +219,7 @@ export const RegistrarPedido: React.FC<RegistrarPedidoProps> = ({ onCancelar, on
         (segundoAlmacen ? ` · ${segundoAlmacen.km} km desde ${segundoAlmacen.almacen.nombre}` : '')
       : undefined;
   const errorDestino =
-    destinoCompleto && !destinoValido
+    xInvalido || yInvalido || (destinoCompleto && !destinoValido)
       ? `El destino está fuera de la malla: X debe ir de 0 a ${MALLA_ANCHO_KM} e Y de 0 a ${MALLA_ALTO_KM}.`
       : undefined;
   // Campo pone aria-describedby en su hijo directo; en los controles compuestos se repite en cada input.
@@ -220,6 +233,7 @@ export const RegistrarPedido: React.FC<RegistrarPedidoProps> = ({ onCancelar, on
           <Tarjeta
             titulo="Datos del pedido"
             descripcion="Completa los detalles del pedido para que el planificador asigne la mejor unidad disponible."
+            divisor
             cuerpoClassName="flex flex-col gap-6"
           >
             {/* Cliente */}
@@ -253,25 +267,47 @@ export const RegistrarPedido: React.FC<RegistrarPedidoProps> = ({ onCancelar, on
             {/* Coordenadas */}
             <Campo
               htmlFor="pedido-destino-x"
-              etiqueta="Nodo de destino en la ciudad (X, Y)"
+              etiqueta="Destino (X, Y)"
               obligatorio
               ayuda={ayudaDestino}
               error={errorDestino}
             >
               <div className="flex items-center gap-3">
-                <InputCoordenada id="pedido-destino-x" eje="X" valor={x} maximo={MALLA_ANCHO_KM} ayuda={descripcionDestino} onCambiar={setX} />
-                <InputCoordenada eje="Y" valor={y} maximo={MALLA_ALTO_KM} ayuda={descripcionDestino} onCambiar={setY} />
+                <InputCoordenada
+                  id="pedido-destino-x"
+                  eje="X"
+                  valor={x}
+                  maximo={MALLA_ANCHO_KM}
+                  invalido={xInvalido}
+                  ayuda={descripcionDestino}
+                  onCambiar={setX}
+                />
+                <InputCoordenada
+                  eje="Y"
+                  valor={y}
+                  maximo={MALLA_ALTO_KM}
+                  invalido={yInvalido}
+                  ayuda={descripcionDestino}
+                  onCambiar={setY}
+                />
               </div>
             </Campo>
 
-            {/* Cantidad de unidades */}
+            {/* Cantidad de paquetes */}
             <Campo
               htmlFor="pedido-cantidad"
-              etiqueta="Cantidad a transportar (unidades de P)"
+              etiqueta="Cantidad de paquetes"
               obligatorio
               ayuda={`Capacidad por unidad: ${CAPACIDADES}. Si no cabe en una, se reparte en varios viajes.`}
+              error={errorCantidad}
             >
-              <div className={cn(CAJA_CONTROL, 'w-44')}>
+              <div
+                className={cn(
+                  CAJA_CONTROL,
+                  'w-44',
+                  errorCantidad && 'border-critical-600 focus-within:border-critical-600 focus-within:ring-critical-600/20',
+                )}
+              >
                 <button
                   type="button"
                   onClick={() => cambiarCantidad(base - 1)}
@@ -288,9 +324,10 @@ export const RegistrarPedido: React.FC<RegistrarPedidoProps> = ({ onCancelar, on
                   max={CANTIDAD_MAXIMA}
                   value={cantidadTexto}
                   onChange={(e) => setCantidadTexto(e.target.value)}
-                  onBlur={() => cantidadTexto !== '' && !cantidadValida && cambiarCantidad(cantidad)}
-                  aria-label="Cantidad de unidades de P"
-                  aria-describedby="pedido-cantidad-ayuda"
+                  onBlur={() => cantidadTexto === '' && setCantidadTexto('1')}
+                  aria-label="Cantidad de paquetes"
+                  aria-describedby={errorCantidad ? 'pedido-cantidad-error' : 'pedido-cantidad-ayuda'}
+                  aria-invalid={Boolean(errorCantidad) || undefined}
                   className={`h-full min-w-0 flex-1 bg-transparent text-center text-title-sm tabular-nums text-neutral-900 focus-visible:outline-none ${SIN_SPINNER}`}
                 />
                 <button
@@ -385,11 +422,12 @@ export const RegistrarPedido: React.FC<RegistrarPedidoProps> = ({ onCancelar, on
 
         {/* Panel de factibilidad en vivo (columna 5/12) */}
         <aside aria-live="polite" className="sticky top-6 lg:col-span-5">
-          <Tarjeta cuerpoClassName="flex flex-col gap-4">
-            <TituloGrupo derecha="Estimación antes de registrar" className="border-b border-neutral-200 pb-3">
-              Factibilidad
-            </TituloGrupo>
-
+          <Tarjeta
+            titulo="Factibilidad"
+            acciones={<span className="text-body-sm text-neutral-600">Estimación antes de registrar</span>}
+            divisor
+            cuerpoClassName="flex flex-col gap-4"
+          >
             <MiniMapaDestino
               evaluacion={evaluacion}
               destino={destinoValido ? destino : null}
@@ -398,20 +436,17 @@ export const RegistrarPedido: React.FC<RegistrarPedidoProps> = ({ onCancelar, on
                 setY(String(nodo.y));
               }}
             />
-            <p className="text-caption text-neutral-600">
+            <p className="text-body-sm text-neutral-600">
               {evaluacion
                 ? 'Ruta ortogonal proyectada entre almacén y destino.'
-                : 'Haz clic en la malla para fijar el destino, o escribe sus coordenadas.'}
+                : destinoValido
+                  ? 'Elige un plazo de entrega para estimar la factibilidad.'
+                  : 'Haz clic en la malla para fijar el destino, o escribe sus coordenadas.'}
             </p>
-            {!evaluacion && (
-              <Aviso tono="neutral" icono={null} className="justify-center text-center">
-                {destinoValido ? 'Elige un plazo de entrega para calcular la factibilidad.' : 'Elige un destino y un plazo de entrega para calcular la factibilidad.'}
-              </Aviso>
-            )}
 
             {/* Plazo resultante */}
             <Indicador
-              etiqueta="Entregar antes de (estimado):"
+              etiqueta="Entregar antes de (estimado)"
               valor={
                 horaLimite && plazoHoras !== null ? (
                   <span className="flex flex-wrap items-baseline gap-x-2">
@@ -447,11 +482,11 @@ export const RegistrarPedido: React.FC<RegistrarPedidoProps> = ({ onCancelar, on
                 {/* Fraccionamiento */}
                 {evaluacion.unidadesNecesarias <= 1 ? (
                   <Aviso tono="ok" icono={CheckCircle2}>
-                    Las {cantidad} u. caben en una sola unidad: un solo viaje.
+                    {cantidad === 1 ? 'El paquete cabe' : `Los ${cantidad} paquetes caben`} en una sola unidad: un solo viaje.
                   </Aviso>
                 ) : (
                   <Aviso tono="warn" icono={AlertTriangle}>
-                    Las {cantidad} u. no caben en una sola unidad: se repartirán en {evaluacion.unidadesNecesarias} viajes.
+                    Los {cantidad} paquetes no caben en una sola unidad: se repartirán en {evaluacion.unidadesNecesarias} viajes.
                   </Aviso>
                 )}
               </>

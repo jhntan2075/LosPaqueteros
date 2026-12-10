@@ -26,7 +26,7 @@ export const ModuloPedidos: React.FC<ModuloPedidosProps> = ({ vista, onCambiarVi
       <div className="flex-1 flex flex-col min-h-0 bg-superficie">
         <EncabezadoPagina
           titulo="Registrar nuevo pedido"
-          descripcion="Con el cliente, el destino y el plazo se estima si llega a tiempo antes de registrarlo"
+          descripcion="Con el cliente, el destino y el plazo se estima si llega a tiempo antes de registrarlo."
           volver={volver}
         />
         <RegistrarPedido
