@@ -100,10 +100,10 @@ describe('Simulación · pantalla completa', () => {
     expect(pedir.mock.contexts[0]).toBe(modulo());
     expect(modulo().contains(ranura())).toBe(true);
     expect(enLinea()).toBeNull();
-    expect(ranura().textContent).toMatch(/Fecha y hora simulada/);
+    expect(ranura().textContent).toMatch(/Simulación/);
     cambiarElementoAmpliado(null);
     expect(enLinea()).toBeNull();
-    expect(ranura().textContent).toMatch(/Fecha y hora simulada/);
+    expect(ranura().textContent).toMatch(/Simulación/);
   });
 
   it('sin la API del navegador se amplía por CSS, con los relojes en la tarjeta del mapa, y Esc sale', () => {
@@ -113,7 +113,7 @@ describe('Simulación · pantalla completa', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pantalla completa' }));
     expect(modulo().className).toContain('fixed inset-0');
     expect(enLinea()).toBeNull();
-    expect(ranura().textContent).toMatch(/Fecha y hora simulada/);
+    expect(ranura().textContent).toMatch(/Simulación/);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(modulo().className).not.toContain('fixed');
     expect(enLinea()).toBeNull();

@@ -1312,7 +1312,7 @@ function contenidoTooltip(
     const alLlegar = pedido?.margenAlLlegar ?? true;
     const holgura =
       pedido && alLlegar && minutos !== null
-        ? `Llega ${pedido.eta} · ${textoMargen(minutos)} · ${nivel}`
+        ? `Llegada estimada: ${pedido.eta} · ${textoMargen(minutos)}${Math.round(minutos) > 0 ? ' del plazo' : ''} (${nivel})`
         : `${minutos === null ? `Margen ${d.holgura}` : fraseHolgura(minutos, alLlegar)} · ${nivel}`;
     // Un destino sobre una calle bloqueada se alcanza entrando al tramo: se avisa para que no parezca un error.
     const enBloqueo = datos.bloqueos.some((b) => sobreTramo(d.destino, b.desde, b.hasta));
@@ -1321,7 +1321,7 @@ function contenidoTooltip(
       detalle: pedido ? `Entregar antes de ${pedido.horaLimite} · plazo ${faltaParaLimite(pedido.horaLimiteFecha, reloj)}` : holgura,
       extra: [
         pedido ? `Por entregar: ${porEntregar} de ${pedido.cantidad} paquetes` : `Por entregar: ${porEntregar} paquetes`,
-        ...(llegan.length > 0 ? [`${llegan.length === 1 ? 'Llega' : `Llegan ${llegan.length} unidades`}: ${llegan.join(', ')}`] : []),
+        ...(llegan.length > 0 ? [`${llegan.length === 1 ? 'Unidad asignada' : `Unidades asignadas (${llegan.length})`}: ${llegan.join(', ')}`] : []),
         ...(entregando.length > 0 ? [`Entregando ahora · ${entregando.join(', ')}`] : []),
         ...(pedido ? [holgura] : []),
         ...(enBloqueo ? ['Destino dentro de un tramo bloqueado'] : []),

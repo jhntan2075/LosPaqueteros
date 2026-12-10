@@ -224,11 +224,10 @@ describe('Simulación · franjas', () => {
     // La conexión se ve siempre en la franja; ya no hay un botón de detalle aparte.
     expect(container.querySelector('[data-franja="modo"] [data-conexion]')!.textContent).toContain('Conectado');
     expect(franja(container).queryByRole('button', { name: 'Detalle de la corrida' })).toBeNull();
-    // La duración estimada y la leyenda de marcas van al pie de la tarjeta de tiempos.
+    // La tarjeta de tiempos solo lleva los relojes: ni periodo, ni duración, ni leyenda de marcas.
     abrirRelojes(container);
-    const pie = screen.getByRole('region', { name: 'Corrida' });
-    expect(within(pie).getByText('Duración estimada')).toBeTruthy();
-    expect(within(pie).getByText('40:00')).toBeTruthy();
+    expect(screen.queryByText('Incidencia')).toBeNull();
+    expect(screen.queryByText(/Duración estimada/)).toBeNull();
   });
 
   it('el avance va en la franja de arriba y los tiempos flotan en la fila de arriba del mapa, sin quitarle alto', () => {
@@ -240,8 +239,8 @@ describe('Simulación · franjas', () => {
     const tiempos = within(container.querySelector<HTMLElement>('[data-zona="mapa"] [data-hueco-relojes]')!);
     expect(tiempos.getByRole('region', { name: 'Simulado' })).toBeTruthy();
     expect(tiempos.getByRole('region', { name: 'Real' })).toBeTruthy();
-    // El estado de la conexión se escribe al pie de la tarjeta.
-    expect(tiempos.getByText('Conectado')).toBeTruthy();
+    // La conexión no se repite en la tarjeta: está en la barra de la corrida.
+    expect(tiempos.queryByText('Conectado')).toBeNull();
   });
 
   it('plegada, la franja queda en una línea con el estado y el avance; los tiempos siguen sobre el mapa', () => {
@@ -287,11 +286,11 @@ describe('Simulación · franjas', () => {
     expect(barra.compareDocumentPosition(container.querySelector('[data-zona="mapa"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('el pie de la tarjeta solo dice la duración estimada: sin avisos de ventana ni globo al pasar el mouse', () => {
+  it('la tarjeta de tiempos dice el restante sin avisos de ventana ni globo al pasar el mouse', () => {
     const { container } = corrida({ factorAceleracion: 3600 });
     expect(container.querySelector('[aria-hidden="true"].pointer-events-none')).toBeNull();
     abrirRelojes(container);
-    expect(within(screen.getByRole('region', { name: 'Corrida' })).getByText('02:00')).toBeTruthy();
+    expect(screen.getAllByRole('group', { name: 'Fecha y hora real' })[0].textContent).toMatch(/quedan ~/);
     expect(container.textContent).not.toMatch(/fuera de|30–60|se sale/);
   });
 
@@ -309,9 +308,9 @@ describe('Simulación · franjas', () => {
     vivo.conectado = false;
     const { container } = corrida();
     const mapa = container.querySelector<HTMLElement>('[data-zona="mapa"]')!;
-    // El aviso dice qué pasa y desde cuándo; el estado de la tarjeta de relojes lo confirma con una palabra.
+    // El aviso dice qué pasa y desde cuándo; la barra de la corrida lo confirma con una palabra.
     expect(within(mapa.querySelector<HTMLElement>('[data-aviso="dato"]')!).getByText('Sin conexión')).toBeTruthy();
-    expect(within(mapa.querySelector<HTMLElement>('[data-hueco-relojes]')!).getByText('Sin conexión')).toBeTruthy();
+    expect(container.querySelector('[data-franja="modo"] [data-conexion]')!.textContent).toContain('Sin conexión');
   });
 
   it('terminada la corrida no avisa del dato: el servidor ya no difunde', () => {

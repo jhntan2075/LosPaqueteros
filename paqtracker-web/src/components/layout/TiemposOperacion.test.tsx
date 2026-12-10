@@ -104,7 +104,9 @@ describe('Tiempos de la operación', () => {
 
   it('sin conexión la tarjeta lo dice con texto y en crítico', () => {
     montar({ reloj: '28 oct 2026 · 15:04:05', conectado: false }, { apilado: true, compacto: true });
-    expect(screen.getByText('Sin conexión').parentElement!.className).toContain('bg-critical-50');
+    const aviso = screen.getByText('Sin conexión');
+    expect(aviso.className).toContain('text-critical-700');
+    expect(aviso.className).not.toContain('bg-');
   });
 
   it('se pliega a una píldora con la hora y la conexión, y se recuerda', () => {

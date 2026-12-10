@@ -263,10 +263,10 @@ describe('Rúbrica · MAPA · unidades de transporte', () => {
     // con el que llega la unidad (hora límite − llegada estimada). Antes la segunda se leía "quedan …".
     const falta = Math.round((p.horaLimiteFecha.getTime() - datos.reloj.getTime()) / 60_000);
     expect(tooltip()).toContain(`Entregar antes de ${p.horaLimite} · plazo ${falta < 0 ? 'vencido hace' : 'vence en'} ${formatearTiempoRestante(falta)}`);
-    expect(tooltip()).toContain(`Llega ${p.eta} · ${textoMargen(p.holguraMinutos)}`);
+    expect(tooltip()).toContain(`Llegada estimada: ${p.eta} · ${textoMargen(p.holguraMinutos)} del plazo`);
     expect(tooltip()).not.toMatch(/Quedan/);
     expect(tooltip()).toContain(`Por entregar: 3 de ${datos.pedidos['#1002'].cantidad} paquetes`);
-    expect(tooltip()).toContain('Llega: M-01');
+    expect(tooltip()).toContain('Unidad asignada: M-01');
     expect(tooltip()).not.toContain('tramo bloqueado');
   });
 

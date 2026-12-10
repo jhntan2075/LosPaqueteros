@@ -13,22 +13,24 @@ import { formatearFechaLarga } from '../../lib/formato';
  * Etiqueta + fecha arriba, hora abajo. El " · " oculto deja la lectura "28 oct 2026 · 15:04:05". `detalle` va bajo la
  * hora: el turno y, debajo de él, el estado de la conexión (dice si ese reloj sigue en vivo).
  */
-const Reloj: React.FC<{
+export const Reloj: React.FC<{
   etiqueta: string;
   fecha: string;
   hora: string;
   principal?: boolean;
   detalle?: React.ReactNode;
-}> = ({ etiqueta, fecha, hora, principal = false, detalle }) => (
+  /** Etiqueta y hora en rojo (la simulación en el instante del colapso). */
+  critico?: boolean;
+}> = ({ etiqueta, fecha, hora, principal = false, detalle, critico = false }) => (
   <span className="flex min-w-0 flex-1 flex-col justify-center">
     <span className="whitespace-nowrap text-caption text-neutral-500">
-      <span className="font-semibold uppercase tracking-wide text-neutral-600">{etiqueta}</span> {fecha}
+      <span className={`font-semibold uppercase tracking-wide ${critico ? 'text-critical-700' : 'text-neutral-600'}`}>{etiqueta}</span> {fecha}
       <span className="sr-only"> · </span>
     </span>
     <span
       className={
         principal
-          ? 'text-title-sm leading-4 tabular-nums text-neutral-900'
+          ? `text-title-sm leading-4 tabular-nums ${critico ? 'text-critical-600' : 'text-neutral-900'}`
           : 'text-body-sm font-medium leading-4 tabular-nums text-neutral-700'
       }
     >

@@ -36,10 +36,10 @@ describe('EncabezadoCorrida', () => {
   it('hasta el colapso: no se limita a los 30 días cargados al inicio ni muestra fecha de fin', () => {
     renderizar();
 
-    expect(screen.getAllByText('Día simulado 298').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Día simulado 298/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/de 30/)).toBeNull();
     expect(screen.queryByText(/restante/)).toBeNull();
-    expect(within(screen.getByRole('region', { name: 'Corrida' })).getByText(/sin fecha de fin/)).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Simulado' })).getByText('Día simulado 298 · sin fecha de fin')).toBeTruthy();
   });
 
   it('hasta el colapso: la pista no es un avance (sin porcentaje) y lo dice con el día simulado', () => {
@@ -168,18 +168,15 @@ describe('EncabezadoCorrida', () => {
       expect(within(hueco).getByRole('region', { name: 'Real' })).toBeTruthy();
       const tarjeta = within(hueco).getByRole('group', { name: 'Tiempos de la corrida' });
       expect(tarjeta.className).toContain('flex-col');
-      // Los cuatro bloques, uno bajo otro, sin que ninguno se esconda por el ancho.
-      ['Fecha y hora simulada', 'Tiempo simulado transcurrido', 'Fecha y hora real', 'Tiempo real transcurrido / Restante'].forEach((etiqueta) =>
-        expect(within(tarjeta).getByText(etiqueta).closest('[class*="hidden"]')).toBeNull(),
-      );
-      expect(tarjeta.querySelector('.flex-row, .items-stretch')).toBeNull();
-      expect(within(tarjeta).getByText('Conectado')).toBeTruthy();
-      // La conexión acompaña al reloj simulado (dice si llega en vivo), al final de su bloque como en Operación; no al real.
-      const simulado = within(hueco).getByRole('region', { name: 'Simulado' });
-      expect(within(simulado).getByText('Conectado')).toBeTruthy();
-      expect(within(within(hueco).getByRole('region', { name: 'Real' })).queryByText('Conectado')).toBeNull();
-      const transcurrido = simulado.querySelector('.tabular-nums.text-body-sm')!;
-      expect(transcurrido.compareDocumentPosition(within(simulado).getByText('Conectado')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // Como el reloj de Operación: simulado y real uno bajo otro, con el día y los transcurridos en texto, sin insignias.
+      const simulado = within(within(hueco).getByRole('group', { name: 'Fecha y hora simulada' }));
+      expect(simulado.getByText('Simulación')).toBeTruthy();
+      expect(simulado.getByText(/simulados$/)).toBeTruthy();
+      expect(within(within(hueco).getByRole('group', { name: 'Fecha y hora real' })).getByText(/transcurrido/)).toBeTruthy();
+      expect(tarjeta.querySelector('[class*="hidden"]')).toBeNull();
+      expect(tarjeta.querySelector('.rounded-full')).toBeNull();
+      // La conexión va en la barra de la corrida, no en la tarjeta.
+      expect(within(tarjeta).queryByText('Conectado')).toBeNull();
       expect(container.querySelector('[data-tiempos]')).toBeNull();
     } finally {
       hueco.remove();
@@ -232,8 +229,8 @@ describe('EncabezadoCorrida · header flotante', () => {
   });
 });
 
-describe('EncabezadoCorrida · conexión en los tiempos', () => {
-  it('también con la corrida terminada la tarjeta muestra el estado de la conexión, en el bloque simulado', () => {
+describe('EncabezadoCorrida · conexión', () => {
+  it('también con la corrida terminada la barra muestra el estado de la conexión; la tarjeta no lo repite', () => {
     const hueco = document.body.appendChild(document.createElement('div'));
     try {
       render(
@@ -255,7 +252,9 @@ describe('EncabezadoCorrida · conexión en los tiempos', () => {
           />
         </ContextoRanuraRelojes.Provider>,
       );
-      expect(within(within(hueco).getByRole('region', { name: 'Simulado' })).getByText('Sin conexión')).toBeTruthy();
+      expect(document.querySelector('[data-franja="modo"] [data-conexion]')!.textContent).toContain('Sin conexión');
+      expect(within(hueco).queryByText('Sin conexión')).toBeNull();
+      expect(within(hueco).getByRole('group', { name: 'Fecha y hora real' }).textContent).toMatch(/transcurrido · terminada/);
     } finally {
       hueco.remove();
     }
