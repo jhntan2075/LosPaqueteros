@@ -90,6 +90,7 @@ const velocidadDe = (base: EjecucionApi | null | undefined) => {
 };
 
 export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ onAbrir, onVolver, base = null }) => {
+  const [nombre, setNombre] = useState('');
   const [escenario, setEscenario] = useState<EscenarioSimulacion>(base?.tipoEscenario === 'COLAPSO_LOGISTICO' ? 'COLAPSO_LOGISTICO' : 'SIMULACION_PERIODO');
   const [fecha, setFecha] = useState(base?.fechaInicio ?? '');
   const [hora, setHora] = useState(base?.horaInicio ? base.horaInicio.slice(0, 5) : '00:00');
@@ -152,6 +153,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
     try {
       const ejecucion = await crearEIniciarSimulacion({
         tipoEscenario: escenario,
+        nombre: nombre.trim() || undefined,
         fechaInicio: fecha,
         horaInicio: hora,
         dias: escenario === 'SIMULACION_PERIODO' ? DIAS_PERIODO : undefined,
@@ -243,7 +245,22 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
             )}
             <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
               <SeccionConfiguracion id="seccion-escenario" numero="01" titulo="Escenario">
-                <fieldset className="grid grid-cols-1 gap-3">
+                <div className="flex flex-col gap-3">
+                  <Campo
+                    htmlFor="nombre-simulacion"
+                    etiqueta="Nombre (opcional)"
+                    ayuda="Si lo dejas vacío, se asignará un código automático (ej. S5D-001 o COL-001)."
+                  >
+                    <Entrada
+                      id="nombre-simulacion"
+                      type="text"
+                      maxLength={120}
+                      placeholder="Ej. Flota reducida sin bloqueos"
+                      value={nombre}
+                      onChange={(e) => setNombre(e.target.value)}
+                    />
+                  </Campo>
+                  <fieldset className="grid grid-cols-1 gap-3">
                   <legend className="sr-only">Escenario</legend>
                   {ESCENARIOS.map((opcion) => {
                     const activo = opcion.valor === escenario;
@@ -272,6 +289,7 @@ export const ConfiguracionEscenario: React.FC<ConfiguracionEscenarioProps> = ({ 
                     );
                   })}
                 </fieldset>
+                </div>
               </SeccionConfiguracion>
 
               <SeccionConfiguracion

@@ -82,7 +82,8 @@ describe('ListaSimulaciones', () => {
 
     const fila = (await screen.findByText('Corrida a')).closest('tr') as HTMLElement;
 
-    expect(fila.textContent).toContain('Simulación 5 días · 3 A · 4 M · 5 B');
+    expect(fila.textContent).toContain('Simulación 5 días');
+    expect(fila.textContent).toContain('3 A · 4 M · 5 B');
     expect(fila.textContent).toContain('03/03/2026 08:30');
     expect(screen.getByText('Corrida b').closest('tr')?.textContent).toContain('Hasta el colapso');
   });
@@ -135,20 +136,24 @@ describe('ListaSimulaciones', () => {
     expect(filas[0].textContent).toContain('Corrida c');
   });
 
-  it('busca por nombre sin distinguir mayúsculas y, sin coincidencias, ofrece limpiar los filtros', async () => {
-    mostrar([una('alfa'), una('beta')]);
+  it('busca por nombre o código sin distinguir mayúsculas y, sin coincidencias, ofrece limpiar los filtros', async () => {
+    mostrar([una('SIM-001', { nombre: 'Corrida alfa' }), una('SIM-002', { nombre: 'Corrida beta' })]);
     await screen.findByText('Corrida alfa');
 
-    fireEvent.change(screen.getByLabelText('Buscar por nombre'), { target: { value: 'BETA' } });
+    fireEvent.change(screen.getByLabelText('Buscar por nombre o código'), { target: { value: 'BETA' } });
     expect(screen.queryByText('Corrida alfa')).toBeNull();
     expect(screen.getByText('Corrida beta')).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Buscar por nombre'), { target: { value: 'zzz' } });
+    fireEvent.change(screen.getByLabelText('Buscar por nombre o código'), { target: { value: 'sim-001' } });
+    expect(screen.getByText('Corrida alfa')).toBeTruthy();
+    expect(screen.queryByText('Corrida beta')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Buscar por nombre o código'), { target: { value: 'zzz' } });
     expect(screen.getByText('Ninguna simulación coincide')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
 
     expect(screen.getByText('Corrida alfa')).toBeTruthy();
-    expect((screen.getByLabelText('Buscar por nombre') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Buscar por nombre o código') as HTMLInputElement).value).toBe('');
   });
 
   it('muestra de a 10 y "Mostrar más" trae el resto', async () => {

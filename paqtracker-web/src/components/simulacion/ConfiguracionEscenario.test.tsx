@@ -277,4 +277,14 @@ describe('Nueva simulación · datos', () => {
     expect(within(seccion).queryByText(/lector del planificador/)).toBeNull();
     expect(screen.getByLabelText('Pedidos (ventas.AAAAMM.txt)').getAttribute('aria-describedby')).toBe('archivo-pedidos-ayuda');
   });
+
+  it('envía el nombre opcional si se escribe y lo omite si queda vacío', async () => {
+    render(<ConfiguracionEscenario onAbrir={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Nombre (opcional)'), { target: { value: '  Flota reducida  ' } });
+    conFecha();
+    fireEvent.click(botonEjecutar());
+
+    await waitFor(() => expect(clienteApi.crearEjecucion).toHaveBeenCalled());
+    expect(enviado().nombre).toBe('Flota reducida');
+  });
 });

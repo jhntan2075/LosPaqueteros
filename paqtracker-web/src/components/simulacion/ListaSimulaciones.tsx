@@ -52,7 +52,11 @@ export const ListaSimulaciones: React.FC<ListaSimulacionesProps> = ({ onAbrir, o
   const cuenta = (f: Filtro) => simulaciones.filter(COINCIDE[f]).length;
 
   const texto = busqueda.trim().toLowerCase();
-  const coincidencias = simulaciones.filter((e) => COINCIDE[filtro](e) && (texto === '' || e.nombre.toLowerCase().includes(texto)));
+  const coincidencias = simulaciones.filter(
+    (e) =>
+      COINCIDE[filtro](e) &&
+      (texto === '' || e.nombre.toLowerCase().includes(texto) || e.id.toLowerCase().includes(texto)),
+  );
   const mostradas = coincidencias.slice(0, visibles);
   const hayFiltros = texto !== '' || filtro !== 'todas';
   const limpiarFiltros = () => {
@@ -102,10 +106,11 @@ export const ListaSimulaciones: React.FC<ListaSimulacionesProps> = ({ onAbrir, o
             }
           >
             <div className="flex flex-wrap items-end gap-x-4 gap-y-3 border-b border-neutral-200 px-5 py-3">
-              <Campo htmlFor="buscar-simulacion" etiqueta="Buscar por nombre" className="w-full sm:w-64">
+              <Campo htmlFor="buscar-simulacion" etiqueta="Buscar por nombre o código" className="w-full sm:w-64">
                 <Entrada
                   id="buscar-simulacion"
                   type="search"
+                  placeholder="Nombre o código (ej. S5D-001)"
                   value={busqueda}
                   onChange={(e) => {
                     setBusqueda(e.target.value);
@@ -181,6 +186,7 @@ export const ListaSimulaciones: React.FC<ListaSimulacionesProps> = ({ onAbrir, o
                       <tr className="border-b border-neutral-200 bg-neutral-50 text-left text-neutral-600">
                         <th scope="col" className="px-5 py-2 font-medium">Estado</th>
                         <th scope="col" className="px-3 py-2 font-medium">Simulación</th>
+                        <th scope="col" className="px-3 py-2 font-medium">Tipo</th>
                         <th scope="col" className="hidden px-3 py-2 font-medium md:table-cell">Inicio simulado</th>
                         <th scope="col" className="hidden px-3 py-2 font-medium lg:table-cell">Reloj y resultado</th>
                         <th scope="col" className="px-5 py-2 text-right font-medium">
@@ -202,9 +208,10 @@ export const ListaSimulaciones: React.FC<ListaSimulacionesProps> = ({ onAbrir, o
                             <td className="max-w-xs px-3 py-2.5 align-middle">
                               <span className="block truncate font-medium text-neutral-900" title={e.nombre}>{e.nombre}</span>
                               <span className="block truncate text-caption text-neutral-600">
-                                {nombreEscenario(e)} · {e.flota.autos} A · {e.flota.motos} M · {e.flota.bicicletas} B
+                                {e.flota.autos} A · {e.flota.motos} M · {e.flota.bicicletas} B
                               </span>
                             </td>
+                            <td className="whitespace-nowrap px-3 py-2.5 align-middle text-neutral-700">{nombreEscenario(e)}</td>
                             <td className="hidden whitespace-nowrap px-3 py-2.5 align-middle tabular-nums text-neutral-700 md:table-cell">{inicioSimulado(e)}</td>
                             <td className="hidden px-3 py-2.5 align-middle tabular-nums text-neutral-700 lg:table-cell">
                               <span className="block">{e.relojSimulado ?? '—'}</span>
