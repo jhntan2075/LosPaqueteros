@@ -3,15 +3,16 @@ import { Map as MapIcon, Package, X } from 'lucide-react';
 import { ALMACENES, UNIDADES } from '../../config/dominio';
 import { NOMBRE_ESTADO_FRACCION, etiquetaPlazo } from '../../config/glosario';
 import { useCerrarConEscape } from '../../hooks/useCerrarConEscape';
+import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { useFocoAtrapado } from '../../hooks/useFocoAtrapado';
 import { useTrazabilidadPedido } from '../../hooks/useTrazabilidadPedido';
-import { cn } from '../../lib/clases';
-import { capitalizar, formatearHora } from '../../lib/formato';
+import { capitalizar, faltaParaLimite, formatearHora } from '../../lib/formato';
 import { vehiculoDeCodigo } from '../../services/servicioPedidos';
-import type { EstadoFraccion, Fraccion, HitoTrazabilidad } from '../../types/operacion';
+import type { EstadoFraccion, Fraccion } from '../../types/operacion';
 import type { PedidoEnCola } from '../../types/pedidos';
 import { SiluetaUnidad } from '../map/SiluetaUnidad';
-import { Boton, FilaDato, Insignia, Tarjeta, TituloGrupo, type Tono } from '../ui';
+import { Trazabilidad } from '../operacion/Trazabilidad';
+import { Boton, FilaDato, Insignia, TituloGrupo, type Tono } from '../ui';
 import { RecuadroHolgura } from './RecuadroHolgura';
 
 // Detalle del pedido en Pedidos (panel que entra por la derecha). Arquitectura de información, de lo más
@@ -39,45 +40,30 @@ const TONO_FRACCION: Record<EstadoFraccion, Tono> = {
   LIBERADA: 'warn',
 };
 
-/** Un vehículo que lleva parte del pedido: cuánto lleva, desde dónde y sus horarios. */
-const FilaVehiculo: React.FC<{ fraccion: Fraccion; cantidadPedido: number }> = ({ fraccion: f, cantidadPedido }) => (
+/** Un vehículo que lleva parte del pedido: cuánto lleva (si va fraccionado), desde dónde y sus horarios. */
+const FilaVehiculo: React.FC<{ fraccion: Fraccion; cantidadPedido: number; mostrarParte: boolean }> = ({
+  fraccion: f,
+  cantidadPedido,
+  mostrarParte,
+}) => (
   <li className="flex flex-col gap-0.5 py-2">
     <div className="flex items-center gap-2">
       <SiluetaUnidad codigo={f.unidad} />
       <span className="font-semibold tabular-nums text-neutral-900">{nombreUnidad(f.unidad)}</span>
-      <span className="tabular-nums text-neutral-600">
-        {f.cantidad} de {cantidadPedido} paq.
-      </span>
+      {mostrarParte && (
+        <span className="tabular-nums text-neutral-600">
+          {f.cantidad} de {cantidadPedido} paq.
+        </span>
+      )}
       <Insignia tono={TONO_FRACCION[f.estado]} className="ml-auto">
         {NOMBRE_ESTADO_FRACCION[f.estado]}
       </Insignia>
     </div>
-    <p className="pl-9 text-caption tabular-nums text-neutral-600">
+    <p className="pl-9 text-body-sm tabular-nums text-neutral-600">
       Desde {nombreAlmacen(f.origen)} · sale {formatearHora(f.salida)} · {f.estado === 'ENTREGADA' ? 'entregó' : 'llega'}{' '}
       {formatearHora(f.llegada)}
     </p>
   </li>
-);
-
-/** Historial del pedido en orden cronológico; el hito más reciente se resalta. */
-const LineaDeTiempo: React.FC<{ hitos: HitoTrazabilidad[] }> = ({ hitos }) => (
-  <ol className="flex flex-col">
-    {hitos.map((hito, i) => (
-      <li key={`${hito.titulo}-${i}`} className="flex gap-3">
-        <span className="flex w-2.5 shrink-0 flex-col items-center" aria-hidden="true">
-          <span className={cn('mt-1.5 size-2.5 rounded-full', hito.reciente ? 'bg-primary-600 ring-4 ring-primary-50' : 'bg-neutral-300')} />
-          {i < hitos.length - 1 && <span className="mt-1 w-px flex-1 bg-neutral-200" />}
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5 pb-3">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className={cn('font-semibold', hito.reciente ? 'text-primary-700' : 'text-neutral-900')}>{hito.titulo}</span>
-            <time className="shrink-0 text-caption tabular-nums text-neutral-600">{hito.hora}</time>
-          </div>
-          <p className="text-neutral-600">{hito.detalle}</p>
-        </div>
-      </li>
-    ))}
-  </ol>
 );
 
 interface DetallePedidoProps {
@@ -91,6 +77,7 @@ interface DetallePedidoProps {
 
 /** Panel lateral con el detalle y la trazabilidad del pedido; se cierra con Esc o tocando fuera. */
 export const DetallePedido: React.FC<DetallePedidoProps> = ({ pedido, ejecucionId, estado, onCerrar, onVerEnLienzo }) => {
+  const { reloj } = useDatosOperacion();
   const hitos = useTrazabilidadPedido(ejecucionId, pedido.codigo, pedido.estado);
   const cerrarRef = useRef<HTMLButtonElement>(null);
   const dialogo = useRef<HTMLElement>(null);
@@ -127,21 +114,22 @@ export const DetallePedido: React.FC<DetallePedidoProps> = ({ pedido, ejecucionI
               {estado}
             </div>
             <p className="truncate text-body-sm text-neutral-600" title={pedido.cliente}>
-              {pedido.cliente}
+              Cliente: <span className="text-neutral-900">{pedido.cliente}</span>
             </p>
           </div>
           <Boton ref={cerrarRef} variante="fantasma" icono={X} onClick={onCerrar} title="Cerrar" aria-label="Cerrar detalle del pedido" />
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-superficie p-4 text-body-sm">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-superficie text-body-sm">
           {/* 2. Plazo: lo primero que se decide al abrir un pedido es si llega a tiempo. */}
-          <Tarjeta cuerpoClassName="flex flex-col gap-2 p-4">
+          <section className="flex flex-col gap-2.5 border-b border-neutral-200 px-4 py-3">
             <TituloGrupo>Plazo</TituloGrupo>
             <RecuadroHolgura
               nivel={pedido.nivelHolgura}
               holgura={pedido.holgura}
               holguraMinutos={pedido.holguraMinutos}
               alLlegar={pedido.eta !== null}
+              faltaLimite={faltaParaLimite(new Date(pedido.horaLimiteMs), reloj)}
               plazoHoras={pedido.plazoHoras}
             />
             <div className="flex flex-col">
@@ -154,26 +142,26 @@ export const DetallePedido: React.FC<DetallePedidoProps> = ({ pedido, ejecucionI
                 tono={pedido.estado === 'INCUMPLIDO' ? 'critical' : 'neutral'}
               />
             </div>
-          </Tarjeta>
+          </section>
 
           {/* 3. Pedido: qué y dónde. */}
-          <Tarjeta cuerpoClassName="flex flex-col gap-1 p-4">
+          <section className="flex flex-col gap-1 border-b border-neutral-200 px-4 py-3">
             <TituloGrupo>Pedido</TituloGrupo>
             <div className="flex flex-col">
-              <FilaDato separador etiqueta="Cantidad" valor={`${pedido.cantidad} unidades de P`} />
-              {pedido.destino && <FilaDato separador etiqueta="Destino (malla)" valor={`(${pedido.destino.x}, ${pedido.destino.y})`} />}
+              <FilaDato separador etiqueta="Cantidad" valor={`${pedido.cantidad} paq.`} />
+              {pedido.destino && <FilaDato separador etiqueta="Destino" valor={`(${pedido.destino.x}, ${pedido.destino.y})`} />}
             </div>
-          </Tarjeta>
+          </section>
 
           {/* 4. Reparto: todos los vehículos que llevan el pedido. */}
-          <Tarjeta cuerpoClassName="flex flex-col gap-1 p-4">
+          <section className="flex flex-col gap-1 border-b border-neutral-200 px-4 py-3">
             <TituloGrupo derecha={unidadesDistintas > 1 ? `pedido fraccionado en ${unidadesDistintas}` : undefined}>
               {unidadesDistintas > 1 ? 'Unidades asignadas' : 'Unidad asignada'}
             </TituloGrupo>
             {fracciones.length > 0 ? (
               <ul aria-label="Unidades asignadas" className="flex flex-col divide-y divide-dashed divide-neutral-200">
                 {fracciones.map((f) => (
-                  <FilaVehiculo key={f.codigo} fraccion={f} cantidadPedido={pedido.cantidad} />
+                  <FilaVehiculo key={f.codigo} fraccion={f} cantidadPedido={pedido.cantidad} mostrarParte={unidadesDistintas > 1} />
                 ))}
               </ul>
             ) : pedido.vehiculo ? (
@@ -184,17 +172,10 @@ export const DetallePedido: React.FC<DetallePedidoProps> = ({ pedido, ejecucionI
             ) : (
               <p className="py-2 text-neutral-600">Sin asignar: se asignará en la próxima planificación.</p>
             )}
-          </Tarjeta>
+          </section>
 
           {/* 5. Trazabilidad: historial, para consulta. */}
-          <Tarjeta cuerpoClassName="flex flex-col gap-3 p-4">
-            <TituloGrupo>Trazabilidad</TituloGrupo>
-            {hitos.length > 0 ? (
-              <LineaDeTiempo hitos={hitos} />
-            ) : (
-              <p className="text-neutral-600">Los hitos aparecerán cuando el pedido salga a reparto.</p>
-            )}
-          </Tarjeta>
+          <Trazabilidad hitos={hitos} textoVacio="Los hitos aparecerán cuando el pedido salga a reparto." className="px-4 py-3" />
         </div>
 
         {/* Acciones */}
