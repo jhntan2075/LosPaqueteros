@@ -199,7 +199,12 @@ con anillos, panel y botón de ocultar. Un cambio en ese componente vale para la
   (×180 a ×3600, para todos) y, al extremo, "Detener" (irreversible, con confirmación) o "Ver informe" si ya
   terminó. El botón de detalle es siempre ⓘ y no muestra avisos sobre la duración. Bajo 768 px la
   velocidad baja a una segunda línea. Dice siempre que no es la operación real.
-- **Tiempos** (C12–C16): una tarjeta vertical que flota bajo el buscador, en el borde izquierdo del mapa (`tiempos` de `GridMap`, hueco `data-hueco-relojes`), de
+- **Tiempos** (C12–C16): nunca tapan la ciudad. Si caben a su izquierda (o encima, si sobra alto), flotan bajo el
+  buscador; si no (paneles de los dos lados abiertos, pantallas de ~1366 px), `GridMap` avisa con `onTiemposFuera` y
+  pasan a la **franja azul**, junto al %: un botón con la fecha, hora y «Día N de M» (bajo 1280 px, «00:00:00 · D5/5»),
+  también con la franja plegada, que abre los cuatro relojes en un emergente (Esc o clic fuera lo cierran). El mapa
+  lo decide con la vista completa, no con la del usuario (no saltan al acercar), y mide la píldora plegada. Flotando,
+  es una tarjeta vertical en el borde izquierdo del mapa (`tiempos` de `GridMap`, hueco `data-hueco-relojes`), de
   208 px: los cuatro bloques uno bajo otro (fecha-hora simulada con su
   día, tiempo simulado transcurrido, fecha-hora real, tiempo real transcurrido / restante), con una línea entre el par
   simulado y el real, y la conexión («Conectado» / «Sin conexión») al final del bloque simulado, igual que en Operación: dice si ese reloj llega en vivo, así que acompaña al reloj simulado y no al real. Se muestra también con la corrida terminada. Se pliega como la de Operación. Jerarquía con tokens de la escala: etiqueta 11 px (`caption`) <
@@ -224,19 +229,21 @@ con anillos, panel y botón de ocultar. Un cambio en ese componente vale para la
   datos (la rúbrica los ubica así). Si el PDF no carga porque se desplegó una versión nueva, `AvisoErrorPdf` ofrece
   «Recargar página» en vez de «Reintentar».
 - **Informe de la corrida** (`InformeCorrida`, dos pestañas en la URL: `#resumen` y `#planificacion`, así «atrás»
-  las recorre). **Resumen:** veredicto; ayuda «¿Qué estás viendo?» que se puede ocultar y volver a mostrar (se
-  recuerda); «Indicadores» con detalle bajo cada cifra y el **reparto de los pedidos en dona** (`DonaPedidos`, tonos
+  las recorre). **Resumen:** veredicto; «Indicadores» con detalle bajo cada cifra y el **reparto de los pedidos en dona** (`DonaPedidos`, tonos
   ok/critical/primary/neutral, la leyenda con cifras y qué significa cada estado); dos gráficos con datos reales de
   `GET /api/ejecuciones/{id}/planificaciones` (`Graficos.tsx`, SVG propio): «¿Cómo se comportó la operación?»
   (pedidos en espera en warn, unidades en ruta en primary) y «¿Cuánto tardó el planificador cada vez?» (una barra por
   planificación, promedio punteado y la más lenta en warn), con cursor y resumen para el lector; si la corrida ya no
-  está en memoria, `EstadoVacio`. Luego Resultado y Parámetros, la llamada «Ver última planificación →» y el glosario
-  plegable. «Nueva corrida» pide confirmación. Sin el algoritmo (detalle interno). El factor k se explica («×180 · 1 s
+  está en memoria, `EstadoVacio`. Luego Resultado y Parámetros, y nada más: sin ayudas, llamadas ni glosario que
+  repitan lo que ya dicen los títulos. «Nueva corrida» pide confirmación. Sin el algoritmo (detalle interno). El factor k se explica («×180 · 1 s
   real = 3 min simulados (3 h por minuto)») y los valores largos bajan de línea en vez de cortarse.
 - **Última planificación estable** (`ReportePlanificacion`, también en el reporte de cierre del día a día): veredicto
   del plan («Las 5 entregas llegan a tiempo; la más ajustada es …» o «2 de 6 llegarían tarde»), cuatro cifras, una
-  **línea de tiempo** por unidad (salida → regreso; rayada si ya estaba en camino; entregas numeradas del color de su
-  margen; línea del momento del plan), un **minimapa** con los símbolos del mapa (almacenes con su stock y destinos con
+  **línea de tiempo** por unidad, igual en pantalla y en el PDF (`ejeTiempoPlan` en `lecturaPlan.ts`): eje arriba con
+  marcas de 1, 2, 4, 6 o 12 h según el rango y la fecha en la primera y en cada medianoche; rótulo «Plan HH:MM» sobre
+  la línea del momento del plan; cada barra va de la salida al regreso **partida en ese momento** (gris `neutral-300`
+  lo recorrido, azul `primary-600/35` lo que falta, como las rutas del mapa); las entregas son círculos con su número
+  de la tabla de paradas, del color de su margen; filas cebradas y una leyenda de seis símbolos en una línea, un **minimapa** con los símbolos del mapa (almacenes con su stock y destinos con
   el color del margen; al elegir uno se traza la ruta de su unidad) y una tarjeta por unidad con la carga en el
   semáforo de carga, una **frase** que cuenta la ruta («Sale de Central el 20/12 21:30, entrega 3 paquetes en (38, 34)
   a las 01:18, 4 h 10 min antes del plazo…») y la tabla de paradas. Búsqueda por unidad o pedido (atajo `/`, Esc
@@ -244,7 +251,8 @@ con anillos, panel y botón de ocultar. Un cambio en ese componente vale para la
   verde con holgura, ámbar con menos de 2 h, rojo tarde (`lecturaPlan.ts`, compartido con el CSV y el PDF).
 - **PDF del informe** («Exportar informe (PDF)», jsPDF + autotable cargados al exportar): A4 en el mismo orden que la
   pantalla: franja del veredicto con su color, tarjetas KPI, reparto en barra apilada, gráfico de tiempo de cómputo,
-  Resultado e Indicadores, Parámetros y la última planificación (veredicto del plan, línea de tiempo, rutas, una frase
+  Resultado e Indicadores, Parámetros y la última planificación (veredicto del plan, línea de tiempo con el eje repetido
+  si sigue en otra página, rutas, una frase
   por unidad y paradas con «Entregar antes de» y el margen, las tardías en rojo), con pie paginado.
 - En pantallas bajas el mapa conserva un alto mínimo y la pantalla se desplaza.
 - **Corrida guardada** (`ResultadoHistorico`, una corrida que ya no está en memoria): se lee como tablero. Encabezado
@@ -291,7 +299,9 @@ es 70:50 y llena el alto). `layout/BarraNavegacion.tsx`; los cuatro módulos se 
 tiempo se ve durante toda la simulación, sin pasar el mouse), el ícono de la conexión (punto rojo si falla) y una
 flecha que se aviva al pasar el mouse; en la corrida suma «Día N de M». Con clic vuelve la tarjeta. Se recuerda (`paqtracker.tiemposPlegados`;
 `TarjetaTiempos`). Empieza desplegada (la fecha simulada a la vista); `plegadaPorDefecto` permite arrancarla plegada. En celular va en la
-  fila del buscador, que queda como lupa, con el reloj de la operación y la conexión solo si falla. En las páginas
+  fila del buscador, que queda como lupa, con el reloj de la operación y la conexión solo si falla. En escritorio, si
+  la tarjeta no cabe a la izquierda de la ciudad sin taparla, también va en esa fila y la ciudad baja 84 px (fila,
+  aire y marco) para que nada le quede encima. En las páginas
   (`EncabezadoPagina`) van en una fila a la derecha del encabezado, con el turno como insignia. `IndicadorConexion`: en la tarjeta y en las páginas lleva texto; plegada la tarjeta, y en celular, queda
   el ícono (con nombre para el lector; en celular solo si falla). En la corrida, la conexión va al final del bloque simulado. Cuando falla repite lo que dice el aviso de dato atrasado del mapa, a propósito.
 

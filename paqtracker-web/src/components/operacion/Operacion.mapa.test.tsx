@@ -149,9 +149,12 @@ describe('Controles en los márgenes', () => {
     const ciudad = caja(container, 'rect[data-territorio]');
     expect(buscador().className).toContain('w-44');
     expect(screen.getByPlaceholderText('Buscar en el mapa')).toBeTruthy();
-    expect(ciudad.alto).toBeCloseTo(716 - 56);
-    // Se corre solo lo justo para el buscador.
-    expect(ciudad.x).toBeCloseTo(188);
+    // A la izquierda de la ciudad no caben los relojes: pasan a la fila de arriba y la ciudad baja (84 px) para que
+    // no le queden encima.
+    expect(container.querySelector('[data-tiempos-sobre-mapa]')).toBeNull();
+    expect(ciudad.alto).toBeCloseTo(716 - 84 - 28);
+    // Deja libre el sitio del buscador (más baja, la ciudad es más angosta y queda centrada en el resto).
+    expect(ciudad.x).toBeGreaterThanOrEqual(188);
     expect(1300 - 96 - ciudad.derecha).toBeGreaterThanOrEqual(56);
     expect(leyenda().querySelector('span')!.className).not.toContain('sr-only');
   });

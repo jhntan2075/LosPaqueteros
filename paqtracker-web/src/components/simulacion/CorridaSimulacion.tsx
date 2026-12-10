@@ -81,6 +81,8 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
   const [enfoque, setEnfoque] = useState(false);
   // Hueco de la fila flotante del mapa donde se pintan los relojes de la corrida; null hasta que el mapa se monta.
   const [huecoRelojes, setHuecoRelojes] = useState<HTMLElement | null>(null);
+  // Sin sitio a la izquierda de la ciudad (paneles de los dos lados abiertos), los tiempos pasan a la franja azul.
+  const [relojesFuera, setRelojesFuera] = useState(false);
   // El diagnóstico se abre solo al detectar el colapso; el usuario puede cerrarlo y reabrirlo.
   const [diagnosticoCerrado, setDiagnosticoCerrado] = useState(false);
 
@@ -172,6 +174,7 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
         conectado={conectado}
         onCambiarVelocidad={cambiarVelocidad}
         onAlternarPausa={estado === 'PAUSADA' ? reanudar : pausar}
+        relojesEnFranja={relojesFuera}
       />
       <div className="flex min-h-[320px] flex-1 flex-col max-sm:min-h-[480px]">
       <AreaMapaPanel
@@ -207,6 +210,9 @@ const CorridaEnVivo: React.FC<CorridaSimulacionProps & { recibidoEnMs: number }>
               // Hueco donde la franja de arriba pinta los tiempos de la corrida: una tarjeta que flota sobre el borde
               // izquierdo del mapa. En celular no hay sitio: van en línea bajo la franja.
               tiempos={celular ? undefined : () => <div ref={setHuecoRelojes} data-hueco-relojes className="contents" />}
+              onTiemposFuera={setRelojesFuera}
+              // Píldora con fecha, hora y "Día N de M".
+              anchoTiempos={320}
               controlesExtra={
                 <>
                   <button

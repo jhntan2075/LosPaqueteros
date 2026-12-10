@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContextoAverias } from '../../hooks/useAverias';
 import { ContextoAvisos } from '../../hooks/useAvisos';
 import { CONSULTA_CELULAR } from '../../hooks/useConsultaMedios';
-import { averiasFalsas, datosRubrica, mensajeRubrica, prepararEntornoMapa } from '../../test/rubrica/escenario';
+import { averiasFalsas, datosRubrica, mensajeRubrica, prepararEntornoMapa, prepararEntornoMapaDe } from '../../test/rubrica/escenario';
 import type { EjecucionApi, MensajeEstadoApi } from '../../types/api';
 import type { DatosOperacion } from '../../types/operacion';
 import { CorridaSimulacion } from './CorridaSimulacion';
@@ -223,6 +223,8 @@ describe('Simulación · franjas', () => {
   });
 
   it('el avance va en la franja de arriba y los tiempos flotan en la fila de arriba del mapa, sin quitarle alto', () => {
+    // Pantalla ancha: los tiempos caben a la izquierda de la ciudad sin taparla.
+    prepararEntornoMapaDe(1900, 800);
     const { container } = corrida();
     expect(franja(container).getByRole('progressbar', { name: 'Avance de la corrida' })).toBeTruthy();
     expect(container.querySelector('[data-tiempos="en-linea"]')).toBeNull();
@@ -234,6 +236,8 @@ describe('Simulación · franjas', () => {
   });
 
   it('plegada, la franja queda en una línea con el estado y el avance; los tiempos siguen sobre el mapa', () => {
+    // Pantalla ancha: los tiempos caben a la izquierda de la ciudad sin taparla.
+    prepararEntornoMapaDe(1900, 800);
     const { container } = corrida();
     fireEvent.click(screen.getByRole('button', { name: 'Ocultar la barra de la simulación' }));
     const barra = container.querySelector<HTMLElement>('[data-franja="modo"]')!;
@@ -242,6 +246,26 @@ describe('Simulación · franjas', () => {
     expect(within(container.querySelector<HTMLElement>('[data-zona="mapa"] [data-hueco-relojes]')!).getByRole('region', { name: 'Simulado' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Mostrar la barra de la simulación' }));
     expect(franja(container).getByRole('progressbar', { name: 'Avance de la corrida' })).toBeTruthy();
+  });
+
+  it('sin sitio junto a la ciudad, los tiempos pasan a la franja azul y no tapan el mapa', () => {
+    // 1200 × 800: la ciudad casi llena el ancho; a su izquierda no cabe la píldora de los relojes.
+    const { container } = corrida();
+    expect(container.querySelector('[data-hueco-relojes]')).toBeNull();
+    expect(container.querySelector('[data-tiempos="en-linea"]')).toBeNull();
+    const boton = franja(container).getByRole('button', { name: /Reloj simulado/ });
+    expect(boton.textContent).toMatch(/\d{2}:\d{2}:\d{2}/);
+    expect(boton.textContent).toContain('Día 1 de 5');
+    // Con clic, los cuatro relojes; Esc los cierra.
+    fireEvent.click(boton);
+    const relojes = within(franja(container).getByRole('dialog', { name: 'Relojes de la corrida' }));
+    expect(relojes.getByRole('region', { name: 'Simulado' })).toBeTruthy();
+    expect(relojes.getByRole('region', { name: 'Real' })).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(franja(container).queryByRole('dialog', { name: 'Relojes de la corrida' })).toBeNull();
+    // Plegada la franja, la hora sigue a la vista.
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar la barra de la simulación' }));
+    expect(franja(container).getByRole('button', { name: /Reloj simulado/ })).toBeTruthy();
   });
 
   it('la barra de modo es un header encima del mapa: ocupa el ancho y no lo tapa', () => {
@@ -273,6 +297,8 @@ describe('Simulación · franjas', () => {
   });
 
   it('sin conexión se avisa sobre el mapa mientras la corrida avanza', () => {
+    // Pantalla ancha: los tiempos caben a la izquierda de la ciudad sin taparla.
+    prepararEntornoMapaDe(1900, 800);
     vivo.conectado = false;
     const { container } = corrida();
     const mapa = container.querySelector<HTMLElement>('[data-zona="mapa"]')!;

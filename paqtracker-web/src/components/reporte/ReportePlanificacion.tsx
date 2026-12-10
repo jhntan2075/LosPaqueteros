@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Download, Printer, RefreshCw, Search, SearchX } from 'lucide-react';
 import { UNIDADES } from '../../config/dominio';
 import { usePlanEstable } from '../../hooks/usePlanEstable';
-import { formatearMiles } from '../../lib/formato';
+import { formatearDiaMes, formatearMiles } from '../../lib/formato';
 import { cn } from '../../lib/clases';
 import { proyectar, tramoOrtogonal, trazado } from '../../lib/malla';
 import { COLOR_SEMAFORO, nivelDeOcupacion } from '../../lib/semaforo';
@@ -15,6 +15,7 @@ import { BandaVeredicto } from '../simulacion/Tablero';
 import { Aviso, Boton, EstadoVacio, Indicador, Insignia, Selector, TEXTO_TONO, Tarjeta, type Tono } from '../ui';
 import {
   coincide,
+  ejeTiempoPlan,
   etiquetaMargen,
   fecha,
   fraseRuta,
@@ -89,75 +90,101 @@ const PIN: Record<Tono, string> = {
   critical: COLOR_SEMAFORO.ROJO,
 };
 
-const MS_HORA = 3_600_000;
-
-/** ¿Cuándo está cada unidad en la calle? Barra salida → regreso, entregas numeradas y el momento del plan. */
+/** ¿Cuándo está cada unidad en la calle? Mismo diagrama que el PDF: cada barra va de la salida al regreso, partida
+ *  en el momento del plan (gris lo ya recorrido, azul lo que falta, como en el mapa) con las entregas numeradas. */
 const LineaTiempoPlan: React.FC<{ plan: PlanEstableApi; rutas: RutaPlanificadaApi[]; onElegir: (unidad: string) => void }> = ({ plan, rutas, onElegir }) => {
-  const inicio = Math.floor(Math.min(plan.instanteMs, ...rutas.map((r) => r.salidaMs)) / MS_HORA) * MS_HORA;
-  const fin = Math.ceil(Math.max(...rutas.map((r) => r.regresoMs)) / MS_HORA) * MS_HORA + MS_HORA;
+  const { inicio, fin, marcas } = ejeTiempoPlan(plan);
   const total = Math.max(1, fin - inicio);
-  const pos = (ms: number) => `${(((ms - inicio) / total) * 100).toFixed(2)}%`;
-  const horas = total / MS_HORA;
-  const paso = horas > 24 ? 6 : horas > 12 ? 2 : 1;
-  const marcas = Array.from({ length: Math.floor(horas / paso) + 1 }, (_, i) => inicio + i * paso * MS_HORA);
+  const pct = (ms: number) => ((ms - inicio) / total) * 100;
+  const pos = (ms: number) => `${pct(ms).toFixed(2)}%`;
+  const alinear = (i: number) => (i === 0 ? 'translate-x-0' : i === marcas.length - 1 ? '-translate-x-full' : '-translate-x-1/2');
+  const rejilla = (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      {marcas.map((ms) => (
+        <span key={ms} className="absolute inset-y-0 w-px bg-neutral-200" style={{ left: pos(ms) }} />
+      ))}
+      <span className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-neutral-900" style={{ left: pos(plan.instanteMs) }} />
+    </div>
+  );
   return (
-    <div className="flex flex-col gap-2.5">
-      <div className="grid grid-cols-[4.5rem_1fr] items-center gap-x-3 gap-y-2.5">
-        {rutas.map((r) => (
-          <React.Fragment key={r.unidad}>
-            <button
-              type="button"
-              onClick={() => onElegir(r.unidad)}
-              title={`Ver el detalle de ${r.unidad}`}
-              className="justify-self-start rounded-control px-1 text-left text-body-sm font-semibold tabular-nums text-primary-700 hover:underline"
-            >
-              {r.unidad}
-            </button>
-            <div className="relative h-6 rounded-control bg-neutral-50" title={`${r.unidad}: sale ${hora(r.salidaMs)}, regresa ${hora(r.regresoMs)}`}>
-              <div
-                className={cn('absolute top-1 h-4 rounded-full bg-primary-100', !saleConEstePlan(r, plan) && 'barra-rayada')}
-                style={{ left: pos(r.salidaMs), width: `${(((r.regresoMs - r.salidaMs) / total) * 100).toFixed(2)}%` }}
-              />
-              {r.paradas.map((p, i) => (
-                <span
-                  key={`${p.pedido}-${i}`}
-                  title={`Entrega ${i + 1}: ${p.pedido} a las ${hora(p.llegadaMs)} · ${textoMargenPlan(margenMinutos(p))}`}
-                  className={cn(
-                    'absolute top-0.5 flex size-5 -translate-x-1/2 items-center justify-center rounded-full border-2 border-superficie text-caption font-semibold leading-none text-sobre-color',
-                    FONDO_PARADA[tonoMargen(margenMinutos(p))],
-                  )}
-                  style={{ left: pos(p.llegadaMs) }}
-                >
-                  {i + 1}
-                </span>
-              ))}
-              <span aria-hidden="true" className="absolute -bottom-1 -top-1 w-0.5 bg-neutral-900" style={{ left: pos(plan.instanteMs) }} />
-            </div>
-          </React.Fragment>
-        ))}
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-[4.5rem_1fr] gap-x-3">
+        {/* Eje: momento del plan, fechas y horas. */}
         <span />
-        <div className="relative h-4 text-caption tabular-nums text-neutral-600">
-          {marcas.map((ms) => (
-            <span key={ms} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: pos(ms) }}>
-              {new Date(ms).getHours() === 0 ? fecha(ms).slice(0, 5) : hora(ms)}
-            </span>
-          ))}
+        <div className="relative h-11 text-caption tabular-nums">
+          <span
+            className="absolute top-0 -translate-x-1/2 whitespace-nowrap rounded-control bg-inverso px-1.5 py-0.5 font-semibold text-sobre-inverso"
+            style={{ left: `clamp(2.5rem, ${pos(plan.instanteMs)}, calc(100% - 2.5rem))` }}
+          >
+            Plan {hora(plan.instanteMs)}
+          </span>
+          {marcas.map((ms, i) => {
+            const d = new Date(ms);
+            const conFecha = i === 0 || (d.getHours() === 0 && d.getMinutes() === 0);
+            return (
+              <span key={ms} className={cn('absolute bottom-0 flex flex-col whitespace-nowrap leading-tight', alinear(i))} style={{ left: pos(ms) }}>
+                <span className={cn('font-semibold text-neutral-900', !conFecha && 'invisible')}>{formatearDiaMes(d)}</span>
+                <span className="text-neutral-600">{hora(ms)}</span>
+              </span>
+            );
+          })}
         </div>
+        {rutas.map((r, fila) => {
+          const corte = Math.min(Math.max(plan.instanteMs, r.salidaMs), r.regresoMs);
+          return (
+            <React.Fragment key={r.unidad}>
+              <button
+                type="button"
+                onClick={() => onElegir(r.unidad)}
+                title={`Ver el detalle de ${r.unidad}`}
+                className={cn('flex items-center px-1 text-left text-body-sm font-semibold tabular-nums text-primary-700 hover:underline', fila % 2 === 0 && 'bg-neutral-50')}
+              >
+                {r.unidad}
+              </button>
+              <div className={cn('relative h-8', fila % 2 === 0 && 'bg-neutral-50')} title={`${r.unidad}: sale ${fecha(r.salidaMs)}, regresa ${fecha(r.regresoMs)}`}>
+                {rejilla}
+                {corte > r.salidaMs && (
+                  <div className="absolute top-2.5 h-3 bg-neutral-300" style={{ left: pos(r.salidaMs), width: `${(pct(corte) - pct(r.salidaMs)).toFixed(2)}%` }} />
+                )}
+                {r.regresoMs > corte && (
+                  <div className="absolute top-2.5 h-3 bg-primary-600/35" style={{ left: pos(corte), width: `${Math.max(0.4, pct(r.regresoMs) - pct(corte)).toFixed(2)}%` }} />
+                )}
+                {r.paradas.map((p, i) => (
+                  <span
+                    key={`${p.pedido}-${i}`}
+                    title={`Entrega ${i + 1}: ${p.pedido} a las ${fecha(p.llegadaMs)} · ${textoMargenPlan(margenMinutos(p))}`}
+                    className={cn(
+                      'absolute top-1.5 flex size-5 -translate-x-1/2 items-center justify-center rounded-full border-2 border-superficie text-caption font-semibold leading-none text-sobre-color',
+                      FONDO_PARADA[tonoMargen(margenMinutos(p))],
+                    )}
+                    style={{ left: pos(p.llegadaMs) }}
+                  >
+                    {i + 1}
+                  </span>
+                ))}
+              </div>
+            </React.Fragment>
+          );
+        })}
       </div>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-body-sm text-neutral-700">
         <li className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="barra-rayada h-2.5 w-4 rounded-full bg-primary-100" /> Ya estaba en camino
+          <span aria-hidden="true" className="h-2.5 w-4 bg-neutral-300" /> Recorrido
         </li>
         <li className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-2.5 w-4 rounded-full bg-primary-100" /> Sale con este plan
+          <span aria-hidden="true" className="h-2.5 w-4 bg-primary-600/35" /> Por recorrer
+        </li>
+        <li className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-2.5 rounded-full bg-ok-600" /> A tiempo
+        </li>
+        <li className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-2.5 rounded-full bg-warn-500" /> Justo (menos de 2 h)
+        </li>
+        <li className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className="size-2.5 rounded-full bg-critical-600" /> Tarde
         </li>
         <li className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className="h-3 w-0.5 bg-neutral-900" /> Momento del plan
-        </li>
-        <li className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="size-2.5 rounded-full bg-ok-600" />
-          <span aria-hidden="true" className="size-2.5 rounded-full bg-warn-500" />
-          <span aria-hidden="true" className="size-2.5 rounded-full bg-critical-600" /> Entrega, por margen
         </li>
       </ul>
     </div>
@@ -472,7 +499,7 @@ export const ReportePlanificacion: React.FC<ReportePlanificacionProps> = ({ ejec
             <div>
               <h3 className="text-title-sm text-neutral-900">¿Cuándo está cada unidad en la calle?</h3>
               <p className="text-body-sm text-neutral-600">
-                Cada barra va de la salida al regreso; los círculos son sus entregas, del color de su margen. Haz clic en una unidad para ver su detalle.
+                De la salida al regreso de cada unidad; los números son sus entregas, en el orden de su tabla de paradas.
               </p>
             </div>
             <LineaTiempoPlan plan={plan} rutas={ordenarRutas(plan.rutas, 'salida')} onElegir={elegir} />

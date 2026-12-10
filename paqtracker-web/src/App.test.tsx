@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { clienteApi } from './services/clienteApi';
 import * as clienteStomp from './services/clienteStomp';
-import { datosRubrica, prepararEntornoMapa } from './test/rubrica/escenario';
+import { datosRubrica, prepararEntornoMapa, prepararEntornoMapaDe } from './test/rubrica/escenario';
 import type { EjecucionApi } from './types/api';
 import type { DatosOperacion } from './types/operacion';
 
@@ -84,6 +84,8 @@ describe('Navegación y corrida en Simulación', () => {
   });
 
   it('con una corrida abierta sus tiempos y la conexión flotan sobre el mapa, bajo la barra de la corrida', async () => {
+    // Pantalla ancha: los tiempos caben a la izquierda de la ciudad sin taparla.
+    prepararEntornoMapaDe(1900, 800);
     vi.spyOn(clienteApi, 'consultarEjecucion').mockResolvedValue(ejecucionEnCurso);
     window.history.replaceState(null, '', '/?tab=simulacion&ejecucion=sim-1');
     const { container } = render(<App />);
@@ -97,6 +99,8 @@ describe('Navegación y corrida en Simulación', () => {
 
 describe('Tiempos de la operación', () => {
   it('Operación los lleva en una tarjeta flotante sobre el mapa, con la conexión escrita bajo el turno', () => {
+    // Pantalla ancha: los tiempos caben a la izquierda de la ciudad sin taparla.
+    prepararEntornoMapaDe(1900, 800);
     const { container } = abrir('operacion');
     const mapa = within(container.querySelector<HTMLElement>('[data-zona="mapa"]')!);
     const tiempos = mapa.getByRole('group', { name: 'Tiempo y conexión' });

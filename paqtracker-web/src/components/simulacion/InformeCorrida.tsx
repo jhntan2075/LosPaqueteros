@@ -1,12 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ArrowRight,
   CalendarRange,
   CheckCircle2,
-  ChevronDown,
   Clock,
   FileDown,
-  Info,
   LineChart,
   Package,
   PackageCheck,
@@ -19,13 +16,12 @@ import { ReportePlanificacion } from '../reporte/ReportePlanificacion';
 import { useDatosOperacion } from '../../hooks/useDatosOperacion';
 import { descargarInformePdf } from '../../lib/informePdf';
 import { formatearMiles, formatearPorcentaje } from '../../lib/formato';
-import { guardarPreferencia } from '../../lib/preferencias';
 import { clienteApi } from '../../services/clienteApi';
 import type { DatosOperacion } from '../../types/operacion';
 import type { EjecucionApi, PuntoPlanificacionApi } from '../../types/api';
 import type { EstadoCorrida } from '../../types/simulacion';
 import { DialogoConfirmacion } from '../modals/DialogoConfirmacion';
-import { Aviso, Boton, EncabezadoPagina, EstadoVacio, Insignia, Pestanas, Tarjeta } from '../ui';
+import { Boton, EncabezadoPagina, EstadoVacio, Insignia, Pestanas, Tarjeta } from '../ui';
 import { ESTADO_CORRIDA } from './estadoCorrida';
 import { DonaPedidos, GraficoBarras, GraficoLineas, MarcaLeyenda } from './Graficos';
 import { planParaPdf } from './planParaPdf';
@@ -98,8 +94,6 @@ const DETALLE_REPARTO: Record<string, string> = {
   'en espera': 'aún no tenían unidad asignada',
 };
 
-const CLAVE_AYUDA = 'paqtracker.informe.ayudaOculta';
-
 interface InformeCorridaProps {
   ejecucion: EjecucionApi;
   estado: EstadoCorrida;
@@ -112,32 +106,11 @@ type VistaInforme = 'resumen' | 'planificacion';
 const HASH: Record<VistaInforme, string> = { resumen: '#resumen', planificacion: '#planificacion' };
 const vistaDelHash = (): VistaInforme => (typeof window !== 'undefined' && window.location.hash === HASH.planificacion ? 'planificacion' : 'resumen');
 
-const leerAyudaOculta = () => {
-  try {
-    return localStorage.getItem(CLAVE_AYUDA) === '1';
-  } catch {
-    return false;
-  }
-};
-
-/** Términos del informe (H10: ayuda y documentación a mano, sin salir de la pantalla). */
-const GLOSARIO: [string, string][] = [
-  ['Corrida', 'Una ejecución completa de la simulación con unos pedidos y una flota dados.'],
-  ['Reloj simulado', 'La hora dentro de la simulación, no la hora real. A ×180, 1 s real equivale a 3 min simulados.'],
-  ['Planificación', 'Cada vez que el algoritmo reparte los pedidos pendientes entre las unidades. Ocurre cada Sa minutos simulados.'],
-  ['Plan estable', 'Un plan que terminó de calcularse sin colapso. Si la corrida se corta, es el último plan confiable.'],
-  ['Entregar antes de', 'La fecha y hora en que vence el plazo del pedido.'],
-  ['En plazo', 'El pedido llegó antes de que venciera su plazo.'],
-  ['Margen', 'Cuánto antes de que venza el plazo llega el paquete. Más margen, más seguro.'],
-  ['Ta (tiempo de cómputo)', 'Lo que tardó el algoritmo en calcular un plan, en milisegundos.'],
-];
-
 export const InformeCorrida: React.FC<InformeCorridaProps> = ({ ejecucion, estado, onVolverACorrida, onNuevaCorrida }) => {
   const datos = useDatosOperacion();
   const [vista, setVistaEstado] = useState<VistaInforme>(vistaDelHash);
   const [exportando, setExportando] = useState(false);
   const [errorExportar, setErrorExportar] = useState<unknown>(null);
-  const [ayudaOculta, setAyudaOculta] = useState(leerAyudaOculta);
   const [confirmandoNueva, setConfirmandoNueva] = useState(false);
   const [planificaciones, setPlanificaciones] = useState<PuntoPlanificacionApi[] | null>(null);
 
@@ -159,11 +132,6 @@ export const InformeCorrida: React.FC<InformeCorridaProps> = ({ ejecucion, estad
   const setVista = (v: VistaInforme) => {
     setVistaEstado(v);
     if (window.location.hash !== HASH[v]) window.history.pushState(null, '', HASH[v]);
-  };
-
-  const ocultarAyuda = (oculta: boolean) => {
-    setAyudaOculta(oculta);
-    guardarPreferencia(CLAVE_AYUDA, oculta);
   };
 
   const colapso = estado === 'COLAPSO';
@@ -268,17 +236,6 @@ export const InformeCorrida: React.FC<InformeCorridaProps> = ({ ejecucion, estad
                 }
               />
 
-              {ayudaOculta ? (
-                <button type="button" onClick={() => ocultarAyuda(false)} className="inline-flex items-center gap-1.5 self-start text-body-sm text-primary-700 hover:underline">
-                  <Info className="size-3.5" aria-hidden="true" /> Mostrar ayuda de esta pestaña
-                </button>
-              ) : (
-                <Aviso tono="info" titulo="¿Qué estás viendo?" onCerrar={() => ocultarAyuda(true)} etiquetaCerrar="Ocultar esta ayuda">
-                  El resultado de la corrida: cuántos pedidos se entregaron, si llegaron a tiempo y cuánto se recorrió. Debajo, cómo se comportó la operación
-                  en cada planificación. Para ver qué hacía cada unidad al cierre, abre <b>Última planificación estable</b>.
-                </Aviso>
-              )}
-
               <CifrasTablero
                 titulo="Indicadores"
                 columnas={6}
@@ -358,31 +315,6 @@ export const InformeCorrida: React.FC<InformeCorridaProps> = ({ ejecucion, estad
                   )}
                 </SeccionTablero>
               </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-neutral-200 bg-neutral-50 px-4 py-3">
-                <div>
-                  <p className="text-body font-semibold text-neutral-900">¿Qué tenía cada unidad al cierre?</p>
-                  <p className="text-body-sm text-neutral-600">Rutas, entregas y márgenes del último plan que se calculó sin problemas.</p>
-                </div>
-                <Boton variante="primario" onClick={() => setVista('planificacion')}>
-                  Ver última planificación <ArrowRight className="size-4" aria-hidden="true" />
-                </Boton>
-              </div>
-
-              <details className="group rounded-card border border-neutral-200">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-body font-semibold text-neutral-900 [&::-webkit-details-marker]:hidden">
-                  Términos usados en este informe
-                  <ChevronDown className="size-4 text-neutral-500 motion-safe:transition-transform group-open:rotate-180" aria-hidden="true" />
-                </summary>
-                <dl className="grid grid-cols-1 gap-3 border-t border-neutral-200 px-4 py-3 sm:grid-cols-2">
-                  {GLOSARIO.map(([termino, definicion]) => (
-                    <div key={termino}>
-                      <dt className="text-body-sm font-semibold text-neutral-900">{termino}</dt>
-                      <dd className="text-body-sm text-neutral-700">{definicion}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </details>
             </div>
           )}
         </div>

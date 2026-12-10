@@ -4,6 +4,17 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 
 ## [Sin publicar]
 
+### Relojes que no tapan el mapa, línea de tiempo del plan legible e informe sin ayudas de más
+
+- **Relojes:** ya no tapan la ciudad. Si no caben a su izquierda (paneles de los dos lados abiertos, pantallas
+  medianas), en la simulación pasan a la franja azul junto al % (fecha, hora y «Día N de M», también plegada; con
+  clic, los cuatro relojes) y en Operación a la fila de arriba, con la ciudad unos píxeles más abajo.
+- **Línea de tiempo del plan** (pantalla y PDF): eje con horas y fechas, rótulo «Plan HH:MM», barras partidas en el
+  momento del plan (gris lo recorrido, azul lo que falta), entregas numeradas como en la tabla de paradas y una
+  leyenda de símbolos en una línea en vez de la frase. Se quita la barra rayada.
+- **Informe de la corrida:** sin la ayuda «¿Qué estás viendo?», la llamada «¿Qué tenía cada unidad al cierre?» ni
+  el glosario.
+
 ### Reloj siempre visible, «Entregar antes de», login sin solapes e informe de la corrida rediseñado
 
 - **Relojes:** plegados ya no esconden la hora hasta pasar el mouse: la píldora muestra siempre la fecha y hora (en la
@@ -18,7 +29,7 @@ Formato basado en Keep a Changelog; versionado semántico (MAJOR.MINOR.PATCH).
 - **API:** `GET /api/ejecuciones/{id}/planificaciones` devuelve un punto por planificación (pedidos en espera,
   unidades en ruta, Ta); `PLAN_ACTUALIZADO` suma esos dos conteos.
 - **Informe de la corrida:** reparto de pedidos en dona, gráficos reales de la operación y del tiempo de cómputo,
-  ayuda ocultable, glosario, pestañas en la URL y confirmación antes de «Nueva corrida». La última planificación suma
+  pestañas en la URL y confirmación antes de «Nueva corrida». La última planificación suma
   veredicto, línea de tiempo, minimapa con los símbolos del mapa, una frase por unidad, búsqueda y orden.
 - **PDF:** mismo orden y palabras que la pantalla: veredicto, reparto, gráfico de cómputo, línea de tiempo del plan y
   frase por unidad.

@@ -112,3 +112,18 @@ export function veredictoPlan(r: ResumenPlan): { tono: Tono; frase: string } {
     frase: `Las ${r.paradas} entregas llegan a tiempo. La más ajustada es ${m.pedido} (${m.unidad}), que llega ${textoMargenPlan(m.margen)}${m.margen > 0 ? ' del plazo' : ''}.`,
   };
 }
+
+/** Eje de la línea de tiempo del plan (pantalla y PDF): del primer evento al último, en marcas de 1, 2, 4, 6 o 12 h
+ *  según el rango, para que se lean sin amontonarse. */
+export function ejeTiempoPlan(plan: PlanEstableApi): { inicio: number; fin: number; marcas: number[] } {
+  const HORA = 3_600_000;
+  const desde = Math.min(plan.instanteMs, ...plan.rutas.map((r) => r.salidaMs));
+  const hasta = Math.max(plan.instanteMs, ...plan.rutas.map((r) => r.regresoMs));
+  const h = (hasta - desde) / HORA;
+  const paso = (h <= 8 ? 1 : h <= 16 ? 2 : h <= 36 ? 4 : h <= 72 ? 6 : 12) * HORA;
+  const inicio = Math.floor(desde / paso) * paso;
+  const fin = Math.max(inicio + paso, Math.ceil(hasta / paso) * paso);
+  const marcas: number[] = [];
+  for (let t = inicio; t <= fin; t += paso) marcas.push(t);
+  return { inicio, fin, marcas };
+}

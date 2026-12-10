@@ -1,6 +1,6 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ChevronDown, ChevronUp, FileText, Info, Pause, Play, Square } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, Clock, FileText, Info, Pause, Play, Square } from 'lucide-react';
 import { guardarPreferencia } from '../../lib/preferencias';
 import { ContextoRanuraRelojes } from '../layout/ranuraRelojes';
 import { IndicadorConexion } from '../layout/IndicadorConexion';
@@ -46,6 +46,8 @@ interface EncabezadoCorridaProps {
   onCambiarVelocidad?: (factor: number) => Promise<void>;
   /** Pausa la corrida en curso o reanuda la pausada; sin él no se muestra el botón. */
   onAlternarPausa?: () => Promise<void>;
+  /** Los tiempos no caben junto a la ciudad sin taparla: van en la franja, con la tarjeta completa al hacer clic. */
+  relojesEnFranja?: boolean;
 }
 
 /** Preferencia del navegador: la franja de la corrida plegada. */
@@ -81,6 +83,7 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
   conectado = true,
   onCambiarVelocidad,
   onAlternarPausa,
+  relojesEnFranja = false,
 }) => {
   // Hueco sobre el mapa, dentro del módulo: sirve también en pantalla completa. Sin él (celular) van en línea bajo la franja.
   const ranuraRelojes = useContext(ContextoRanuraRelojes);
@@ -96,6 +99,8 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
     guardarPreferencia(CLAVE_FRANJA_PLEGADA, valor);
   };
   const contenedorDetalle = useRef<HTMLSpanElement>(null);
+  const [relojesAbiertos, setRelojesAbiertos] = useState(false);
+  const contenedorRelojes = useRef<HTMLSpanElement>(null);
   const colapso = estado === 'COLAPSO';
   const pausada = estado === 'PAUSADA';
   /** En marcha o pausada: el reloj puede seguir, así que se ofrecen velocidad, pausa y detener. */
@@ -142,6 +147,20 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
       document.removeEventListener('pointerdown', alPulsar);
     };
   }, [detalleAbierto]);
+  if (!relojesEnFranja && relojesAbiertos) setRelojesAbiertos(false);
+  useEffect(() => {
+    if (!relojesAbiertos) return;
+    const alTeclear = (e: KeyboardEvent) => e.key === 'Escape' && setRelojesAbiertos(false);
+    const alPulsar = (e: PointerEvent) => {
+      if (!contenedorRelojes.current?.contains(e.target as Node)) setRelojesAbiertos(false);
+    };
+    document.addEventListener('keydown', alTeclear);
+    document.addEventListener('pointerdown', alPulsar);
+    return () => {
+      document.removeEventListener('keydown', alTeclear);
+      document.removeEventListener('pointerdown', alPulsar);
+    };
+  }, [relojesAbiertos]);
 
   // En el hueco sobre el mapa son una tarjeta vertical con la conexión al final del bloque simulado, como en Operación; en línea, una fila con la conexión al final. Se muestra también con la corrida terminada: es el
   // estado real del enlace.
@@ -339,6 +358,45 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
       ranura,
     );
 
+  // Tiempos en la franja (sin sitio junto a la ciudad): fecha, hora y día siempre a la vista; con clic, los cuatro
+  // relojes. En pantallas medianas se acorta a la hora y "D5/5" para no desaparecer.
+  const fechaHora = formatearFechaLarga(relojSimulado);
+  const textoDia = sinHorizonteFijo ? `Día ${dia}` : `Día ${dia} de ${diasTotales}`;
+  const textoDiaCorto = sinHorizonteFijo ? `D${dia}` : `D${dia}/${diasTotales}`;
+  const relojesEnLaFranja = () => (
+    <span ref={contenedorRelojes} data-relojes-franja className="relative shrink-0">
+      <button
+        type="button"
+        aria-expanded={relojesAbiertos}
+        aria-haspopup="dialog"
+        title="Ver los relojes de la corrida"
+        onClick={() => setRelojesAbiertos((abierto) => !abierto)}
+        className={cn(
+          'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full border border-sobre-color/60 px-2.5 font-semibold tabular-nums hover:bg-sobre-color/15',
+          BOTON_FRANJA,
+        )}
+      >
+        <span className="relative flex">
+          <Clock className="size-3.5" aria-hidden="true" />
+          {!conectado && <span aria-hidden="true" className="absolute -right-1 -top-1 size-2 rounded-full bg-critical-600 ring-1 ring-sobre-color" />}
+        </span>
+        <span className="sr-only">Reloj simulado: </span>
+        <span className="max-xl:hidden">{fechaHora}</span>
+        <span className="xl:hidden">{fechaHora.split(' · ')[1]}</span>
+        <span className="font-normal">
+          · <span className="max-xl:hidden">{textoDia}</span>
+          <span className="xl:hidden" aria-hidden="true">{textoDiaCorto}</span>
+        </span>
+        {!conectado && <span className="sr-only">. Sin conexión con el servidor</span>}
+      </button>
+      {relojesAbiertos && (
+        <div role="dialog" aria-label="Relojes de la corrida" className="absolute right-0 top-9 z-20 text-neutral-900">
+          {relojes(false)}
+        </div>
+      )}
+    </span>
+  );
+
   const dialogoDetener = (
     <DialogoConfirmacion
       abierto={confirmandoDetener}
@@ -370,6 +428,7 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
       {puntoEstado}
       <span className="shrink-0 font-semibold">{estadoCorrida.texto}</span>
       {!sinHorizonteFijo && <span className="shrink-0 tabular-nums">· {porcentaje} %</span>}
+      {relojesEnFranja && !ranuraRelojes && relojesEnLaFranja()}
       <button
         type="button"
         onClick={() => alternarPlegada(false)}
@@ -402,6 +461,7 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
           {porcentaje} %<span className="sr-only"> completado</span>
         </span>
       )}
+      {relojesEnFranja && !ranuraRelojes && relojesEnLaFranja()}
 
       {/* Detalle: lo que no cabe en la franja (periodo, leyenda de marcas, duración estimada y los tiempos que salen). */}
       <span ref={contenedorDetalle} className="relative shrink-0">
@@ -461,7 +521,7 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
       {/* Tiempos (C12–C16) y conexión: flotan en la fila de arriba del mapa; sin hueco allí, en línea debajo de la barra. */}
       {ranuraRelojes ? (
         relojesSobreElMapa(ranuraRelojes)
-      ) : (
+      ) : relojesEnFranja ? null : (
         <div data-tiempos="en-linea" className="flex flex-wrap items-center gap-2 px-1 pt-2">
           {relojes(true)}
           <IndicadorConexion conectado={conectado} />
