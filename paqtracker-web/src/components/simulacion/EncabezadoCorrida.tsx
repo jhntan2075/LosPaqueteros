@@ -1,6 +1,6 @@
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ChevronDown, ChevronUp, Clock, FileText, Info, Pause, Play, Square } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, Clock, FileText, Pause, Play, Square } from 'lucide-react';
 import { guardarPreferencia } from '../../lib/preferencias';
 import { ContextoRanuraRelojes } from '../layout/ranuraRelojes';
 import { IndicadorConexion } from '../layout/IndicadorConexion';
@@ -11,7 +11,7 @@ import { cn } from '../../lib/clases';
 import { ESTADO_CORRIDA } from './estadoCorrida';
 import { RelojesCorrida } from './RelojesCorrida';
 import { SelectorVelocidad } from './SelectorVelocidad';
-import { formatearCronometro, formatearDiasHoras, formatearFechaLarga } from '../../lib/formato';
+import { formatearCronometro, formatearFechaLarga } from '../../lib/formato';
 import type { EscenarioSimulacion, EstadoCorrida, MarcaAvance } from '../../types/simulacion';
 
 // Franja de la corrida (Figma "Corrida de Simulación" y "· Hasta el colapso"): una barra arriba del mapa con el regreso
@@ -64,7 +64,7 @@ const leerPlegada = () => {
 
 /** Botones sobre la franja de color: el foco se dibuja en el color del texto de la franja. */
 const BOTON_FRANJA = 'focus-visible:outline-sobre-color';
-const FILA_DETALLE = 'flex justify-between gap-3';
+const FILA_DETALLE = 'flex flex-col';
 
 export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
   escenario,
@@ -91,14 +91,12 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
   const [deteniendo, setDeteniendo] = useState(false);
   const [cambiandoVelocidad, setCambiandoVelocidad] = useState(false);
   const [alternandoPausa, setAlternandoPausa] = useState(false);
-  const [detalleAbierto, setDetalleAbierto] = useState(false);
   // Se puede plegar para dar más espacio al mapa; se recuerda por navegador.
   const [plegada, setPlegada] = useState(leerPlegada);
   const alternarPlegada = (valor: boolean) => {
     setPlegada(valor);
     guardarPreferencia(CLAVE_FRANJA_PLEGADA, valor);
   };
-  const contenedorDetalle = useRef<HTMLSpanElement>(null);
   const [relojesAbiertos, setRelojesAbiertos] = useState(false);
   const contenedorRelojes = useRef<HTMLSpanElement>(null);
   const colapso = estado === 'COLAPSO';
@@ -132,21 +130,7 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
       : 'antes de terminar';
   /** Mientras la corrida sigue (en marcha o pausada), quien observa puede cambiar la velocidad. */
   const conVelocidad = activa && onCambiarVelocidad !== undefined;
-  const duracion = `Duración estimada ${formatearCronometro(estimadoTotalRealMs)}`;
-  // El detalle (emergente en la franja) se cierra con Esc y al hacer clic fuera, como cualquier menú emergente.
-  useEffect(() => {
-    if (!detalleAbierto) return;
-    const alTeclear = (e: KeyboardEvent) => e.key === 'Escape' && setDetalleAbierto(false);
-    const alPulsar = (e: PointerEvent) => {
-      if (!contenedorDetalle.current?.contains(e.target as Node)) setDetalleAbierto(false);
-    };
-    document.addEventListener('keydown', alTeclear);
-    document.addEventListener('pointerdown', alPulsar);
-    return () => {
-      document.removeEventListener('keydown', alTeclear);
-      document.removeEventListener('pointerdown', alPulsar);
-    };
-  }, [detalleAbierto]);
+  // Los relojes de la franja (emergente) se cierran con Esc y al hacer clic fuera, como cualquier menú emergente.
   if (!relojesEnFranja && relojesAbiertos) setRelojesAbiertos(false);
   useEffect(() => {
     if (!relojesAbiertos) return;
@@ -168,6 +152,7 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
     <RelojesCorrida
       apilado={!enLinea}
       conexion={!enLinea && <IndicadorConexion conectado={conectado} />}
+      detalle={!enLinea && filasDetalle}
       colapso={colapso}
       terminada={terminada}
       sinHorizonteFijo={sinHorizonteFijo}
@@ -237,10 +222,11 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
 
   const textoSinHorizonte = colapso ? `Colapsó en el día simulado ${dia}` : estado === 'DETENIDA' ? `Detenida en el día simulado ${dia}` : `Día simulado ${dia} · sin horizonte fijo`;
 
+  // Datos de la corrida al pie de la tarjeta de tiempos (antes en un emergente aparte): etiqueta arriba, valor abajo.
   const filasDetalle = (
     <>
       <p className={FILA_DETALLE}>
-        <span className="text-neutral-600">Periodo</span>
+        <span className="text-caption font-medium text-neutral-600">Periodo</span>
         <span className="tabular-nums">
           {formatearFechaLarga(inicio, false)} →{' '}
           {colapso
@@ -254,12 +240,12 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
       </p>
       {escenario === 'SIMULACION_PERIODO' && !colapso && (
         <p className={FILA_DETALLE}>
-          <span className="text-neutral-600">Duración</span>
-          <span className="tabular-nums">{duracion}</span>
+          <span className="text-caption font-medium text-neutral-600">Duración estimada</span>
+          <span className="tabular-nums">{formatearCronometro(estimadoTotalRealMs)}</span>
         </p>
       )}
       {!sinHorizonteFijo && (
-        <p className="flex items-center gap-3 text-neutral-600">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-caption text-neutral-600" aria-label="Marcas del avance: incidencia y planificador">
           <span className="flex items-center gap-1.5">
             <span aria-hidden="true" className="size-1 bg-neutral-600" /> Incidencia
           </span>
@@ -376,10 +362,7 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
           BOTON_FRANJA,
         )}
       >
-        <span className="relative flex">
-          <Clock className="size-3.5" aria-hidden="true" />
-          {!conectado && <span aria-hidden="true" className="absolute -right-1 -top-1 size-2 rounded-full bg-critical-600 ring-1 ring-sobre-color" />}
-        </span>
+        <Clock className="size-3.5" aria-hidden="true" />
         <span className="sr-only">Reloj simulado: </span>
         <span className="max-xl:hidden">{fechaHora}</span>
         <span className="xl:hidden">{fechaHora.split(' · ')[1]}</span>
@@ -387,7 +370,6 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
           · <span className="max-xl:hidden">{textoDia}</span>
           <span className="xl:hidden" aria-hidden="true">{textoDiaCorto}</span>
         </span>
-        {!conectado && <span className="sr-only">. Sin conexión con el servidor</span>}
       </button>
       {relojesAbiertos && (
         <div role="dialog" aria-label="Relojes de la corrida" className="absolute right-0 top-9 z-20 text-neutral-900">
@@ -429,6 +411,7 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
       <span className="shrink-0 font-semibold">{estadoCorrida.texto}</span>
       {!sinHorizonteFijo && <span className="shrink-0 tabular-nums">· {porcentaje} %</span>}
       {relojesEnFranja && !ranuraRelojes && relojesEnLaFranja()}
+      <IndicadorConexion conectado={conectado} sobreColor />
       <button
         type="button"
         onClick={() => alternarPlegada(false)}
@@ -463,41 +446,8 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
       )}
       {relojesEnFranja && !ranuraRelojes && relojesEnLaFranja()}
 
-      {/* Detalle: lo que no cabe en la franja (periodo, leyenda de marcas, duración estimada y los tiempos que salen). */}
-      <span ref={contenedorDetalle} className="relative shrink-0">
-        <button
-          type="button"
-          aria-expanded={detalleAbierto}
-          aria-haspopup="dialog"
-          aria-label="Detalle de la corrida"
-          title="Detalle de la corrida"
-          onClick={() => setDetalleAbierto((abierto) => !abierto)}
-          className={cn('grid size-7 place-items-center rounded-full border border-sobre-color/60 hover:bg-sobre-color/15', BOTON_FRANJA)}
-        >
-          <Info className="size-3.5" aria-hidden="true" />
-        </button>
-        {detalleAbierto && (
-          <div
-            role="dialog"
-            aria-label="Detalle de la corrida"
-            className="absolute right-0 top-9 z-20 flex w-72 flex-col gap-1.5 rounded-card border border-neutral-200 bg-superficie p-3 text-body-sm text-neutral-900 shadow-overlay"
-          >
-            {filasDetalle}
-            {/* Los tiempos que la franja deja fuera al estrecharse. */}
-            <p className={cn(FILA_DETALLE, 'lg:hidden')}>
-              <span className="text-neutral-600">Transcurrido simulado</span>
-              <span className="tabular-nums">{formatearDiasHoras(simuladoMs, true)}</span>
-            </p>
-            <p className={cn(FILA_DETALLE, 'min-[1440px]:hidden')}>
-              <span className="text-neutral-600">Transcurrido real</span>
-              <span className="tabular-nums">
-                {formatearCronometro(transcurridoRealMs)}
-                {!terminada && !colapso && !sinHorizonteFijo && ` · ~${formatearCronometro(restanteRealMs)} restante`}
-              </span>
-            </p>
-          </div>
-        )}
-      </span>
+      {/* Conexión con el servidor, siempre a la vista: dice si lo que se ve (reloj, mapa) llega en vivo (Nielsen 1). */}
+      <IndicadorConexion conectado={conectado} sobreColor />
 
       {conVelocidad && <span className="flex shrink-0 items-center whitespace-nowrap max-md:order-last max-md:basis-full max-md:justify-center">{velocidad()}</span>}
       {errorAccion('max-md:order-last max-md:basis-full')}
@@ -524,7 +474,9 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
       ) : relojesEnFranja ? null : (
         <div data-tiempos="en-linea" className="flex flex-wrap items-center gap-2 px-1 pt-2">
           {relojes(true)}
-          <IndicadorConexion conectado={conectado} />
+          <section aria-label="Corrida" className="flex flex-wrap items-start gap-x-4 gap-y-1 px-1 text-body-sm">
+            {filasDetalle}
+          </section>
         </div>
       )}
 

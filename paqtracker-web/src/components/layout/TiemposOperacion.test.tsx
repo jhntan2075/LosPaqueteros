@@ -64,9 +64,9 @@ describe('Tiempos de la operación', () => {
     expect(operacion.parentElement!.className).not.toContain('flex-col');
   });
 
-  it('en la fila del mapa (celular) la conexión solo se pinta si falla', () => {
+  it('en una fila compacta la conexión se ve siempre: conectada y sin conexión', () => {
     const { rerender } = montar({ reloj: '28 oct 2026 · 15:04:05', conectado: true }, { compacto: true });
-    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.getByRole('img', { name: 'Conectado' })).toBeTruthy();
     rerender(
       <ContextoTiempos.Provider value={{ reloj: '28 oct 2026 · 15:04:05', conectado: false }}>
         <TiemposOperacion compacto />

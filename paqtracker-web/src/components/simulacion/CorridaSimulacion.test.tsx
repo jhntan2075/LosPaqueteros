@@ -209,6 +209,11 @@ describe('Simulación · pantallas bajas', () => {
 
 describe('Simulación · franjas', () => {
   const franja = (contenedor: HTMLElement) => within(contenedor.querySelector<HTMLElement>('[data-franja="modo"]')!);
+  /** Despliega la tarjeta de tiempos, esté en la franja (emergente) o plegada sobre el mapa. */
+  const abrirRelojes = (contenedor: HTMLElement) => {
+    const boton = contenedor.querySelector<HTMLElement>('[data-relojes-franja] button, [data-relojes-plegados]');
+    if (boton) fireEvent.click(boton);
+  };
 
   it('la franja de modo es el título, dice el estado una sola vez y reúne las acciones', () => {
     const { container } = corrida();
@@ -216,10 +221,14 @@ describe('Simulación · franjas', () => {
     expect(franja(container).getByRole('button', { name: 'Volver al listado de simulaciones' })).toBeTruthy();
     expect(franja(container).getByRole('button', { name: 'Detener simulación' })).toBeTruthy();
     expect(screen.getAllByText('En ejecución')).toHaveLength(1);
-    // La duración estimada y la leyenda de marcas están en el detalle, que se abre desde la franja.
-    expect(franja(container).queryByText('Duración estimada 40:00')).toBeNull();
-    fireEvent.click(franja(container).getByRole('button', { name: 'Detalle de la corrida' }));
-    expect(franja(container).getByText('Duración estimada 40:00')).toBeTruthy();
+    // La conexión se ve siempre en la franja; ya no hay un botón de detalle aparte.
+    expect(container.querySelector('[data-franja="modo"] [data-conexion]')!.textContent).toContain('Conectado');
+    expect(franja(container).queryByRole('button', { name: 'Detalle de la corrida' })).toBeNull();
+    // La duración estimada y la leyenda de marcas van al pie de la tarjeta de tiempos.
+    abrirRelojes(container);
+    const pie = screen.getByRole('region', { name: 'Corrida' });
+    expect(within(pie).getByText('Duración estimada')).toBeTruthy();
+    expect(within(pie).getByText('40:00')).toBeTruthy();
   });
 
   it('el avance va en la franja de arriba y los tiempos flotan en la fila de arriba del mapa, sin quitarle alto', () => {
@@ -278,13 +287,11 @@ describe('Simulación · franjas', () => {
     expect(barra.compareDocumentPosition(container.querySelector('[data-zona="mapa"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('el detalle solo dice la duración estimada: sin avisos de ventana ni globo al pasar el mouse', () => {
+  it('el pie de la tarjeta solo dice la duración estimada: sin avisos de ventana ni globo al pasar el mouse', () => {
     const { container } = corrida({ factorAceleracion: 3600 });
-    const boton = franja(container).getByRole('button', { name: 'Detalle de la corrida' });
-    expect(boton.getAttribute('title')).toBe('Detalle de la corrida');
     expect(container.querySelector('[aria-hidden="true"].pointer-events-none')).toBeNull();
-    fireEvent.click(boton);
-    expect(franja(container).getByText('Duración estimada 02:00')).toBeTruthy();
+    abrirRelojes(container);
+    expect(within(screen.getByRole('region', { name: 'Corrida' })).getByText('02:00')).toBeTruthy();
     expect(container.textContent).not.toMatch(/fuera de|30–60|se sale/);
   });
 

@@ -15,11 +15,33 @@ interface IndicadorConexionProps {
    * palabras qué pasa y desde cuándo, y repetirlo ahí estorbaría. Sin conexión el ícono pasa a crítico.
    */
   compacto?: boolean;
+  /**
+   * Sobre la franja de color de la simulación: píldora con el borde y el texto de la franja, como sus botones.
+   * El nombre se lee desde pantallas grandes; más angosto queda el ícono (con su nombre para el lector).
+   * Sin conexión pasa a fondo crítico con el texto siempre visible.
+   */
+  sobreColor?: boolean;
 }
 
-export const IndicadorConexion: React.FC<IndicadorConexionProps> = ({ conectado, compacto = false }) => {
+export const IndicadorConexion: React.FC<IndicadorConexionProps> = ({ conectado, compacto = false, sobreColor = false }) => {
   const nombre = conectado ? 'Conectado' : 'Sin conexión';
   const explicacion = conectado ? 'Conectado: el estado llega en vivo desde el servidor' : 'Sin conexión con el servidor: reintentando';
+  if (sobreColor) {
+    return (
+      <span
+        role="status"
+        title={explicacion}
+        data-conexion={conectado ? 'conectado' : 'sin-conexion'}
+        className={cn(
+          'inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 font-semibold',
+          conectado ? 'border border-sobre-color/60 text-sobre-color' : 'bg-critical-50 text-critical-700 ring-1 ring-sobre-color',
+        )}
+      >
+        <Radio aria-hidden="true" className={cn('size-3.5', conectado && 'motion-safe:animate-pulse')} />
+        <span className={conectado ? 'max-lg:sr-only' : undefined}>{nombre}</span>
+      </span>
+    );
+  }
   const icono = (
     <Radio aria-hidden="true" className={cn('size-3', conectado ? 'animate-pulse text-primary-700' : 'text-critical-600')} />
   );

@@ -194,10 +194,12 @@ con anillos, panel y botón de ocultar. Un cambio en ese componente vale para la
 - **Barra de modo** (`EncabezadoCorrida`; azul, roja en el colapso): una franja arriba del mapa, en todos los anchos, que
   conserva el relleno de color porque es la señal de que no es la operación real. Una línea de 40 px; plegada es una tarjeta de 32 px con título, estado y %. Contenido: enlace de regreso "‹ Simulaciones" (es
   navegación al listado: la corrida sigue en curso para los demás), título (`h1`), estado, pausar o reanudar (para
-  todos los que observan), el avance con los días y las marcas, el % completado, el detalle (ⓘ: periodo, duración
-  estimada, leyenda de marcas y los tiempos que la barra deja fuera), la velocidad
+  todos los que observan), el avance con los días y las marcas, el % completado, la **conexión** (siempre a la vista,
+  también con la franja plegada: píldora con el borde de la franja, «Conectado» desde 1024 px y solo el ícono debajo;
+  sin conexión, fondo crítico con el texto siempre visible — `IndicadorConexion sobreColor`), la velocidad
   (×180 a ×3600, para todos) y, al extremo, "Detener" (irreversible, con confirmación) o "Ver informe" si ya
-  terminó. El botón de detalle es siempre ⓘ y no muestra avisos sobre la duración. Bajo 768 px la
+  terminó. Ya no hay botón de detalle (ⓘ): el periodo, la duración estimada y la leyenda de marcas van al pie de la
+  tarjeta de tiempos (sección «Corrida»; en celular, bajo los relojes en línea). Bajo 768 px la
   velocidad baja a una segunda línea. Dice siempre que no es la operación real.
 - **Tiempos** (C12–C16): nunca tapan la ciudad. Si caben a su izquierda (o encima, si sobra alto), flotan bajo el
   buscador; si no (paneles de los dos lados abiertos, pantallas de ~1366 px), `GridMap` avisa con `onTiemposFuera` y
@@ -299,11 +301,13 @@ es 70:50 y llena el alto). `layout/BarraNavegacion.tsx`; los cuatro módulos se 
 tiempo se ve durante toda la simulación, sin pasar el mouse), el ícono de la conexión (punto rojo si falla) y una
 flecha que se aviva al pasar el mouse; en la corrida suma «Día N de M». Con clic vuelve la tarjeta. Se recuerda (`paqtracker.tiemposPlegados`;
 `TarjetaTiempos`). Empieza desplegada (la fecha simulada a la vista); `plegadaPorDefecto` permite arrancarla plegada. En celular va en la
-  fila del buscador, que queda como lupa, con el reloj de la operación y la conexión solo si falla. En escritorio, si
-  la tarjeta no cabe a la izquierda de la ciudad sin taparla, también va en esa fila y la ciudad baja 84 px (fila,
-  aire y marco) para que nada le quede encima. En las páginas
+  fila del buscador, que queda como lupa, con la misma tarjeta (arranca plegada). En escritorio, si la tarjeta no cabe
+  a la izquierda de la ciudad sin taparla, `GridMap` le hace sitio donde la ciudad pierda menos: la corre a la derecha
+  (lo normal en pantallas anchas, donde la ciudad está limitada por el alto: no se achica) o, si así se achicaría más,
+  la baja 84 px y la tarjeta va en la fila del buscador. Siempre es la misma tarjeta o píldora, con la conexión; correr
+  la ciudad por los tiempos no anima la vista (solo abrir o cerrar un panel lo hace). En las páginas
   (`EncabezadoPagina`) van en una fila a la derecha del encabezado, con el turno como insignia. `IndicadorConexion`: en la tarjeta y en las páginas lleva texto; plegada la tarjeta, y en celular, queda
-  el ícono (con nombre para el lector; en celular solo si falla). En la corrida, la conexión va al final del bloque simulado. Cuando falla repite lo que dice el aviso de dato atrasado del mapa, a propósito.
+  el ícono (con nombre para el lector), visible también conectado: es el estado del sistema (Nielsen 1). En la corrida, la conexión va al final del bloque simulado y en la franja. Cuando falla repite lo que dice el aviso de dato atrasado del mapa, a propósito.
 
 ## Validación de daltonismo (simulación Machado, ΔE76)
 
