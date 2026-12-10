@@ -138,8 +138,10 @@ const RielNavegacion: React.FC<BarraNavegacionProps> = ({ tabActiva, onCambiarTa
   );
   const clase = (activo: boolean) =>
     cn(
-      'relative flex h-10 w-full shrink-0 cursor-pointer items-center gap-3 rounded-control px-[11px] text-left text-body font-medium',
-      activo ? 'font-semibold text-primary-700 hover:bg-neutral-100' : 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900',
+      'relative flex h-10 w-full shrink-0 cursor-pointer items-center gap-3 rounded-control px-[11px] text-left text-body font-medium transition-colors',
+      activo
+        ? 'bg-primary-50 font-semibold text-primary-700 hover:bg-primary-100/70'
+        : 'text-neutral-600 hover:bg-primary-50/70 hover:text-primary-700',
     );
 
   return (
@@ -166,9 +168,11 @@ const RielNavegacion: React.FC<BarraNavegacionProps> = ({ tabActiva, onCambiarTa
           desplegado ? 'w-48 shadow-md' : 'w-12 shadow-xs',
         )}
       >
-      <div aria-hidden="true" className="flex h-10 shrink-0 items-center gap-3 px-[7px]">
+      <div aria-hidden="true" className="mb-1 flex h-10 shrink-0 items-center gap-3 px-[7px]">
         <img src={logo} alt="" className="h-[26px] w-[26px] shrink-0 object-contain" />
-        <span className="truncate text-title-sm tracking-tight text-neutral-900">PaqTracker</span>
+        <span className={cn('truncate text-title-sm tracking-tight text-neutral-900 transition-opacity duration-150', desplegado ? 'opacity-100' : 'opacity-0')}>
+          PaqTracker
+        </span>
       </div>
       {MODULOS.map(({ id, etiqueta: texto, icono: Icono }) => {
         const activo = id === tabActiva;
@@ -180,7 +184,7 @@ const RielNavegacion: React.FC<BarraNavegacionProps> = ({ tabActiva, onCambiarTa
             aria-current={activo ? 'page' : undefined}
             className={clase(activo)}
           >
-            {/* Todos los destinos comparten fondo; el actual se marca con un solo azul: ícono, nombre y esta línea. */}
+            {/* El actual lleva fondo azul suave junto con el ícono, el nombre y esta línea. */}
             {activo && <span aria-hidden="true" className="absolute inset-y-2.5 left-0 w-[3px] rounded-r-full bg-primary-700" />}
             <Icono aria-hidden="true" className="size-[18px] shrink-0" strokeWidth={activo ? 2.2 : 1.8} />
             {etiqueta(texto)}
@@ -188,7 +192,7 @@ const RielNavegacion: React.FC<BarraNavegacionProps> = ({ tabActiva, onCambiarTa
         );
       })}
       {sesion && (
-        <div className="mt-2 flex flex-col border-t border-neutral-200 pt-2">
+        <div className="mt-1 flex flex-col border-t border-neutral-200 pt-2">
           <button
             type="button"
             onClick={sesion.cerrarSesion}
