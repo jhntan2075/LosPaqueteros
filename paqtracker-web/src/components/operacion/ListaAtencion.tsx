@@ -10,7 +10,7 @@ import { admisionDeBloqueos } from '../../lib/bloqueos';
 import { COLOR_SEMAFORO, COLOR_STOCK } from '../../lib/semaforo';
 import type { Coordenada } from '../../types/domain';
 import type { SeleccionPanel } from '../../types/operacion';
-import { AlmacenIntermedio, InsigniaAveria, MarcaBloqueo, MarcadorDestino } from '../map/simbolos';
+import { AlmacenIntermedio, InsigniaAveria, LineaBloqueo, MarcaBloqueo, MarcadorDestino } from '../map/simbolos';
 import { TituloGrupo } from '../ui';
 
 // "Requiere atención": las alertas de la ejecución por tema y con lo urgente primero. El stock bajo va antes de
@@ -18,6 +18,13 @@ import { TituloGrupo } from '../ui';
 // el mismo símbolo que su objeto en el mapa.
 
 const GRAVEDAD = { critica: 'Crítica', aviso: 'Aviso' } as const;
+
+const SimboloBloqueo: React.FC = () => (
+  <svg width="24" height="20" viewBox="-14 -11 28 22" className="block overflow-visible">
+    <LineaBloqueo />
+    <MarcaBloqueo />
+  </svg>
+);
 
 interface ListaAtencionProps {
   onSeleccionar: (seleccion: SeleccionPanel) => void;
@@ -63,13 +70,7 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
         </svg>
       );
     }
-    if (a.grupo === 'vias') {
-      return (
-        <svg width="16" height="16" viewBox="-7 -7 14 14">
-          <MarcaBloqueo />
-        </svg>
-      );
-    }
+    if (a.grupo === 'vias') return <SimboloBloqueo />;
     // Pedido: rojo si es crítico, ámbar si va ajustado y gris si espera unidad.
     const color = a.gravedad === 'critica' ? COLOR_SEMAFORO.ROJO : a.id.startsWith('espera-') ? COLOR_SEMAFORO.VACIO : COLOR_SEMAFORO.AMBAR;
     return (
@@ -98,7 +99,7 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
 
   const seccion = (titulo: string, cuerpo: React.ReactNode, derecha?: React.ReactNode) => (
     // Como parte urgente le siguen los totales: la última sección conserva su separación.
-    <section aria-label={titulo} className={`border-b-4 border-neutral-100 px-3 py-2.5 ${parte === 'urgente' ? '' : 'last:border-b-0'}`}>
+    <section aria-label={titulo} className={`border-b border-neutral-200 px-3 py-2.5 ${parte === 'urgente' ? '' : 'last:border-b-0'}`}>
       <TituloGrupo derecha={derecha} className="min-h-6">
         {titulo}
       </TituloGrupo>
@@ -148,7 +149,10 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
       {parte !== 'urgente' && (
         <>
       {(cortes.length > 0 || admiteBloqueos) && (
-        <section aria-label="Bloqueos activos" className="border-b-4 border-neutral-100 px-3 py-2.5 last:border-b-0">
+        <section
+          aria-label="Bloqueos activos"
+          className={`border-b border-neutral-200 px-3 py-2.5 last:border-b-0 ${parte === 'resto' ? 'first:border-t' : ''}`}
+        >
           <div className="flex min-h-6 items-center gap-2.5">
             <button
               type="button"
@@ -178,9 +182,7 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
                 <li key={b.id} className="border-t border-neutral-100 first:border-t-0">
                   <button type="button" onClick={() => onCentrar(b.punto)} title="Centrar en el mapa" className="flex min-h-10 w-full items-center gap-2 rounded-control py-1 text-left hover:bg-neutral-50">
                     <span aria-hidden="true" className="flex w-6 shrink-0 justify-center">
-                      <svg width="16" height="16" viewBox="-7 -7 14 14">
-                        <MarcaBloqueo />
-                      </svg>
+                      <SimboloBloqueo />
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="text-body-sm font-semibold tabular-nums text-neutral-900">{b.titulo}</span>
@@ -195,7 +197,7 @@ export const ListaAtencion: React.FC<ListaAtencionProps> = ({ onSeleccionar, onC
         </section>
       )}
       {avisos.length > 0 && (
-        <section aria-label="Avisos" className="px-3 py-2.5">
+        <section aria-label="Avisos" className={`px-3 py-2.5 ${parte === 'resto' ? 'first:border-t first:border-neutral-200' : ''}`}>
           <button type="button" onClick={() => setVerAvisos((v) => !v)} aria-expanded={verAvisos} className="flex min-h-6 w-full items-center justify-between gap-2 text-left">
             <span className="text-overline uppercase text-neutral-600">Avisos</span>
             <span className="flex items-center gap-1 text-body-sm tabular-nums text-neutral-600">

@@ -12,7 +12,6 @@ import { conteoHolgura } from '../../lib/indicadoresOperacion';
 import { estadoFlota, ocupacionAlmacenes, ocupacionFlota, peorAlmacen, type OcupacionGlobal } from '../../lib/operacion';
 import { COLOR_SEMAFORO, COLOR_STOCK, TEXTO_SEMAFORO, TEXTO_STOCK } from '../../lib/semaforo';
 import type { PestanaPanel } from '../../types/operacion';
-import { MarcaSemaforo } from '../map/simbolos';
 import { Anillo, type Arco } from './AnilloPanel';
 
 // Barra de pestañas de Operación y de la corrida: cada pestaña muestra su dato sin abrir nada (G01–G04: ocupación global de la
@@ -66,7 +65,7 @@ const arcosDeUrgentes = (urgentes: AlertaOperacion[]): Arco[] =>
         clase: 'stroke-critical-600',
       }));
 
-/** Flota y almacenes: porcentaje con su semáforo en color y forma, y el anillo con el mismo dato. */
+/** Flota y almacenes: porcentaje con el color de su semáforo y el anillo con el mismo dato. */
 const ocupacion = (nombre: string, { nivel, fraccion, cantidad, capacidad }: OcupacionGlobal, stock: boolean, sinDatos: string) => {
   if (fraccion === null || !nivel) {
     return { lectura: `${nombre}: ${sinDatos}`, valor: <span className="text-neutral-600">—</span>, arcos: [] };
@@ -75,12 +74,7 @@ const ocupacion = (nombre: string, { nivel, fraccion, cantidad, capacidad }: Ocu
   const nombres = stock ? NOMBRE_STOCK : NOMBRE_CARGA;
   return {
     lectura: `${nombre}: ${porcentaje} %, ${nombres[nivel].toLowerCase()} (${cantidad} de ${capacidad})`,
-    valor: (
-      <>
-        <MarcaSemaforo nivel={nivel} stock={stock} />
-        <span className={(stock ? TEXTO_STOCK : TEXTO_SEMAFORO)[nivel]}>{porcentaje} %</span>
-      </>
-    ),
+    valor: <span className={(stock ? TEXTO_STOCK : TEXTO_SEMAFORO)[nivel]}>{porcentaje} %</span>,
     arcos: [{ fraccion: Math.min(1, fraccion), color: (stock ? COLOR_STOCK : COLOR_SEMAFORO)[nivel] }],
   };
 };
@@ -106,18 +100,7 @@ function useInstrumentos(): Record<string, Instrumento> {
       descripcion: urgentes === 0 ? 'Totales y lo que requiere atención' : desgloseUrgentes(alertas),
       // Ícono fijo: el estado lo dicen el anillo y la cifra; un ícono que cambia de forma no se aprende como el de la pestaña.
       dibujo: (tam) => anillo(tam, LayoutDashboard, arcosDeUrgentes(criticas)),
-      valor:
-        urgentes > 0 ? (
-          <>
-            <MarcaSemaforo nivel="ROJO" />
-            <span className="text-critical-600">{urgentes}</span>
-          </>
-        ) : (
-          <>
-            <MarcaSemaforo nivel="VERDE" />
-            <span className="text-ok-700">al día</span>
-          </>
-        ),
+      valor: urgentes > 0 ? <span className="text-critical-600">{urgentes}</span> : <span className="text-ok-700">al día</span>,
       linea: urgentes === 0 ? 'sin urgentes' : plural(urgentes, 'urgente', 'urgentes'),
     },
     pedidos: {
@@ -130,15 +113,7 @@ function useInstrumentos(): Record<string, Instrumento> {
           { fraccion: parte(holgura.ambar), clase: 'stroke-warn-700' },
           { fraccion: parte(holgura.verde), clase: 'stroke-ok-600' },
         ]),
-      valor:
-        holgura.rojo > 0 ? (
-          <>
-            <MarcaSemaforo nivel="ROJO" />
-            <span className="text-critical-600">{holgura.rojo}</span>
-          </>
-        ) : (
-          <span className="text-neutral-600">0</span>
-        ),
+      valor: holgura.rojo > 0 ? <span className="text-critical-600">{holgura.rojo}</span> : <span className="text-neutral-800">0</span>,
       linea: plural(holgura.rojo, 'urgente', 'urgentes'),
     },
     flota: {
@@ -167,7 +142,7 @@ function useInstrumentos(): Record<string, Instrumento> {
       descripcion: datos.tipoEscenario === 'DIA_A_DIA' ? 'Qué ha pasado en la operación' : 'Qué ha pasado en la corrida',
       dibujo: (tam) => anillo(tam, Activity),
       // Hasta el minuto: los segundos no ayudan a leer cuándo fue.
-      valor: <span className="text-neutral-600">{ultimo?.slice(0, 5) ?? '—'}</span>,
+      valor: <span className={ultimo ? 'text-neutral-800' : 'text-neutral-600'}>{ultimo?.slice(0, 5) ?? '—'}</span>,
       linea: ultimo ? 'último' : 'sin eventos',
     },
   };
@@ -233,13 +208,17 @@ export const BarraInstrumentos: React.FC<BarraInstrumentosProps> = ({ forma, act
               {dibujo(compacta ? TAM_COMPACTO : TAM[forma])}
               <span className="mt-0.5 flex items-center gap-1 whitespace-nowrap text-body font-semibold leading-4 tabular-nums">{valor}</span>
               {forma === 'riel' && !compacta && (
-                <span data-linea className="whitespace-nowrap text-body-sm leading-[14px] text-neutral-600">
+                <span data-linea className="whitespace-nowrap text-body-sm leading-[14px] text-neutral-500">
                   {linea}
                 </span>
               )}
               <span
                 data-rotulo
-                className={cn('whitespace-nowrap text-body-sm leading-[14px]', esActiva ? 'font-semibold text-primary-700' : 'text-neutral-600')}
+                className={cn(
+                  'whitespace-nowrap text-body-sm leading-[14px]',
+                  forma === 'riel' && !compacta && 'mt-0.5',
+                  esActiva ? 'font-semibold text-primary-700' : 'text-neutral-700',
+                )}
               >
                 {TITULO_OPERACION[tipo]}
               </span>
