@@ -59,7 +59,7 @@ export function Pestanas<T extends string>({ opciones, activa, onCambiar, etique
               'whitespace-nowrap text-body font-medium transition-colors cursor-pointer',
               variante === 'subrayado'
                 ? cn(
-                    '-mb-px h-10 border-b-2 px-0.5',
+                    '-mb-px h-9 border-b-2 px-0.5',
                     seleccionada ? 'border-primary-600 text-primary-700' : 'border-transparent text-neutral-600 hover:text-neutral-900',
                   )
                 : cn(

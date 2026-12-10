@@ -134,7 +134,7 @@ const RielNavegacion: React.FC<BarraNavegacionProps> = ({ tabActiva, onCambiarTa
   };
 
   const etiqueta = (texto: string) => (
-    <span className={cn('truncate', !desplegado && 'sr-only')}>{texto}</span>
+    <span className={cn('truncate whitespace-nowrap transition-opacity duration-150', desplegado ? 'opacity-100' : 'sr-only opacity-0')}>{texto}</span>
   );
   const clase = (activo: boolean) =>
     cn(
@@ -143,22 +143,29 @@ const RielNavegacion: React.FC<BarraNavegacionProps> = ({ tabActiva, onCambiarTa
     );
 
   return (
-    <nav
-      ref={riel}
-      aria-label="Navegación principal"
-      data-desplegado={desplegado}
-      onPointerEnter={alEntrar}
-      onPointerLeave={alSalir}
-      onPointerDown={alTocar}
-      onFocus={alEnfocar}
-      onBlur={alDesenfocar}
-      onKeyDown={alTeclear}
-      className={cn(
-        'fixed left-3 top-3 z-40 flex select-none flex-col gap-1 overflow-hidden rounded-card border border-primary-600/30 bg-superficie p-1 shadow-xs',
-        'transition-[width] duration-150 motion-reduce:transition-none',
-        desplegado ? 'w-48' : 'w-12',
+    <>
+      {desplegado && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[39] bg-neutral-950/15 backdrop-blur-[1px] transition-opacity duration-150 motion-reduce:transition-none"
+        />
       )}
-    >
+      <nav
+        ref={riel}
+        aria-label="Navegación principal"
+        data-desplegado={desplegado}
+        onPointerEnter={alEntrar}
+        onPointerLeave={alSalir}
+        onPointerDown={alTocar}
+        onFocus={alEnfocar}
+        onBlur={alDesenfocar}
+        onKeyDown={alTeclear}
+        className={cn(
+          'fixed left-3 top-3 z-40 flex select-none flex-col gap-1 overflow-hidden rounded-card border border-primary-600/30 bg-superficie p-1',
+          'transition-[width,box-shadow] duration-150 motion-reduce:transition-none',
+          desplegado ? 'w-48 shadow-md' : 'w-12 shadow-xs',
+        )}
+      >
       <div aria-hidden="true" className="flex h-10 shrink-0 items-center gap-3 px-[7px]">
         <img src={logo} alt="" className="h-[26px] w-[26px] shrink-0 object-contain" />
         <span className="truncate text-title-sm tracking-tight text-neutral-900">PaqTracker</span>
@@ -195,6 +202,7 @@ const RielNavegacion: React.FC<BarraNavegacionProps> = ({ tabActiva, onCambiarTa
           </button>
         </div>
       )}
-    </nav>
+      </nav>
+    </>
   );
 };
