@@ -8,13 +8,13 @@ import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudCreacionEjec
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.mapeador.MapeadorEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.CargadorDatosEscenario;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.CreadorEjecucion;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.GeneradorIdSimulacion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.MotorEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoBloqueos;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoMantenimientoSubido;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoPedidos;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.TipoEscenario;
 import pe.pucp.paqtracker.modulos.planificacion.dominio.AlgoritmoPlanificacion;
-import java.util.UUID;
 
 /**
  * Implementa CU-17 Ejecutar la simulacion hasta el colapso: crea la ejecucion con reloj acelerado que
@@ -25,10 +25,9 @@ import java.util.UUID;
 @Service
 public class CasoUsoEjecutarColapso {
 
-    private static final int LONGITUD_ID = 8;
-
     private final CargadorDatosEscenario cargadorDatos;
     private final CreadorEjecucion creador;
+    private final GeneradorIdSimulacion generadorId;
     private final MapeadorEjecucion mapeador;
     private final PropiedadesDominio propiedades;
     private final PuertoPedidos pedidos;
@@ -38,6 +37,7 @@ public class CasoUsoEjecutarColapso {
     /**
      * @param cargadorDatos lector de los datos
      * @param creador       alta comun de ejecuciones
+     * @param generadorId   correlativo secuencial para el identificador visible
      * @param mapeador      conversion a DTO
      * @param propiedades   parametros de la operacion
      * @param pedidos       pedidos guardados, donde el lote subido queda atado a la corrida
@@ -45,11 +45,12 @@ public class CasoUsoEjecutarColapso {
      * @param mantenimiento planes de mantenimiento subidos, donde el lote queda atado a la corrida
      */
     public CasoUsoEjecutarColapso(CargadorDatosEscenario cargadorDatos, CreadorEjecucion creador,
-                                  MapeadorEjecucion mapeador, PropiedadesDominio propiedades,
-                                  PuertoPedidos pedidos, PuertoBloqueos bloqueos,
-                                  PuertoMantenimientoSubido mantenimiento) {
+                                  GeneradorIdSimulacion generadorId, MapeadorEjecucion mapeador,
+                                  PropiedadesDominio propiedades, PuertoPedidos pedidos,
+                                  PuertoBloqueos bloqueos, PuertoMantenimientoSubido mantenimiento) {
         this.cargadorDatos = cargadorDatos;
         this.creador = creador;
+        this.generadorId = generadorId;
         this.mapeador = mapeador;
         this.propiedades = propiedades;
         this.pedidos = pedidos;
@@ -66,8 +67,9 @@ public class CasoUsoEjecutarColapso {
         RangosSemaforo rangos = solicitud.rangosPropios();
         AlgoritmoPlanificacion algoritmo = AlgoritmoPlanificacion.desde(solicitud.algoritmo() == null
                 ? propiedades.planificador().algoritmo() : solicitud.algoritmo());
-        String id = "colapso-" + UUID.randomUUID().toString().substring(0, LONGITUD_ID);
-        MotorEjecucion motor = creador.crear(id, "Simulación hasta el colapso desde " + solicitud.descripcionInicio(),
+        String id = generadorId.siguiente(TipoEscenario.COLAPSO_LOGISTICO);
+        String nombre = solicitud.nombreOPorDefecto(id);
+        MotorEjecucion motor = creador.crear(id, nombre,
                 TipoEscenario.COLAPSO_LOGISTICO, algoritmo, solicitud.fechaInicio(),
                 solicitud.horaInicioOMedianoche(), dias,
                 solicitud.factorOPorDefecto(propiedades.ejecucion().factorColapso()), cargadorDatos.cargarRango(solicitud.fechaInicio(),

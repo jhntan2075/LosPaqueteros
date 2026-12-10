@@ -9,13 +9,13 @@ import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudCreacionEjec
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.mapeador.MapeadorEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.CargadorDatosEscenario;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.CreadorEjecucion;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.GeneradorIdSimulacion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.servicio.MotorEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoBloqueos;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoMantenimientoSubido;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.PuertoPedidos;
 import pe.pucp.paqtracker.modulos.ejecucion.dominio.TipoEscenario;
 import pe.pucp.paqtracker.modulos.planificacion.dominio.AlgoritmoPlanificacion;
-import java.util.UUID;
 
 /**
  * Implementa CU-16 Ejecutar la simulacion de un periodo: crea la ejecucion sobre los dias pedidos con
@@ -25,10 +25,10 @@ import java.util.UUID;
 public class CasoUsoEjecutarSimulacionPeriodo {
 
     private static final int DIAS_POR_DEFECTO = 5;
-    private static final int LONGITUD_ID = 8;
 
     private final CargadorDatosEscenario cargadorDatos;
     private final CreadorEjecucion creador;
+    private final GeneradorIdSimulacion generadorId;
     private final MapeadorEjecucion mapeador;
     private final PropiedadesDominio propiedades;
     private final PuertoPedidos pedidos;
@@ -38,6 +38,7 @@ public class CasoUsoEjecutarSimulacionPeriodo {
     /**
      * @param cargadorDatos lector de los datos del periodo
      * @param creador       alta comun de ejecuciones
+     * @param generadorId   correlativo secuencial para el identificador visible
      * @param mapeador      conversion a DTO
      * @param propiedades   parametros de la operacion
      * @param pedidos       pedidos guardados, donde el lote subido queda atado a la corrida
@@ -45,11 +46,12 @@ public class CasoUsoEjecutarSimulacionPeriodo {
      * @param mantenimiento planes de mantenimiento subidos, donde el lote queda atado a la corrida
      */
     public CasoUsoEjecutarSimulacionPeriodo(CargadorDatosEscenario cargadorDatos, CreadorEjecucion creador,
-                                            MapeadorEjecucion mapeador, PropiedadesDominio propiedades,
-                                            PuertoPedidos pedidos, PuertoBloqueos bloqueos,
-                                  PuertoMantenimientoSubido mantenimiento) {
+                                            GeneradorIdSimulacion generadorId, MapeadorEjecucion mapeador,
+                                            PropiedadesDominio propiedades, PuertoPedidos pedidos,
+                                            PuertoBloqueos bloqueos, PuertoMantenimientoSubido mantenimiento) {
         this.cargadorDatos = cargadorDatos;
         this.creador = creador;
+        this.generadorId = generadorId;
         this.mapeador = mapeador;
         this.propiedades = propiedades;
         this.pedidos = pedidos;
@@ -73,8 +75,9 @@ public class CasoUsoEjecutarSimulacionPeriodo {
                 solicitud.lotePedidos());
         AlgoritmoPlanificacion algoritmo = AlgoritmoPlanificacion.desde(solicitud.algoritmo() == null
                 ? propiedades.planificador().algoritmo() : solicitud.algoritmo());
-        String id = "periodo-" + UUID.randomUUID().toString().substring(0, LONGITUD_ID);
-        MotorEjecucion motor = creador.crear(id, "Simulación de " + dias + " días desde " + solicitud.descripcionInicio(),
+        String id = generadorId.siguiente(TipoEscenario.SIMULACION_PERIODO);
+        String nombre = solicitud.nombreOPorDefecto(id);
+        MotorEjecucion motor = creador.crear(id, nombre,
                 TipoEscenario.SIMULACION_PERIODO, algoritmo, solicitud.fechaInicio(),
                 solicitud.horaInicioOMedianoche(), dias,
                 solicitud.factorOPorDefecto(propiedades.ejecucion().factorPeriodo()), cargadorDatos.cargarRango(solicitud.fechaInicio(),

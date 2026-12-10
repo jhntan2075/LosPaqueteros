@@ -3,6 +3,7 @@ package pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import pe.pucp.paqtracker.modulos.configuracion.aplicacion.dto.RangosSemaforoApi;
 import pe.pucp.paqtracker.modulos.configuracion.dominio.RangosSemaforo;
 import pe.pucp.paqtracker.modulos.planificacion.aplicacion.dto.ComposicionFlota;
@@ -28,12 +29,26 @@ import java.time.LocalTime;
  *                          (POST /api/archivos/mantenimiento), o null para simular sin mantenimientos
  * @param rangosSemaforo rangos del semaforo propios de esta simulacion (holgura, stock y carga); null para copiar
  *                       los globales vigentes al crearla. Se validan con las mismas reglas que los globales
+ * @param nombre         nombre opcional elegido por el operador para identificar la corrida; si es null o en blanco,
+ *                       el servidor genera uno a partir del escenario y el inicio
  */
 public record SolicitudCreacionEjecucion(@NotNull String tipoEscenario, @NotNull LocalDate fechaInicio,
                                          @Positive Integer dias, String algoritmo, @Valid ComposicionFlota flota,
                                          LocalTime horaInicio, String lotePedidos, Double factorAceleracion,
                                          String loteBloqueos, String loteMantenimiento,
-                                         @Valid RangosSemaforoApi rangosSemaforo) {
+                                         @Valid RangosSemaforoApi rangosSemaforo,
+                                         @Size(max = 120) String nombre) {
+
+    /**
+     * Solicitud sin nombre propio: el servidor genera el nombre por defecto.
+     */
+    public SolicitudCreacionEjecucion(String tipoEscenario, LocalDate fechaInicio, Integer dias, String algoritmo,
+                                      ComposicionFlota flota, LocalTime horaInicio, String lotePedidos,
+                                      Double factorAceleracion, String loteBloqueos, String loteMantenimiento,
+                                      RangosSemaforoApi rangosSemaforo) {
+        this(tipoEscenario, fechaInicio, dias, algoritmo, flota, horaInicio, lotePedidos, factorAceleracion,
+                loteBloqueos, loteMantenimiento, rangosSemaforo, null);
+    }
 
     /**
      * Solicitud sin velocidad elegida ni bloqueos subidos: se usa la velocidad configurada del escenario.
@@ -99,5 +114,17 @@ public record SolicitudCreacionEjecucion(@NotNull String tipoEscenario, @NotNull
     public String descripcionInicio() {
         LocalTime hora = horaInicioOMedianoche();
         return hora.equals(LocalTime.MIDNIGHT) ? fechaInicio.toString() : fechaInicio + " " + hora.withSecond(0).withNano(0);
+    }
+
+    /**
+     * @param porDefecto nombre armado por el caso de uso cuando no se indico uno
+     * @return nombre recortado y no vacio, o {@code porDefecto} si vino nulo o en blanco
+     */
+    public String nombreOPorDefecto(String porDefecto) {
+        if (nombre == null || nombre.isBlank()) {
+            return porDefecto;
+        }
+        String limpio = nombre.trim();
+        return limpio.length() > 120 ? limpio.substring(0, 120) : limpio;
     }
 }
