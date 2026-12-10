@@ -7,7 +7,6 @@ import { cn } from '../../lib/clases';
 import { proyectar, tramoOrtogonal, trazado } from '../../lib/malla';
 import { COLOR_SEMAFORO, nivelDeOcupacion } from '../../lib/semaforo';
 import type { PlanEstableApi, RutaPlanificadaApi } from '../../types/api';
-import type { Coordenada } from '../../types/domain';
 import { MiniMapaMalla } from '../map/MiniMapaMalla';
 import { COLOR_RUTA_PENDIENTE } from '../map/simbolos';
 import { SimboloAlmacen, SimboloDestino } from '../pedidos/iconos';
@@ -193,7 +192,6 @@ const LineaTiempoPlan: React.FC<{ plan: PlanEstableApi; rutas: RutaPlanificadaAp
 
 /** ¿A dónde van? Los destinos con el símbolo del mapa (color por margen) y la ruta de la unidad elegida. */
 const MapaPlan: React.FC<{ rutas: RutaPlanificadaApi[]; elegida: string | null; onElegir: (unidad: string) => void }> = ({ rutas, elegida, onElegir }) => {
-  const puntos: Coordenada[] = rutas.flatMap((r) => [...(ubicacionAlmacen(r.almacenOrigen) ? [ubicacionAlmacen(r.almacenOrigen)!] : []), ...r.paradas.map((p) => p.destino)]);
   const recorrido = (r: RutaPlanificadaApi) => {
     const origen = ubicacionAlmacen(r.almacenOrigen);
     const nodos = [...(origen ? [origen] : []), ...r.paradas.map((p) => p.destino)];
@@ -201,59 +199,63 @@ const MapaPlan: React.FC<{ rutas: RutaPlanificadaApi[]; elegida: string | null; 
   };
   const origenes = [...new Set(rutas.map((r) => r.almacenOrigen))];
   return (
-    <MiniMapaMalla alto={260} encuadrar={puntos.length ? puntos : undefined} etiqueta={`Mapa con los destinos de ${rutas.length} unidades`}>
-      {(vista) => (
-        <svg className="absolute inset-0 h-full w-full overflow-visible">
-          {rutas.map((r) => {
-            const activa = r.unidad === elegida;
-            return (
-              <path
-                key={r.unidad}
-                d={trazado(vista, recorrido(r))}
-                fill="none"
-                stroke={activa ? undefined : COLOR_RUTA_PENDIENTE}
-                strokeWidth={activa ? 3 : 1.5}
-                strokeDasharray={activa ? undefined : '4 4'}
-                opacity={elegida && !activa ? 0.35 : 0.9}
-                className={activa ? 'stroke-primary-600' : undefined}
-              />
-            );
-          })}
-          {origenes.map((id) => {
-            const u = ubicacionAlmacen(id);
-            if (!u) return null;
-            const p = proyectar(vista, u);
-            return <SimboloAlmacen key={id} almacen={id} x={p.x} y={p.y} escala={0.8} />;
-          })}
-          {rutas.flatMap((r) =>
-            r.paradas.map((parada, i) => {
-              const p = proyectar(vista, parada.destino);
-              const tono = tonoMargen(margenMinutos(parada));
-              return (
-                <g
-                  key={`${r.unidad}-${parada.pedido}-${i}`}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${r.unidad}, entrega ${i + 1}: ${parada.pedido} en (${parada.destino.x}, ${parada.destino.y})`}
-                  className="cursor-pointer focus:outline-none"
-                  opacity={elegida && r.unidad !== elegida ? 0.45 : 1}
-                  onClick={() => onElegir(r.unidad)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onElegir(r.unidad);
-                    }
-                  }}
-                >
-                  <title>{`${r.unidad} · entrega ${i + 1}: ${parada.pedido} en (${parada.destino.x}, ${parada.destino.y}) · ${textoMargenPlan(margenMinutos(parada))}`}</title>
-                  <SimboloDestino color={PIN[tono]} critico={tono === 'critical'} x={p.x} y={p.y} />
-                </g>
-              );
-            }),
+    <div className="my-auto flex w-full justify-center">
+      <div className="w-full max-w-[520px] overflow-hidden rounded-card border border-neutral-200 bg-neutral-100">
+        <MiniMapaMalla margen={22} etiqueta={`Mapa con los destinos de ${rutas.length} unidades`}>
+          {(vista) => (
+            <svg className="absolute inset-0 h-full w-full overflow-visible">
+              {rutas.map((r) => {
+                const activa = r.unidad === elegida;
+                return (
+                  <path
+                    key={r.unidad}
+                    d={trazado(vista, recorrido(r))}
+                    fill="none"
+                    stroke={activa ? undefined : COLOR_RUTA_PENDIENTE}
+                    strokeWidth={activa ? 3 : 1.5}
+                    strokeDasharray={activa ? undefined : '4 4'}
+                    opacity={elegida && !activa ? 0.35 : 0.9}
+                    className={activa ? 'stroke-primary-600' : undefined}
+                  />
+                );
+              })}
+              {origenes.map((id) => {
+                const u = ubicacionAlmacen(id);
+                if (!u) return null;
+                const p = proyectar(vista, u);
+                return <SimboloAlmacen key={id} almacen={id} x={p.x} y={p.y} escala={0.8} />;
+              })}
+              {rutas.flatMap((r) =>
+                r.paradas.map((parada, i) => {
+                  const p = proyectar(vista, parada.destino);
+                  const tono = tonoMargen(margenMinutos(parada));
+                  return (
+                    <g
+                      key={`${r.unidad}-${parada.pedido}-${i}`}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${r.unidad}, entrega ${i + 1}: ${parada.pedido} en (${parada.destino.x}, ${parada.destino.y})`}
+                      className="cursor-pointer focus:outline-none"
+                      opacity={elegida && r.unidad !== elegida ? 0.45 : 1}
+                      onClick={() => onElegir(r.unidad)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onElegir(r.unidad);
+                        }
+                      }}
+                    >
+                      <title>{`${r.unidad} · entrega ${i + 1}: ${parada.pedido} en (${parada.destino.x}, ${parada.destino.y}) · ${textoMargenPlan(margenMinutos(parada))}`}</title>
+                      <SimboloDestino color={PIN[tono]} critico={tono === 'critical'} x={p.x} y={p.y} />
+                    </g>
+                  );
+                }),
+              )}
+            </svg>
           )}
-        </svg>
-      )}
-    </MiniMapaMalla>
+        </MiniMapaMalla>
+      </div>
+    </div>
   );
 };
 
@@ -351,6 +353,32 @@ const TarjetaUnidad: React.FC<{ ruta: RutaPlanificadaApi; plan: PlanEstableApi; 
   );
 };
 
+/** Desplaza solo el contenedor con scroll más cercano lo mínimo necesario para hacer visible la unidad elegida. */
+function desplazarUnidadAVista(elemento: HTMLElement) {
+  const margen = 16;
+  const behavior: ScrollBehavior =
+    typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  let padre = elemento.parentElement;
+  while (padre) {
+    const estilo = window.getComputedStyle(padre);
+    const esDesplazable = (estilo.overflowY === 'auto' || estilo.overflowY === 'scroll') && padre.scrollHeight > padre.clientHeight;
+    if (esDesplazable) {
+      const cajaEl = elemento.getBoundingClientRect();
+      const cajaPadre = padre.getBoundingClientRect();
+      if (cajaEl.top < cajaPadre.top + margen) {
+        padre.scrollBy?.({ top: cajaEl.top - cajaPadre.top - margen, behavior });
+      } else if (cajaEl.bottom > cajaPadre.bottom - margen) {
+        const ajuste =
+          cajaEl.height > cajaPadre.height - margen * 2 ? cajaEl.top - cajaPadre.top - margen : cajaEl.bottom - cajaPadre.bottom + margen;
+        padre.scrollBy?.({ top: ajuste, behavior });
+      }
+      return;
+    }
+    padre = padre.parentElement;
+  }
+  elemento.scrollIntoView?.({ behavior, block: 'nearest' });
+}
+
 interface ReportePlanificacionProps {
   ejecucionId: string;
   /** Muestra "Actualizar": en el día a día el plan cambia con cada salto Sa. */
@@ -417,13 +445,14 @@ export const ReportePlanificacion: React.FC<ReportePlanificacionProps> = ({ ejec
       return siguiente;
     });
 
-  /** Desde la línea de tiempo o el mapa: abre la unidad, la lleva a la vista y la resalta un momento. */
+  /** Desde la línea de tiempo o el mapa: abre la unidad, la lleva a la vista sin mover el marco exterior y la resalta un momento. */
   const elegir = (unidad: string) => {
     setBusqueda('');
     setAbiertas((previo) => new Set(previo).add(unidad));
     setResaltada(unidad);
     window.setTimeout(() => {
-      document.getElementById(`unidad-${unidad}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      const el = document.getElementById(`unidad-${unidad}`);
+      if (el) desplazarUnidadAVista(el);
     }, 0);
     window.setTimeout(() => setResaltada((actual) => (actual === unidad ? null : actual)), 1600);
   };
@@ -494,8 +523,8 @@ export const ReportePlanificacion: React.FC<ReportePlanificacionProps> = ({ ejec
       </div>
 
       {plan.rutas.length > 0 && (
-        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-          <Tarjeta cuerpoClassName="flex flex-col gap-3 p-4">
+        <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <Tarjeta className="h-full" cuerpoClassName="flex flex-1 flex-col gap-3 p-4">
             <div>
               <h3 className="text-title-sm text-neutral-900">¿Cuándo está cada unidad en la calle?</h3>
               <p className="text-body-sm text-neutral-600">
@@ -504,7 +533,7 @@ export const ReportePlanificacion: React.FC<ReportePlanificacionProps> = ({ ejec
             </div>
             <LineaTiempoPlan plan={plan} rutas={ordenarRutas(plan.rutas, 'salida')} onElegir={elegir} />
           </Tarjeta>
-          <Tarjeta cuerpoClassName="flex flex-col gap-3 p-4">
+          <Tarjeta className="h-full" cuerpoClassName="flex flex-1 flex-col gap-3 p-4">
             <div>
               <h3 className="text-title-sm text-neutral-900">¿A dónde van?</h3>
               <p className="text-body-sm text-neutral-600">Destinos en la ciudad con los símbolos del mapa. Elige un destino para ver la ruta de su unidad.</p>
@@ -600,7 +629,7 @@ export const ReportePlanificacion: React.FC<ReportePlanificacionProps> = ({ ejec
         <div>
           <p className="font-semibold text-neutral-900">Margen de la entrega</p>
           <p className="text-neutral-700">
-            <b className={TEXTO_TONO.ok}>Verde</b> llega con holgura · <b className={TEXTO_TONO.warn}>ámbar</b> llega con menos de 2 h de margen ·{' '}
+            <b className={TEXTO_TONO.ok}>Verde</b> llega con holgura · <b className={TEXTO_TONO.warn}>ámbar</b> llega justo (&lt; 2 h de margen; en el mapa sigue los umbrales de la corrida) ·{' '}
             <b className={TEXTO_TONO.critical}>rojo</b> llegaría después de su plazo.
           </p>
         </div>
