@@ -11,7 +11,7 @@ import { cn } from '../../lib/clases';
 import { ESTADO_CORRIDA } from './estadoCorrida';
 import { RelojesCorrida } from './RelojesCorrida';
 import { SelectorVelocidad } from './SelectorVelocidad';
-import { formatearCronometro, formatearFechaLarga } from '../../lib/formato';
+import { formatearFechaLarga } from '../../lib/formato';
 import type { EscenarioSimulacion, EstadoCorrida, MarcaAvance } from '../../types/simulacion';
 
 // Franja de la corrida (Figma "Corrida de Simulación" y "· Hasta el colapso"): una barra arriba del mapa con el regreso
@@ -64,12 +64,10 @@ const leerPlegada = () => {
 
 /** Botones sobre la franja de color: el foco se dibuja en el color del texto de la franja. */
 const BOTON_FRANJA = 'focus-visible:outline-sobre-color';
-const FILA_DETALLE = 'flex flex-col';
 
 export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
   escenario,
   estado,
-  inicio,
   relojSimulado,
   simuladoMs,
   diasTotales,
@@ -108,9 +106,7 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
   /** "Hasta el colapso" no tiene una duración fijada de antemano: un % de avance sobre ella no tendría sentido. */
   const sinHorizonteFijo = escenario === 'COLAPSO_LOGISTICO';
   const duracionMs = diasTotales * DIA_MS;
-  const fin = new Date(inicio.getTime() + duracionMs);
   const progreso = duracionMs === 0 ? 0 : Math.min(1, simuladoMs / duracionMs);
-  const estimadoTotalRealMs = duracionMs / factorAceleracion;
   const restanteRealMs = Math.max(0, (duracionMs - simuladoMs) / factorAceleracion);
   const porcentaje = Math.round(progreso * 100);
   // Sin horizonte fijo el día no se acota a los días cargados al inicio: la corrida sigue cargando datos.
@@ -146,13 +142,10 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
     };
   }, [relojesAbiertos]);
 
-  // En el hueco sobre el mapa son una tarjeta vertical con la conexión al final del bloque simulado, como en Operación; en línea, una fila con la conexión al final. Se muestra también con la corrida terminada: es el
-  // estado real del enlace.
+  // En el hueco sobre el mapa (o al abrirlos desde la barra) son una tarjeta vertical, como la de Operación; en celular, en línea.
   const relojes = (enLinea: boolean) => (
     <RelojesCorrida
       apilado={!enLinea}
-      conexion={!enLinea && <IndicadorConexion conectado={conectado} />}
-      detalle={!enLinea && filasDetalle}
       colapso={colapso}
       terminada={terminada}
       sinHorizonteFijo={sinHorizonteFijo}
@@ -221,41 +214,6 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
     );
 
   const textoSinHorizonte = colapso ? `Colapsó en el día simulado ${dia}` : estado === 'DETENIDA' ? `Detenida en el día simulado ${dia}` : `Día simulado ${dia} · sin horizonte fijo`;
-
-  // Datos de la corrida al pie de la tarjeta de tiempos (antes en un emergente aparte): etiqueta arriba, valor abajo.
-  const filasDetalle = (
-    <>
-      <p className={FILA_DETALLE}>
-        <span className="text-caption font-medium text-neutral-600">Periodo</span>
-        <span className="tabular-nums">
-          {formatearFechaLarga(inicio, false)} →{' '}
-          {colapso
-            ? `Colapso ${formatearFechaLarga(relojSimulado, false)}`
-            : sinHorizonteFijo
-              ? terminada
-                ? formatearFechaLarga(relojSimulado, false)
-                : 'sin fecha de fin'
-              : formatearFechaLarga(fin, false)}
-        </span>
-      </p>
-      {escenario === 'SIMULACION_PERIODO' && !colapso && (
-        <p className={FILA_DETALLE}>
-          <span className="text-caption font-medium text-neutral-600">Duración estimada</span>
-          <span className="tabular-nums">{formatearCronometro(estimadoTotalRealMs)}</span>
-        </p>
-      )}
-      {!sinHorizonteFijo && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-caption text-neutral-600" aria-label="Marcas del avance: incidencia y planificador">
-          <span className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="size-1 bg-neutral-600" /> Incidencia
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-2 w-px bg-neutral-400" /> Planificador
-          </span>
-        </p>
-      )}
-    </>
-  );
 
   const velocidad = () =>
     conVelocidad && (
@@ -330,12 +288,10 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
   const relojesSobreElMapa = (ranura: HTMLElement) =>
     createPortal(
       <TarjetaTiempos
-        conectado={conectado}
         resumen={
           <>
             {formatearFechaLarga(relojSimulado)}
             <span className="font-normal text-neutral-600">{sinHorizonteFijo ? `Día ${dia}` : `Día ${dia} de ${diasTotales}`}</span>
-            <IndicadorConexion conectado={conectado} compacto />
           </>
         }
       >
@@ -474,9 +430,6 @@ export const EncabezadoCorrida: React.FC<EncabezadoCorridaProps> = ({
       ) : relojesEnFranja ? null : (
         <div data-tiempos="en-linea" className="flex flex-wrap items-center gap-2 px-1 pt-2">
           {relojes(true)}
-          <section aria-label="Corrida" className="flex flex-wrap items-start gap-x-4 gap-y-1 px-1 text-body-sm">
-            {filasDetalle}
-          </section>
         </div>
       )}
 

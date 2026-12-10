@@ -38,7 +38,7 @@ export const TiemposOperacion: React.FC<TiemposOperacionProps> = ({ apilado = fa
             </>
           }
         >
-          <RelojesBarra apilado operacion={tiempos.reloj} turno={tiempos.turno} conexion={<IndicadorConexion conectado={tiempos.conectado} />} />
+          <RelojesBarra apilado operacion={tiempos.reloj} turno={tiempos.turno} conexion={<IndicadorConexion conectado={tiempos.conectado} texto />} />
         </TarjetaTiempos>
       </div>
     );

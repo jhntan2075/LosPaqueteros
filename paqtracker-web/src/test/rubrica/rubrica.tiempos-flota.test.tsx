@@ -43,8 +43,8 @@ function montarEncabezado(hueco?: HTMLElement) {
   return render(hueco ? <ContextoRanuraRelojes.Provider value={hueco}>{encabezado}</ContextoRanuraRelojes.Provider> : encabezado);
 }
 
-/** Valor de un bloque del encabezado por su etiqueta. */
-const bloque = (etiqueta: string | RegExp) => screen.getByText(etiqueta).parentElement!.textContent ?? '';
+/** Texto de un reloj (grupo con nombre: «Fecha y hora simulada» o «Fecha y hora real»), con su detalle. */
+const bloque = (nombre: string) => screen.getByRole('group', { name: nombre }).textContent ?? '';
 
 describe('Rúbrica · tiempos de la simulación', () => {
   it('C35 · muestra fecha, hora, minuto y segundo del momento simulado', () => {
@@ -77,20 +77,21 @@ describe('Rúbrica · tiempos de la simulación', () => {
 
   it('C37 · muestra el tiempo transcurrido dentro de lo simulado (días, horas, minutos)', () => {
     montarEncabezado();
-    expect(bloque('Tiempo simulado transcurrido')).toContain('1 d 02 h 03 m');
+    expect(bloque('Fecha y hora simulada')).toContain('1 d 02 h 03 m');
+    expect(bloque('Fecha y hora simulada')).toContain('simulados');
   });
 
   it('C37 · el tiempo simulado transcurrido incluye los segundos', () => {
     montarEncabezado();
-    expect(bloque('Tiempo simulado transcurrido')).toMatch(/04 s/);
+    expect(bloque('Fecha y hora simulada')).toMatch(/04 s simulados/);
   });
 
   it('C38 · muestra el tiempo real transcurrido (mm:ss / h:mm:ss) y el restante estimado', () => {
     montarEncabezado();
-    const texto = bloque('Tiempo real transcurrido / Restante');
-    expect(texto).toContain('08:30');
+    const texto = bloque('Fecha y hora real');
+    expect(texto).toContain('08:30 transcurrido');
     // Restante: (5 d − simulado) / k = (120 h − 26 h 03 m 04 s) / 180 ≈ 31:19.
-    expect(texto).toMatch(/~31:\d{2}/);
+    expect(texto).toMatch(/quedan ~31:\d{2}/);
   });
 
   it('C39 · los tiempos están juntos en un bloque fijo de la fila flotante del mapa, con el reloj simulado destacado', () => {
@@ -98,11 +99,9 @@ describe('Rúbrica · tiempos de la simulación', () => {
     try {
       montarEncabezado(hueco);
       const tiempos = within(hueco);
-      ['Fecha y hora simulada', 'Tiempo simulado transcurrido', 'Tiempo real transcurrido / Restante'].forEach((etiqueta) =>
-        expect(tiempos.getByText(etiqueta)).toBeTruthy(),
-      );
+      ['Fecha y hora simulada', 'Fecha y hora real'].forEach((nombre) => expect(tiempos.getByRole('group', { name: nombre })).toBeTruthy());
       // El reloj simulado usa el mayor tamaño del bloque (14 px frente a 11–13 px), alineado con Operación diaria.
-      expect(tiempos.getByText(/6 ene 2026/).classList.contains('text-title-sm')).toBe(true);
+      expect(tiempos.getByText('02:03:04').classList.contains('text-title-sm')).toBe(true);
       // Y el avance de la corrida en días, en la franja.
       expect(screen.getByRole('progressbar', { name: 'Avance de la corrida' }).getAttribute('aria-valuenow')).toBe('22');
     } finally {
@@ -138,18 +137,18 @@ describe('Rúbrica · nivel de uso de la flota total', () => {
 });
 
 describe('Rúbrica · C16 · presentación de los tiempos', () => {
-  it('los tiempos van en dos pares, simulado y real, con jerarquía: fecha-hora sobre transcurrido sobre etiqueta', () => {
+  it('los tiempos van en dos pares, simulado y real, como el reloj de Operación: la hora simulada destaca sobre el resto', () => {
     montarEncabezado();
     const simulado = within(screen.getByRole('region', { name: 'Simulado' }));
     const real = within(screen.getByRole('region', { name: 'Real' }));
-    expect(simulado.getByText('Fecha y hora simulada')).toBeTruthy();
-    expect(simulado.getByText('Tiempo simulado transcurrido')).toBeTruthy();
-    expect(real.getByText('Fecha y hora real')).toBeTruthy();
-    expect(real.getByText('Tiempo real transcurrido / Restante')).toBeTruthy();
-    // Etiquetas 11 px < transcurridos 12 px < fecha-hora real 13 px < fecha-hora simulada 14 px (tokens de la escala).
-    expect(simulado.getByText('Fecha y hora simulada').classList.contains('text-caption')).toBe(true);
-    expect(simulado.getByText(/1 d 02 h/).classList.contains('text-body-sm')).toBe(true);
-    expect(real.getByText(/\d{4} · \d{2}:\d{2}:\d{2}/).classList.contains('text-body')).toBe(true);
-    expect(simulado.getByText(/6 ene 2026/).classList.contains('text-title-sm')).toBe(true);
+    expect(simulado.getByText('Simulación')).toBeTruthy();
+    expect(real.getByText('Real')).toBeTruthy();
+    // Etiqueta 11 px < hora real 12 px < hora simulada 14 px; el día y los transcurridos, en texto de 11 px (sin insignias).
+    expect(simulado.getByText('Simulación').closest('.text-caption')).toBeTruthy();
+    expect(simulado.getByText('02:03:04').classList.contains('text-title-sm')).toBe(true);
+    expect(real.getByText(/^\d{2}:\d{2}:\d{2}$/).classList.contains('text-body-sm')).toBe(true);
+    expect(simulado.getByText('Día 2 de 5').classList.contains('text-caption')).toBe(true);
+    expect(simulado.getByText(/1 d 02 h/).classList.contains('text-caption')).toBe(true);
+    expect(screen.queryByText('Incidencia')).toBeNull();
   });
 });

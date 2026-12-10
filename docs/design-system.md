@@ -198,8 +198,8 @@ con anillos, panel y botón de ocultar. Un cambio en ese componente vale para la
   también con la franja plegada: píldora con el borde de la franja, «Conectado» desde 1024 px y solo el ícono debajo;
   sin conexión, fondo crítico con el texto siempre visible — `IndicadorConexion sobreColor`), la velocidad
   (×180 a ×3600, para todos) y, al extremo, "Detener" (irreversible, con confirmación) o "Ver informe" si ya
-  terminó. Ya no hay botón de detalle (ⓘ): el periodo, la duración estimada y la leyenda de marcas van al pie de la
-  tarjeta de tiempos (sección «Corrida»; en celular, bajo los relojes en línea). Bajo 768 px la
+  terminó. Ya no hay botón de detalle (ⓘ) ni leyenda de marcas aparte: cada marca de la pista dice al pasar el mouse
+  si es incidencia o planificador. Bajo 768 px la
   velocidad baja a una segunda línea. Dice siempre que no es la operación real.
 - **Tiempos** (C12–C16): nunca tapan la ciudad. Si caben a su izquierda (o encima, si sobra alto), flotan bajo el
   buscador; si no (paneles de los dos lados abiertos, pantallas de ~1366 px), `GridMap` avisa con `onTiemposFuera` y
@@ -207,11 +207,14 @@ con anillos, panel y botón de ocultar. Un cambio en ese componente vale para la
   también con la franja plegada, que abre los cuatro relojes en un emergente (Esc o clic fuera lo cierran). El mapa
   lo decide con la vista completa, no con la del usuario (no saltan al acercar), y mide la píldora plegada. Flotando,
   es una tarjeta vertical en el borde izquierdo del mapa (`tiempos` de `GridMap`, hueco `data-hueco-relojes`), de
-  208 px: los cuatro bloques uno bajo otro (fecha-hora simulada con su
-  día, tiempo simulado transcurrido, fecha-hora real, tiempo real transcurrido / restante), con una línea entre el par
-  simulado y el real, y la conexión («Conectado» / «Sin conexión») al final del bloque simulado, igual que en Operación: dice si ese reloj llega en vivo, así que acompaña al reloj simulado y no al real. Se muestra también con la corrida terminada. Se pliega como la de Operación. Jerarquía con tokens de la escala: etiqueta 11 px (`caption`) <
-  transcurrido 13 px (`body`) < real 14 px (`title-sm`) < simulada 18 px (`title`). Ya no se esconde ningún bloque por
-  el ancho. En pantalla completa siguen en la misma tarjeta; solo en celular los pares van en línea bajo la franja, con la conexión.
+  208 px, con **la misma pieza que el reloj de Operación** (`Reloj` de `RelojesBarra`): ícono de reloj, etiqueta en
+  mayúsculas con la fecha («SIMULACIÓN 2 dic 2028»; «COLAPSO» en rojo), la hora debajo (`title-sm`, lo más destacado) y,
+  en texto de 11 px como el turno de Operación, el día («Día 2 de 5», «Día simulado 298 · sin fecha de fin», «Colapsó el
+  día simulado N») y el transcurrido («1 d 10 h 19 m 05 s simulados»). Debajo, tras una línea, «REAL» con su fecha, la
+  hora (`body-sm`) y «11:27 transcurrido · quedan ~28:34» (o «· terminada», «· hasta el colapso»). Sin insignias, sin
+  conexión (va en la barra, siempre a la vista) y sin periodo ni duración estimada (= transcurrido + restante). Grupos
+  con nombre «Fecha y hora simulada» / «Fecha y hora real». Se pliega como la de Operación (la píldora: fecha, hora y
+  día). En pantalla completa siguen en la misma tarjeta; en celular, los dos relojes en línea bajo la franja.
 - **Sin barra inferior.** El estado de la corrida está en la franja; el dato atrasado o sin conexión se avisa sobre
   el mapa mientras la corrida avanza (el mismo aviso que Operación). Los totales no se repiten y la versión no se
   muestra aquí: está en el login (A01).
@@ -295,7 +298,7 @@ es 70:50 y llena el alto). `layout/BarraNavegacion.tsx`; los cuatro módulos se 
   turno e indicador de conexión, desde `ContextoTiempos`). Sobre el mapa de Operación es una tarjeta vertical bajo el
   buscador (`top-14`, `z-[9]` para que la lista de resultados la cubra) con dos bloques: el reloj de la operación y,
   debajo, el real. Cada dato va con lo que lo explica: el **turno** se deriva del reloj de la operación, así que es
-  su tercera línea (no acompaña al real); la **conexión** dice si ese reloj llega en vivo, así que va con texto («Conectado» / «Sin conexión») justo bajo el turno, para que el estado real se lea siempre. Así cubre solo una esquina de 176 px en vez de una franja de ~600 px: en 1920 px cabe entera en
+  su tercera línea (no acompaña al real); la **conexión** dice si ese reloj llega en vivo, así que va como una línea de texto con su ícono, sin fondo («Conectado» / «Sin conexión» en crítico; `IndicadorConexion texto`), justo bajo el turno, para que el estado real se lea siempre. Así cubre solo una esquina de 176 px en vez de una franja de ~600 px: en 1920 px cabe entera en
   la banda libre a la izquierda del mapa y en 1366 px solo roza su esquina vacía. Un botón en su esquina inferior
   derecha la pliega a una **píldora** de 36 px de alto con la fecha y hora **siempre visibles** (requisito del curso: el
 tiempo se ve durante toda la simulación, sin pasar el mouse), el ícono de la conexión (punto rojo si falla) y una

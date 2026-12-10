@@ -90,9 +90,10 @@ describe('Navegación y corrida en Simulación', () => {
     window.history.replaceState(null, '', '/?tab=simulacion&ejecucion=sim-1');
     const { container } = render(<App />);
     await waitFor(() => {
-      expect(container.querySelector('[data-hueco-relojes]')?.textContent).toMatch(/Fecha y hora simulada/);
+      expect(container.querySelector('[data-hueco-relojes]')?.textContent).toMatch(/Simulación/);
     });
-    expect(container.querySelector('[data-hueco-relojes]')?.textContent).toContain('Conectado');
+    // La conexión va en la barra de la corrida, siempre a la vista; la tarjeta no la repite.
+    expect(container.querySelector('[data-franja="modo"] [data-conexion]')?.textContent).toContain('Conectado');
     expect(container.querySelector('[data-tiempos="en-linea"]')).toBeNull();
   });
 });
