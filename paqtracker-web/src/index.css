@@ -64,12 +64,6 @@ body {
 :root.oscuro .lienzo-mapa [stroke="#7B8AA1"] { stroke: #647490; }
 :root.oscuro .lienzo-mapa rect[fill="#CBD5E1"] { fill: #3C4A64; }
 
-/* Tramo rayado de la línea de tiempo del plan: la unidad ya estaba en camino desde un plan anterior (no se
-   distingue solo por el color). */
-.barra-rayada {
-  background-image: repeating-linear-gradient(135deg, rgb(var(--color-primary-600) / 0.22) 0 4px, transparent 4px 8px);
-}
-
 /* Impresión del reporte de planificación (G08–G10): solo se imprime lo marcado con data-imprimible, sin
    botones ni la interfaz alrededor. */
 @media print {

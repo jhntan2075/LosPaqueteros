@@ -143,6 +143,8 @@ describe('GridMap · opciones de Operación', () => {
     expect(screen.getByRole('button', { name: 'Ver la malla completa' }).parentElement!.contains(screen.getByRole('button', { name: 'Extra' }))).toBe(true);
   });
   it('tiempos flota como tarjeta bajo el buscador, por debajo de la fila para que la lista de resultados la cubra', () => {
+    // Ancha: a la izquierda de la ciudad sobra sitio para la tarjeta.
+    prepararEntornoMapaDe(1900, 800);
     const disposicion = vi.fn(() => <p>Relojes</p>);
     const { container } = renderConDatos(<GridMap {...base} tiempos={disposicion} />);
     expect(disposicion).toHaveBeenCalledWith('tarjeta');
@@ -152,6 +154,27 @@ describe('GridMap · opciones de Operación', () => {
     expect(tarjeta.className).toContain('z-[9]');
     // No va en la fila del buscador.
     expect(container.querySelector('.flex-wrap')!.contains(tarjeta)).toBe(false);
+  });
+  it('si los tiempos no caben junto a la ciudad, pasan a la fila de arriba y la ciudad baja para no quedar debajo', () => {
+    const disposicion = vi.fn(() => <p>Relojes</p>);
+    const { container } = renderConDatos(<GridMap {...base} acotada controlesAlMargen tiempos={disposicion} />);
+    expect(disposicion).toHaveBeenLastCalledWith('fila');
+    expect(container.querySelector('[data-tiempos-sobre-mapa]')).toBeNull();
+    expect(container.querySelector('.flex-wrap')!.contains(screen.getByText('Relojes'))).toBe(true);
+    // Ni el marco de la ciudad (28 px por fuera) queda bajo la fila (12 + 36 + aire).
+    expect(Number(container.querySelector('rect[data-territorio]')!.getAttribute('y')) - 28).toBeGreaterThanOrEqual(56);
+  });
+  it('con onTiemposFuera, la pantalla se los lleva: el mapa avisa y no los dibuja', () => {
+    const fuera = vi.fn();
+    const disposicion = vi.fn(() => <p>Relojes</p>);
+    renderConDatos(<GridMap {...base} acotada controlesAlMargen tiempos={disposicion} onTiemposFuera={fuera} />);
+    expect(fuera).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByText('Relojes')).toBeNull();
+    cleanup();
+    prepararEntornoMapaDe(1900, 800);
+    renderConDatos(<GridMap {...base} acotada controlesAlMargen tiempos={disposicion} onTiemposFuera={fuera} />);
+    expect(fuera).toHaveBeenLastCalledWith(false);
+    expect(screen.getByText('Relojes')).toBeTruthy();
   });
   it('en celular los tiempos van en la fila del buscador, que queda como lupa para que quepan', () => {
     vi.stubGlobal('matchMedia', (consulta: string) => ({ matches: consulta.includes('639'), addEventListener() {}, removeEventListener() {} }));

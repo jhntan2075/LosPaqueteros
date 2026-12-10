@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useImperativeHandle, forwardRef, useMemo, useContext } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useImperativeHandle, forwardRef, useMemo, useContext } from 'react';
 import { ZoomIn, ZoomOut, Grid3x3, Layers, MapIcon, ListFilter, X } from 'lucide-react';
 import { ALMACENES, MALLA_ALTO_KM, MALLA_ANCHO_KM, TIPOS_UNIDAD, UNIDADES, type IdAlmacen } from '../../config/dominio';
 import { alertaStockBajo, NOMBRE_CARGA, NOMBRE_STOCK, NOMBRE_HOLGURA, SITUACION_UNIDAD, nombreAveria } from '../../config/glosario';
@@ -140,11 +140,19 @@ interface GridMapProps {
   /** Controles propios de la pantalla, al final de la pila de zoom. */
   controlesExtra?: React.ReactNode;
   /**
-   * Tiempos de la pantalla (relojes y conexión). En escritorio y tableta flotan como una tarjeta vertical bajo el
-   * buscador, en el borde izquierdo (`'tarjeta'`: sobre el mapa solo cubren una esquina); en celular van en la fila
-   * de arriba (`'fila'`).
+   * Tiempos de la pantalla (relojes y conexión). En escritorio y tableta flotan bajo el buscador, a la izquierda de
+   * la ciudad (`'tarjeta'`), solo si caben sin taparla; si no caben (paneles de los dos lados abiertos, pantalla
+   * angosta) van en la fila de arriba (`'fila'`) y la ciudad baja para dejarles la franja, salvo que la pantalla
+   * los saque del mapa con `onTiemposFuera`. En celular van siempre en la fila de arriba.
    */
   tiempos?: (disposicion: 'tarjeta' | 'fila') => React.ReactNode;
+  /**
+   * Si se da, la pantalla muestra los tiempos fuera del mapa cuando no caben a la izquierda de la ciudad (la
+   * simulación, en su barra): se avisa con `true` y el mapa no los dibuja.
+   */
+  onTiemposFuera?: (fuera: boolean) => void;
+  /** Ancho estimado (px) de los tiempos plegados, hasta medirlos en pantalla (Operación: la píldora con la fecha). */
+  anchoTiempos?: number;
   /** El usuario movió la vista (arrastre, rueda, teclado o botones de zoom); no se llama al centrar por código. */
   onVistaMovida?: () => void;
   children?: React.ReactNode;
@@ -175,6 +183,14 @@ const MARGEN_FLOTANTE_PX = 12;
 /** Alto (px) que dejan libre los paneles izquierdos para las píldoras y la escala debajo de ellos. */
 const ALTO_PILDORAS_AL_MARGEN_PX = 200;
 const ALTO_PILDORAS_EN_FILA_PX = 80;
+/** Tarjeta de tiempos: arranca bajo el buscador (top-14) y se mide plegada; hasta medirla se usa `anchoTiempos`. */
+const TOPE_TIEMPOS_PX = 56;
+const ALTO_TIEMPOS_PLEGADOS_PX = 36;
+/** Aire mínimo (px) entre los tiempos y el borde de la ciudad. */
+const AIRE_TIEMPOS_PX = 8;
+/** Franja superior (px) que reserva la ciudad cuando los tiempos pasan a la fila de arriba: borde de 12, fila de 36,
+ *  aire de 8 y el marco de 28, para que ni el marco quede debajo. */
+const FRANJA_TIEMPOS_PX = 84;
 
 /**
  * Márgenes laterales de la ciudad con los controles al margen (`derecho` es el total, con la barra de la derecha).
@@ -211,8 +227,9 @@ const lienzoDe = (
   reservaControles: boolean,
   controlesAlMargen: boolean,
   reservaIzquierda = 0,
+  reservaSuperior = 0,
 ): Lienzo => {
-  const base = acotada ? LIENZO_ACOTADO : LIENZO_BASE;
+  const base = reservaSuperior > 0 ? { ...(acotada ? LIENZO_ACOTADO : LIENZO_BASE), margenSuperior: reservaSuperior } : acotada ? LIENZO_ACOTADO : LIENZO_BASE;
   const franjas =
     reservaControles && alto - FRANJA_BUSCADOR_PX - FRANJA_CONTROLES_CELULAR_PX >= ALTO_MINIMO_ENTRE_FRANJAS_PX
       ? { margenSuperior: FRANJA_BUSCADOR_PX, margenInferior: FRANJA_CONTROLES_CELULAR_PX }
@@ -322,6 +339,8 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     foco = null,
     controlesExtra,
     tiempos,
+    onTiemposFuera,
+    anchoTiempos = 240,
     onVistaMovida,
     children,
   },
@@ -338,7 +357,40 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   // los paneles quedan encima del mapa, como siempre.
   const anchoPanelIzquierdo = filtrosAbiertos || leyendaAbierta ? ANCHO_PANEL_MAPA : capasAbiertas ? ANCHO_PANEL_CAPAS : 0;
   const reservaIzquierda = alMargen && anchoPanelIzquierdo > 0 ? anchoPanelIzquierdo + 2 * MARGEN_FLOTANTE_PX : 0;
-  const lienzo = lienzoDe(ancho, alto, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen, reservaIzquierda);
+  // ¿Caben los tiempos a la izquierda de la ciudad (o encima, si sobra alto) sin taparla? Se mide con la vista
+  // completa, no con la del usuario, para que no salten al acercar o arrastrar. Plegados se miden en pantalla.
+  const [tamTiempos, setTamTiempos] = useState({ ancho: anchoTiempos, alto: ALTO_TIEMPOS_PLEGADOS_PX });
+  const tiemposFuera = (() => {
+    if (!tiempos || reservaControles || ancho === 0 || alto === 0) return false;
+    const encuadre = vistaCompleta(lienzoDe(ancho, alto, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen, reservaIzquierda));
+    const marco = acotada ? MARCO_ACOTADO_PX : 0;
+    const libreIzquierda = encuadre.x - marco - MARGEN_FLOTANTE_PX;
+    const libreArriba = encuadre.y - marco - TOPE_TIEMPOS_PX;
+    return libreIzquierda < tamTiempos.ancho + AIRE_TIEMPOS_PX && libreArriba < tamTiempos.alto + AIRE_TIEMPOS_PX;
+  })();
+  const tiemposEnFila = !!tiempos && (reservaControles || (tiemposFuera && !onTiemposFuera));
+  const reservaSuperior = tiemposFuera && !onTiemposFuera ? FRANJA_TIEMPOS_PX : 0;
+  const lienzo = lienzoDe(ancho, alto, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen, reservaIzquierda, reservaSuperior);
+  // Antes de pintar: los tiempos no deben verse un instante en otro sitio.
+  useLayoutEffect(() => {
+    onTiemposFuera?.(tiemposFuera);
+  }, [onTiemposFuera, tiemposFuera]);
+  // Se mide la píldora plegada (la tarjeta abierta la elige el usuario y no debe sacar los tiempos del mapa).
+  const refTiempos = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const nodo = refTiempos.current;
+    if (!nodo || typeof ResizeObserver === 'undefined') return;
+    const medir = () => {
+      const pildora = nodo.querySelector('[data-relojes-plegados]');
+      if (!pildora) return;
+      const { width, height } = pildora.getBoundingClientRect();
+      if (width > 0) setTamTiempos((t) => (Math.abs(t.ancho - width) < 2 && Math.abs(t.alto - height) < 2 ? t : { ancho: width, alto: height }));
+    };
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(nodo);
+    return () => observador.disconnect();
+  });
   const compactos = alMargen && margenesDeControles(ancho, alto, anchoPanelDerecho).compactos;
 
   // Vista elegida por el usuario (zoom / desplazamiento). null = vista inicial centrada, que se recalcula
@@ -549,7 +601,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
       if ((evento.target as HTMLElement).closest('[data-sin-zoom]')) return;
       evento.preventDefault();
       const rect = elemento.getBoundingClientRect();
-      const l = lienzoDe(rect.width, rect.height, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen);
+      const l = lienzoDe(rect.width, rect.height, acotada, anchoPanelDerecho, reservaControles, controlesAlMargen, reservaIzquierda, reservaSuperior);
       if (animacionRef.current !== null) cancelAnimationFrame(animacionRef.current);
       animacionRef.current = null;
       onVistaMovidaRef.current?.();
@@ -560,7 +612,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
     };
     elemento.addEventListener('wheel', alGirar, { passive: false });
     return () => elemento.removeEventListener('wheel', alGirar);
-  }, [anchoPanelDerecho, acotada, reservaControles, controlesAlMargen]);
+  }, [anchoPanelDerecho, acotada, reservaControles, controlesAlMargen, reservaIzquierda, reservaSuperior]);
 
   // Arrastre con captura de puntero: sigue aunque el cursor salga del mapa, como en un visor de mapas.
   // Con la captura activa el click llega al contenedor, así que un toque sin desplazamiento sobre un
@@ -806,10 +858,10 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           refEntrada={refBuscador}
           // Con los controles al margen el buscador es una lupa que se abre al pasar el mouse o al enfocarla: abierto
           // tapaba la esquina del mapa (y el rótulo de 50 km). En celular, con los tiempos en la misma fila, también.
-          tamano={alMargen || (reservaControles && tiempos) ? 'compacto' : 'completo'}
+          tamano={alMargen || tiemposEnFila ? 'compacto' : 'completo'}
         />
 
-        {tiempos && reservaControles && tiempos('fila')}
+        {tiemposEnFila && tiempos('fila')}
 
         {indicadoresEnMapa && (
         <>
@@ -861,8 +913,8 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
       </div>
 
       {/* Tiempos: tarjeta bajo el buscador. Por debajo de la fila (z-9) para que la lista de resultados la cubra. */}
-      {tiempos && !reservaControles && (
-        <div data-sin-zoom className="pointer-events-none absolute left-3 top-14 z-[9] [&>*]:pointer-events-auto">
+      {tiempos && !reservaControles && !tiemposFuera && (
+        <div ref={refTiempos} data-tiempos-sobre-mapa data-sin-zoom className="pointer-events-none absolute left-3 top-14 z-[9] [&>*]:pointer-events-auto">
           {tiempos('tarjeta')}
         </div>
       )}

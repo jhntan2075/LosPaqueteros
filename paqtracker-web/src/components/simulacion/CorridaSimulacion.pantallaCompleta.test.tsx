@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContextoAverias } from '../../hooks/useAverias';
 import { ContextoAvisos } from '../../hooks/useAvisos';
-import { averiasFalsas, datosRubrica, prepararEntornoMapa } from '../../test/rubrica/escenario';
+import { averiasFalsas, datosRubrica, prepararEntornoMapa, prepararEntornoMapaDe } from '../../test/rubrica/escenario';
 import type { EjecucionApi } from '../../types/api';
 import type { DatosOperacion } from '../../types/operacion';
 import { CorridaSimulacion } from './CorridaSimulacion';
@@ -85,6 +85,8 @@ describe('Simulación · pantalla completa', () => {
   });
 
   it('pide la pantalla completa sobre el contenedor; los relojes siguen en la tarjeta flotante sobre el mapa, como en pantalla normal', async () => {
+    // Pantalla ancha: los tiempos caben a la izquierda de la ciudad sin taparla.
+    prepararEntornoMapaDe(1900, 800);
     const pedir = vi.fn(async function (this: HTMLElement) {
       cambiarElementoAmpliado(this);
     });
@@ -105,6 +107,8 @@ describe('Simulación · pantalla completa', () => {
   });
 
   it('sin la API del navegador se amplía por CSS, con los relojes en la tarjeta del mapa, y Esc sale', () => {
+    // Pantalla ancha: los tiempos caben a la izquierda de la ciudad sin taparla.
+    prepararEntornoMapaDe(1900, 800);
     montar();
     fireEvent.click(screen.getByRole('button', { name: 'Pantalla completa' }));
     expect(modulo().className).toContain('fixed inset-0');

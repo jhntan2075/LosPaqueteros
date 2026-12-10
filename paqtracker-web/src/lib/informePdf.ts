@@ -1,8 +1,8 @@
 import type { jsPDF } from 'jspdf';
 import { ALMACENES, UNIDADES } from '../config/dominio';
 import type { IdAlmacenApi, PlanEstableApi, PuntoPlanificacionApi } from '../types/api';
-import { capitalizar, formatearDiaMesHora, formatearFechaLarga, formatearMiles } from './formato';
-import { fraseRuta, margenMinutos, resumirPlan, saleConEstePlan, textoMargenPlan, tonoMargen, veredictoPlan } from '../components/reporte/lecturaPlan';
+import { capitalizar, formatearDiaMes, formatearDiaMesHora, formatearFechaLarga, formatearMiles } from './formato';
+import { ejeTiempoPlan, fraseRuta, hora, margenMinutos, resumirPlan, textoMargenPlan, tonoMargen, veredictoPlan } from '../components/reporte/lecturaPlan';
 import type { Tono } from '../components/ui';
 
 // Informe de la corrida en PDF. Sigue la estructura de los reportes de Lliclla (banda de encabezado,
@@ -392,50 +392,138 @@ function graficoComputo(doc: jsPDF, puntos: PuntoPlanificacionApi[], y: number):
   return yBase + 12;
 }
 
-/** Línea de tiempo simple del plan: barra salida → regreso por unidad, entregas como puntos del color de su margen. */
+const GRIS_RECORRIDO = rgb('#AEB8CB'); // neutral-300
+const AZUL_POR_RECORRER = rgb('#ABBDF1'); // primary-600 al 35 % sobre blanco
+const LINEA_EJE = rgb('#E2E5E9'); // neutral-200
+
+/** Diagrama de Gantt del plan: cada unidad de su salida a su regreso, partida en el momento del plan (gris lo ya
+ *  recorrido, azul lo que falta, como en el mapa) y con sus entregas numeradas en el orden de la tabla de paradas. */
 function lineaTiempoPlan(doc: jsPDF, plan: PlanEstableApi, y: number): number {
   const rutas = [...plan.rutas].sort((a, b) => a.salidaMs - b.salidaMs);
   if (rutas.length === 0) return y;
-  const HORA = 3_600_000;
-  const inicio = Math.floor(Math.min(plan.instanteMs, ...rutas.map((r) => r.salidaMs)) / HORA) * HORA;
-  const fin = Math.ceil(Math.max(...rutas.map((r) => r.regresoMs)) / HORA) * HORA;
-  const x0 = MARGEN + 16;
-  const ancho = ANCHO_UTIL - 16;
-  const xDe = (ms: number) => x0 + ((ms - inicio) / Math.max(1, fin - inicio)) * ancho;
-  y = tituloSeccion(doc, '¿Cuándo está cada unidad en la calle?', y + 10) + 3;
-  for (const r of rutas) {
-    y = asegurarEspacio(doc, y, 6);
+  const { inicio, fin, marcas } = ejeTiempoPlan(plan);
+  const x0 = MARGEN + 18;
+  const ancho = ANCHO_UTIL - 18;
+  const xDe = (ms: number) => x0 + ((ms - inicio) / (fin - inicio)) * ancho;
+  const xPlan = xDe(plan.instanteMs);
+  const ALTO_FILA = 7;
+
+  y = tituloSeccion(doc, '¿Cuándo está cada unidad en la calle?', y + 10);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(...C.secundario);
+  doc.text(latin1('De la salida al regreso de cada unidad; los números son sus entregas, en el orden de la tabla de paradas.'), MARGEN, y + 4);
+  y += 7;
+
+  const encabezado = (yEje: number) => {
+    // Rótulo del momento del plan, arriba de todo.
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7);
+    const rotulo = `Plan ${hora(plan.instanteMs)}`;
+    const anchoRotulo = doc.getTextWidth(rotulo) + 3;
+    const xRotulo = Math.min(Math.max(xPlan - anchoRotulo / 2, x0), x0 + ancho - anchoRotulo);
+    doc.setFillColor(...C.texto);
+    doc.roundedRect(xRotulo, yEje, anchoRotulo, 3.8, 0.8, 0.8, 'F');
+    doc.setTextColor(...C.blanco);
+    doc.text(rotulo, xRotulo + 1.5, yEje + 2.75);
+    // Fecha en la primera marca y en cada medianoche; la hora en todas.
+    doc.setFontSize(6.5);
+    marcas.forEach((t, i) => {
+      const d = new Date(t);
+      const medianoche = d.getHours() === 0 && d.getMinutes() === 0;
+      const align = i === 0 ? 'left' : i === marcas.length - 1 ? 'right' : 'center';
+      if (i === 0 || medianoche) {
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(...C.texto);
+        doc.text(formatearDiaMes(d), xDe(t), yEje + 7, { align });
+      }
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(...C.secundario);
+      doc.text(hora(t), xDe(t), yEje + 10, { align });
+    });
+    return yEje + 12;
+  };
+
+  y = asegurarEspacio(doc, y, 12 + ALTO_FILA * Math.min(rutas.length, 4));
+  y = encabezado(y);
+  rutas.forEach((r, fila) => {
+    const nuevaPagina = asegurarEspacio(doc, y, ALTO_FILA);
+    if (nuevaPagina !== y) y = encabezado(nuevaPagina);
+    if (fila % 2 === 0) {
+      doc.setFillColor(...C.fondo);
+      doc.rect(MARGEN, y, ANCHO_UTIL, ALTO_FILA, 'F');
+    }
+    // Rejilla de horas y línea del plan.
+    doc.setDrawColor(...LINEA_EJE);
+    doc.setLineWidth(0.15);
+    for (const t of marcas) doc.line(xDe(t), y, xDe(t), y + ALTO_FILA);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(...C.texto);
-    doc.text(r.unidad, MARGEN, y + 2.6);
-    doc.setFillColor(...C.fondo);
-    doc.rect(x0, y, ancho, 3.6, 'F');
-    doc.setFillColor(...(saleConEstePlan(r, plan) ? rgb('#DCE6FF') : rgb('#EEF3FF')));
-    doc.setDrawColor(...rgb('#A9BEF2'));
-    doc.setLineWidth(0.2);
-    doc.rect(xDe(r.salidaMs), y + 0.4, Math.max(0.5, xDe(r.regresoMs) - xDe(r.salidaMs)), 2.8, saleConEstePlan(r, plan) ? 'F' : 'FD');
-    for (const p of r.paradas) {
-      doc.setFillColor(...TONO_PDF[tonoMargen(margenMinutos(p))]);
-      doc.circle(xDe(p.llegadaMs), y + 1.8, 1.2, 'F');
+    doc.text(r.unidad, MARGEN + 1.5, y + ALTO_FILA / 2 + 1);
+    // Barra partida en el momento del plan.
+    const yBarra = y + ALTO_FILA / 2 - 1.5;
+    const corte = Math.min(Math.max(plan.instanteMs, r.salidaMs), r.regresoMs);
+    if (corte > r.salidaMs) {
+      doc.setFillColor(...GRIS_RECORRIDO);
+      doc.rect(xDe(r.salidaMs), yBarra, xDe(corte) - xDe(r.salidaMs), 3, 'F');
+    }
+    if (r.regresoMs > corte) {
+      doc.setFillColor(...AZUL_POR_RECORRER);
+      doc.rect(xDe(corte), yBarra, Math.max(0.6, xDe(r.regresoMs) - xDe(corte)), 3, 'F');
     }
     doc.setDrawColor(...C.texto);
-    doc.setLineWidth(0.3);
-    doc.line(xDe(plan.instanteMs), y - 0.6, xDe(plan.instanteMs), y + 4.2);
-    y += 5.5;
-  }
+    doc.setLineWidth(0.35);
+    doc.line(xPlan, y, xPlan, y + ALTO_FILA);
+    // Entregas numeradas, del color de su margen.
+    doc.setFontSize(5);
+    r.paradas.forEach((p, i) => {
+      const cx = xDe(p.llegadaMs);
+      doc.setFillColor(...TONO_PDF[tonoMargen(margenMinutos(p))]);
+      doc.circle(cx, y + ALTO_FILA / 2, 1.7, 'F');
+      doc.setTextColor(...C.blanco);
+      doc.text(String(i + 1), cx, y + ALTO_FILA / 2 + 0.65, { align: 'center' });
+    });
+    y += ALTO_FILA;
+  });
+  doc.setDrawColor(...C.borde);
+  doc.setLineWidth(0.2);
+  doc.line(MARGEN, y, MARGEN + ANCHO_UTIL, y);
+
+  // Leyenda de una línea, con los mismos símbolos.
+  y = asegurarEspacio(doc, y + 2, 6);
+  const yl = y + 3;
+  let x = MARGEN;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7);
-  doc.setTextColor(...C.secundario);
-  doc.text(fecha(inicio), x0, y + 1.5);
-  doc.text(fecha(fin), x0 + ancho, y + 1.5, { align: 'right' });
-  doc.text(
-    latin1('Barra: de la salida al regreso (con borde: ya estaba en camino). Puntos: entregas, verde a tiempo, naranja justo, rojo tarde. Línea: momento del plan.'),
-    MARGEN,
-    y + 6,
-    { maxWidth: ANCHO_UTIL },
-  );
-  return y + 10;
+  const texto = (t: string) => {
+    doc.setTextColor(...C.secundario);
+    doc.text(latin1(t), x, yl + 1);
+    x += doc.getTextWidth(latin1(t)) + 5;
+  };
+  const barra = (color: Rgb, t: string) => {
+    doc.setFillColor(...color);
+    doc.rect(x, yl - 1, 6, 2.6, 'F');
+    x += 7.5;
+    texto(t);
+  };
+  const punto = (tono: Tono, t: string) => {
+    doc.setFillColor(...TONO_PDF[tono]);
+    doc.circle(x + 1.4, yl + 0.3, 1.4, 'F');
+    x += 4;
+    texto(t);
+  };
+  barra(GRIS_RECORRIDO, 'Recorrido');
+  barra(AZUL_POR_RECORRER, 'Por recorrer');
+  punto('ok', 'A tiempo');
+  punto('warn', 'Justo (menos de 2 h)');
+  punto('critical', 'Tarde');
+  doc.setDrawColor(...C.texto);
+  doc.setLineWidth(0.35);
+  doc.line(x + 0.5, yl - 1.4, x + 0.5, yl + 2);
+  x += 2.5;
+  texto('Momento del plan');
+  return yl + 4;
 }
 
 function seccionPlan(doc: jsPDF, autoTable: AutoTable, datos: DatosInformePdf, y: number) {
