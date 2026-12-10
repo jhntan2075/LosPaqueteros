@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { useCerrarConEscape } from '../../hooks/useCerrarConEscape';
 import { useFocoAtrapado } from '../../hooks/useFocoAtrapado';
 import { useRaizDeVentanas } from '../../hooks/useRaizDeVentanas';
-import { formatearFechaLarga } from '../../lib/formato';
 import { Boton } from '../ui';
 import { ReportePlanificacion } from './ReportePlanificacion';
 
@@ -14,12 +13,10 @@ interface DialogoReporteCierreProps {
   ejecucionId: string;
   /** Día a día: reporte de cierre (G09). En una simulación en curso: la última planificación estable. */
   diaADia: boolean;
-  /** Reloj de la operación al generar el reporte. */
-  reloj: Date;
   onCerrar: () => void;
 }
 
-export const DialogoReporteCierre: React.FC<DialogoReporteCierreProps> = ({ ejecucionId, diaADia, reloj, onCerrar }) => {
+export const DialogoReporteCierre: React.FC<DialogoReporteCierreProps> = ({ ejecucionId, diaADia, onCerrar }) => {
   const dialogo = useRef<HTMLDivElement>(null);
   const raiz = useRaizDeVentanas();
   useFocoAtrapado(dialogo);
@@ -38,16 +35,14 @@ export const DialogoReporteCierre: React.FC<DialogoReporteCierreProps> = ({ ejec
             <h1 id="titulo-reporte-cierre" className="text-title text-neutral-900">
               {diaADia ? 'Reporte de cierre · operación día a día' : 'Última planificación estable'}
             </h1>
-            <p className="text-body-sm text-neutral-600">
-              Generado {formatearFechaLarga(reloj, false)}. {diaADia ? 'No detiene la operación.' : 'No detiene la simulación.'}
-            </p>
+            <p className="text-body-sm text-neutral-600">{diaADia ? 'No detiene la operación.' : 'No detiene la simulación.'}</p>
           </div>
           <Boton variante="primario" onClick={onCerrar} autoFocus className="ml-auto">
             Cerrar
           </Boton>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <ReportePlanificacion ejecucionId={ejecucionId} actualizable />
+          <ReportePlanificacion ejecucionId={ejecucionId} actualizable conTitulo={false} />
         </div>
       </div>
     </div>,

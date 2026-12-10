@@ -383,9 +383,11 @@ interface ReportePlanificacionProps {
   ejecucionId: string;
   /** Muestra "Actualizar": en el día a día el plan cambia con cada salto Sa. */
   actualizable?: boolean;
+  /** false cuando el contenedor (diálogo o pestaña) ya muestra el título "Última planificación estable". */
+  conTitulo?: boolean;
 }
 
-export const ReportePlanificacion: React.FC<ReportePlanificacionProps> = ({ ejecucionId, actualizable = false }) => {
+export const ReportePlanificacion: React.FC<ReportePlanificacionProps> = ({ ejecucionId, actualizable = false, conTitulo = true }) => {
   const { plan, cargando, error, sinPlan, recargar } = usePlanEstable(ejecucionId);
   const [busqueda, setBusqueda] = useState('');
   const [orden, setOrden] = useState<OrdenPlan>('salida');
@@ -463,13 +465,12 @@ export const ReportePlanificacion: React.FC<ReportePlanificacionProps> = ({ ejec
   };
 
   return (
-    <section aria-label="Última planificación estable" data-imprimible className="flex flex-col gap-5 p-4 sm:p-6">
-      <header className="flex flex-wrap items-start gap-3">
+    <section aria-label="Última planificación estable" data-imprimible className="flex flex-col gap-5 p-4 sm:p-6 print:block print:space-y-5 print:p-0">
+      <header className={cn('flex flex-wrap gap-3', conTitulo ? 'items-start' : 'items-center')}>
         <div className="flex flex-col gap-1">
-          <h2 className="text-title-sm text-neutral-900">Última planificación estable</h2>
+          <h2 className={cn('text-title-sm text-neutral-900', !conTitulo && 'hidden print:block')}>Última planificación estable</h2>
           <p className="text-body-sm tabular-nums text-neutral-600">
-            Planificada el {fecha(plan.instanteMs)} (reloj simulado) · Ta {formatearMiles(plan.tiempoComputoMs)} ms ·{' '}
-            {plan.unidadesDespachadas} {plan.unidadesDespachadas === 1 ? 'unidad salió' : 'unidades salieron'} con este plan
+            Planificada el {fecha(plan.instanteMs)} (reloj simulado) · Ta {formatearMiles(plan.tiempoComputoMs)} ms
           </p>
         </div>
         <div className="ml-auto flex items-center gap-2" data-no-imprimir>
@@ -523,7 +524,7 @@ export const ReportePlanificacion: React.FC<ReportePlanificacionProps> = ({ ejec
       </div>
 
       {plan.rutas.length > 0 && (
-        <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] print:grid-cols-1">
           <Tarjeta className="h-full" cuerpoClassName="flex flex-1 flex-col gap-3 p-4">
             <div>
               <h3 className="text-title-sm text-neutral-900">¿Cuándo está cada unidad en la calle?</h3>

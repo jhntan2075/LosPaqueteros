@@ -87,7 +87,7 @@ describe('Rúbrica 91.EvaSw · reporte de la última planificación estable', ()
     montarInforme();
     fireEvent.click(screen.getByRole('tab', { name: 'Última planificación estable' }));
     const reporte = within(await screen.findByRole('region', { name: 'Última planificación estable' }));
-    expect(reporte.getByText(/Planificada el \d{2}\/\d{2} \d{2}:\d{2} \(reloj simulado\) · Ta 850 ms · 2 unidades salieron/)).toBeTruthy();
+    expect(reporte.getByText(/Planificada el \d{2}\/\d{2} \d{2}:\d{2} \(reloj simulado\) · Ta 850 ms/)).toBeTruthy();
     // Veredicto primero: una de las tres entregas llega tarde.
     expect(reporte.getByRole('region', { name: 'Cómo terminó la corrida' }).textContent).toMatch(/1 de 3 entregas llegarían tarde/);
     // Una tarjeta por unidad, en orden de salida.

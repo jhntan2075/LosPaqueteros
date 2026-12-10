@@ -310,7 +310,7 @@ export const InformeCorrida: React.FC<InformeCorridaProps> = ({ ejecucion, estad
       <div className="min-h-0 flex-1 overflow-y-auto bg-superficie" role="tabpanel">
         <div className="mx-auto w-full max-w-6xl">
           {vista === 'planificacion' ? (
-            <ReportePlanificacion ejecucionId={ejecucion.id} />
+            <ReportePlanificacion ejecucionId={ejecucion.id} conTitulo={false} />
           ) : (
             <div className="flex flex-col gap-5 p-4 sm:p-6">
               <BandaVeredicto

@@ -11,15 +11,14 @@ export const BotonReporteCierre: React.FC<{ compacto?: boolean; enlace?: boolean
   const datos = useDatosOperacion();
   const diaADia = datos.tipoEscenario === 'DIA_A_DIA';
   const nombre = diaADia ? 'Generar reporte de cierre' : 'Ver la última planificación';
-  // Instante del reloj en que se generó el reporte; null con el diálogo cerrado.
-  const [generadoEn, setGeneradoEn] = useState<Date | null>(null);
+  const [abierto, setAbierto] = useState(false);
 
   return (
     <>
       {enlace ? (
         <button
           type="button"
-          onClick={() => setGeneradoEn(datos.reloj)}
+          onClick={() => setAbierto(true)}
           aria-label={nombre}
           title={nombre}
           className="min-h-6 shrink-0 font-sans text-body-sm font-medium text-primary-600 hover:underline"
@@ -29,13 +28,13 @@ export const BotonReporteCierre: React.FC<{ compacto?: boolean; enlace?: boolean
       ) : (
         <Boton
           icono={ClipboardList}
-          onClick={() => setGeneradoEn(datos.reloj)}
+          onClick={() => setAbierto(true)}
           {...(compacto ? { tamano: 'sm', variante: 'secundario', 'aria-label': nombre, title: nombre } : { className: 'w-full' })}
         >
           {compacto ? <span className="hidden min-[1800px]:inline">Reporte de cierre</span> : nombre}
         </Boton>
       )}
-      {generadoEn && <DialogoReporteCierre ejecucionId={datos.ejecucionId} diaADia={diaADia} reloj={generadoEn} onCerrar={() => setGeneradoEn(null)} />}
+      {abierto && <DialogoReporteCierre ejecucionId={datos.ejecucionId} diaADia={diaADia} onCerrar={() => setAbierto(false)} />}
     </>
   );
 };

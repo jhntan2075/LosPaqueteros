@@ -65,19 +65,42 @@ body {
 :root.oscuro .lienzo-mapa rect[fill="#CBD5E1"] { fill: #3C4A64; }
 
 /* Impresión del reporte de planificación (G08–G10): solo se imprime lo marcado con data-imprimible, sin
-   botones ni la interfaz alrededor. */
+   botones ni la interfaz alrededor. Se ocultan las ramas sin el reporte y se liberan position/overflow
+   de sus ancestros para que el navegador pague el contenido en todas las páginas necesarias. */
 @media print {
-  body * {
-    visibility: hidden;
+  html:has([data-imprimible]),
+  body:has([data-imprimible]) {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
   }
-  [data-imprimible],
-  [data-imprimible] * {
-    visibility: visible;
+  body:has([data-imprimible]) *:not(:has([data-imprimible])):not([data-imprimible]):not([data-imprimible] *) {
+    display: none !important;
+  }
+  body:has([data-imprimible]) *:has([data-imprimible]) {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    background: transparent !important;
   }
   [data-imprimible] {
-    position: absolute;
-    inset: 0;
-    overflow: visible;
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  [data-imprimible] tr {
+    break-inside: avoid;
   }
   [data-no-imprimir] {
     display: none !important;
