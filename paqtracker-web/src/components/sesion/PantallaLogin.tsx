@@ -49,6 +49,11 @@ const Alerta: React.FC<{ mensaje: Mensaje; accion?: React.ReactNode }> = ({ mens
 
 const CLASE_ETIQUETA = 'block text-body-sm font-medium text-neutral-700 mb-1.5';
 
+// Cuenta usada por el botón de ingreso rápido (revisión del sistema por terceros).
+// Ojo: queda visible en el bundle del navegador.
+const USUARIO_DEMO = 'operaciones';
+const CLAVE_DEMO = 'paqtrackerg2';
+
 export const PantallaLogin: React.FC<PantallaLoginProps> = ({ aviso, usuarioInicial = '', onIngresar, onReintentarConexion }) => {
   const [usuario, setUsuario] = useState(usuarioInicial);
   const [clave, setClave] = useState('');
@@ -64,19 +69,12 @@ export const PantallaLogin: React.FC<PantallaLoginProps> = ({ aviso, usuarioInic
     (usuarioInicial ? refClave : refUsuario).current?.focus();
   }, [usuarioInicial]);
 
-  const enviar = async (evento: React.FormEvent) => {
-    evento.preventDefault();
-    if (enviando) return;
-    if (!usuario.trim() || !clave) {
-      setError({ tipo: 'error', texto: 'Completa usuario y contraseña.' });
-      (usuario.trim() ? refClave : refUsuario).current?.focus();
-      return;
-    }
+  const ingresarCon = async (u: string, c: string) => {
     setEnviando(true);
     setError(null);
     setCredencialesMal(false);
     try {
-      await onIngresar(usuario.trim(), clave);
+      await onIngresar(u, c);
     } catch (e) {
       setError(mensajeDeError(e));
       setCredencialesMal(e instanceof ErrorDeApi && e.estado === 401);
@@ -85,6 +83,24 @@ export const PantallaLogin: React.FC<PantallaLoginProps> = ({ aviso, usuarioInic
       // El foco vuelve tras re-habilitar el campo.
       setTimeout(() => refClave.current?.focus(), 0);
     }
+  };
+
+  const enviar = async (evento: React.FormEvent) => {
+    evento.preventDefault();
+    if (enviando) return;
+    if (!usuario.trim() || !clave) {
+      setError({ tipo: 'error', texto: 'Completa usuario y contraseña.' });
+      (usuario.trim() ? refClave : refUsuario).current?.focus();
+      return;
+    }
+    await ingresarCon(usuario.trim(), clave);
+  };
+
+  // Ingreso rápido: entra con la cuenta de demostración sin tener que compartir la contraseña.
+  const ingresoRapido = async () => {
+    if (enviando) return;
+    setUsuario(USUARIO_DEMO);
+    await ingresarCon(USUARIO_DEMO, CLAVE_DEMO);
   };
 
   const avisoInicial: Mensaje | null =
@@ -234,6 +250,17 @@ export const PantallaLogin: React.FC<PantallaLoginProps> = ({ aviso, usuarioInic
             className="mt-1.5 w-full h-11 gap-2"
           >
             Ingresar
+          </Boton>
+
+          <Boton
+            type="button"
+            variante="secundario"
+            tamano="lg"
+            onClick={ingresoRapido}
+            disabled={enviando}
+            className="mt-2.5 w-full h-11"
+          >
+            Ingreso rápido
           </Boton>
 
           <p className="text-body-sm text-neutral-600 text-center mt-3.5">¿Olvidaste la contraseña? Pídela al responsable del equipo.</p>
