@@ -146,7 +146,7 @@ export const DetallePedido: React.FC<DetallePedidoProps> = ({ pedido, ejecucionI
             />
             <div className="flex flex-col">
               <FilaDato separador etiqueta="Tipo de entrega" valor={etiquetaPlazo(pedido.plazoHoras)} texto />
-              <FilaDato separador etiqueta="Hora límite" valor={pedido.horaLimite} />
+              <FilaDato separador etiqueta="Entregar antes de" valor={pedido.horaLimite} />
               <FilaDato
                 separador
                 etiqueta={entregado ? 'Entrega' : 'Llegada estimada'}

@@ -153,7 +153,7 @@ export const PedidoRegistrado: React.FC<PedidoRegistradoProps> = ({
               <FilaDato separador etiqueta="Tipo de entrega" valor={etiquetaPlazo(borrador.plazoHoras)} texto />
               <FilaDato
                 separador
-                etiqueta="Hora límite"
+                etiqueta="Entregar antes de"
                 valor={<span className="font-semibold">{formatearDiaMesHora(pedido.horaLimite)}</span>}
               />
               <FilaDato separador etiqueta="Almacén de despacho" valor={almacen?.nombre ?? '—'} texto />

@@ -17,6 +17,7 @@ import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso.CasoUsoEjecutarCo
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso.CasoUsoEjecutarDiaADia;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.casouso.CasoUsoEjecutarSimulacionPeriodo;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.PlanEstable;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.PuntoPlanificacion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.RespuestaEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.SolicitudCreacionEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.VelocidadSimulacion;
@@ -133,6 +134,18 @@ public class ControladorEjecuciones {
     @GetMapping("/{id}/plan-estable")
     public PlanEstable planEstable(@PathVariable String id) {
         return servicioEjecucion.planEstable(id);
+    }
+
+    /**
+     * Historial de planificaciones de la ejecucion (pedidos en espera, unidades en ruta y Ta de cada una), para
+     * los graficos del informe de la corrida. Solo existe mientras la ejecucion esta en memoria.
+     *
+     * @param id identificador de la ejecucion
+     * @return un punto por planificacion, en orden de tiempo
+     */
+    @GetMapping("/{id}/planificaciones")
+    public List<PuntoPlanificacion> planificaciones(@PathVariable String id) {
+        return servicioEjecucion.planificaciones(id);
     }
 
     /**

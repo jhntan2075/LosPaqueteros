@@ -88,14 +88,18 @@ describe('Rúbrica 91.EvaSw · reporte de la última planificación estable', ()
     fireEvent.click(screen.getByRole('tab', { name: 'Última planificación estable' }));
     const reporte = within(await screen.findByRole('region', { name: 'Última planificación estable' }));
     expect(reporte.getByText(/Planificada el \d{2}\/\d{2} \d{2}:\d{2} \(reloj simulado\) · Ta 850 ms · 2 unidades salieron/)).toBeTruthy();
-    const filas = reporte.getAllByRole('row').slice(1).map((f) => f.textContent);
-    expect(filas[0]).toMatch(/Auto A-01.*Central.*2.*5\/25 · 20 %.*42/);
-    expect(filas[1]).toMatch(/Moto M-03.*Intermedio 1/);
+    // Veredicto primero: una de las tres entregas llega tarde.
+    expect(reporte.getByRole('region', { name: 'Cómo terminó la corrida' }).textContent).toMatch(/1 de 3 entregas llegarían tarde/);
+    // Una tarjeta por unidad, en orden de salida.
+    const unidades = reporte.getAllByRole('button', { name: /^(Auto|Moto) / }).map((b) => b.textContent);
+    expect(unidades[0]).toMatch(/Auto A-01.*2 entregas.*Central.*5\/25 · 20 %.*42 km/);
+    expect(unidades[1]).toMatch(/Moto M-03.*Intermedio 1/);
     fireEvent.click(reporte.getByRole('button', { name: /Auto A-01/ }));
-    const paradas = within(reporte.getByRole('list', { name: 'Paradas de A-01' })).getAllByRole('listitem').map((li) => li.textContent);
-    expect(paradas[0]).toMatch(/^1\.P-00001.*3 paq\..*60 min antes/);
-    expect(paradas[1]).toMatch(/^2\.P-00002.*10 min tarde/);
-    expect(reporte.getByText('P-00009')).toBeTruthy();
+    const paradas = within(reporte.getByRole('table', { name: 'Paradas de A-01' })).getAllByRole('row').slice(1).map((f) => f.textContent);
+    expect(paradas[0]).toMatch(/^1P-00001.*3.*1 h antes/);
+    expect(paradas[1]).toMatch(/^2P-00002.*10 min tarde/);
+    expect(reporte.getByText(/Sale de Central el .*entrega 3 paquetes en \(30, 18\)/)).toBeTruthy();
+    expect(reporte.getByText(/P-00009/)).toBeTruthy();
   });
 
   it('G10 · tras el colapso, el informe muestra el plan anterior y el pedido que lo causó', async () => {

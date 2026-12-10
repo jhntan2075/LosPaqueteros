@@ -130,17 +130,18 @@ export const RelojesCorrida: React.FC<RelojesCorridaProps> = ({
             </Insignia>
           </span>
         </Bloque>
-        <span className={cn('my-2 w-px shrink-0 self-stretch bg-neutral-200', !enLinea && 'max-lg:hidden')} aria-hidden="true" />
-        <Bloque etiqueta="Tiempo simulado transcurrido" className={!enLinea ? 'max-lg:hidden' : undefined}>
+        {/* El transcurrido simulado es lo último que se esconde: antes cae la fecha real (ver abajo). */}
+        <span className={cn('my-2 w-px shrink-0 self-stretch bg-neutral-200', !enLinea && 'max-md:hidden')} aria-hidden="true" />
+        <Bloque etiqueta="Tiempo simulado transcurrido" className={!enLinea ? 'max-md:hidden' : undefined}>
           <span className={TRANSCURRIDO}>{formatearDiasHoras(simuladoMs, true)}</span>
         </Bloque>
       </section>
       <span className="my-2 block w-px shrink-0 self-stretch bg-neutral-200" aria-hidden="true" />
       <section aria-label="Real" className="flex items-center gap-3.5 px-3.5 max-sm:px-2.5">
-        <Bloque etiqueta="Fecha y hora real">
+        <Bloque etiqueta="Fecha y hora real" className={!enLinea ? 'max-lg:hidden' : undefined}>
           <RelojReal className={HORA_REAL} />
         </Bloque>
-        <span className="my-2 w-px shrink-0 self-stretch bg-neutral-200" aria-hidden="true" />
+        <span className={cn('my-2 w-px shrink-0 self-stretch bg-neutral-200', !enLinea && 'max-lg:hidden')} aria-hidden="true" />
         <Bloque etiqueta={etiquetaReal}>{textoReal}</Bloque>
       </section>
     </div>

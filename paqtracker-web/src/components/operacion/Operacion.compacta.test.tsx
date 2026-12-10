@@ -177,7 +177,7 @@ describe('Panel derecho compacto', () => {
     const fila1001 = document.querySelector('[data-pedido="#1001"]')!;
     const fila1002 = document.querySelector('[data-pedido="#1002"]')!;
     expect(fila1001.textContent).toContain('03:00');
-    expect(fila1002.textContent).toContain('límite');
+    expect(fila1002.textContent).toContain('antes de');
     expect(fila1002.textContent).toContain('02:30');
 
     // Los chips con conteo viven en Filtrar lista; el segundo clic en el mismo chip no los quita (se vuelve a Todos).

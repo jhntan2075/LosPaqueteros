@@ -1,7 +1,9 @@
 import type { jsPDF } from 'jspdf';
 import { ALMACENES, UNIDADES } from '../config/dominio';
-import type { IdAlmacenApi, PlanEstableApi } from '../types/api';
+import type { IdAlmacenApi, PlanEstableApi, PuntoPlanificacionApi } from '../types/api';
 import { capitalizar, formatearDiaMesHora, formatearFechaLarga, formatearMiles } from './formato';
+import { fraseRuta, margenMinutos, resumirPlan, saleConEstePlan, textoMargenPlan, tonoMargen, veredictoPlan } from '../components/reporte/lecturaPlan';
+import type { Tono } from '../components/ui';
 
 // Informe de la corrida en PDF. Sigue la estructura de los reportes de Lliclla (banda de encabezado,
 // tarjetas KPI, secciones con barra de acento, tablas con filas alternadas y pie paginado) con la paleta de
@@ -19,7 +21,17 @@ export interface DatosInformePdf {
   escenario: string;
   /** "Detenida", "Completada"… */
   estado: string;
+  /** Cómo terminó, en una frase (lo primero que se lee, como en pantalla). */
+  titular?: string;
+  /** Color de la franja del titular (el mismo tono del veredicto en pantalla). */
+  tonoTitular?: Tono;
+  /** Periodo simulado y duración real, bajo el titular. */
+  contexto?: string;
   kpis: { etiqueta: string; valor: string }[];
+  /** Reparto de los pedidos al cierre (barra apilada con su leyenda). */
+  reparto?: { nombre: string; cantidad: number; tono: Tono }[];
+  /** Un punto por planificación, para el gráfico de tiempo de cómputo; vacío en una corrida guardada. */
+  planificaciones?: PuntoPlanificacionApi[];
   resultado: FilaPdf[];
   indicadores: FilaPdf[];
   parametros: FilaPdf[];
@@ -45,6 +57,25 @@ const C = {
   borde: rgb('#E2E5E9'), // neutral-200
   critico: rgb('#C81E3A'), // critical-600
   blanco: [255, 255, 255] as Rgb,
+};
+
+/** Tonos del proyecto en el PDF (mismos de la pantalla en tema claro). */
+const TONO_PDF: Record<Tono, Rgb> = {
+  neutral: rgb('#AEB8CB'),
+  primary: rgb('#1B4DD9'),
+  info: rgb('#1586D7'),
+  ok: rgb('#12805C'),
+  warn: rgb('#FB8229'),
+  critical: rgb('#C81E3A'),
+};
+/** Fondo suave de la franja del veredicto por tono. */
+const FONDO_TONO_PDF: Record<Tono, Rgb> = {
+  neutral: rgb('#F8F9FA'),
+  primary: rgb('#EEF3FF'),
+  info: rgb('#EAF5FD'),
+  ok: rgb('#E6F6F0'),
+  warn: rgb('#FFF3E8'),
+  critical: rgb('#FDECEF'),
 };
 
 const MARGEN = 14;
@@ -255,6 +286,158 @@ const alinearEncabezado =
     if (celda.section === 'head' && columnas.includes(celda.column.index)) celda.cell.styles.halign = 'right';
   };
 
+/** Salta de página si lo que sigue (alto en mm) no cabe; devuelve la y donde dibujar. */
+function asegurarEspacio(doc: jsPDF, y: number, alto: number) {
+  if (y + alto <= ALTO_PAGINA - ALTO_PIE - 6) return y;
+  doc.addPage();
+  return ALTO_BANDA_CONT + 10;
+}
+
+/** Franja del veredicto: barra de color a la izquierda, la frase en negrita y el contexto debajo. */
+function franjaVeredicto(doc: jsPDF, frase: string, detalle: string | undefined, tono: Tono, y: number): number {
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10.5);
+  const lineas = doc.splitTextToSize(latin1(frase), ANCHO_UTIL - 10) as string[];
+  const alto = 6 + lineas.length * 4.6 + (detalle ? 5 : 0);
+  y = asegurarEspacio(doc, y, alto);
+  doc.setFillColor(...FONDO_TONO_PDF[tono]);
+  doc.setDrawColor(...C.borde);
+  doc.roundedRect(MARGEN, y, ANCHO_UTIL, alto, 1.5, 1.5, 'FD');
+  doc.setFillColor(...TONO_PDF[tono]);
+  doc.rect(MARGEN, y, 1.4, alto, 'F');
+  doc.setTextColor(...C.texto);
+  doc.text(lineas, MARGEN + 5, y + 6);
+  if (detalle) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(...C.secundario);
+    doc.text(latin1(detalle), MARGEN + 5, y + 6 + lineas.length * 4.6, { maxWidth: ANCHO_UTIL - 10 });
+  }
+  return y + alto;
+}
+
+/** Reparto de los pedidos: barra apilada con la leyenda (cifra + estado) debajo. */
+function barraReparto(doc: jsPDF, reparto: NonNullable<DatosInformePdf['reparto']>, y: number): number {
+  const total = reparto.reduce((s, t) => s + t.cantidad, 0);
+  if (total === 0) return y;
+  y = tituloSeccion(doc, 'Reparto de los pedidos', y + 10);
+  y += 2;
+  let x = MARGEN;
+  for (const t of reparto.filter((t) => t.cantidad > 0)) {
+    const ancho = (t.cantidad / total) * ANCHO_UTIL;
+    doc.setFillColor(...TONO_PDF[t.tono]);
+    doc.rect(x, y, ancho, 4, 'F');
+    x += ancho;
+  }
+  y += 9;
+  x = MARGEN;
+  doc.setFontSize(8.5);
+  for (const t of reparto) {
+    doc.setFillColor(...TONO_PDF[t.tono]);
+    doc.circle(x + 1.3, y - 1.2, 1.3, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...C.texto);
+    const cifra = formatearMiles(t.cantidad);
+    doc.text(cifra, x + 4, y);
+    const anchoCifra = doc.getTextWidth(cifra);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(...C.secundario);
+    doc.text(latin1(t.nombre), x + 5 + anchoCifra, y);
+    x += 9 + anchoCifra + doc.getTextWidth(latin1(t.nombre));
+  }
+  return y + 2;
+}
+
+/** Tiempo de cómputo por planificación: barras, línea del promedio y la más lenta en naranja. */
+function graficoComputo(doc: jsPDF, puntos: PuntoPlanificacionApi[], y: number): number {
+  if (puntos.length < 2) return y;
+  y = tituloSeccion(doc, '¿Cuánto tardó el planificador cada vez?', y + 10);
+  const alto = 32;
+  y = asegurarEspacio(doc, y + 2, alto + 14);
+  const valores = puntos.map((p) => p.tiempoComputoMs);
+  const maximo = Math.max(10, Math.ceil(Math.max(...valores) / 10) * 10);
+  const indiceMax = valores.indexOf(Math.max(...valores));
+  const promedio = valores.reduce((a, b) => a + b, 0) / valores.length;
+  const x0 = MARGEN + 10;
+  const ancho = ANCHO_UTIL - 10;
+  const anchoBarra = ancho / valores.length;
+  const yBase = y + alto;
+  doc.setDrawColor(...C.borde);
+  doc.setLineWidth(0.2);
+  doc.line(x0, yBase, x0 + ancho, yBase);
+  doc.setFontSize(7);
+  doc.setTextColor(...C.secundario);
+  doc.text(`${maximo} ms`, x0 - 1.5, y + 2, { align: 'right' });
+  doc.text('0', x0 - 1.5, yBase, { align: 'right' });
+  valores.forEach((v, i) => {
+    const h = (v / maximo) * alto;
+    doc.setFillColor(...(i === indiceMax ? TONO_PDF.warn : rgb('#A9BEF2')));
+    doc.rect(x0 + i * anchoBarra, yBase - h, Math.max(0.15, anchoBarra - 0.15), h, 'F');
+  });
+  const yProm = yBase - (promedio / maximo) * alto;
+  doc.setDrawColor(...rgb('#153CB0'));
+  doc.setLineWidth(0.4);
+  doc.setLineDashPattern([1.5, 1], 0);
+  doc.line(x0, yProm, x0 + ancho, yProm);
+  doc.setLineDashPattern([], 0);
+  doc.text(fecha(puntos[0].instanteMs), x0, yBase + 4);
+  doc.text(fecha(puntos[puntos.length - 1].instanteMs), x0 + ancho, yBase + 4, { align: 'right' });
+  doc.setFontSize(8.5);
+  doc.setTextColor(...C.texto);
+  doc.text(
+    latin1(`${puntos.length} planificaciones · promedio ${Math.round(promedio)} ms · la más lenta ${valores[indiceMax]} ms (en naranja)`),
+    MARGEN,
+    yBase + 10,
+  );
+  return yBase + 12;
+}
+
+/** Línea de tiempo simple del plan: barra salida → regreso por unidad, entregas como puntos del color de su margen. */
+function lineaTiempoPlan(doc: jsPDF, plan: PlanEstableApi, y: number): number {
+  const rutas = [...plan.rutas].sort((a, b) => a.salidaMs - b.salidaMs);
+  if (rutas.length === 0) return y;
+  const HORA = 3_600_000;
+  const inicio = Math.floor(Math.min(plan.instanteMs, ...rutas.map((r) => r.salidaMs)) / HORA) * HORA;
+  const fin = Math.ceil(Math.max(...rutas.map((r) => r.regresoMs)) / HORA) * HORA;
+  const x0 = MARGEN + 16;
+  const ancho = ANCHO_UTIL - 16;
+  const xDe = (ms: number) => x0 + ((ms - inicio) / Math.max(1, fin - inicio)) * ancho;
+  y = tituloSeccion(doc, '¿Cuándo está cada unidad en la calle?', y + 10) + 3;
+  for (const r of rutas) {
+    y = asegurarEspacio(doc, y, 6);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...C.texto);
+    doc.text(r.unidad, MARGEN, y + 2.6);
+    doc.setFillColor(...C.fondo);
+    doc.rect(x0, y, ancho, 3.6, 'F');
+    doc.setFillColor(...(saleConEstePlan(r, plan) ? rgb('#DCE6FF') : rgb('#EEF3FF')));
+    doc.setDrawColor(...rgb('#A9BEF2'));
+    doc.setLineWidth(0.2);
+    doc.rect(xDe(r.salidaMs), y + 0.4, Math.max(0.5, xDe(r.regresoMs) - xDe(r.salidaMs)), 2.8, saleConEstePlan(r, plan) ? 'F' : 'FD');
+    for (const p of r.paradas) {
+      doc.setFillColor(...TONO_PDF[tonoMargen(margenMinutos(p))]);
+      doc.circle(xDe(p.llegadaMs), y + 1.8, 1.2, 'F');
+    }
+    doc.setDrawColor(...C.texto);
+    doc.setLineWidth(0.3);
+    doc.line(xDe(plan.instanteMs), y - 0.6, xDe(plan.instanteMs), y + 4.2);
+    y += 5.5;
+  }
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(...C.secundario);
+  doc.text(fecha(inicio), x0, y + 1.5);
+  doc.text(fecha(fin), x0 + ancho, y + 1.5, { align: 'right' });
+  doc.text(
+    latin1('Barra: de la salida al regreso (con borde: ya estaba en camino). Puntos: entregas, verde a tiempo, naranja justo, rojo tarde. Línea: momento del plan.'),
+    MARGEN,
+    y + 6,
+    { maxWidth: ANCHO_UTIL },
+  );
+  return y + 10;
+}
+
 function seccionPlan(doc: jsPDF, autoTable: AutoTable, datos: DatosInformePdf, y: number) {
   const titulo = datos.colapso ? 'Última planificación estable (antes del colapso)' : 'Última planificación estable';
   y = tituloSeccion(doc, titulo, y + 10);
@@ -278,10 +461,14 @@ function seccionPlan(doc: jsPDF, autoTable: AutoTable, datos: DatosInformePdf, y
     y + 4,
     { maxWidth: ANCHO_UTIL },
   );
+  const veredicto = veredictoPlan(resumirPlan(plan));
+  y = franjaVeredicto(doc, veredicto.frase, undefined, veredicto.tono, y + 8);
+  y = lineaTiempoPlan(doc, plan, y);
+  y = tituloSeccion(doc, 'Rutas del plan', y + 6);
 
   autoTable(doc, {
     ...ESTILO_TABLA,
-    startY: y + 8,
+    startY: y + 2,
     head: [['Unidad', 'Origen', 'Salida', 'Regreso', 'Paradas', 'Carga', 'Km']],
     body: plan.rutas.map((r) => [
       `${capitalizar(UNIDADES[r.tipo].nombre)} ${r.unidad}`,
@@ -298,17 +485,32 @@ function seccionPlan(doc: jsPDF, autoTable: AutoTable, datos: DatosInformePdf, y
 
   const paradas = plan.rutas.flatMap((r) =>
     r.paradas.map((p, i) => {
-      const holgura = Math.round((p.horaLimiteMs - p.llegadaMs) / 60_000);
-      return { fila: [r.unidad, String(i + 1), p.pedido, `(${p.destino.x}, ${p.destino.y})`, String(p.cantidad), fecha(p.llegadaMs), fecha(p.horaLimiteMs), holgura < 0 ? `${-holgura} min tarde` : `${holgura} min antes`], tarde: holgura < 0 };
+      const holgura = margenMinutos(p);
+      return { fila: [r.unidad, String(i + 1), p.pedido, `(${p.destino.x}, ${p.destino.y})`, String(p.cantidad), fecha(p.llegadaMs), fecha(p.horaLimiteMs), latin1(textoMargenPlan(holgura))], tarde: holgura < 0 };
     }),
   );
+  // Cada ruta contada en una frase, como en la pantalla.
+  let yFrases = tituloSeccion(doc, 'Qué hace cada unidad', finalY(doc) + 12) + 2;
+  for (const r of [...plan.rutas].sort((a, b) => a.salidaMs - b.salidaMs)) {
+    doc.setFontSize(8.5);
+    const lineas = doc.splitTextToSize(latin1(fraseRuta(r, plan)), ANCHO_UTIL - 22) as string[];
+    yFrases = asegurarEspacio(doc, yFrases, lineas.length * 3.9 + 2);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...C.texto);
+    doc.text(r.unidad, MARGEN, yFrases + 3);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(...C.secundario);
+    doc.text(lineas, MARGEN + 22, yFrases + 3);
+    yFrases += lineas.length * 3.9 + 2.5;
+  }
+
   if (paradas.length > 0) {
-    let yParadas = tituloSeccion(doc, 'Paradas del plan', finalY(doc) + 12);
+    let yParadas = tituloSeccion(doc, 'Paradas del plan', yFrases + 8);
     yParadas += 2;
     autoTable(doc, {
       ...ESTILO_TABLA,
       startY: yParadas,
-      head: [['Unidad', 'N.º', 'Pedido', 'Destino', 'Paq.', 'Llegada', 'Hora límite', 'Margen al llegar']],
+      head: [['Unidad', 'N.º', 'Pedido', 'Destino', 'Paq.', 'Llegada', 'Entregar antes de', 'Margen al llegar']],
       body: paradas.map((p) => p.fila),
       columnStyles: { 1: { halign: 'right' }, 4: { halign: 'right' }, 7: { halign: 'right' } },
       didParseCell: (celda) => {
@@ -341,12 +543,17 @@ export async function construirInformePdf(datos: DatosInformePdf): Promise<jsPDF
   const generado = formatearFechaLarga(new Date(), false);
 
   encabezado(doc, datos, generado);
-  let y = tarjetasKpi(doc, datos.kpis, ALTO_BANDA + 12);
+  let y = ALTO_BANDA + 12;
+  if (datos.titular) y = franjaVeredicto(doc, datos.titular, datos.contexto, datos.tonoTitular ?? 'primary', y) + 5;
+  y = tarjetasKpi(doc, datos.kpis, y);
+  if (datos.reparto) y = barraReparto(doc, datos.reparto, y);
+  if (datos.planificaciones) y = graficoComputo(doc, datos.planificaciones, y);
 
   // Resultado e Indicadores lado a lado; Parámetros a todo el ancho.
   const anchoMitad = (ANCHO_UTIL - 6) / 2;
   const xDerecha = MARGEN + anchoMitad + 6;
-  const yTitulos = y + 12;
+  // Las dos columnas arrancan en la misma página: si no caben juntas, se salta antes de dibujar sus títulos.
+  const yTitulos = asegurarEspacio(doc, y + 12, 60);
   tituloSeccion(doc, 'Resultado', yTitulos, MARGEN, anchoMitad);
   tituloSeccion(doc, 'Indicadores', yTitulos, xDerecha, anchoMitad);
   const finIzq = tablaDatos(doc, autoTable, datos.resultado, yTitulos + 5, MARGEN, anchoMitad);

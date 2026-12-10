@@ -57,7 +57,7 @@ describe('Textos de Operación', () => {
     const limite = new Date(datos.reloj.getTime() + 24 * 3_600_000);
     const enEspera = { ...pedido, estado: 'En espera' as const, unidad: '—', fracciones: [], horaLimiteFecha: limite };
     panel({ tipo: 'pedidos' }, { ...datos, flota: [], pedidos: { [pedido.codigo]: enEspera } });
-    expect(texto()).toMatch(/Sin unidad · límite mañana \d{2}:\d{2}/);
+    expect(texto()).toMatch(/Sin unidad · antes de mañana \d{2}:\d{2}/);
   });
 
   it('la operación día a día no habla de minutos simulados; la simulación sí', () => {

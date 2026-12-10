@@ -23,15 +23,14 @@ export const TiemposOperacion: React.FC<TiemposOperacionProps> = ({ apilado = fa
   const conexion = <IndicadorConexion conectado={tiempos.conectado} compacto={compacto} />;
   if (apilado && tiempos.reloj) {
     // En la tarjeta la conexión se escribe («Conectado» / «Sin conexión»): es el estado real del reloj de la operación.
-    // Plegada, queda solo su ícono.
-    const hora = tiempos.reloj.split(' · ')[1] ?? '';
+    // Plegada, queda la fecha y hora de la operación (siempre visibles) y el ícono de la conexión.
     return (
       <div role="group" aria-label="Tiempo y conexión">
         <TarjetaTiempos
           conectado={tiempos.conectado}
           resumen={
             <>
-              {hora}
+              {tiempos.reloj}
               <IndicadorConexion conectado={tiempos.conectado} compacto />
             </>
           }

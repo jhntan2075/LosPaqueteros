@@ -1248,7 +1248,7 @@ function contenidoTooltip(
     const enBloqueo = datos.bloqueos.some((b) => sobreTramo(d.destino, b.desde, b.hasta));
     return {
       titulo: `Pedido ${d.pedido}`,
-      detalle: pedido ? `Hora límite ${pedido.horaLimite} · ${faltaParaLimite(pedido.horaLimiteFecha, reloj)}` : holgura,
+      detalle: pedido ? `Entregar antes de ${pedido.horaLimite} · plazo ${faltaParaLimite(pedido.horaLimiteFecha, reloj)}` : holgura,
       extra: [
         pedido ? `Por entregar: ${porEntregar} de ${pedido.cantidad} paquetes` : `Por entregar: ${porEntregar} paquetes`,
         ...(llegan.length > 0 ? [`${llegan.length === 1 ? 'Llega' : `Llegan ${llegan.length} unidades`}: ${llegan.join(', ')}`] : []),

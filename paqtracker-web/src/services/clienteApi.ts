@@ -8,6 +8,7 @@ import type {
   PedidoApi,
   ParametrosDominioApi,
   PlanEstableApi,
+  PuntoPlanificacionApi,
   RangosSemaforoApi,
   RegistroBloqueosApi,
   RegistroPedidoApi,
@@ -117,6 +118,7 @@ export const clienteApi = {
   eventos: (id: string) => solicitar<MensajeEventoApi[]>(`/ejecuciones/${encodeURIComponent(id)}/eventos`),
   /** Última planificación estable (G08–G10); 404 si la ejecución aún no planificó. */
   planEstable: (id: string) => solicitar<PlanEstableApi>(`/ejecuciones/${encodeURIComponent(id)}/plan-estable`),
+  planificaciones: (id: string) => solicitar<PuntoPlanificacionApi[]>(`/ejecuciones/${encodeURIComponent(id)}/planificaciones`),
 
   listarPedidos: (ejecucionId: string) => solicitar<PedidoApi[]>(`/pedidos?ejecucionId=${encodeURIComponent(ejecucionId)}`),
   detallePedido: (ejecucionId: string, codigo: string) =>

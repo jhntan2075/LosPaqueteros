@@ -16,18 +16,17 @@ const montar = (conectado = true) =>
   );
 
 describe('TarjetaTiempos', () => {
-  it('empieza desplegada y, plegada, es solo un reloj que muestra la hora al pasar el mouse; el clic la vuelve a abrir', () => {
+  it('empieza desplegada y, plegada, es una píldora con la hora siempre visible; el clic la vuelve a abrir', () => {
     montar();
     expect(screen.getByText('Fecha y hora simulada')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Plegar los relojes' }));
     expect(localStorage.getItem(CLAVE_TIEMPOS_PLEGADOS)).toBe('1');
     const reloj = screen.getByRole('button', { name: /Mostrar los relojes/ });
     expect(reloj.hasAttribute('data-relojes-plegados')).toBe(true);
-    // La hora está oculta a la vista (ancho 0) hasta pasar el mouse o enfocar; el lector la lee siempre.
+    // El tiempo debe verse durante toda la simulación: no se esconde hasta pasar el mouse.
     const resumen = reloj.querySelector('[data-resumen-relojes]')!;
-    expect(resumen.className).toContain('max-w-0');
-    expect(resumen.className).toContain('group-hover:max-w-xs');
-    expect(resumen.className).toContain('group-focus-visible:max-w-xs');
+    expect(resumen.className).not.toContain('max-w-0');
+    expect(resumen.className).not.toContain('opacity-0');
     expect(reloj.textContent).toContain('10:14:49');
     fireEvent.click(reloj);
     expect(screen.getByText('Fecha y hora simulada')).toBeTruthy();

@@ -140,6 +140,28 @@ class MotorEjecucionTest {
                 .forEach(evento -> assertNotNull(evento.detalle().get("tiempoComputoMs")));
     }
 
+    /** El informe de la corrida grafica cada planificacion: un punto por PLAN_ACTUALIZADO, en orden. */
+    @Test
+    void consultarPlanificaciones_guardaUnPuntoPorPlanificacion() {
+        MotorEjecucion motor = crearMotor(pedidos(), false);
+        motor.preparar();
+        motor.iniciar();
+
+        pared.avanzar(Duration.ofMinutes(12));
+        motor.procesarTickAhora();
+
+        List<MensajeEventoEjecucion> planes = eventos.stream()
+                .filter(evento -> evento.tipo().equals("PLAN_ACTUALIZADO")).toList();
+        var puntos = motor.consultarPlanificaciones();
+        assertEquals(planes.size(), puntos.size());
+        for (int i = 0; i < puntos.size(); i++) {
+            assertEquals(planes.get(i).timestampSimuladoMs(), puntos.get(i).instanteMs());
+            assertEquals(planes.get(i).detalle().get("pedidosEnEspera"), puntos.get(i).pedidosEnEspera());
+            assertEquals(planes.get(i).detalle().get("unidadesEnRuta"), puntos.get(i).unidadesEnRuta());
+            assertTrue(puntos.get(i).tiempoComputoMs() >= 0);
+        }
+    }
+
     @Test
     void procesarTick_alcanzaElHorizonte_finalizaYGuardaElResultado() {
         MotorEjecucion motor = crearMotor(pedidos(), false);

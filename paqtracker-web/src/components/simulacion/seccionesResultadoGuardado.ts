@@ -122,7 +122,7 @@ export function construirResultadoGuardado(ejecucion: EjecucionApi, resultado: R
           { etiqueta: 'Causa', valor: CAUSA_COLAPSO[colapso.causa] },
           { etiqueta: 'Pedido', valor: colapso.pedido },
           { etiqueta: 'Unidad', valor: colapso.unidad ?? 'Sin despachar' },
-          { etiqueta: 'Hora límite', valor: fecha(colapso.horaLimite) },
+          { etiqueta: 'Entregar antes de', valor: fecha(colapso.horaLimite) },
           { etiqueta: 'Llegada estimada', valor: fecha(colapso.llegadaEstimada) },
         ]
       : [],

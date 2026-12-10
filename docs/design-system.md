@@ -73,12 +73,14 @@ de la interfaz, para no confundirlo con una alerta.
 | Cuadrícula de Operación | azul muy claro `calle-mapa` `#E4EBF7`, todas las calles iguales |
 
 **Tiempo restante (glosario).** La palabra «holgura» no aparece en la interfaz: el semáforo del pedido es el *tiempo
-restante* hasta su hora límite, con los niveles **A tiempo · Justo · Urgente** (`NOMBRE_HOLGURA`). Un pedido con
-unidad mide ese tiempo contra su **llegada estimada** (hora límite − llegada): es el margen con el que llega, no lo que
-falta desde ahora, y no se escribe «quedan». El tooltip del destino da las dos cifras con su nombre: «Hora límite
-02/01 10:51 · en 40 min» (con el reloj) y «Llega 02/01 10:35 · 16 min antes · urgente»; las listas dicen «llega …
-· 16 min antes», el buscador «llega 16 min antes» y el detalle «Margen con el que llega» con «Hora límite en 40 min».
-Sin unidad se mide contra el reloj: «Quedan 40 min para la hora límite», «Venció hace 5 min» (`fraseHolgura`,
+restante* de su plazo, con los niveles **A tiempo · Justo · Urgente** (`NOMBRE_HOLGURA`). El momento en que vence el
+plazo se llama **«Entregar antes de»** (no «hora límite», que se leía como si el pedido ya hubiera fallado); en las
+frases es el **plazo**: «Plazo vence en 40 min», «Plazo vencido hace 10 min». Un pedido con unidad mide el tiempo
+contra su **llegada estimada** (plazo − llegada): es el margen con el que llega, no lo que falta desde ahora, y no se
+escribe «quedan». El tooltip del destino da las dos cifras con su nombre: «Entregar antes de 02/01 10:51 · plazo vence
+en 40 min» (con el reloj) y «Llega 02/01 10:35 · 16 min antes · urgente»; las listas dicen «llega … · 16 min antes»
+(sin unidad, «antes de mañana 14:00»), el buscador «llega 16 min antes» y el detalle «Margen con el que llega» con
+«Plazo vence en 40 min». Sin unidad se mide contra el reloj: «Quedan 40 min del plazo», «Plazo vencido hace 5 min» (`fraseHolgura`,
 `textoMargen`, `faltaParaLimite` en `lib/formato.ts`; `PedidoOperacion.margenAlLlegar`). En
 la planificación la medida es otra (cuánto antes llega la unidad a la parada): «Margen al llegar», «110 min antes» /
 «30 min tarde». Los identificadores del código (`NivelHolgura`, `holgura`) no cambian.
@@ -221,10 +223,29 @@ con anillos, panel y botón de ocultar. Un cambio en ese componente vale para la
   Parámetros (con los semáforos como `BarraRangos`). El `h2` de cada bloque está en el mismo contenedor que sus
   datos (la rúbrica los ubica así). Si el PDF no carga porque se desplegó una versión nueva, `AvisoErrorPdf` ofrece
   «Recargar página» en vez de «Reintentar».
-- **Informe de la corrida:** sin el algoritmo (detalle interno). El factor k se explica («×180 · 1 s real = 3 min
-  simulados (3 h por minuto)») y los valores largos bajan de línea en vez de cortarse. «Exportar informe (PDF)» arma en
-  el navegador (jsPDF + autotable, cargados al exportar) un A4 con banda de encabezado, tarjetas KPI, las tres
-  secciones, la última planificación estable (rutas y paradas, con las tardías en rojo) y pie paginado.
+- **Informe de la corrida** (`InformeCorrida`, dos pestañas en la URL: `#resumen` y `#planificacion`, así «atrás»
+  las recorre). **Resumen:** veredicto; ayuda «¿Qué estás viendo?» que se puede ocultar y volver a mostrar (se
+  recuerda); «Indicadores» con detalle bajo cada cifra y el **reparto de los pedidos en dona** (`DonaPedidos`, tonos
+  ok/critical/primary/neutral, la leyenda con cifras y qué significa cada estado); dos gráficos con datos reales de
+  `GET /api/ejecuciones/{id}/planificaciones` (`Graficos.tsx`, SVG propio): «¿Cómo se comportó la operación?»
+  (pedidos en espera en warn, unidades en ruta en primary) y «¿Cuánto tardó el planificador cada vez?» (una barra por
+  planificación, promedio punteado y la más lenta en warn), con cursor y resumen para el lector; si la corrida ya no
+  está en memoria, `EstadoVacio`. Luego Resultado y Parámetros, la llamada «Ver última planificación →» y el glosario
+  plegable. «Nueva corrida» pide confirmación. Sin el algoritmo (detalle interno). El factor k se explica («×180 · 1 s
+  real = 3 min simulados (3 h por minuto)») y los valores largos bajan de línea en vez de cortarse.
+- **Última planificación estable** (`ReportePlanificacion`, también en el reporte de cierre del día a día): veredicto
+  del plan («Las 5 entregas llegan a tiempo; la más ajustada es …» o «2 de 6 llegarían tarde»), cuatro cifras, una
+  **línea de tiempo** por unidad (salida → regreso; rayada si ya estaba en camino; entregas numeradas del color de su
+  margen; línea del momento del plan), un **minimapa** con los símbolos del mapa (almacenes con su stock y destinos con
+  el color del margen; al elegir uno se traza la ruta de su unidad) y una tarjeta por unidad con la carga en el
+  semáforo de carga, una **frase** que cuenta la ruta («Sale de Central el 20/12 21:30, entrega 3 paquetes en (38, 34)
+  a las 01:18, 4 h 10 min antes del plazo…») y la tabla de paradas. Búsqueda por unidad o pedido (atajo `/`, Esc
+  limpia), orden (salida, margen más ajustado, carga, km), «Abrir todas» y estado vacío con «Limpiar búsqueda». Margen:
+  verde con holgura, ámbar con menos de 2 h, rojo tarde (`lecturaPlan.ts`, compartido con el CSV y el PDF).
+- **PDF del informe** («Exportar informe (PDF)», jsPDF + autotable cargados al exportar): A4 en el mismo orden que la
+  pantalla: franja del veredicto con su color, tarjetas KPI, reparto en barra apilada, gráfico de tiempo de cómputo,
+  Resultado e Indicadores, Parámetros y la última planificación (veredicto del plan, línea de tiempo, rutas, una frase
+  por unidad y paradas con «Entregar antes de» y el margen, las tardías en rojo), con pie paginado.
 - En pantallas bajas el mapa conserva un alto mínimo y la pantalla se desplaza.
 - **Corrida guardada** (`ResultadoHistorico`, una corrida que ya no está en memoria): se lee como tablero. Encabezado
   con la insignia de estado (Finalizada verde, Colapsada roja con contorno, Interrumpida ámbar), «Exportar informe
@@ -266,8 +287,9 @@ es 70:50 y llena el alto). `layout/BarraNavegacion.tsx`; los cuatro módulos se 
   debajo, el real. Cada dato va con lo que lo explica: el **turno** se deriva del reloj de la operación, así que es
   su tercera línea (no acompaña al real); la **conexión** dice si ese reloj llega en vivo, así que va con texto («Conectado» / «Sin conexión») justo bajo el turno, para que el estado real se lea siempre. Así cubre solo una esquina de 176 px en vez de una franja de ~600 px: en 1920 px cabe entera en
   la banda libre a la izquierda del mapa y en 1366 px solo roza su esquina vacía. Un botón en su esquina inferior
-  derecha la pliega a un **reloj** de 36 px (con un punto rojo si no hay conexión) que al pasar el mouse o con el foco se
-extiende y muestra la hora y la conexión; con clic vuelve la tarjeta. Se recuerda (`paqtracker.tiemposPlegados`;
+  derecha la pliega a una **píldora** de 36 px de alto con la fecha y hora **siempre visibles** (requisito del curso: el
+tiempo se ve durante toda la simulación, sin pasar el mouse), el ícono de la conexión (punto rojo si falla) y una
+flecha que se aviva al pasar el mouse; en la corrida suma «Día N de M». Con clic vuelve la tarjeta. Se recuerda (`paqtracker.tiemposPlegados`;
 `TarjetaTiempos`). Empieza desplegada (la fecha simulada a la vista); `plegadaPorDefecto` permite arrancarla plegada. En celular va en la
   fila del buscador, que queda como lupa, con el reloj de la operación y la conexión solo si falla. En las páginas
   (`EncabezadoPagina`) van en una fila a la derecha del encabezado, con el turno como insignia. `IndicadorConexion`: en la tarjeta y en las páginas lleva texto; plegada la tarjeta, y en celular, queda

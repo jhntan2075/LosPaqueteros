@@ -114,7 +114,7 @@ describe('Tiempos de la operación', () => {
     expect(screen.queryByRole('group', { name: 'Fecha y hora real' })).toBeNull();
     const pildora = screen.getByRole('button', { name: /Mostrar los relojes/ });
     expect(pildora.getAttribute('aria-expanded')).toBe('false');
-    expect(within(pildora).getByText('15:04:05')).toBeTruthy();
+    expect(within(pildora).getByText('28 oct 2026 · 15:04:05')).toBeTruthy();
     expect(within(pildora).getByRole('img', { name: 'Conectado' })).toBeTruthy();
     // Recargar la pantalla: sigue plegada.
     unmount();

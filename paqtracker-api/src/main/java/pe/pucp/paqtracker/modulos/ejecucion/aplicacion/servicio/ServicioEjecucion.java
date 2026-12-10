@@ -9,6 +9,7 @@ import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.AveriaProgramada;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.EstimacionAveria;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.DetallePedido;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.PlanEstable;
+import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.PuntoPlanificacion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.RespuestaEjecucion;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.ResultadoRegistroBloqueos;
 import pe.pucp.paqtracker.modulos.ejecucion.aplicacion.dto.ResultadoRegistroPedido;
@@ -193,6 +194,15 @@ public class ServicioEjecucion {
     public PlanEstable planEstable(String id) {
         return registro.obtener(id).consultarPlanEstable()
                 .orElseThrow(() -> new RecursoNoEncontradoException("planificación estable", "de la ejecución " + id));
+    }
+
+    /**
+     * @param id identificador de la ejecucion
+     * @return un punto por planificacion, para los graficos del informe; vacio si aun no planifico
+     * @throws RecursoNoEncontradoException si la ejecucion no existe (o ya no esta en memoria)
+     */
+    public List<PuntoPlanificacion> planificaciones(String id) {
+        return registro.obtener(id).consultarPlanificaciones();
     }
 
     /**

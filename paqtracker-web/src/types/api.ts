@@ -402,6 +402,15 @@ export interface PlanEstableApi {
   colapso: { instanteMs: number; pedido: string; causa: string } | null;
 }
 
+/** GET /api/ejecuciones/{id}/planificaciones: estado de la operación en cada planificación (gráficos del informe). */
+export interface PuntoPlanificacionApi {
+  instanteMs: number;
+  tiempoComputoMs: number;
+  pedidosEnEspera: number;
+  unidadesEnRuta: number;
+  unidadesDespachadas: number;
+}
+
 export interface HitoPedidoApi {
   instanteMs: number;
   titulo: string;
