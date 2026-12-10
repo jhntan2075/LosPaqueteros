@@ -11,9 +11,9 @@ import { formatearCronometro, formatearDiasHoras, formatearFechaLarga } from '..
 // Sin insignias ni conexión: la conexión vive en la barra de la simulación, siempre a la vista.
 
 /** Línea de detalle bajo la hora, como «Turno 07:00–15:00» en Operación. */
-const DETALLE = 'whitespace-nowrap text-caption tabular-nums text-neutral-600';
+const DETALLE = 'text-caption tabular-nums text-neutral-600';
 /** El transcurrido es un dato pedido (C37, C38): un punto más oscuro que el resto del detalle. */
-const TRANSCURRIDO = 'whitespace-nowrap text-caption font-medium tabular-nums text-neutral-900';
+const TRANSCURRIDO = 'text-caption font-medium tabular-nums text-neutral-900';
 
 interface RelojesCorridaProps {
   colapso: boolean;
@@ -73,8 +73,8 @@ export const RelojesCorrida: React.FC<RelojesCorridaProps> = ({
         critico={colapso}
         detalle={
           <span className="mt-1 flex flex-col items-start gap-0.5">
-            <span className={DETALLE}>{textoDia}</span>
-            <span className={TRANSCURRIDO}>{formatearDiasHoras(simuladoMs, true)} simulados</span>
+            <span className={cn(DETALLE, 'whitespace-nowrap')}>{textoDia}</span>
+            <span className={cn(TRANSCURRIDO, 'whitespace-nowrap')}>{formatearDiasHoras(simuladoMs, true)} simulados</span>
           </span>
         }
       />
@@ -89,9 +89,9 @@ export const RelojesCorrida: React.FC<RelojesCorridaProps> = ({
         hora={horaReal}
         detalle={
           <span className="mt-1 flex flex-col items-start gap-0.5">
-            <span className={TRANSCURRIDO}>
-              {formatearCronometro(transcurridoRealMs)} transcurrido
-              <span className="font-normal text-neutral-600"> · {textoRestante}</span>
+            <span className={cn(TRANSCURRIDO, 'flex flex-wrap items-baseline gap-x-1')}>
+              <span className="whitespace-nowrap">{formatearCronometro(transcurridoRealMs)} transcurrido</span>
+              <span className="whitespace-nowrap font-normal text-neutral-600">· {textoRestante}</span>
             </span>
           </span>
         }
@@ -105,7 +105,7 @@ export const RelojesCorrida: React.FC<RelojesCorridaProps> = ({
       aria-label="Tiempos de la corrida"
       className={cn(
         'flex shrink-0 rounded-card border border-neutral-200 bg-superficie shadow-xs',
-        apilado ? 'w-52 flex-col' : cn('items-stretch', enLinea && 'flex-wrap'),
+        apilado ? 'w-max min-w-52 max-w-[calc(100vw-2rem)] flex-col' : cn('items-stretch', enLinea && 'flex-wrap'),
         className,
       )}
     >
