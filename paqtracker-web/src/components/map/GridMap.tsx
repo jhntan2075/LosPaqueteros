@@ -867,7 +867,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
           derecha. En pantallas angostas los indicadores bajan a una segunda fila en lugar de tapar las
           píldoras. Los huecos de la barra dejan pasar el arrastre del mapa. */}
       <div
-        className="absolute left-3 top-3 z-10 flex flex-wrap items-center gap-2 pointer-events-none [&>*]:pointer-events-auto"
+        className="absolute left-3 top-3 z-10 flex flex-wrap items-start gap-2 pointer-events-none [&>*]:pointer-events-auto"
         style={{ right: derechaControles }}
       >
         <BuscadorMapa

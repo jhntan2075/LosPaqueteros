@@ -102,11 +102,11 @@ describe('Tiempos de la operación', () => {
     expect(within(screen.getByRole('group', { name: 'Fecha y hora real' })).queryByText('Conectado')).toBeNull();
   });
 
-  it('sin conexión la tarjeta lo dice con texto y en crítico', () => {
+  it('sin conexión la tarjeta lo dice en píldora crítica', () => {
     montar({ reloj: '28 oct 2026 · 15:04:05', conectado: false }, { apilado: true, compacto: true });
-    const aviso = screen.getByText('Sin conexión');
-    expect(aviso.className).toContain('text-critical-700');
-    expect(aviso.className).not.toContain('bg-');
+    const pildora = screen.getByText('Sin conexión').parentElement!;
+    expect(pildora.className).toContain('bg-critical-50');
+    expect(pildora.className).toContain('text-critical-600');
   });
 
   it('se pliega a una píldora con la hora y la conexión, y se recuerda', () => {

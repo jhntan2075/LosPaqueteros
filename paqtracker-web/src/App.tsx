@@ -67,8 +67,9 @@ export default function App() {
 
   const conectado = useConexionStomp();
   const sinDatos = <EstadoConexion titulo="Operación día a día" error={diaADia.error} />;
-  // En Simulación manda el reloj de la corrida: el del día a día se oculta para no mostrar dos relojes.
-  const relojDiaADia = datos && tabActiva !== 'simulacion' ? datos.reloj : null;
+  const [corridaActiva, setCorridaActiva] = useState(false);
+  // Cuando hay una corrida de simulación en vivo abierta, manda su propio reloj: el del día a día se oculta para no mostrar dos relojes.
+  const relojDiaADia = datos && !(tabActiva === 'simulacion' && corridaActiva) ? datos.reloj : null;
   const tiempos = useMemo(
     () => ({
       reloj: relojDiaADia ? formatearFechaLarga(relojDiaADia) : undefined,
@@ -121,7 +122,7 @@ export default function App() {
 
                 {/* Simulación queda montada aunque se cambie de pestaña: la corrida elegida no se pierde */}
                 <div className={tabActiva === 'simulacion' ? 'flex-1 flex flex-col min-h-0 min-w-0' : 'hidden'}>
-                  <ModuloSimulacion visible={tabActiva === 'simulacion'} />
+                  <ModuloSimulacion visible={tabActiva === 'simulacion'} onCorridaActiva={setCorridaActiva} />
                 </div>
 
                 {tabActiva === 'configuracion' && <ModuloConfiguracion />}

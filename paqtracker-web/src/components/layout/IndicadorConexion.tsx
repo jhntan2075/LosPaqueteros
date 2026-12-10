@@ -21,26 +21,11 @@ interface IndicadorConexionProps {
    * Sin conexión pasa a fondo crítico con el texto siempre visible.
    */
   sobreColor?: boolean;
-  /** Una línea de texto con su ícono, sin fondo: bajo el turno en la tarjeta de Operación, como el resto del detalle. */
-  texto?: boolean;
 }
 
-export const IndicadorConexion: React.FC<IndicadorConexionProps> = ({ conectado, compacto = false, sobreColor = false, texto = false }) => {
+export const IndicadorConexion: React.FC<IndicadorConexionProps> = ({ conectado, compacto = false, sobreColor = false }) => {
   const nombre = conectado ? 'Conectado' : 'Sin conexión';
   const explicacion = conectado ? 'Conectado: el estado llega en vivo desde el servidor' : 'Sin conexión con el servidor: reintentando';
-  if (texto) {
-    return (
-      <span
-        role="status"
-        title={explicacion}
-        data-conexion={conectado ? 'conectado' : 'sin-conexion'}
-        className={cn('inline-flex items-center gap-1 whitespace-nowrap text-caption', conectado ? 'text-primary-700' : 'font-semibold text-critical-700')}
-      >
-        <Radio aria-hidden="true" className={cn('size-3', conectado && 'motion-safe:animate-pulse')} />
-        {nombre}
-      </span>
-    );
-  }
   if (sobreColor) {
     return (
       <span

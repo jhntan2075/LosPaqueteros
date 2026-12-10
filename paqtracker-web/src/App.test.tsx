@@ -116,10 +116,10 @@ describe('Tiempos de la operación', () => {
     expect(within(encabezado).getByText('Conectado')).toBeTruthy();
   });
 
-  it('Simulación no repite el reloj del día a día: solo queda la conexión', () => {
+  it('la lista de Simulaciones también lleva el reloj del día a día y la conexión en su encabezado', () => {
     abrir('simulacion');
     const encabezado = screen.getByRole('heading', { level: 1, name: 'Simulaciones' }).closest('header')!;
-    expect(within(encabezado).queryByRole('group', { name: 'Reloj de la operación día a día' })).toBeNull();
+    expect(within(encabezado).getByRole('group', { name: 'Reloj de la operación día a día' })).toBeTruthy();
     expect(within(encabezado).getByText('Conectado')).toBeTruthy();
   });
 });
