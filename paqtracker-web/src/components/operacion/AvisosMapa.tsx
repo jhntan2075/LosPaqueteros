@@ -1,5 +1,6 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAnuncio } from '../../hooks/useAnuncio';
+import { ContextoRanuraAvisos } from '../../hooks/useAvisos';
 import { motivoRescate, textoRescate } from '../../lib/operacion';
 import type { UnidadOperacion } from '../../types/operacion';
 import { Aviso, BotonCerrar } from '../ui';
@@ -24,6 +25,13 @@ const TARJETAS_EN_CELULAR = 2;
  */
 export const ColumnaAvisos: React.FC<{ solape: number; celular?: boolean; children: React.ReactNode }> = ({ solape, celular = false, children }) => {
   const columna = useRef<HTMLDivElement>(null);
+  const ranura = useRef<HTMLDivElement>(null);
+  const registrarRanura = useContext(ContextoRanuraAvisos);
+  // El snackbar global (confirmaciones con «Deshacer») se apila aquí, primero, con las tarjetas del mapa.
+  useLayoutEffect(() => {
+    registrarRanura(ranura.current);
+    return () => registrarRanura(null);
+  }, [registrarRanura]);
   const [desplegada, setDesplegada] = useState(false);
   const [sobran, setSobran] = useState(0);
 
@@ -53,6 +61,9 @@ export const ColumnaAvisos: React.FC<{ solape: number; celular?: boolean; childr
       className="pointer-events-none absolute left-1/2 top-14 z-10 flex w-max max-w-[calc(100%-96px)] -translate-x-1/2 flex-col items-center gap-1.5 max-sm:max-w-[calc(100%-16px)]"
       style={solape > 0 ? { left: `calc(50% - ${solape / 2}px)` } : undefined}
     >
+      {/* Vacía no debe sumar el espacio entre avisos: lo descuenta y el snackbar, cuando está, lo repone. Sus
+          regiones (status/alert) quedan siempre montadas para que el lector de pantalla anuncie lo que aparece. */}
+      <div ref={ranura} data-ranura-snackbar className="pointer-events-none -mb-1.5 flex flex-col items-center [&>div>*]:mb-1.5" />
       {children}
       {sobran > 0 && (
         <button

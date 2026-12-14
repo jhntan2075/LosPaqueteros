@@ -4,6 +4,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAvisos } from '../../hooks/useAvisos';
 import { ProveedorAvisos } from './Avisos';
+import { ColumnaAvisos } from '../operacion/AvisosMapa';
+import { Aviso } from '../ui';
 
 const Disparador: React.FC<{ texto: string; alHacer?: () => void; error?: boolean; atajo?: boolean }> = ({ texto, alHacer, error, atajo }) => {
   const avisar = useAvisos();
@@ -239,5 +241,29 @@ describe('ProveedorAvisos', () => {
   it('fuera de un proveedor, avisar no hace nada ni falla', () => {
     render(<Disparador texto="suelto" />);
     expect(() => fireEvent.click(screen.getByText('mostrar suelto'))).not.toThrow();
+  });
+
+  it('sobre un mapa se apila arriba en su columna de avisos, antes de las tarjetas; sin columna va arriba al centro de la pantalla', () => {
+    const Vista: React.FC<{ conMapa: boolean }> = ({ conMapa }) => (
+      <ProveedorAvisos>
+        <Disparador texto="uno" />
+        {conMapa && (
+          <ColumnaAvisos solape={0}>
+            <Aviso flotante tono="warn">
+              tarjeta
+            </Aviso>
+          </ColumnaAvisos>
+        )}
+      </ProveedorAvisos>
+    );
+    const { rerender, container } = render(<Vista conMapa />);
+    fireEvent.click(screen.getByText('mostrar uno'));
+    const ranura = container.querySelector('[data-ranura-snackbar]')!;
+    expect(ranura.textContent).toContain('uno');
+    expect(ranura.nextElementSibling?.textContent).toContain('tarjeta');
+    expect(document.querySelector('[data-avisos-arriba]')).toBeNull();
+
+    rerender(<Vista conMapa={false} />);
+    expect(document.querySelector('[data-avisos-arriba]')?.textContent).toContain('uno');
   });
 });
