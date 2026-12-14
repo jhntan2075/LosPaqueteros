@@ -32,6 +32,7 @@ import { almacenPasaFiltros, cantidadFiltros, guardarFiltros, leerFiltros, SIN_F
 import { COLOR_STOCK, NIVELES_CARGA, nivelDeOcupacion, type NivelCarga } from '../../lib/semaforo';
 import { destinoResaltado, unidadesResaltadas, type SeleccionResaltable } from '../../lib/envios';
 import { colocarRotulos, type Estorbo } from '../../lib/rotulosMapa';
+import { carrilesDeRutas, trazoDeRuta } from '../../lib/rutasMapa';
 import { colorDeUnidad, iconoDeUnidad } from './iconosVehiculo';
 import { CAPAS, TODAS_LAS_CAPAS, type Capa } from './capas';
 import { PanelCapas } from './PanelCapas';
@@ -44,17 +45,15 @@ import {
   AlmacenCentral,
   AlmacenIntermedio,
   AreaClic,
-  COLOR_RUTA_PENDIENTE,
   COLOR_RUTA_RECORRIDA,
   ESCALA_ICONO,
-  GROSOR_LINEA_BLOQUEO,
   COLOR_EN_ENTREGA,
   InsigniaAveria,
   InsigniaRefrigerio,
   InsigniaStockBajo,
   COLOR_BLOQUEO,
   MarcaBloqueo,
-  OPACIDAD_LINEA_BLOQUEO,
+  TramoBloqueado,
   MarcadorDestino,
   RADIO_MARCADOR_DESTINO,
 } from './simbolos';
@@ -1549,6 +1548,8 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   const enRuta = unidades.filter((u) => u.estado === 'EN_RUTA' || (u.estado === 'EN_REFRIGERIO' && u.tramo !== undefined));
   // Las rutas destacadas se dibujan al final para quedar encima de las demás.
   const ordenRutas = [...enRuta].sort((a, b) => Number(unidadesDestacadas.has(a.codigo)) - Number(unidadesDestacadas.has(b.codigo)));
+  // Rutas que comparten calle se corren unos px para que cada una se vea (carriles paralelos).
+  const carriles = carrilesDeRutas(enRuta.map((u) => ({ codigo: u.codigo, puntos: u.ruta })));
 
   const activo = proyectar(vista, nodoActivo);
   // Con un total resaltado, se atenúa todo objeto que no cuenta y no está seleccionado.
@@ -1843,8 +1844,10 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
         </g>
       )}
 
-      {/* --- RUTAS: tramo recorrido (gris sólido) y pendiente (punteado; azul si está destacada).
-          Con algo seleccionado, las demás rutas se atenúan para que la destacada resalte más. --- */}
+      {/* --- RUTAS: tramo recorrido (gris sólido) y pendiente (punteado que avanza). El pendiente lleva el
+          color de la holgura más ajustada que le queda y el grosor de su tipo de vehículo; el regreso al
+          almacén queda en gris. Destacada: azul sobre una banda del color de su holgura. Con algo
+          seleccionado, las demás rutas se atenúan para que la destacada resalte más. --- */}
       {capas.rutas &&
         ordenRutas.map((unidad) => {
           const { recorrido, pendiente } = dividirRuta(unidad);
@@ -1852,19 +1855,29 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           const atenuada = unidadesDestacadas.size > 0 && !destacada;
           // La unidad de un marcador cerrado no se ve: su ruta queda de fondo hasta que se abra o se elija.
           const deMarcadorCerrado = ocultasPorMarcador.has(unidad.codigo) && !destacada;
+          const trazo = trazoDeRuta(unidad);
+          const carril = carriles.get(unidad.codigo) ?? 0;
+          const d = trazado(vista, pendiente);
           return (
             <g
               key={`ruta-${unidad.codigo}`}
+              data-ruta={unidad.codigo}
+              data-holgura={trazo.nivel ?? 'RETORNO'}
+              transform={carril ? `translate(${carril} ${carril})` : undefined}
               opacity={foco && !foco.unidades.has(unidad.codigo) && !destacada ? 0.15 : deMarcadorCerrado ? 0.2 : atenuada ? 0.35 : 1}
             >
               {recorrido.length > 1 && <path d={trazado(vista, recorrido)} fill="none" stroke={COLOR_RUTA_RECORRIDA} strokeWidth="2" />}
-              <path
-                d={trazado(vista, pendiente)}
-                fill="none"
-                stroke={destacada ? '#1E40AF' : COLOR_RUTA_PENDIENTE}
-                strokeWidth={destacada ? 2.5 : 2}
-                strokeDasharray={destacada ? '7 5' : '6 4'}
-              />
+              {destacada ? (
+                <>
+                  <path data-banda-ruta d={d} fill="none" stroke={trazo.color} strokeWidth="9" strokeLinejoin="round" strokeLinecap="round" opacity="0.35" />
+                  <path className="ruta-avanza" d={d} fill="none" stroke="#1E40AF" strokeWidth={2.5} strokeDasharray="7 5" strokeLinejoin="round" />
+                </>
+              ) : (
+                <>
+                  <path data-casco-ruta d={d} fill="none" stroke="#FFFFFF" strokeWidth={trazo.grosor + 2.5} strokeLinejoin="round" />
+                  <path className="ruta-avanza" d={d} fill="none" stroke={trazo.color} strokeWidth={trazo.grosor} strokeDasharray={trazo.punteado} strokeLinejoin="round" />
+                </>
+              )}
             </g>
           );
         })}
@@ -1877,10 +1890,10 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
           const m = { x: (a.x + z.x) / 2, y: (a.y + z.y) / 2 };
           return (
             <g key={b.id}>
-              <line x1={a.x} y1={a.y} x2={z.x} y2={z.y} stroke={COLOR_BLOQUEO} strokeWidth={GROSOR_LINEA_BLOQUEO} strokeLinecap="round" opacity={OPACIDAD_LINEA_BLOQUEO} />
+              <TramoBloqueado a={a} z={z} />
               <g transform={`translate(${m.x}, ${m.y})`} data-objeto={`bloqueo:${b.id}`} opacity={atenuar(false)}>
                 <AreaClic />
-                <MarcaBloqueo />
+                <MarcaBloqueo pulso />
               </g>
             </g>
           );

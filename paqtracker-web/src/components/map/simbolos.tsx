@@ -28,12 +28,15 @@ export const COLOR_EN_ENTREGA = '#7C3AED';
 export const COLOR_BLOQUEO = '#BE185D';
 /** Fondo del aspa: claro del mismo tono; el aspa contrasta 5,14:1 sobre él. */
 export const FONDO_BLOQUEO = '#FCE7F3';
-export const OPACIDAD_LINEA_BLOQUEO = 0.75;
-/** Rutas (C34): lo recorrido en gris sólido y lo pendiente punteado, ambos a 3:1 o más sobre el lienzo. */
+export const OPACIDAD_LINEA_BLOQUEO = 0.85;
+/**
+ * Rutas (C34): lo recorrido en gris sólido y lo pendiente punteado, ambos a 3:1 o más sobre el lienzo. El
+ * pendiente se colorea por holgura en el mapa (lib/rutasMapa.ts); este gris queda para el regreso al almacén.
+ */
 export const COLOR_RUTA_RECORRIDA = '#7B8AA1';
 export const COLOR_RUTA_PENDIENTE = '#5B6B84';
-/** Grosor (px) de la línea del tramo bloqueado. */
-export const GROSOR_LINEA_BLOQUEO = 2;
+/** Grosor (px) de la cinta rayada del tramo bloqueado: se ve aun con muchas rutas encima. */
+export const GROSOR_LINEA_BLOQUEO = 7;
 
 /** Radio (px, sin escala) del marcador de destino. */
 export const RADIO_MARCADOR_DESTINO = 10;
@@ -223,15 +226,65 @@ export const InsigniaRefrigerio: React.FC<{ restante?: number }> = ({ restante }
   );
 };
 
-/** Tramo bloqueado: aspa magenta sobre fondo claro, centrada en el punto medio del tramo. */
-export const MarcaBloqueo: React.FC = () => (
+/**
+ * Tramo bloqueado: aspa magenta sobre fondo claro con borde, centrada en el punto medio del tramo. Con `pulso`
+ * (en el mapa), un anillo se expande y desvanece para llamar la atención (sin movimiento con reduced-motion).
+ */
+export const MarcaBloqueo: React.FC<{ pulso?: boolean }> = ({ pulso = false }) => (
   <>
-    <circle r="6" fill={FONDO_BLOQUEO} />
-    <path d="M -3.5 -3.5 L 3.5 3.5 M -3.5 3.5 L 3.5 -3.5" stroke={COLOR_BLOQUEO} strokeWidth="1.5" />
+    {pulso && <circle data-pulso-bloqueo className="bloqueo-pulso" r="9" fill={COLOR_BLOQUEO} pointerEvents="none" />}
+    <circle r="9" fill={FONDO_BLOQUEO} stroke={COLOR_BLOQUEO} strokeWidth="2" filter={SOMBRA} />
+    <path d="M -4 -4 L 4 4 M -4 4 L 4 -4" stroke={COLOR_BLOQUEO} strokeWidth="2.5" strokeLinecap="round" />
   </>
 );
 
-/** Línea del tramo bloqueado, como en el mapa, para la leyenda. */
-export const LineaBloqueo: React.FC = () => (
-  <line x1="-12" y1="0" x2="12" y2="0" stroke={COLOR_BLOQUEO} strokeWidth={GROSOR_LINEA_BLOQUEO} strokeLinecap="round" opacity={OPACIDAD_LINEA_BLOQUEO} />
-);
+/** Largo (px) de cada barrera perpendicular en los extremos del tramo bloqueado. */
+const LARGO_BARRERA = 16;
+
+/**
+ * Tramo bloqueado como cinta de obra: franja rayada magenta/blanco de GROSOR_LINEA_BLOQUEO px con contorno
+ * blanco, y una barrera perpendicular en cada extremo. `a` y `z` son los extremos en píxeles.
+ */
+export const TramoBloqueado: React.FC<{ a: { x: number; y: number }; z: { x: number; y: number } }> = ({ a, z }) => {
+  const idRayado = `bloqueo-rayado-${useId().replace(/:/g, '')}`;
+  const largo = Math.hypot(z.x - a.x, z.y - a.y) || 1;
+  // Normal unitaria al tramo, para orientar las barreras.
+  const n = { x: -(z.y - a.y) / largo, y: (z.x - a.x) / largo };
+  const barrera = (p: { x: number; y: number }) => ({
+    x1: p.x - (n.x * LARGO_BARRERA) / 2,
+    y1: p.y - (n.y * LARGO_BARRERA) / 2,
+    x2: p.x + (n.x * LARGO_BARRERA) / 2,
+    y2: p.y + (n.y * LARGO_BARRERA) / 2,
+  });
+  return (
+    <g data-tramo-bloqueado pointerEvents="none">
+      <defs>
+        <pattern id={idRayado} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="8" height="8" fill={COLOR_BLOQUEO} />
+          <rect width="3.5" height="8" fill="#FFFFFF" />
+        </pattern>
+      </defs>
+      <line x1={a.x} y1={a.y} x2={z.x} y2={z.y} stroke="#FFFFFF" strokeWidth={GROSOR_LINEA_BLOQUEO + 3} strokeLinecap="butt" />
+      <line
+        data-cinta-bloqueo
+        x1={a.x}
+        y1={a.y}
+        x2={z.x}
+        y2={z.y}
+        stroke={`url(#${idRayado})`}
+        strokeWidth={GROSOR_LINEA_BLOQUEO}
+        strokeLinecap="butt"
+        opacity={OPACIDAD_LINEA_BLOQUEO}
+      />
+      {[a, z].map((p, i) => (
+        <g key={i}>
+          <line {...barrera(p)} stroke="#FFFFFF" strokeWidth="6.5" strokeLinecap="round" />
+          <line {...barrera(p)} stroke={COLOR_BLOQUEO} strokeWidth="4" strokeLinecap="round" />
+        </g>
+      ))}
+    </g>
+  );
+};
+
+/** Tramo bloqueado, como en el mapa, para la leyenda y la lista de atención. */
+export const LineaBloqueo: React.FC = () => <TramoBloqueado a={{ x: -11, y: 0 }} z={{ x: 11, y: 0 }} />;
