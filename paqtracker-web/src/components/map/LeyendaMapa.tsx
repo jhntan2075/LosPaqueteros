@@ -215,8 +215,10 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar }) => {
           key={nivel}
           simbolo={
             <Simbolo caja="-14 -11 28 22">
-              <line x1="-12" y1="0" x2="12" y2="0" stroke="#FFFFFF" strokeWidth={GROSOR_RUTA.MOTO + 2.5} />
-              <line x1="-12" y1="0" x2="12" y2="0" stroke={COLOR_SEMAFORO[nivel]} strokeWidth={GROSOR_RUTA.MOTO} strokeDasharray={PUNTEADO_RUTA} />
+              <g data-muestra-ruta>
+                <line data-casco-ruta x1="-12" y1="0" x2="12" y2="0" stroke="#FFFFFF" strokeWidth={GROSOR_RUTA.MOTO + 2.5} />
+                <line x1="-12" y1="0" x2="12" y2="0" stroke={COLOR_SEMAFORO[nivel]} strokeWidth={GROSOR_RUTA.MOTO} strokeDasharray={PUNTEADO_RUTA} />
+              </g>
             </Simbolo>
           }
           nombre={nombre}
@@ -226,9 +228,11 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar }) => {
       <Fila
         simbolo={
           <Simbolo caja="-14 -11 28 22">
-            {(['AUTO', 'MOTO', 'BICICLETA'] as const).map((tipo, i) => (
-              <line key={tipo} x1={-12 + i * 8.5} y1="0" x2={-5.5 + i * 8.5} y2="0" stroke="#334155" strokeWidth={GROSOR_RUTA[tipo]} />
-            ))}
+            <g data-muestra-ruta>
+              {(['AUTO', 'MOTO', 'BICICLETA'] as const).map((tipo, i) => (
+                <line key={tipo} x1={-12 + i * 8.5} y1="0" x2={-5.5 + i * 8.5} y2="0" stroke="#334155" strokeWidth={GROSOR_RUTA[tipo]} />
+              ))}
+            </g>
           </Simbolo>
         }
         nombre="Auto · moto · bicicleta"

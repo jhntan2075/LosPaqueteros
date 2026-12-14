@@ -61,6 +61,12 @@ body {
 :root.oscuro .lienzo-mapa [data-ruta] path[stroke="#C77700"] { stroke: #FBA04B; }
 :root.oscuro .lienzo-mapa [data-ruta] path[stroke="#B91C1C"] { stroke: #F87171; }
 :root.oscuro .lienzo-mapa [data-ruta] path[data-casco-ruta] { stroke: #0F1729; }
+/* Muestras de ruta de la leyenda y los filtros: en oscuro, sin contorno blanco y con el mismo semáforo aclarado. */
+:root.oscuro [data-muestra-ruta] [data-casco-ruta] { stroke: transparent; }
+:root.oscuro [data-muestra-ruta] line[stroke="#15803D"] { stroke: #4ADE80; }
+:root.oscuro [data-muestra-ruta] line[stroke="#C77700"] { stroke: #FBA04B; }
+:root.oscuro [data-muestra-ruta] line[stroke="#B91C1C"] { stroke: #F87171; }
+:root.oscuro [data-muestra-ruta] line[stroke="#334155"] { stroke: #CBD5E1; }
 .lienzo-mapa [data-teclado]:focus { outline: none; }
 .lienzo-mapa [data-teclado]:focus-visible { outline: 2px solid #1E40AF; outline-offset: 4px; border-radius: 4px; }
 :root.oscuro .lienzo-mapa [data-teclado]:focus-visible { outline-color: #93C5FD; }
