@@ -36,7 +36,7 @@ export const OPACIDAD_LINEA_BLOQUEO = 0.85;
 export const COLOR_RUTA_RECORRIDA = '#7B8AA1';
 export const COLOR_RUTA_PENDIENTE = '#5B6B84';
 /** Grosor (px) de la cinta rayada del tramo bloqueado: se ve aun con muchas rutas encima. */
-export const GROSOR_LINEA_BLOQUEO = 7;
+export const GROSOR_LINEA_BLOQUEO = 4.5;
 
 /** Radio (px, sin escala) del marcador de destino. */
 export const RADIO_MARCADOR_DESTINO = 10;
@@ -239,7 +239,7 @@ export const MarcaBloqueo: React.FC<{ pulso?: boolean }> = ({ pulso = false }) =
 );
 
 /** Largo (px) de cada barrera perpendicular en los extremos del tramo bloqueado. */
-const LARGO_BARRERA = 16;
+const LARGO_BARRERA = 11;
 
 /**
  * Tramo bloqueado como cinta de obra: franja rayada magenta/blanco de GROSOR_LINEA_BLOQUEO px con contorno
@@ -259,12 +259,12 @@ export const TramoBloqueado: React.FC<{ a: { x: number; y: number }; z: { x: num
   return (
     <g data-tramo-bloqueado pointerEvents="none">
       <defs>
-        <pattern id={idRayado} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="8" height="8" fill={COLOR_BLOQUEO} />
-          <rect width="3.5" height="8" fill="#FFFFFF" />
+        <pattern id={idRayado} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="6" height="6" fill={COLOR_BLOQUEO} />
+          <rect width="2.5" height="6" fill="#FFFFFF" />
         </pattern>
       </defs>
-      <line x1={a.x} y1={a.y} x2={z.x} y2={z.y} stroke="#FFFFFF" strokeWidth={GROSOR_LINEA_BLOQUEO + 3} strokeLinecap="butt" />
+      <line x1={a.x} y1={a.y} x2={z.x} y2={z.y} stroke="#FFFFFF" strokeWidth={GROSOR_LINEA_BLOQUEO + 2.5} strokeLinecap="butt" />
       <line
         data-cinta-bloqueo
         x1={a.x}
@@ -278,8 +278,8 @@ export const TramoBloqueado: React.FC<{ a: { x: number; y: number }; z: { x: num
       />
       {[a, z].map((p, i) => (
         <g key={i}>
-          <line {...barrera(p)} stroke="#FFFFFF" strokeWidth="6.5" strokeLinecap="round" />
-          <line {...barrera(p)} stroke={COLOR_BLOQUEO} strokeWidth="4" strokeLinecap="round" />
+          <line {...barrera(p)} stroke="#FFFFFF" strokeWidth="5" strokeLinecap="round" />
+          <line {...barrera(p)} stroke={COLOR_BLOQUEO} strokeWidth="3" strokeLinecap="round" />
         </g>
       ))}
     </g>
@@ -288,3 +288,20 @@ export const TramoBloqueado: React.FC<{ a: { x: number; y: number }; z: { x: num
 
 /** Tramo bloqueado, como en el mapa, para la leyenda y la lista de atención. */
 export const LineaBloqueo: React.FC = () => <TramoBloqueado a={{ x: -11, y: 0 }} z={{ x: 11, y: 0 }} />;
+
+/** Radio (px) del círculo de un marcador de unidades juntas. */
+export const RADIO_MARCADOR_PX = 13;
+
+/**
+ * Marcador de unidades juntas: círculo blanco con el borde del color de la peor carga y la cantidad de
+ * unidades; con averiadas lleva además un anillo punteado.
+ */
+export const MarcadorGrupo: React.FC<{ color: string; cantidad: number; averiadas?: boolean }> = ({ color, cantidad, averiadas = false }) => (
+  <>
+    <circle r={RADIO_MARCADOR_PX} fill="#FFFFFF" stroke={color} strokeWidth="4" />
+    {averiadas && <circle r={RADIO_MARCADOR_PX + 4} fill="none" stroke={color} strokeWidth="1.5" strokeDasharray="2 2" />}
+    <text textAnchor="middle" y="4.5" fill="#1E293B" fontSize="13" fontWeight="600" className="tabular-nums" pointerEvents="none">
+      {cantidad}
+    </text>
+  </>
+);
