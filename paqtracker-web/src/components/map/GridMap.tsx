@@ -32,7 +32,7 @@ import { almacenPasaFiltros, cantidadFiltros, guardarFiltros, leerFiltros, SIN_F
 import { COLOR_STOCK, NIVELES_CARGA, nivelDeOcupacion, type NivelCarga } from '../../lib/semaforo';
 import { destinoResaltado, unidadesResaltadas, type SeleccionResaltable } from '../../lib/envios';
 import { colocarRotulos, type Estorbo } from '../../lib/rotulosMapa';
-import { carrilesDeRutas, trazoDeRuta } from '../../lib/rutasMapa';
+import { carrilesDeRutas, grupoDeRuta, segmentosDeTramos, tramosPendientes, trazoDeRuta } from '../../lib/rutasMapa';
 import { colorDeUnidad, iconoDeUnidad } from './iconosVehiculo';
 import { CAPAS, TODAS_LAS_CAPAS, type Capa } from './capas';
 import { PanelCapas } from './PanelCapas';
@@ -53,6 +53,8 @@ import {
   InsigniaStockBajo,
   COLOR_BLOQUEO,
   MarcaBloqueo,
+  MarcadorGrupo,
+  RADIO_MARCADOR_PX,
   TramoBloqueado,
   MarcadorDestino,
   RADIO_MARCADOR_DESTINO,
@@ -1205,8 +1207,6 @@ function resumirMarcador(codigos: string[], unidades: UnidadOperacion[]) {
   return { total: miembros.length, composicion, situacion, color: peor ? colorDeUnidad(peor) : '#64748B', hayAveriadas: averiadas > 0 };
 }
 
-/** Radio (px) del círculo de un marcador de unidades juntas. */
-const RADIO_MARCADOR_PX = 13;
 
 /** Ámbar del rótulo de una unidad que rescata: el warn-700 de la paleta (texto sobre blanco con contraste AA). */
 const COLOR_RESCATE = '#B44D08';
@@ -1546,10 +1546,42 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   const unidadesDestacadas = new Set([...unidadesResaltadas(seleccion, destinos), ...unidadesDePrevia(previa, destinos, unidades)]);
   // Una unidad en refrigerio a mitad de su ruta conserva el dibujo de lo que le falta recorrer.
   const enRuta = unidades.filter((u) => u.estado === 'EN_RUTA' || (u.estado === 'EN_REFRIGERIO' && u.tramo !== undefined));
-  // Las rutas destacadas se dibujan al final para quedar encima de las demás.
-  const ordenRutas = [...enRuta].sort((a, b) => Number(unidadesDestacadas.has(a.codigo)) - Number(unidadesDestacadas.has(b.codigo)));
-  // Rutas que comparten calle se corren unos px para que cada una se vea (carriles paralelos).
-  const carriles = carrilesDeRutas(enRuta.map((u) => ({ codigo: u.codigo, puntos: u.ruta })));
+  // Unidades que coinciden en pantalla: las de un marcador cerrado no se dibujan sueltas.
+  const ocultasPorMarcador = new Set(agrupacion.marcadores.filter((m) => !m.abierto).flatMap((m) => m.codigos));
+  // Las rutas del mismo tipo y color se ven iguales: se unen en una sola línea por grupo (ver grupoDeRuta).
+  // Solo grupos distintos que comparten calle se corren unos px, para que cada uno se vea (carriles paralelos).
+  const piezasRuta = enRuta.map((u) => {
+    const { recorrido, pendiente } = dividirRuta(u);
+    return { unidad: u, recorrido, pendiente, grupo: grupoDeRuta(u), ...tramosPendientes(pendiente) };
+  });
+  const tramosPorGrupo = new Map<string, Set<string>>();
+  for (const p of piezasRuta) {
+    const tramos = tramosPorGrupo.get(p.grupo) ?? new Set<string>();
+    p.tramos.forEach((t) => tramos.add(t));
+    tramosPorGrupo.set(p.grupo, tramos);
+  }
+  const carriles = carrilesDeRutas([...tramosPorGrupo].map(([codigo, tramos]) => ({ codigo, tramos })));
+  const opacidadRuta = (codigo: string) => {
+    const destacada = unidadesDestacadas.has(codigo);
+    if (foco && !foco.unidades.has(codigo) && !destacada) return 0.15;
+    if (ocultasPorMarcador.has(codigo) && !destacada) return 0.2;
+    return unidadesDestacadas.size > 0 && !destacada ? 0.35 : 1;
+  };
+  // Trazos unidos: un grupo por tipo + color + opacidad, con las rutas no destacadas.
+  const trazosUnidos = new Map<string, { grupo: string; opacidad: number; unidad: UnidadOperacion; tramos: Set<string>; puntas: [Coordenada, Coordenada][]; cortes: Coordenada[] }>();
+  for (const p of piezasRuta) {
+    if (unidadesDestacadas.has(p.unidad.codigo)) continue;
+    const opacidad = opacidadRuta(p.unidad.codigo);
+    const clave = `${p.grupo}@${opacidad}`;
+    const t = trazosUnidos.get(clave) ?? { grupo: p.grupo, opacidad, unidad: p.unidad, tramos: new Set<string>(), puntas: [], cortes: [] };
+    p.tramos.forEach((x) => t.tramos.add(x));
+    if (p.punta) t.puntas.push(p.punta);
+    const inicio = p.punta?.[1] ?? p.pendiente[0];
+    if (inicio) t.cortes.push(inicio);
+    trazosUnidos.set(clave, t);
+  }
+  // De atrás hacia adelante: atenuados primero, plenos encima.
+  const ordenTrazos = [...trazosUnidos.values()].sort((a, b) => a.opacidad - b.opacidad);
 
   const activo = proyectar(vista, nodoActivo);
   // Con un total resaltado, se atenúa todo objeto que no cuenta y no está seleccionado.
@@ -1624,7 +1656,6 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
 
   // Unidades que coinciden en pantalla: las de un marcador cerrado no se dibujan sueltas.
   const lugaresEnGrupo = agrupacion.lugares;
-  const ocultasPorMarcador = new Set(agrupacion.marcadores.filter((m) => !m.abierto).flatMap((m) => m.codigos));
 
   const dibujarUnidad = (u: UnidadOperacion, desplazamientoY: number) => {
     const { x, y } = proyectar(vista, u.posicion);
@@ -1844,43 +1875,64 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
         </g>
       )}
 
-      {/* --- RUTAS: tramo recorrido (gris sólido) y pendiente (punteado que avanza). El pendiente lleva el
-          color de la holgura más ajustada que le queda y el grosor de su tipo de vehículo; el regreso al
-          almacén queda en gris. Destacada: azul sobre una banda del color de su holgura. Con algo
+      {/* --- RUTAS: tramo recorrido (gris sólido) y pendiente (punteado). El pendiente lleva el color de la
+          holgura más ajustada que le queda y el grosor de su tipo de vehículo; el regreso al almacén queda en
+          gris. Las rutas del mismo tipo y color se unen en una sola línea (sin animación: une varios sentidos
+          de avance). Destacada: azul que avanza sobre una banda del color de su holgura, por unidad. Con algo
           seleccionado, las demás rutas se atenúan para que la destacada resalte más. --- */}
       {capas.rutas &&
-        ordenRutas.map((unidad) => {
-          const { recorrido, pendiente } = dividirRuta(unidad);
-          const destacada = unidadesDestacadas.has(unidad.codigo);
-          const atenuada = unidadesDestacadas.size > 0 && !destacada;
-          // La unidad de un marcador cerrado no se ve: su ruta queda de fondo hasta que se abra o se elija.
-          const deMarcadorCerrado = ocultasPorMarcador.has(unidad.codigo) && !destacada;
+        piezasRuta.map(
+          ({ unidad, recorrido }) =>
+            recorrido.length > 1 && (
+              <path
+                key={`recorrido-${unidad.codigo}`}
+                data-recorrido={unidad.codigo}
+                d={trazado(vista, recorrido)}
+                fill="none"
+                stroke={COLOR_RUTA_RECORRIDA}
+                strokeWidth="2"
+                opacity={opacidadRuta(unidad.codigo)}
+              />
+            ),
+        )}
+      {capas.rutas &&
+        ordenTrazos.map(({ grupo, opacidad, unidad, tramos, puntas, cortes }) => {
           const trazo = trazoDeRuta(unidad);
-          const carril = carriles.get(unidad.codigo) ?? 0;
-          const d = trazado(vista, pendiente);
+          const carril = carriles.get(grupo) ?? 0;
+          const d = [...puntas, ...segmentosDeTramos(tramos, cortes)].map((s) => trazado(vista, s)).join(' ');
+          if (!d) return null;
           return (
             <g
-              key={`ruta-${unidad.codigo}`}
-              data-ruta={unidad.codigo}
+              key={`ruta-${grupo}@${opacidad}`}
+              data-ruta={grupo}
               data-holgura={trazo.nivel ?? 'RETORNO'}
               transform={carril ? `translate(${carril} ${carril})` : undefined}
-              opacity={foco && !foco.unidades.has(unidad.codigo) && !destacada ? 0.15 : deMarcadorCerrado ? 0.2 : atenuada ? 0.35 : 1}
+              opacity={opacidad}
             >
-              {recorrido.length > 1 && <path d={trazado(vista, recorrido)} fill="none" stroke={COLOR_RUTA_RECORRIDA} strokeWidth="2" />}
-              {destacada ? (
-                <>
-                  <path data-banda-ruta d={d} fill="none" stroke={trazo.color} strokeWidth="9" strokeLinejoin="round" strokeLinecap="round" opacity="0.35" />
-                  <path className="ruta-avanza" d={d} fill="none" stroke="#1E40AF" strokeWidth={2.5} strokeDasharray="7 5" strokeLinejoin="round" />
-                </>
-              ) : (
-                <>
-                  <path data-casco-ruta d={d} fill="none" stroke="#FFFFFF" strokeWidth={trazo.grosor + 2.5} strokeLinejoin="round" />
-                  <path className="ruta-avanza" d={d} fill="none" stroke={trazo.color} strokeWidth={trazo.grosor} strokeDasharray={trazo.punteado} strokeLinejoin="round" />
-                </>
-              )}
+              <path data-casco-ruta d={d} fill="none" stroke="#FFFFFF" strokeWidth={trazo.grosor + 2.5} strokeLinecap="square" />
+              <path d={d} fill="none" stroke={trazo.color} strokeWidth={trazo.grosor} strokeDasharray={trazo.punteado} />
             </g>
           );
         })}
+      {capas.rutas &&
+        piezasRuta
+          .filter(({ unidad }) => unidadesDestacadas.has(unidad.codigo))
+          .map(({ unidad, pendiente, grupo }) => {
+            const trazo = trazoDeRuta(unidad);
+            const carril = carriles.get(grupo) ?? 0;
+            const d = trazado(vista, pendiente);
+            return (
+              <g
+                key={`ruta-${unidad.codigo}`}
+                data-ruta={unidad.codigo}
+                data-holgura={trazo.nivel ?? 'RETORNO'}
+                transform={carril ? `translate(${carril} ${carril})` : undefined}
+              >
+                <path data-banda-ruta d={d} fill="none" stroke={trazo.color} strokeWidth="9" strokeLinejoin="round" strokeLinecap="round" opacity="0.35" />
+                <path className="ruta-avanza" d={d} fill="none" stroke="#1E40AF" strokeWidth={2.5} strokeDasharray="7 5" strokeLinejoin="round" />
+              </g>
+            );
+          })}
 
       {/* --- BLOQUEOS (LE-037): tramo de calle cortado --- */}
       {capas.bloqueos &&
@@ -1973,11 +2025,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
                 <line key={a.codigo} x1="0" y1="0" x2={a.dx} y2={a.dy} stroke="#94A3B8" strokeWidth="1.5" strokeDasharray="3 3" pointerEvents="none" />
               ))}
               <circle r={RADIO_MARCADOR_PX + 3} fill="transparent" />
-              <circle r={RADIO_MARCADOR_PX} fill="#FFFFFF" stroke={resumen.color} strokeWidth="4" />
-              {resumen.hayAveriadas && <circle r={RADIO_MARCADOR_PX + 4} fill="none" stroke={resumen.color} strokeWidth="1.5" strokeDasharray="2 2" />}
-              <text textAnchor="middle" y="4.5" fill="#1E293B" fontSize="13" fontWeight="600" className="tabular-nums" pointerEvents="none">
-                {m.codigos.length}
-              </text>
+              <MarcadorGrupo color={resumen.color} cantidad={m.codigos.length} averiadas={resumen.hayAveriadas} />
             </g>
           );
         })}

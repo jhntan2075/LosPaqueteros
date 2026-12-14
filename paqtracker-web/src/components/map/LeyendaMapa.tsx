@@ -30,6 +30,7 @@ import {
   MarcaBloqueo,
   MarcaSemaforo,
   MarcadorDestino,
+  MarcadorGrupo,
 } from './simbolos';
 import { GROSOR_RUTA, PUNTEADO_RETORNO, PUNTEADO_RUTA } from '../../lib/rutasMapa';
 
@@ -149,6 +150,16 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar }) => {
       <Fila simbolo={<IconoUnidad tipo="MOTO" />} nombre="Moto" />
       <Fila simbolo={<IconoUnidad tipo="BICICLETA" />} nombre="Bicicleta" />
       <Fila simbolo={<IconoUnidad tipo="AUTO" hueco />} nombre="Unidad vacía" detalle="ícono hueco" />
+      <Fila
+        simbolo={<Simbolo caja="-16 -16 32 32"><MarcadorGrupo color={ROJO} cantidad={13} /></Simbolo>}
+        nombre="Unidades juntas"
+        detalle="número = cuántas; borde = peor carga"
+      />
+      <Fila
+        simbolo={<Simbolo caja="-18 -18 36 36"><MarcadorGrupo color={ROJO} cantidad={3} averiadas /></Simbolo>}
+        nombre="Unidades juntas con averiadas"
+        detalle="anillo punteado"
+      />
     </ul>
     </Seccion>
     <Seccion titulo="Averías y refrigerio">

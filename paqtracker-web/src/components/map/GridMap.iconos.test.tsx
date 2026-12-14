@@ -48,12 +48,13 @@ describe('Mapa · tamaño de los íconos', () => {
     }
   });
 
-  it('el bloqueo se ve como cinta de obra: franja rayada gruesa, barreras en los extremos y aspa con pulso', () => {
+  it('el bloqueo se ve como cinta de obra: franja rayada delgada, barreras en los extremos y aspa con pulso', () => {
     const { container } = montarOperacion({ datos: conBloqueo() });
     const marca = container.querySelector('[data-objeto^="bloqueo:"]')!;
     const tramo = marca.parentElement!.querySelector('[data-tramo-bloqueado]')!;
     const cinta = tramo.querySelector('[data-cinta-bloqueo]')!;
-    expect(Number(cinta.getAttribute('stroke-width'))).toBeGreaterThanOrEqual(6);
+    expect(Number(cinta.getAttribute('stroke-width'))).toBeGreaterThanOrEqual(4);
+    expect(Number(cinta.getAttribute('stroke-width'))).toBeLessThan(6);
     expect(cinta.getAttribute('stroke')).toMatch(/^url\(#bloqueo-rayado-/);
     expect(tramo.querySelector('pattern')).toBeTruthy();
     // Dos barreras (contorno blanco + magenta), además del halo y la cinta.
@@ -344,11 +345,11 @@ describe('Mapa · marcador de unidades juntas', () => {
     expect(tooltip).toContain('Clic para ver cada unidad');
   });
 
-  it('las rutas de las unidades de un marcador cerrado quedan de fondo', () => {
+  it('las rutas de las unidades de un marcador cerrado quedan de fondo (una sola línea por tipo y color)', () => {
     const { container } = montarOperacion({ datos: enjambre(5) });
     const rutas = [...container.querySelectorAll('g[opacity="0.2"]')];
 
-    expect(rutas.length).toBe(5);
+    expect(rutas.length).toBe(1);
     clic(objetoMapa(container, 'grupo:A-01')!);
     expect(container.querySelectorAll('g[opacity="0.2"]').length).toBe(0);
   });

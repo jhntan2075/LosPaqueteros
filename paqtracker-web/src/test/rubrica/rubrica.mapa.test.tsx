@@ -354,7 +354,8 @@ describe('Rúbrica · MAPA · línea de la ruta', () => {
     ]);
     const { container } = montarOperacion({ datos });
     const unidad = posicionEnPantalla(objetoMapa(container, 'vehiculo:A-01')!);
-    const ruta = rutas(container).find((r) => (r.getAttribute('d') ?? '').startsWith(`M ${unidad.x} ${unidad.y}`));
+    // Las rutas del mismo tipo y color se unen en un solo trazo: la de A-01 es uno de sus sub-trazos.
+    const ruta = rutas(container).find((r) => ` ${r.getAttribute('d') ?? ''}`.includes(` M ${unidad.x} ${unidad.y}`));
     expect(ruta, 'la ruta de A-01 debe empezar en la posición de la unidad').toBeTruthy();
     // El trazo sólido de lo recorrido queda de longitud cero: todos sus puntos son la posición actual.
     container.querySelectorAll('path[stroke="#7B8AA1"]').forEach((recorrido) => {
