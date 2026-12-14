@@ -77,8 +77,8 @@ const MuestraRuta: React.FC<{ nivel: NivelRuta }> = ({ nivel }) => {
   const retorno = nivel === 'RETORNO';
   const color = retorno ? COLOR_RUTA_RETORNO : COLOR_SEMAFORO[nivel];
   return (
-    <svg width="18" height="8" viewBox="0 -4 18 8" aria-hidden="true" className="block shrink-0">
-      <line x1="0" y1="0" x2="18" y2="0" stroke="#FFFFFF" strokeWidth={retorno ? 4.5 : GROSOR_RUTA.AUTO + 2.5} />
+    <svg width="18" height="8" viewBox="0 -4 18 8" aria-hidden="true" className="block shrink-0" data-muestra-ruta>
+      <line data-casco-ruta x1="0" y1="0" x2="18" y2="0" stroke="#FFFFFF" strokeWidth={retorno ? 4.5 : GROSOR_RUTA.AUTO + 2.5} />
       <line x1="0" y1="0" x2="18" y2="0" stroke={color} strokeWidth={retorno ? 2 : GROSOR_RUTA.AUTO} strokeDasharray={retorno ? PUNTEADO_RETORNO : '5 3'} />
     </svg>
   );
