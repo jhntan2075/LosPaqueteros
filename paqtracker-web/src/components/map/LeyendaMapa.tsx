@@ -12,7 +12,7 @@ import {
 } from '../../config/glosario';
 import { useHayRangosPropios, useRangosSemaforo } from '../../hooks/useRangosSemaforo';
 import { useRaizDeVentanas } from '../../hooks/useRaizDeVentanas';
-import { NIVELES_CARGA, type NivelCarga } from '../../lib/semaforo';
+import { COLOR_SEMAFORO, NIVELES_CARGA, type NivelCarga } from '../../lib/semaforo';
 import { Boton } from '../ui';
 import { DialogoRangosSemaforo } from './DialogoRangosSemaforo';
 import { CLASE_ANCHO_PANEL_MAPA, CLASE_ENCABEZADO_PANEL, CLASE_PANEL_MAPA } from './panelesMapa';
@@ -31,6 +31,14 @@ import {
   MarcaSemaforo,
   MarcadorDestino,
 } from './simbolos';
+import { GROSOR_RUTA, PUNTEADO_RETORNO, PUNTEADO_RUTA } from '../../lib/rutasMapa';
+
+/** Tramo pendiente según la holgura de su entrega más ajustada, con los nombres de los destinos. */
+const RUTAS_POR_HOLGURA = [
+  ['VERDE', 'Ruta a tiempo'],
+  ['AMBAR', 'Ruta justa de tiempo'],
+  ['ROJO', 'Ruta urgente'],
+] as const;
 import { useTemaOscuro } from '../../hooks/useTemaOscuro';
 
 // Leyenda del mapa: panel flotante y no modal, para usarlo sin dejar de ver el mapa. Qué es cada símbolo y
@@ -185,10 +193,35 @@ export const LeyendaMapa: React.FC<LeyendaMapaProps> = ({ onCerrar }) => {
       <Fila
         simbolo={
           <Simbolo caja="-14 -11 28 22">
-            <line x1="-12" y1="0" x2="12" y2="0" stroke={COLOR_RUTA_PENDIENTE} strokeWidth="2" strokeDasharray="6 4" />
+            <line x1="-12" y1="0" x2="12" y2="0" stroke={COLOR_RUTA_PENDIENTE} strokeWidth="2" strokeDasharray={PUNTEADO_RETORNO} />
           </Simbolo>
         }
         nombre="Tramo pendiente"
+        detalle="gris: vuelve al almacén"
+      />
+      {RUTAS_POR_HOLGURA.map(([nivel, nombre]) => (
+        <Fila
+          key={nivel}
+          simbolo={
+            <Simbolo caja="-14 -11 28 22">
+              <line x1="-12" y1="0" x2="12" y2="0" stroke="#FFFFFF" strokeWidth={GROSOR_RUTA.MOTO + 2.5} />
+              <line x1="-12" y1="0" x2="12" y2="0" stroke={COLOR_SEMAFORO[nivel]} strokeWidth={GROSOR_RUTA.MOTO} strokeDasharray={PUNTEADO_RUTA} />
+            </Simbolo>
+          }
+          nombre={nombre}
+          detalle={nivel === 'VERDE' ? 'color = entrega más ajustada' : undefined}
+        />
+      ))}
+      <Fila
+        simbolo={
+          <Simbolo caja="-14 -11 28 22">
+            {(['AUTO', 'MOTO', 'BICICLETA'] as const).map((tipo, i) => (
+              <line key={tipo} x1={-12 + i * 8.5} y1="0" x2={-5.5 + i * 8.5} y2="0" stroke="#334155" strokeWidth={GROSOR_RUTA[tipo]} />
+            ))}
+          </Simbolo>
+        }
+        nombre="Auto · moto · bicicleta"
+        detalle="grosor de la ruta"
       />
       <Fila
         simbolo={

@@ -67,8 +67,8 @@ de la interfaz, para no confundirlo con una alerta.
 | Unidad averiada | color del tipo de avería, con insignia numerada (círculo, rombo, octágono; D10–D12) |
 | Destino | semáforo de **tiempo restante** en color y marca (cuadrado = a tiempo, triángulo = justo, "!" = urgente); violeta mientras se entrega |
 | Almacén intermedio | semáforo del stock: verde abastecido, ámbar medio, rojo bajo; vacío, rojo y hueco |
-| Bloqueo | magenta `#BE185D`, línea translúcida y aspa (D02, D03) |
-| Rutas | recorrido gris sólido `#7B8AA1`, pendiente gris punteado `#5B6B84` (≥ 3:1), destacada azul `#1E40AF` |
+| Bloqueo | magenta `#BE185D`: cinta de obra rayada de 7 px con barreras en los extremos y aspa con pulso suave (D02, D03) |
+| Rutas | recorrido gris sólido `#7B8AA1`; pendiente punteado que avanza, con el color del semáforo de su entrega más ajustada y el grosor del tipo (auto 3,5 · moto 2,75 · bici 2 px); regreso al almacén gris `#5B6B84`; destacada azul `#1E40AF` sobre banda de su holgura; rutas que comparten calle se corren en carriles de 3,5 px (`lib/rutasMapa.ts`) |
 | Almacén central, red vial | neutros |
 | Cuadrícula de Operación | azul muy claro `calle-mapa` `#E4EBF7`, todas las calles iguales |
 
@@ -414,7 +414,7 @@ Reglas comunes:
 superior, controles del mapa). Los símbolos del mapa
 (`map/simbolos.tsx`, `map/iconosVehiculo.ts`) se usan en todo mapa o minimapa. Las unidades se ven desde arriba (28 × 20 px, el mismo
 tamaño en mapa, leyenda y listas) y giran con la calle. En el mapa, pedidos y almacenes se dibujan al 75 %
-(`ESCALA_ICONO`); todo objeto tiene un área de clic de 24 px; el bloqueo lleva línea de 2 px y aspa fina.
+(`ESCALA_ICONO`); todo objeto tiene un área de clic de 24 px; el bloqueo lleva cinta rayada de 7 px y aspa de 9 px de radio.
 
 ## Candado
 

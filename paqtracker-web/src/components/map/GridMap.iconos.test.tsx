@@ -48,12 +48,18 @@ describe('Mapa · tamaño de los íconos', () => {
     }
   });
 
-  it('el bloqueo tiene la línea y el aspa delgadas', () => {
+  it('el bloqueo se ve como cinta de obra: franja rayada gruesa, barreras en los extremos y aspa con pulso', () => {
     const { container } = montarOperacion({ datos: conBloqueo() });
     const marca = container.querySelector('[data-objeto^="bloqueo:"]')!;
-    expect(Number(marca.parentElement!.querySelector('line')!.getAttribute('stroke-width'))).toBe(2);
-    expect(Number(marca.querySelector('circle:not([data-area-clic])')!.getAttribute('r'))).toBe(6);
-    expect(Number(marca.querySelector('path')!.getAttribute('stroke-width'))).toBe(1.5);
+    const tramo = marca.parentElement!.querySelector('[data-tramo-bloqueado]')!;
+    const cinta = tramo.querySelector('[data-cinta-bloqueo]')!;
+    expect(Number(cinta.getAttribute('stroke-width'))).toBeGreaterThanOrEqual(6);
+    expect(cinta.getAttribute('stroke')).toMatch(/^url\(#bloqueo-rayado-/);
+    expect(tramo.querySelector('pattern')).toBeTruthy();
+    // Dos barreras (contorno blanco + magenta), además del halo y la cinta.
+    expect(tramo.querySelectorAll('line')).toHaveLength(6);
+    expect(marca.querySelector('[data-pulso-bloqueo]')).toBeTruthy();
+    expect(Number(marca.querySelector('circle:not([data-area-clic]):not([data-pulso-bloqueo])')!.getAttribute('r'))).toBe(9);
   });
 });
 

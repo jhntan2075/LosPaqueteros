@@ -90,7 +90,7 @@ export const RelojesCorrida: React.FC<RelojesCorridaProps> = ({
         detalle={
           <span className="mt-1 flex flex-col items-start gap-0.5">
             <span className={cn(TRANSCURRIDO, 'flex flex-wrap items-baseline gap-x-1')}>
-              <span className="whitespace-nowrap">{formatearCronometro(transcurridoRealMs)} transcurrido</span>
+              <span className="whitespace-nowrap">{formatearCronometro(transcurridoRealMs)} transcurrido</span>{' '}
               <span className="whitespace-nowrap font-normal text-neutral-600">· {textoRestante}</span>
             </span>
           </span>

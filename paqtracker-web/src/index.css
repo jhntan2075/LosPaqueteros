@@ -47,6 +47,20 @@ body {
    significado (semáforo, averías, almacenes, bloqueos) conservan su color: llevan contorno blanco y se
    distinguen igual sobre fondo oscuro. */
 /* Objetos del mapa recorridos con el teclado (modo de objetos de GridMap). */
+/* Rutas: el punteado avanza en el sentido del viaje (8 + 5 px por ciclo). Bloqueo: anillo que pulsa. */
+.lienzo-mapa .ruta-avanza { animation: ruta-avanza 1.1s linear infinite; }
+@keyframes ruta-avanza { to { stroke-dashoffset: -13; } }
+.lienzo-mapa .bloqueo-pulso { animation: bloqueo-pulso 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes bloqueo-pulso { from { opacity: 0.5; transform: scale(1); } to { opacity: 0; transform: scale(2.1); } }
+@media (prefers-reduced-motion: reduce) {
+  .lienzo-mapa .ruta-avanza, .lienzo-mapa .bloqueo-pulso { animation: none; }
+  .lienzo-mapa .bloqueo-pulso { opacity: 0; }
+}
+/* En oscuro, el semáforo de las rutas se aclara (≥ 3:1 sobre el lienzo) y el contorno toma el color del lienzo. */
+:root.oscuro .lienzo-mapa [data-ruta] path[stroke="#15803D"] { stroke: #4ADE80; }
+:root.oscuro .lienzo-mapa [data-ruta] path[stroke="#C77700"] { stroke: #FBA04B; }
+:root.oscuro .lienzo-mapa [data-ruta] path[stroke="#B91C1C"] { stroke: #F87171; }
+:root.oscuro .lienzo-mapa [data-ruta] path[data-casco-ruta] { stroke: #0F1729; }
 .lienzo-mapa [data-teclado]:focus { outline: none; }
 .lienzo-mapa [data-teclado]:focus-visible { outline: 2px solid #1E40AF; outline-offset: 4px; border-radius: 4px; }
 :root.oscuro .lienzo-mapa [data-teclado]:focus-visible { outline-color: #93C5FD; }
