@@ -2,9 +2,10 @@ import React from 'react';
 import { Check, X } from 'lucide-react';
 import { TIPOS_UNIDAD, UNIDADES, type TipoUnidad } from '../../config/dominio';
 import { NOMBRE_CARGA, NOMBRE_STOCK } from '../../config/glosario';
-import { SIN_FILTROS, alternar, cantidadFiltros, type FiltrosMapa as Filtros } from '../../lib/filtrosMapa';
+import { NIVELES_RUTA, SIN_FILTROS, alternar, cantidadFiltros, type FiltrosMapa as Filtros, type NivelRuta } from '../../lib/filtrosMapa';
 import { capitalizar } from '../../lib/formato';
-import { NIVELES_CARGA, type NivelCarga } from '../../lib/semaforo';
+import { COLOR_RUTA_RETORNO, GROSOR_RUTA, PUNTEADO_RETORNO } from '../../lib/rutasMapa';
+import { COLOR_SEMAFORO, NIVELES_CARGA, type NivelCarga } from '../../lib/semaforo';
 import { iconoVehiculo } from './iconosVehiculo';
 import { CLASE_ANCHO_PANEL_MAPA, CLASE_ENCABEZADO_PANEL, CLASE_PANEL_MAPA } from './panelesMapa';
 import { MarcaSemaforo } from './simbolos';
@@ -17,6 +18,7 @@ import { useTemaOscuro } from '../../hooks/useTemaOscuro';
 export interface ConteosFiltros {
   tipos: Record<TipoUnidad, number>;
   carga: Record<NivelCarga, number>;
+  rutas: Record<NivelRuta, number>;
   stock: Record<NivelCarga, number>;
   unidades: { visibles: number; total: number };
   almacenes: { visibles: number; total: number };
@@ -67,6 +69,20 @@ const ChipsNivel: React.FC<{ marcados: NivelCarga[]; conteos: Record<NivelCarga,
     ))}
   </>
 );
+
+const NOMBRE_RUTA: Record<NivelRuta, string> = { VERDE: 'A tiempo', AMBAR: 'Justa', ROJO: 'Urgente', RETORNO: 'Regreso' };
+
+/** Tramo punteado con el color y el trazo de la ruta en el mapa, como en la leyenda. */
+const MuestraRuta: React.FC<{ nivel: NivelRuta }> = ({ nivel }) => {
+  const retorno = nivel === 'RETORNO';
+  const color = retorno ? COLOR_RUTA_RETORNO : COLOR_SEMAFORO[nivel];
+  return (
+    <svg width="18" height="8" viewBox="0 -4 18 8" aria-hidden="true" className="block shrink-0">
+      <line x1="0" y1="0" x2="18" y2="0" stroke="#FFFFFF" strokeWidth={retorno ? 4.5 : GROSOR_RUTA.AUTO + 2.5} />
+      <line x1="0" y1="0" x2="18" y2="0" stroke={color} strokeWidth={retorno ? 2 : GROSOR_RUTA.AUTO} strokeDasharray={retorno ? PUNTEADO_RETORNO : '5 3'} />
+    </svg>
+  );
+};
 
 interface FiltrosMapaProps {
   filtros: Filtros;
@@ -122,6 +138,20 @@ export const FiltrosMapa: React.FC<FiltrosMapaProps> = ({ filtros, conteos, onCa
 
       <Grupo titulo="Carga de unidades">
         <ChipsNivel marcados={filtros.carga} conteos={conteos.carga} onCambiar={(carga) => onCambiar({ ...filtros, carga })} />
+      </Grupo>
+
+      <Grupo titulo="Ruta por holgura">
+        {NIVELES_RUTA.map((nivel) => (
+          <Chip
+            key={nivel}
+            activo={filtros.rutas.includes(nivel)}
+            conteo={conteos.rutas[nivel]}
+            onClick={() => onCambiar({ ...filtros, rutas: alternar(filtros.rutas, nivel) })}
+          >
+            <MuestraRuta nivel={nivel} />
+            {NOMBRE_RUTA[nivel]}
+          </Chip>
+        ))}
       </Grupo>
 
       <Grupo titulo="Stock de almacenes" nota="El almacén central no tiene tope: siempre se muestra.">

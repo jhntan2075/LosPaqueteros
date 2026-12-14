@@ -39,13 +39,21 @@ describe('filtros del mapa', () => {
   it('alternar marca y desmarca; cantidadFiltros cuenta lo marcado', () => {
     expect(alternar(['AUTO'], 'MOTO')).toEqual(['AUTO', 'MOTO']);
     expect(alternar(['AUTO', 'MOTO'], 'AUTO')).toEqual(['MOTO']);
-    expect(cantidadFiltros({ tipos: ['AUTO'], carga: ['VACIO', 'ROJO'], stock: [] })).toBe(3);
+    expect(cantidadFiltros({ tipos: ['AUTO'], carga: ['VACIO', 'ROJO'], rutas: ['ROJO'], stock: [] })).toBe(4);
   });
 
   it('se recuerdan en el navegador y se descartan valores inválidos', () => {
-    guardarFiltros({ tipos: ['BICICLETA'], carga: ['AMBAR'], stock: [] });
-    expect(leerFiltros()).toEqual({ tipos: ['BICICLETA'], carga: ['AMBAR'], stock: [] });
+    guardarFiltros({ tipos: ['BICICLETA'], carga: ['AMBAR'], rutas: ['RETORNO'], stock: [] });
+    expect(leerFiltros()).toEqual({ tipos: ['BICICLETA'], carga: ['AMBAR'], rutas: ['RETORNO'], stock: [] });
     localStorage.setItem('paqtracker.filtrosMapa', '{"tipos":["AVION"],"carga":"x"}');
     expect(leerFiltros()).toEqual(SIN_FILTROS);
+  });
+
+  it('el filtro de ruta por holgura usa la entrega más ajustada; sin entregas, regreso', () => {
+    const parada = (nivel: 'VERDE' | 'AMBAR' | 'ROJO') => ({ pedido: '#1', destino: { x: 0, y: 0 }, cantidad: 1, eta: '', holgura: '01:00', nivel });
+    const f = { ...SIN_FILTROS, rutas: ['ROJO' as const, 'RETORNO' as const] };
+    expect(unidadPasaFiltros(f, { ...auto(5), paradas: [parada('VERDE'), parada('ROJO')] })).toBe(true);
+    expect(unidadPasaFiltros(f, { ...auto(5), paradas: [] })).toBe(true);
+    expect(unidadPasaFiltros(f, { ...auto(5), paradas: [parada('AMBAR')] })).toBe(false);
   });
 });

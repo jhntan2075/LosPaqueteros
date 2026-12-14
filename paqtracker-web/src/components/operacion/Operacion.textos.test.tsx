@@ -76,7 +76,7 @@ describe('Textos de Operación', () => {
         filtros={SIN_FILTROS}
         onCambiar={nada}
         onCerrar={nada}
-        conteos={{ tipos: { AUTO: 0, MOTO: 0, BICICLETA: 0 }, carga: niveles, stock: niveles, unidades: { visibles: 2, total: 3 }, almacenes: { visibles: 3, total: 3 } }}
+        conteos={{ tipos: { AUTO: 0, MOTO: 0, BICICLETA: 0 }, carga: niveles, rutas: { VERDE: 0, AMBAR: 0, ROJO: 0, RETORNO: 0 }, stock: niveles, unidades: { visibles: 2, total: 3 }, almacenes: { visibles: 3, total: 3 } }}
       />,
     );
     expect(texto()).toContain('2 de 3 unidades en el mapa');

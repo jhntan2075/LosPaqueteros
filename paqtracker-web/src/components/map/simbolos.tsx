@@ -259,9 +259,9 @@ export const TramoBloqueado: React.FC<{ a: { x: number; y: number }; z: { x: num
   return (
     <g data-tramo-bloqueado pointerEvents="none">
       <defs>
-        <pattern id={idRayado} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="6" height="6" fill={COLOR_BLOQUEO} />
-          <rect width="2.5" height="6" fill="#FFFFFF" />
+        <pattern id={idRayado} width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="10" height="10" fill={COLOR_BLOQUEO} />
+          <rect width="2.5" height="10" fill="#FFFFFF" />
         </pattern>
       </defs>
       <line x1={a.x} y1={a.y} x2={z.x} y2={z.y} stroke="#FFFFFF" strokeWidth={GROSOR_LINEA_BLOQUEO + 2.5} strokeLinecap="butt" />
