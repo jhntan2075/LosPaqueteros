@@ -364,6 +364,24 @@ describe('Mapa · marcador de unidades juntas', () => {
     expect(screen.getByRole('tooltip').textContent).toContain('Saliendo ahora: 3 unidades');
   });
 
+  it('el tooltip del almacén dice cuántas unidades tiene dentro y de qué tipo', () => {
+    const enCentral = (i: number, tipoVehiculo: 'AUTO' | 'MOTO') => ({
+      estado: 'DISPONIBLE_EN_ALMACEN' as const,
+      almacenOrigen: 'CENTRAL' as const,
+      ubicacionActual: { x: 27, y: 14 },
+      tipo: tipoVehiculo,
+      id: i + 1,
+      codigo: `${tipoVehiculo === 'AUTO' ? 'A' : 'M'}-0${i + 1}`,
+    });
+    const datos = datosRubrica({ unidades: [enCentral(0, 'AUTO'), enCentral(1, 'AUTO'), enCentral(2, 'MOTO')].map((u) => unidadApi(u)) });
+    const { container } = montarOperacion({ datos });
+
+    fireEvent.pointerMove(objetoMapa(container, 'almacen:CENTRAL')!, { clientX: 10, clientY: 10 });
+    expect(screen.getByRole('tooltip').textContent).toContain('En el almacén: 3 unidades · 1 moto · 2 autos');
+    fireEvent.pointerMove(objetoMapa(container, 'almacen:INTERMEDIO_1')!, { clientX: 10, clientY: 10 });
+    expect(screen.getByRole('tooltip').textContent).toContain('En el almacén: sin unidades');
+  });
+
   it('la unidad con el cursor encima se dibuja al frente, salvo que haya otra seleccionada', () => {
     const { container } = montarOperacion();
     const codigos = () => [...container.querySelectorAll('[data-objeto^="vehiculo:"]')].map((el) => el.getAttribute('data-objeto'));

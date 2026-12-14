@@ -1280,6 +1280,26 @@ function unidadesSaliendo(unidades: UnidadOperacion[], almacen: (typeof ALMACENE
   return `Saliendo ahora: ${saliendo.length} ${saliendo.length === 1 ? 'unidad' : 'unidades'}`;
 }
 
+/**
+ * Unidades dentro del almacén (disponibles, fuera de turno, en refrigerio o mantenimiento sobre su nodo, y
+ * averiadas llevadas ahí), p. ej. "En el almacén: 12 unidades · 8 autos · 3 motos · 1 bicicleta · 2 averiadas".
+ */
+function unidadesEnAlmacen(unidades: UnidadOperacion[], almacen: (typeof ALMACENES)[number]): string {
+  const dentro = unidades.filter((u) =>
+    u.estado === 'AVERIADA' ? almacenEn(u.posicion)?.id === almacen.id : !fueraDelAlmacen(u) && (almacenEn(u.posicion)?.id ?? u.origen) === almacen.id,
+  );
+  if (dentro.length === 0) return 'En el almacén: sin unidades';
+  const composicion = TIPOS_UNIDAD.map((t) => [t, dentro.filter((u) => u.tipo === t).length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([t, n]) => `${n} ${UNIDADES[t].nombre}${n === 1 ? '' : 's'}`);
+  const averiadas = dentro.filter((u) => u.estado === 'AVERIADA').length;
+  return [
+    `En el almacén: ${dentro.length} ${dentro.length === 1 ? 'unidad' : 'unidades'}`,
+    ...composicion,
+    ...(averiadas > 0 ? [`${averiadas} ${averiadas === 1 ? 'averiada' : 'averiadas'}`] : []),
+  ].join(' · ');
+}
+
 /** Pedidos a bordo de las unidades que salieron del almacén, p. ej. "Salen: #1001, #1002 +3". */
 function pedidosQueSalen(unidades: UnidadOperacion[], almacen: AlmacenOperacion['id']): string | undefined {
   const codigos = [...new Set(unidades.filter((u) => u.origen === almacen).flatMap((u) => u.paradas.map((p) => p.pedido)))];
@@ -1294,6 +1314,8 @@ function contenidoTooltip(
   datos: Pick<GridMapProps, 'unidades' | 'destinos' | 'bloqueos'> & { almacenes: AlmacenOperacion[]; marcadores?: Marcador[] },
   reloj: Date,
   pedidos: Record<string, PedidoOperacion>,
+  /** Flota completa, con las unidades dentro de los almacenes (el mapa solo recibe las de fuera). */
+  flota: UnidadOperacion[] = datos.unidades,
 ): { titulo: string; detalle: string; extra?: string | string[]; color?: string; punto: Coordenada; alzaPx: number } | null {
   if (objeto.tipo === 'pedido') {
     const d = datos.destinos.find((x) => x.pedido === objeto.codigo);
@@ -1369,7 +1391,7 @@ function contenidoTooltip(
       detalle: nivel
         ? `Stock ${estado?.porcentajeStock} % · ${(estado?.stockBajo && nivel !== 'VACIO' ? alertaStockBajo() : NOMBRE_STOCK[nivel]).toLowerCase()}`
         : 'Stock ilimitado',
-      extra: [unidadesSaliendo(datos.unidades, a), pedidosQueSalen(datos.unidades, a.id)].filter((linea): linea is string => Boolean(linea)),
+      extra: [unidadesEnAlmacen(flota, a), unidadesSaliendo(datos.unidades, a), pedidosQueSalen(datos.unidades, a.id)].filter((linea): linea is string => Boolean(linea)),
       color: nivel ? COLOR_STOCK[nivel] : undefined,
       punto: a.ubicacion,
       alzaPx: 15,
@@ -1406,8 +1428,9 @@ const TooltipObjeto: React.FC<
     }
 > = ({ objeto, vista, lienzo, ...datos }) => {
   // El mapa siempre se dibuja dentro del contexto de una ejecución: su reloj fecha la reincorporación.
-  const { reloj, pedidos } = useDatosOperacion();
-  const contenido = contenidoTooltip(objeto, datos, reloj, pedidos);
+  const { reloj, pedidos, flota } = useDatosOperacion();
+  // El mapa recibe solo las unidades fuera del almacén: las de adentro se cuentan con la flota completa.
+  const contenido = contenidoTooltip(objeto, datos, reloj, pedidos, flota);
   if (!contenido) return null;
   const p = proyectar(vista, contenido.punto);
   const MEDIO_ANCHO = 90;

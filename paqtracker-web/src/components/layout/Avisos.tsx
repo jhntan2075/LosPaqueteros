@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { ContextoAvisos, type Aviso } from '../../hooks/useAvisos';
+import { ContextoAvisos, ContextoRanuraAvisos, type Aviso } from '../../hooks/useAvisos';
 import { createPortal } from 'react-dom';
 import { useCierreAutomatico } from '../../hooks/useCierreAutomatico';
 import { useRaizDeVentanas } from '../../hooks/useRaizDeVentanas';
 import { BotonCerrar } from '../ui/BotonCerrar';
 
-// Aviso no bloqueante (snackbar) para confirmar una acción que tuvo efecto: aparece abajo al centro y se anuncia
+// Aviso no bloqueante (snackbar) para confirmar una acción que tuvo efecto: aparece arriba al centro, bajo la barra superior (o, sobre un
+// mapa, arriba en su columna de avisos, ver ContextoRanuraAvisos) y se anuncia
 // a los lectores de pantalla. Dura 7 s (12 s si trae una acción, como «Deshacer»); con el puntero o el foco encima
 // no se va; un error no se cierra solo. Uno a la vez: el nuevo reemplaza al anterior, salvo que el anterior espere
 // una acción y el nuevo sea una confirmación: entonces hace cola para no perder el «Deshacer». Con
@@ -115,21 +116,36 @@ export const ProveedorAvisos: React.FC<{ children: React.ReactNode }> = ({ child
   const error = actual?.tipo === 'error';
   // En pantalla completa el aviso se monta dentro del módulo ampliado: fuera de él no se vería.
   const raiz = useRaizDeVentanas();
+  // Una vista con columna de avisos (el mapa) registra su ranura: el aviso se apila ahí, arriba, con las tarjetas.
+  const [ranura, setRanura] = useState<HTMLElement | null>(null);
+
+  // Dos regiones fijas: una confirmación se anuncia con calma; un error, de inmediato.
+  const regiones = (
+    <>
+      <div role="status" aria-live="polite">
+        {actual && !error && <Snackbar key={actual.id} aviso={actual} onCerrar={cerrar} />}
+      </div>
+      <div role="alert">{actual && error && <Snackbar key={actual.id} aviso={actual} onCerrar={cerrar} />}</div>
+    </>
+  );
 
   return (
     <ContextoAvisos.Provider value={mostrar}>
-      {children}
-      {/* En celular el aviso sube sobre la barra de pestañas, que de otro modo queda tapada mientras dura. */}
-      {createPortal(
-        <div className="pointer-events-none fixed bottom-11 max-sm:bottom-24 left-1/2 z-50 w-max max-w-[calc(100vw-32px)] -translate-x-1/2">
-          {/* Dos regiones fijas: una confirmación se anuncia con calma; un error, de inmediato. */}
-          <div role="status" aria-live="polite">
-            {actual && !error && <Snackbar key={actual.id} aviso={actual} onCerrar={cerrar} />}
-          </div>
-          <div role="alert">{actual && error && <Snackbar key={actual.id} aviso={actual} onCerrar={cerrar} />}</div>
-        </div>,
-        raiz,
-      )}
+      <ContextoRanuraAvisos.Provider value={setRanura}>
+        {children}
+        {ranura
+          ? createPortal(regiones, ranura)
+          : // Sin columna de avisos: arriba al centro, bajo la barra superior de la pantalla, igual que sobre el mapa.
+            createPortal(
+              <div
+                data-avisos-arriba
+                className="pointer-events-none fixed top-16 left-1/2 z-50 w-max max-w-[calc(100vw-32px)] -translate-x-1/2"
+              >
+                {regiones}
+              </div>,
+              raiz,
+            )}
+      </ContextoRanuraAvisos.Provider>
     </ContextoAvisos.Provider>
   );
 };
