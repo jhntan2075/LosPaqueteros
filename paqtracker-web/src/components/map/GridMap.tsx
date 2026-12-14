@@ -28,7 +28,7 @@ import { opcionesBusqueda, type OpcionBusqueda } from '../../lib/busquedaMapa';
 import { agruparUnidades, SIN_AGRUPACION, type Agrupacion, type Marcador } from '../../lib/agrupacionUnidades';
 import { distanciaManhattan } from '../../lib/factibilidad';
 import { almacenEn, destinoCargaAveriada, fueraDelAlmacen, motivoRescate, ocupacionAlmacenes, ocupacionFlota, rotuloRescate, textoRescate } from '../../lib/operacion';
-import { almacenPasaFiltros, cantidadFiltros, guardarFiltros, leerFiltros, SIN_FILTROS, unidadPasaFiltros, type FiltrosMapa as Filtros } from '../../lib/filtrosMapa';
+import { almacenPasaFiltros, cantidadFiltros, guardarFiltros, leerFiltros, NIVELES_RUTA, nivelRutaDe, SIN_FILTROS, unidadPasaFiltros, type FiltrosMapa as Filtros } from '../../lib/filtrosMapa';
 import { COLOR_STOCK, NIVELES_CARGA, nivelDeOcupacion, type NivelCarga } from '../../lib/semaforo';
 import { destinoResaltado, unidadesResaltadas, type SeleccionResaltable } from '../../lib/envios';
 import { colocarRotulos, type Estorbo } from '../../lib/rotulosMapa';
@@ -837,6 +837,7 @@ export const GridMap = forwardRef<GridMapHandle, GridMapProps>(function GridMap(
   const conteosFiltros: ConteosFiltros = {
     tipos: Object.fromEntries(TIPOS_UNIDAD.map((t) => [t, enMapa.filter((u) => u.tipo === t).length])) as ConteosFiltros['tipos'],
     carga: contarNiveles(enMapa.map((u) => nivelDeOcupacion(u.carga, u.capacidad))),
+    rutas: Object.fromEntries(NIVELES_RUTA.map((n) => [n, enMapa.filter((u) => nivelRutaDe(u) === n).length])) as ConteosFiltros['rutas'],
     stock: contarNiveles(almacenes.flatMap((a) => (a.nivelStock ? [a.nivelStock] : []))),
     unidades: { visibles: unidadesVisibles.filter(fueraDelAlmacen).length, total: enMapa.length },
     almacenes: { visibles: ALMACENES.length - almacenesOcultos.size, total: ALMACENES.length },
