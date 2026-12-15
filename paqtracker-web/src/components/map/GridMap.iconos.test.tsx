@@ -350,6 +350,8 @@ describe('Mapa · marcador de unidades juntas', () => {
     const rutas = [...container.querySelectorAll('g[opacity="0.2"]')];
 
     expect(rutas.length).toBe(1);
+    // La línea unida sigue animada: su punteado avanza en el sentido de cada unidad.
+    expect(rutas[0].querySelector('path.ruta-avanza')).not.toBeNull();
     clic(objetoMapa(container, 'grupo:A-01')!);
     expect(container.querySelectorAll('g[opacity="0.2"]').length).toBe(0);
   });

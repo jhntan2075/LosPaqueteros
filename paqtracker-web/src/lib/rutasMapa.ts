@@ -67,6 +67,36 @@ export function tramosUnitarios(puntos: Coordenada[]): Set<string> {
   return tramos;
 }
 
+/** Sentido en que se recorre un tramo: 1 hacia x/y crecientes, -1 al revés. */
+export type Sentido = 1 | -1;
+
+/**
+ * Tramos de 1 km de una polilínea ortogonal con el sentido en que se recorren. La clave es la misma que en
+ * {@link tramosUnitarios}; si la polilínea pasa dos veces por un tramo, queda el primer sentido.
+ */
+export function tramosDirigidos(puntos: Coordenada[]): Map<string, Sentido> {
+  const tramos = new Map<string, Sentido>();
+  for (let i = 0; i < puntos.length - 1; i++) {
+    const a = puntos[i];
+    const b = puntos[i + 1];
+    const dx = Math.sign(b.x - a.x);
+    const dy = Math.sign(b.y - a.y);
+    let x = Math.round(a.x);
+    let y = Math.round(a.y);
+    const pasos = Math.round(Math.abs(b.x - a.x) + Math.abs(b.y - a.y));
+    for (let k = 0; k < pasos; k++) {
+      const nx = x + dx;
+      const ny = y + dy;
+      const creciente = x < nx || y < ny;
+      const clave = creciente ? `${x},${y}|${nx},${ny}` : `${nx},${ny}|${x},${y}`;
+      if (!tramos.has(clave)) tramos.set(clave, creciente ? 1 : -1);
+      x = nx;
+      y = ny;
+    }
+  }
+  return tramos;
+}
+
 /**
  * Desplazamiento (px) de cada ruta para que dos unidades que comparten un tramo no queden una encima de
  * otra: cada unidad toma el primer carril que no use ninguna con la que comparte calle. Las que no
@@ -74,14 +104,14 @@ export function tramosUnitarios(puntos: Coordenada[]): Set<string> {
  * corren a la derecha en la misma medida.
  */
 export function carrilesDeRutas(
-  rutas: ({ codigo: string; puntos: Coordenada[] } | { codigo: string; tramos: Set<string> })[],
+  rutas: ({ codigo: string; puntos: Coordenada[] } | { codigo: string; tramos: Set<string> | Map<string, Sentido> })[],
 ): Map<string, number> {
   const ordenadas = [...rutas].sort((a, b) => a.codigo.localeCompare(b.codigo));
   // Por cada tramo, los carriles que ya ocupan las rutas asignadas antes.
   const ocupados = new Map<string, Set<number>>();
   const asignado = new Map<string, number>();
   for (const r of ordenadas) {
-    const tramos = 'tramos' in r ? r.tramos : tramosUnitarios(r.puntos);
+    const tramos = 'tramos' in r ? [...r.tramos.keys()] : [...tramosUnitarios(r.puntos)];
     const usados = new Set<number>();
     for (const t of tramos) ocupados.get(t)?.forEach((c) => usados.add(c));
     const carril = CARRILES.find((c) => !usados.has(c)) ?? 0;
@@ -96,61 +126,73 @@ export function carrilesDeRutas(
 }
 
 /**
- * Tramos de 1 km de lo que le falta recorrer a una unidad. Si está a mitad de cuadra, el pedazo desde su
- * posición hasta el siguiente cruce va aparte como `punta`, para no redondearlo.
+ * Tramos de 1 km de lo que le falta recorrer a una unidad, con su sentido de avance. Si está a mitad de
+ * cuadra, el pedazo desde su posición hasta el siguiente cruce va aparte como `punta`, para no redondearlo.
  */
-export function tramosPendientes(pendiente: Coordenada[]): { tramos: Set<string>; punta?: [Coordenada, Coordenada] } {
+export function tramosPendientes(pendiente: Coordenada[]): { tramos: Map<string, Sentido>; punta?: [Coordenada, Coordenada] } {
   const p = pendiente[0];
-  if (!p || (Number.isInteger(p.x) && Number.isInteger(p.y))) return { tramos: tramosUnitarios(pendiente) };
+  if (!p || (Number.isInteger(p.x) && Number.isInteger(p.y))) return { tramos: tramosDirigidos(pendiente) };
   const siguiente = pendiente.find((q) => q.x !== p.x || q.y !== p.y);
-  if (!siguiente) return { tramos: new Set() };
+  if (!siguiente) return { tramos: new Map() };
   const cruce = {
     x: siguiente.x > p.x ? Math.ceil(p.x) : siguiente.x < p.x ? Math.floor(p.x) : p.x,
     y: siguiente.y > p.y ? Math.ceil(p.y) : siguiente.y < p.y ? Math.floor(p.y) : p.y,
   };
   const resto = pendiente.slice(pendiente.indexOf(siguiente));
-  return { tramos: tramosUnitarios([cruce, ...resto]), punta: [p, cruce] };
+  return { tramos: tramosDirigidos([cruce, ...resto]), punta: [p, cruce] };
 }
 
 /**
- * Une tramos de 1 km en segmentos rectos lo más largos posible (de x o y creciente). Sirve para dibujar
- * la unión de varias rutas como un solo trazo, sin punteados desfasados donde se superponen.
+ * Une tramos de 1 km en segmentos rectos lo más largos posible. Sirve para dibujar la unión de varias rutas
+ * como un solo trazo, sin punteados desfasados donde se superponen. Con sentidos (un `Map`), cada segmento
+ * se emite en el sentido de avance para que el punteado animado avance hacia donde va la unidad; sin ellos
+ * (un `Set`), todos van de x o y creciente.
  */
-export function segmentosDeTramos(tramos: Set<string>, cortes: Coordenada[] = []): [Coordenada, Coordenada][] {
-  const horizontales = new Map<number, number[]>(); // y → x de inicio de cada tramo
-  const verticales = new Map<number, number[]>(); // x → y de inicio de cada tramo
-  for (const t of tramos) {
+export function segmentosDeTramos(tramos: Set<string> | Map<string, Sentido>, cortes: Coordenada[] = []): [Coordenada, Coordenada][] {
+  // Clave "fija|sentido" → inicios (x o y menor) de cada tramo de esa fila o columna.
+  const horizontales = new Map<string, number[]>();
+  const verticales = new Map<string, number[]>();
+  const entradas: [string, Sentido][] = tramos instanceof Map ? [...tramos] : [...tramos].map((t) => [t, 1]);
+  for (const [t, sentido] of entradas) {
     const [a, b] = t.split('|').map((p) => p.split(',').map(Number));
-    if (a[1] === b[1]) horizontales.set(a[1], [...(horizontales.get(a[1]) ?? []), a[0]]);
-    else verticales.set(a[0], [...(verticales.get(a[0]) ?? []), a[1]]);
+    if (a[1] === b[1]) {
+      const clave = `${a[1]}|${sentido}`;
+      horizontales.set(clave, [...(horizontales.get(clave) ?? []), a[0]]);
+    } else {
+      const clave = `${a[0]}|${sentido}`;
+      verticales.set(clave, [...(verticales.get(clave) ?? []), a[1]]);
+    }
   }
   const segmentos: [Coordenada, Coordenada][] = [];
   // Cada segmento se corta en los `cortes` que caen dentro (p. ej. donde empieza la ruta de una unidad),
   // así un sub-trazo arranca justo ahí.
-  const unir = (lineas: Map<number, number[]>, punto: (fija: number, v: number) => Coordenada, cortesEn: (fija: number) => number[]) => {
-    const emitir = (fija: number, desde: number, hasta: number) => {
+  const unir = (lineas: Map<string, number[]>, punto: (fija: number, v: number) => Coordenada, cortesEn: (fija: number) => number[]) => {
+    const emitir = (clave: string, desde: number, hasta: number) => {
+      const [fija, sentido] = clave.split('|').map(Number);
+      const agregar = (u: number, v: number) =>
+        segmentos.push(sentido < 0 ? [punto(fija, v), punto(fija, u)] : [punto(fija, u), punto(fija, v)]);
       let inicio = desde;
       for (const c of cortesEn(fija)) {
         if (c > inicio && c < hasta) {
-          segmentos.push([punto(fija, inicio), punto(fija, c)]);
+          agregar(inicio, c);
           inicio = c;
         }
       }
-      segmentos.push([punto(fija, inicio), punto(fija, hasta)]);
+      agregar(inicio, hasta);
     };
-    for (const [fija, inicios] of lineas) {
+    for (const [clave, inicios] of lineas) {
       inicios.sort((p, q) => p - q);
       let desde = inicios[0];
       let hasta = desde + 1;
       for (const v of inicios.slice(1)) {
         if (v === hasta) hasta = v + 1;
         else {
-          emitir(fija, desde, hasta);
+          emitir(clave, desde, hasta);
           desde = v;
           hasta = v + 1;
         }
       }
-      emitir(fija, desde, hasta);
+      emitir(clave, desde, hasta);
     }
   };
   const ordenar = (vs: number[]) => [...new Set(vs)].sort((p, q) => p - q);

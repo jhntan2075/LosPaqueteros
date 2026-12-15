@@ -32,7 +32,7 @@ import { almacenPasaFiltros, cantidadFiltros, guardarFiltros, leerFiltros, NIVEL
 import { COLOR_STOCK, NIVELES_CARGA, nivelDeOcupacion, type NivelCarga } from '../../lib/semaforo';
 import { destinoResaltado, unidadesResaltadas, type SeleccionResaltable } from '../../lib/envios';
 import { colocarRotulos, type Estorbo } from '../../lib/rotulosMapa';
-import { carrilesDeRutas, grupoDeRuta, segmentosDeTramos, tramosPendientes, trazoDeRuta } from '../../lib/rutasMapa';
+import { carrilesDeRutas, grupoDeRuta, segmentosDeTramos, tramosPendientes, trazoDeRuta, type Sentido } from '../../lib/rutasMapa';
 import { colorDeUnidad, iconoDeUnidad } from './iconosVehiculo';
 import { CAPAS, TODAS_LAS_CAPAS, type Capa } from './capas';
 import { PanelCapas } from './PanelCapas';
@@ -1581,7 +1581,7 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
   const tramosPorGrupo = new Map<string, Set<string>>();
   for (const p of piezasRuta) {
     const tramos = tramosPorGrupo.get(p.grupo) ?? new Set<string>();
-    p.tramos.forEach((t) => tramos.add(t));
+    p.tramos.forEach((_, t) => tramos.add(t));
     tramosPorGrupo.set(p.grupo, tramos);
   }
   const carriles = carrilesDeRutas([...tramosPorGrupo].map(([codigo, tramos]) => ({ codigo, tramos })));
@@ -1592,13 +1592,17 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
     return unidadesDestacadas.size > 0 && !destacada ? 0.35 : 1;
   };
   // Trazos unidos: un grupo por tipo + color + opacidad, con las rutas no destacadas.
-  const trazosUnidos = new Map<string, { grupo: string; opacidad: number; unidad: UnidadOperacion; tramos: Set<string>; puntas: [Coordenada, Coordenada][]; cortes: Coordenada[] }>();
+  // Cada tramo guarda su sentido de avance, para que el punteado animado vaya hacia donde va la unidad; si
+  // dos unidades del grupo lo recorren en sentidos opuestos, queda el de la primera.
+  const trazosUnidos = new Map<string, { grupo: string; opacidad: number; unidad: UnidadOperacion; tramos: Map<string, Sentido>; puntas: [Coordenada, Coordenada][]; cortes: Coordenada[] }>();
   for (const p of piezasRuta) {
     if (unidadesDestacadas.has(p.unidad.codigo)) continue;
     const opacidad = opacidadRuta(p.unidad.codigo);
     const clave = `${p.grupo}@${opacidad}`;
-    const t = trazosUnidos.get(clave) ?? { grupo: p.grupo, opacidad, unidad: p.unidad, tramos: new Set<string>(), puntas: [], cortes: [] };
-    p.tramos.forEach((x) => t.tramos.add(x));
+    const t = trazosUnidos.get(clave) ?? { grupo: p.grupo, opacidad, unidad: p.unidad, tramos: new Map<string, Sentido>(), puntas: [], cortes: [] };
+    p.tramos.forEach((sentido, x) => {
+      if (!t.tramos.has(x)) t.tramos.set(x, sentido);
+    });
     if (p.punta) t.puntas.push(p.punta);
     const inicio = p.punta?.[1] ?? p.pendiente[0];
     if (inicio) t.cortes.push(inicio);
@@ -1901,8 +1905,8 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
 
       {/* --- RUTAS: tramo recorrido (gris sólido) y pendiente (punteado). El pendiente lleva el color de la
           holgura más ajustada que le queda y el grosor de su tipo de vehículo; el regreso al almacén queda en
-          gris. Las rutas del mismo tipo y color se unen en una sola línea (sin animación: une varios sentidos
-          de avance). Destacada: azul que avanza sobre una banda del color de su holgura, por unidad. Con algo
+          gris. Las rutas del mismo tipo y color se unen en una sola línea, cuyo punteado avanza: cada tramo se
+          dibuja en el sentido de avance de su unidad. Destacada: azul que avanza sobre una banda del color de su holgura, por unidad. Con algo
           seleccionado, las demás rutas se atenúan para que la destacada resalte más. --- */}
       {capas.rutas &&
         piezasRuta.map(
@@ -1934,7 +1938,15 @@ const CapasMapa: React.FC<CapasMapaProps> = ({
               opacity={opacidad}
             >
               <path data-casco-ruta d={d} fill="none" stroke="#FFFFFF" strokeWidth={trazo.grosor + 2.5} strokeLinecap="square" />
-              <path d={d} fill="none" stroke={trazo.color} strokeWidth={trazo.grosor} strokeDasharray={trazo.punteado} />
+              <path
+                className="ruta-avanza"
+                d={d}
+                fill="none"
+                stroke={trazo.color}
+                strokeWidth={trazo.grosor}
+                strokeDasharray={trazo.punteado}
+                strokeLinejoin="round"
+              />
             </g>
           );
         })}
