@@ -73,4 +73,18 @@ describe('Rutas del mapa · una sola línea por tipo y color', () => {
     expect(punta).toEqual([{ x: 2.4, y: 0 }, { x: 3, y: 0 }]);
     expect(segmentosDeTramos(tramos)).toEqual([[{ x: 3, y: 0 }, { x: 5, y: 0 }]]);
   });
+
+  it('dibuja cada segmento en el sentido de avance, para que el punteado animado vaya hacia donde va la unidad', () => {
+    const { tramos } = tramosPendientes([{ x: 5, y: 2 }, { x: 5, y: 0 }, { x: 1, y: 0 }]);
+    expect(segmentosDeTramos(tramos)).toEqual([
+      [{ x: 5, y: 0 }, { x: 1, y: 0 }],
+      [{ x: 5, y: 2 }, { x: 5, y: 0 }],
+    ]);
+  });
+
+  it('a mitad de cuadra en sentido decreciente, la punta y el resto avanzan hacia x menor', () => {
+    const { tramos, punta } = tramosPendientes([{ x: 4.6, y: 0 }, { x: 1, y: 0 }]);
+    expect(punta).toEqual([{ x: 4.6, y: 0 }, { x: 4, y: 0 }]);
+    expect(segmentosDeTramos(tramos, [{ x: 4, y: 0 }])).toEqual([[{ x: 4, y: 0 }, { x: 1, y: 0 }]]);
+  });
 });
